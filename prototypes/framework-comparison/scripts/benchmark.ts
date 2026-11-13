@@ -35,12 +35,15 @@ const server = serve(0);
 const runs: (typeof sampleSchema._output)[] = [];
 const builds = [];
 const sourceHash = new Bun.CryptoHasher("sha256");
-for (const path of [
-  ...new Bun.Glob("{src/**/*,scripts/*.ts,*.json,bun.lock,index.html}").scanSync({
-    cwd: `${import.meta.dir}/..`,
-    onlyFiles: true,
-  }),
-].sort()) {
+const sourcePaths = ["bun.lock", "index.html"];
+for (const pattern of ["src/**/*", "scripts/*.ts", "*.json"]) {
+  const matches = [
+    ...new Bun.Glob(pattern).scanSync({ cwd: `${import.meta.dir}/..`, onlyFiles: true }),
+  ];
+  if (!matches.length) throw new Error(`No source files matched ${pattern}`);
+  sourcePaths.push(...matches);
+}
+for (const path of sourcePaths.sort()) {
   sourceHash.update(path);
   sourceHash.update(await Bun.file(`${import.meta.dir}/../${path}`).arrayBuffer());
 }
@@ -75,6 +78,7 @@ const environment = {
   dependencies: manifest.dependencies,
   tooling: manifest.devDependencies,
   sourceSha256: sourceHash.digest("hex"),
+  sourcePaths,
   lockSha256: new Bun.CryptoHasher("sha256")
     .update(await Bun.file(`${import.meta.dir}/../bun.lock`).arrayBuffer())
     .digest("hex"),

@@ -71,6 +71,15 @@ The original `sourceSha256` field is invalid: a source-file glob matched no file
 The original raw files remain unchanged rather than silently correcting recorded metadata.
 Use the archived measured sources and valid artifact hashes for this run's provenance.
 A follow-up metadata-only fix makes future runs reject an empty source list.
+The measured source snapshot is commit [`2d213be`](https://github.com/fveracoechea/homescreen/commit/2d213be).
+The metadata fix does not change the application, browser sample worker, or measured bundles.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| React JavaScript | `74d1e8588ca5dce1855bc2bc4595bb3b893afde968beb12dee57f841ad1b1e92` |
+| Preact JavaScript | `89b319b96c88a478c48e08375111231a03e48f03ec4cfe96734ec2c0548b6c8f` |
+| Shared stylesheet | `c69f901c52153f0fd6a2959dd6a9ff9b09855385bdf9145e5d9bde0c9910e9af` |
+| Bun lockfile | `1af857825a83bf995b4966f14a60572c81fb32d15844ef7510a84fc4275dbec4` |
 
 ## Validation and limits
 
