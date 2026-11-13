@@ -1,0 +1,28 @@
+:root { font: 18px "Trebuchet MS", sans-serif; color: #f0f3f8; background: #172336; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 4vw 60px; }
+header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 20px; }
+h1 { font-size: 38px; margin: 0; font-weight: 500; }
+header p { margin: 5px 0 0; color: #bac7d8; }
+time { font-size: 38px; font-variant-numeric: tabular-nums; }
+h2 { font-size: 21px; font-weight: 500; margin: 14px 0 9px; }
+h2 small { color: #bac7d8; margin-left: 14px; font-size: 15px; }
+button { font: inherit; color: inherit; background: #293d56; border: 2px solid transparent; cursor: pointer; border-radius: 5px; }
+button:focus { outline: 3px solid #a6caff; outline-offset: 3px; background-color: #3a5474; }
+.favorites, .home-controls { display: flex; gap: 16px; }
+.favorites button { flex: 1; padding: 18px 12px; font-size: 24px; }
+output { display: block; color: #bac7d8; font-size: 13px; margin-top: 7px; }
+.posters { display: flex; gap: 18px; overflow-x: auto; padding: 6px; scrollbar-width: none; }
+.poster { flex: 0 0 114px; border: 0; padding: 0; background: none; text-align: left; }
+.poster img { display: block; width: 114px; height: 152px; border-radius: 4px; }
+.poster span { display: block; font-size: 14px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 114px; }
+.poster small { font-size: 12px; color: #bac7d8; }
+.home-controls button { flex: 1; text-align: left; padding: 10px 16px; font-size: 16px; }
+.home-controls strong { display: block; font-size: 20px; margin-top: 4px; }
+footer { display: flex; flex-wrap: wrap; gap: 12px 30px; margin-top: 20px; color: #bac7d8; font-size: 13px; }
+a { color: #a6caff; }
+.backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: #080f1bd9; }
+.details { max-width: 600px; padding: 40px; background: #293d56; border-radius: 8px; }
+.details p { line-height: 1.5; }
+.details button { padding: 14px 22px; }
+@media (max-width: 700px) { .favorites, .home-controls { flex-wrap: wrap; } .favorites button, .home-controls button { flex-basis: 28%; } footer { display: grid; } }

@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "jsxImportSource": "preact",
+    "paths": {
+      "#hooks": ["./node_modules/preact/hooks/src/index.d.ts"],
+      "#query": ["./node_modules/@tanstack/preact-query/build/modern/index.d.ts"],
+      "#mount": ["./src/preact-entry.tsx"]
+    }
+  },
+  "exclude": ["src/react-entry.tsx"]
+}

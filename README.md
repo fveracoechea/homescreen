@@ -14,7 +14,9 @@ See [issue #1](https://github.com/fveracoechea/homescreen/issues/1) for architec
 
 ## Status
 
-Planning only; no application code or runnable scripts exist yet.
+The main branch is planning-only; no production application exists yet.
+The `prototype/react-preact-benchmark` branch contains throwaway React and native Preact dashboards with a Bun.WebView resource comparison.
+On that branch, see [`prototypes/framework-comparison/README.md`](prototypes/framework-comparison/README.md) and [`docs/research/react-preact.md`](docs/research/react-preact.md).
 A normal webOS app does not replace LG Home or take over the Home button.
 
 ## Contributing

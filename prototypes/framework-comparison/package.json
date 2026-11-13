@@ -1,0 +1,31 @@
+{
+  "name": "homescreen-framework-prototype",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "scripts": {
+    "preinstall": "bun -e \"if (!process.env.npm_config_user_agent?.startsWith('bun/')) process.exit(1)\"",
+    "build": "bun scripts/build.ts",
+    "start": "bun run build && bun scripts/serve.ts",
+    "benchmark": "bun run build && bun scripts/benchmark.ts",
+    "check": "bun node_modules/typescript/bin/tsc --noEmit && bun node_modules/typescript/bin/tsc --noEmit -p tsconfig.preact.json"
+  },
+  "dependencies": {
+    "@tanstack/preact-query": "5.107.1",
+    "@tanstack/react-query": "5.107.1",
+    "preact": "11.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "6.0.3",
+    "vite": "8.3.8"
+  },
+  "intent": {
+    "skills": ["@tanstack/react-query", "@tanstack/preact-query"]
+  }
+}

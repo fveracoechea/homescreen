@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "types": ["bun", "vite/client"],
+    "paths": {
+      "#hooks": ["./node_modules/@types/react/index.d.ts"],
+      "#query": ["./node_modules/@tanstack/react-query/build/modern/index.d.ts"],
+      "#mount": ["./src/react-entry.tsx"]
+    }
+  },
+  "include": ["src", "scripts"],
+  "exclude": ["src/preact-entry.tsx"]
+}
