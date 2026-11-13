@@ -13,6 +13,10 @@ Borrow the simple launcher experience from CleanYourTV and dumbtv, not their And
 The most important remaining check is a convenient return path after opening another app.
 Test a Quick Access number shortcut before adding recommendations or Home Assistant controls.
 
+The [native-helper follow-up](webos-native-helper.md) found a Developer Mode C3 owner report confirming standby wake and AC cold boot.
+Its on-TV startup service uses persistent Activity Manager scheduling, so Home Assistant is not the only no-root startup option.
+Home-button interception remains a separate native-input experiment, not part of issue #1's approved normal-app architecture.
+
 A normal dashboard does not replace LG Home or intercept the system Home button.
 LG documents Home as a system action, while the public Application Manager exposes app launch and installation checks.
 Developer Mode is an installation and testing channel, not evidence of system privileges.
@@ -25,7 +29,7 @@ Developer Mode is an installation and testing channel, not evidence of system pr
 | Clean, ad-free dashboard UI | Local packaged web app with favorites first | LG supports packaged HTML/CSS/JavaScript apps; responsiveness needs a C3 measurement. [App types][types] |
 | Favorite app shortcuts | Launch known app IDs through Application Manager | `launch` and `getAppLoadStatus` are public APIs; validate streaming apps and Moonlight-TV on this TV. [Application Manager][apps] |
 | Return from another app | Try a long-press number shortcut through Quick Access | LG documents number shortcuts, but eligibility and behavior of our sideloaded dashboard remain untested. [Quick Access][quickaccess] |
-| Launch after power-on | Optional Home Assistant automation | HA documents app launch on power-on; sideloaded dashboard discovery and startup timing remain untested. [HA integration][ha] |
+| Launch after power-on | Optional HA automation or an on-TV startup companion | The [native-helper follow-up](webos-native-helper.md) verifies a persistent callback implementation and C3 owner reports; Homescreen integration remains untested. |
 | Take over Home | Not part of the supported-app approach | The remote's Home action opens LG Home. [LG remote behavior][remote] |
 | Disable manufacturer packages | Do not port Android `pm` or ADB scripts | Neither reference project's Android cleanup is a webOS deployment mechanism. See the upstream notes below. |
 | Ad blocking | Already handled by the owner's network AdGuard | No DNS filter installation, blocklist change, or TV privacy cleanup is requested. |
@@ -105,6 +109,7 @@ This is a relevant no-root alternative if taking over Home later becomes a requi
 It remains outside issue #1 and is not recommended for installation by this research.
 Quick Access should be tested first because it avoids a native input grab.
 The [upstream note](cleanyourtv-upstream.md#what-the-linked-webos-projects-actually-do) compares the helper with external watchers and rooted ports.
+The [detailed follow-up](webos-native-helper.md) examines startup, later C3 reports, and a smaller startup-only alternative.
 
 ## Home Assistant is optional convenience
 
