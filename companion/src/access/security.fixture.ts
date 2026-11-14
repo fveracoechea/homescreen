@@ -1,4 +1,6 @@
-import { readdir, lstat, unlink, rmdir } from "node:fs/promises";
+import { mkdir, readdir, lstat, unlink, rmdir } from "node:fs/promises";
+
+await mkdir("/tmp/opencode", { recursive: true, mode: 0o700 });
 
 export const clientSecret = "synthetic-client-secret-0123456789";
 export const upstreamSecret = "synthetic-upstream-secret-0123456789";
