@@ -16,13 +16,15 @@ No Nix shell or system browser is required at this stage.
 | `bun run test`                                  | `bun test --isolate`, with a fresh global per file. Empty discovery fails.                                 |
 | `bun run test tools/lint/stable-client.test.ts` | Selects one beside-test without a broad positional root.                                                   |
 | `bun run coverage`                              | Isolated Bun tests with text and `coverage/lcov.info` reporting; no percentage gate.                       |
+| `bun run mutate <unit-or-test>...`              | Targeted Stryker TS/TSX checks in bounded isolated Bun processes; outside ordinary quality.                |
+| `bun run test:mutation`                         | Real mutation CLI fixture scenarios; explicit tooling verification, outside ordinary quality and CI.       |
 | `bun run quality`                               | Version, format, lint, types, and isolated tests; the CI command.                                          |
 
 Development and build commands (`bun run dev`, `bun run build`) arrive with #5.
 Browser tests (`bun run test:browser`) arrive with #6 and join `quality` then, together with the build.
 They are not successful no-op scripts today; missing commands fail.
-Mutation (`bun run mutate`, #3) stays outside normal quality and every-push CI.
-There is no mutation result for this delivery because its implementation depends on this foundation.
+Mutation stays outside normal quality and every-push CI.
+See [targeted mutation checks](mutation.md) for explicit refs, beside-tests, outcomes, bounds, and suppression disclosure.
 
 ## TypeScript environments
 
@@ -105,4 +107,4 @@ Missing test tools cannot trigger `bunx` downloads because package scripts use i
 Coverage describes Bun-executed modules that the suite loads.
 Unloaded modules may be absent from its denominator; Chrome and C execution are not covered.
 CI installs frozen dependencies and invokes these same commands with SHA-pinned actions.
-No browser, physical-TV, bundle, mutation, native, or startup claim follows from a green foundation check.
+No browser, physical-TV, bundle, application-mutation, native, or startup claim follows from a green foundation check.

@@ -15,7 +15,7 @@ See [issue #1](https://github.com/fveracoechea/homescreen/issues/1) for architec
 
 ## Status
 
-The quality foundation is runnable; product implementation has not started.
+The quality foundation and targeted TS/TSX mutation tooling are runnable; product implementation has not started.
 Automatic startup and physical Home-button interception require a separate on-TV helper.
 Device compatibility and physical behavior are unverified.
 
@@ -29,6 +29,7 @@ bun run quality
 ```
 
 See [quality commands and limits](docs/quality.md) and the [lint adoption table](docs/lint-adoption.md).
+Use [targeted mutation checks](docs/mutation.md) when delivering changed Bun-executed tests.
 
 ## Contributing
 
