@@ -33,11 +33,11 @@ No recommendation, action, arbitrary URL, entity, or service forwarding operatio
 
 ## Host callers
 
-Import `Http` from `companion/src/http/main.ts`.
-Its status client exposes only the strict Better Fetch route and schema-inferred call options/results:
+Import `HomeStatusClient` from `companion/src/home-status/client.ts`.
+This feature-owned entry exposes only the strict Better Fetch route and schema-inferred call options/results:
 
 ```ts
-const read = Http.createStatusClient({
+const read = HomeStatusClient.create({
   origin: "https://configured-companion.example",
   token: provisionedToken,
   ca: configuredCertificateAuthority,
@@ -54,9 +54,11 @@ The token is an explicit Bearer credential; this module neither reads nor stores
 The client rejects unknown routes at runtime as well as during type checking.
 Better Fetch `createSchema`/`createFetch` validate request fields and output through the shared Zod schemas.
 Callers cannot override transport, output validation, credentials, retry policy, or the configured origin.
+The client constructs fresh options from `params`, `query`, and `signal`; hidden caller properties never reach Better Fetch.
 Failures reject with `Error("HTTP request failed")`, without upstream body, status text, URL, token, validation input, or abort reason.
 There is no success-shaped error envelope.
 
+Import `Http` from `companion/src/http/main.ts` for feature-independent transport.
 `Http.createTransport(config)` supplies the same bounded `customFetchImpl` for the companion's schema-validated upstream read.
 That consumer owns its private upstream schema and configured path, and must use `createSchema`/`createFetch` with `throw: true` and `retry: 0`.
 The transport only permits GET requests to its configured origin.
@@ -100,6 +102,7 @@ A later CSP-constrained browser entry must configure Zod's `jitless` mode before
 This host slice does not establish packaged-browser CSP acceptance.
 
 The agreed test seams are the pure wire schemas and the real public HTTP capability against loopback fixtures.
+The status client owns its feature contract; generic `Http` has no home-status imports or route policy.
 Tests cover valid/unavailable reads, invalid requests/output, unknown routes, exact inferred call/result types, and sanitized failures.
 Transport tests cover stalled headers/bodies, simultaneous deadlines, external cancellation, success/error/expanded-body limits, and no retries.
 They also cover origin/method/redirect restrictions and synthetic TLS trust.
@@ -112,6 +115,7 @@ bun install --frozen-lockfile
 bun run quality
 bun run test companion/src/
 bun run mutate companion/src/home-status/schemas.ts
+bun run mutate companion/src/home-status/client.ts
 bun run mutate companion/src/http/main.ts
 bun run mutate companion/src/http/transport.ts
 ```
