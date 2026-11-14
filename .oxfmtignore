@@ -1,0 +1,5 @@
+docs/research/
+docs/agents/
+AGENTS.md
+bun.lock
+.quality-probes/

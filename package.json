@@ -1,0 +1,38 @@
+{
+  "name": "homescreen",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preinstall": "bun tools/runtime.ts",
+    "format": "oxfmt --ignore-path .gitignore --ignore-path .oxfmtignore --write .",
+    "format:check": "oxfmt --ignore-path .gitignore --ignore-path .oxfmtignore --check .",
+    "lint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives && bun tools/lint/fallback.ts && bun tools/lint/boundaries.ts",
+    "typecheck": "bun tools/typecheck.ts",
+    "test": "bun test --isolate",
+    "coverage": "bun run test --coverage --coverage-reporter=text --coverage-reporter=lcov",
+    "quality": "bun tools/runtime.ts && bun run format:check && bun run lint && bun run typecheck && bun run test"
+  },
+  "devDependencies": {
+    "@tanstack/eslint-plugin-query": "5.107.1",
+    "@tanstack/oxlint-config": "0.2.0",
+    "@tanstack/preact-query": "5.107.1",
+    "@types/bun": "1.4.4",
+    "@types/estree": "1.0.9",
+    "eslint": "10.15.0",
+    "eslint-config-preact": "2.0.0",
+    "eslint-plugin-jest": "29.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "oxfmt": "0.78.0",
+    "oxlint": "1.93.0",
+    "oxlint-tsgolint": "7.0.2007",
+    "preact": "11.2.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2",
+    "typescript7": "npm:typescript@7.0.2"
+  },
+  "engines": {
+    "bun": "1.4.4",
+    "npm": "Use Bun"
+  },
+  "packageManager": "bun@1.4.4"
+}
