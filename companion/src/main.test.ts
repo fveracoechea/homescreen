@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { Companion } from "./main";
-import { Http } from "./http/main";
+import { HomeStatusClient } from "./home-status/client";
 import { readdir, stat, rmdir } from "node:fs/promises";
 import {
   certificate,
@@ -37,7 +37,7 @@ test("the real typed client reads an authenticated TLS companion and configured 
   expect(typeof companion?.server?.stop).toBe("function");
   if (!companion) throw new Error("Companion did not start");
   servers.push(companion.server);
-  const read = Http.createStatusClient({
+  const read = HomeStatusClient.create({
     origin: companion.server.url.origin,
     token: `fixture.${clientSecret}`,
     ca: tls.cert,
@@ -130,7 +130,7 @@ test("abandoning an accepted TLS read cancels its real upstream operation", asyn
     );
   }, 500);
   const controller = new AbortController();
-  const read = Http.createStatusClient({
+  const read = HomeStatusClient.create({
     origin: f.service.server.url.origin,
     token: `fixture.${clientSecret}`,
     ca: f.tls.cert,
@@ -194,7 +194,7 @@ test("live rotation revokes previous TLS credentials without reopening the upstr
       .status,
   ).toBe(401);
   expect(f.calls()).toBe(0);
-  const read = Http.createStatusClient({
+  const read = HomeStatusClient.create({
     origin: f.service.server.url.origin,
     token: `rotated.${secret}`,
     ca: f.tls.cert,
@@ -216,7 +216,7 @@ test.each([
   },
 ])("upstream failure returns only honest unavailable status %#", async (handler) => {
   const f = await fixture(handler);
-  const read = Http.createStatusClient({
+  const read = HomeStatusClient.create({
     origin: f.service.server.url.origin,
     token: `fixture.${clientSecret}`,
     ca: f.tls.cert,
@@ -229,7 +229,7 @@ test.each([
 
 test("untrusted TLS is rejected rather than downgraded to plaintext", async () => {
   const f = await fixture(() => Response.json({ state: "on" }));
-  const read = Http.createStatusClient({
+  const read = HomeStatusClient.create({
     origin: f.service.server.url.origin,
     token: `fixture.${clientSecret}`,
   });
@@ -439,7 +439,7 @@ test("encrypted ingress byte and concurrent connection limits cannot cause upstr
           socket: { data() {} },
         }),
       );
-    const read = Http.createStatusClient({
+    const read = HomeStatusClient.create({
       origin: f.service.server.url.origin,
       token: `fixture.${clientSecret}`,
       ca: f.tls.cert,
