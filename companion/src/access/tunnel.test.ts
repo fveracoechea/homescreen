@@ -15,12 +15,18 @@ test("incomplete handshakes and headers close before admission", async () => {
   });
   servers.push(f.server);
   expect(
-    await socketRead(f.server.port, f.tls.cert, "", false).catch(() => "deadline exceeded"),
+    await Promise.race([
+      socketRead(f.server.port, f.tls.cert, "", false).catch(() => "deadline exceeded"),
+      Bun.sleep(100).then(() => "late"),
+    ]),
   ).toBe("");
   expect(
-    await socketRead(f.server.port, f.tls.cert, "GET / HTTP/1.1\r\nHost:").catch(
-      () => "deadline exceeded",
-    ),
+    await Promise.race([
+      socketRead(f.server.port, f.tls.cert, "GET / HTTP/1.1\r\nHost:").catch(
+        () => "deadline exceeded",
+      ),
+      Bun.sleep(100).then(() => "late"),
+    ]),
   ).toBe("");
   expect(calls).toBe(0);
 });
@@ -64,13 +70,13 @@ test("oversized encrypted ingress, HTTP headers and expect-continue are refused 
       `GET / HTTP/1.1\r\nHost: localhost\r\nX: ${"a".repeat(5000)}\r\n\r\n`,
     ).catch(() => "deadline exceeded"),
   ).toContain("431");
-  expect(
-    await socketRead(
-      f.server.port,
-      f.tls.cert,
-      "POST / HTTP/1.1\r\nHost: localhost\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\n",
-    ).catch(() => "deadline exceeded"),
-  ).toContain("413");
+  const continued = await socketRead(
+    f.server.port,
+    f.tls.cert,
+    "POST / HTTP/1.1\r\nHost: localhost\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\n",
+  ).catch(() => "deadline exceeded");
+  expect(continued.includes("413")).toBe(true);
+  expect(continued.toLowerCase().includes("connection: close")).toBe(true);
   expect(calls).toBe(0);
 });
 
@@ -85,9 +91,10 @@ test("dispatch exceptions return only a fixed error without exposing canaries", 
         status: response.status,
         body: await response.text(),
         cache: response.headers.get("cache-control"),
+        connection: response.headers.get("connection"),
       }))
       .catch(() => "request rejected"),
-  ).toEqual({ status: 500, body: "Request failed", cache: "no-store" });
+  ).toEqual({ status: 500, body: "Request failed", cache: "no-store", connection: "close" });
 });
 
 test("a silent response is terminated by the independent total socket deadline", async () => {
@@ -140,11 +147,67 @@ test("startup interruption and connection resets do not crash the service proces
     {
       env: {
         ...Bun.env,
+        SYNTHETIC_CONFIG: JSON.stringify({
+          ...configuration("http://127.0.0.1:1", tls),
+          ingressMs: 1000,
+          socketMs: 6000,
+        }),
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 300,
+      killSignal: "SIGKILL",
+    },
+  );
+  expect(await child.exited).toBe(0);
+  expect(await new Response(child.stdout).text()).toBe("closed\n");
+  expect(await new Response(child.stderr).text()).toBe("");
+});
+
+test("a pipelined second request cannot dispatch a second read on the same TLS connection", async () => {
+  let calls = 0;
+  const f = await listenerFixture(async (_request, response) => {
+    calls++;
+    await Bun.sleep(20);
+    response.writeHead(200, { connection: "close" });
+    response.end("synthetic-response");
+  });
+  servers.push(f.server);
+  await socketRead(
+    f.server.port,
+    f.tls.cert,
+    "GET /first HTTP/1.1\r\nHost: localhost\r\n\r\nGET /second HTTP/1.1\r\nHost: localhost\r\n\r\n",
+  );
+  expect(calls).toBe(1);
+});
+
+test("a missing private directory fails the guarded connection closed without crashing", async () => {
+  const tls = await certificate();
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      "--eval",
+      `
+    import {Access} from ${JSON.stringify(import.meta.resolve("./main"))};
+    import {Config} from ${JSON.stringify(import.meta.resolve("../config"))};
+    import {readdir,rmdir} from "node:fs/promises";
+    const input=JSON.parse(Bun.env.SYNTHETIC_CONFIG);
+    const server=await Access.listen(Config.parse(input),async()=>{});
+    const paths=(await readdir("/tmp/opencode")).filter(path=>path.startsWith("companion-"+process.pid+"-"));
+    await rmdir("/tmp/opencode/"+paths[0]);
+    await fetch(server.url,{tls:{ca:input.tls.cert},proxy:false,signal:AbortSignal.timeout(100)}).catch(()=>{});
+    await server.stop().catch(()=>{});
+    console.log("closed");
+  `,
+    ],
+    {
+      env: {
+        ...Bun.env,
         SYNTHETIC_CONFIG: JSON.stringify(configuration("http://127.0.0.1:1", tls)),
       },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: 500,
+      timeout: 300,
       killSignal: "SIGKILL",
     },
   );

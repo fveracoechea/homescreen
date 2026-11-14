@@ -1,3 +1,5 @@
+import { readdir, lstat, unlink, rmdir } from "node:fs/promises";
+
 export const clientSecret = "synthetic-client-secret-0123456789";
 export const upstreamSecret = "synthetic-upstream-secret-0123456789";
 export const fixtureCredential = {
@@ -48,4 +50,18 @@ export function configuration(origin: string, tls = { key: "synthetic", cert: "s
     entities: { primary: "sensor.synthetic_primary" },
     upstream: { origin, token: upstreamSecret, totalMs: 100, bodyMs: 50 },
   };
+}
+
+export async function cleanupDirectories(pid: number, previous: ReadonlySet<string>) {
+  for (const name of await readdir("/tmp/opencode")) {
+    if (!name.startsWith(`companion-${pid}-`) || previous.has(name)) continue;
+    const directory = `/tmp/opencode/${name}`;
+    for (const entry of await readdir(directory)) {
+      const path = `${directory}/${entry}`;
+      if (!/^[0-9a-f-]{36}\.sock$/.test(entry) || !(await lstat(path)).isSocket())
+        throw new Error("Unexpected fixture directory content");
+      await unlink(path);
+    }
+    await rmdir(directory);
+  }
 }

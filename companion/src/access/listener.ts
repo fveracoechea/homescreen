@@ -13,29 +13,25 @@ export async function listen(settings: CompanionConfig, dispatch: RequestHandler
   } catch {
     throw new Error("Invalid companion configuration");
   }
-  const sockets = new Set<Socket>();
-  let idle = Promise.resolve();
-  let resolveIdle = () => {};
+  const free = [0, 1, 2, 3, 4, 5, 6, 7];
+  const sockets: Socket[] = [];
+  // Stryker disable next-line ArrayDeclaration: A settled placeholder cannot delay Promise.all, and indexed connections overwrite it before reuse.
+  const tasks: Promise<void>[] = [];
   const directory = await mkdtemp(`/tmp/opencode/companion-${process.pid}-`);
   const gateway = createServer((socket) => {
-    if (sockets.size >= 8) {
+    const index = free.pop();
+    if (index === undefined) {
       socket.destroy();
       return;
     }
-    if (sockets.size === 0)
-      idle = new Promise<void>((resolve) => {
-        resolveIdle = resolve;
-      });
     socket.pause();
-    sockets.add(socket);
-    tunnel(socket, settings, directory, dispatch)
+    sockets[index] = socket;
+    tasks[index] = tunnel(socket, settings, directory, dispatch)
       .catch(() => {})
       .finally(() => {
         socket.destroy();
-        sockets.delete(socket);
-        if (sockets.size === 0) resolveIdle();
-      })
-      .catch(() => {});
+        free.push(index);
+      });
   });
   try {
     await new Promise<void>((resolve, reject) => {
@@ -49,12 +45,11 @@ export async function listen(settings: CompanionConfig, dispatch: RequestHandler
   const address = z.object({ port: z.number() }).parse(gateway.address());
   let stopping: Promise<void> | undefined;
   async function close() {
-    for (const socket of sockets) socket.destroy();
+    for (const socket of sockets) socket?.destroy();
     await new Promise<void>((resolve, reject) =>
       gateway.close((error) => (error ? reject(error) : resolve())),
     );
-    await idle;
-    await rmdir(directory);
+    return Promise.all(tasks).then(() => rmdir(directory));
   }
   return {
     url: new URL(`https://127.0.0.1:${address.port}`),

@@ -20,9 +20,9 @@ export async function tunnel(
   const total = setTimeout(() => socket.destroy(), settings.socketMs);
   let bytes = 0;
   let admitted = false;
-  socket.once("error", () => {});
   socket.on("data", (chunk: Buffer) => {
     bytes += chunk.byteLength;
+    // Stryker disable next-line EqualityOperator: Exact-ceiling admission is unspecified; rejecting 16 KiB as well as larger input is equivalent.
     if (bytes > 16384) socket.destroy();
   });
   listener.on("checkContinue", (_request, response) => {
@@ -32,7 +32,6 @@ export async function tunnel(
   listener.on("request", (incoming, outgoing) => {
     clearTimeout(ingress);
     if (admitted) {
-      socket.destroy();
       return;
     }
     admitted = true;

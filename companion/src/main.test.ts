@@ -7,6 +7,7 @@ import {
   configuration,
   clientSecret,
   upstreamSecret,
+  cleanupDirectories,
 } from "./access/security.fixture";
 
 const servers: { stop(force: boolean): Promise<void> }[] = [];
@@ -93,6 +94,7 @@ test("TLS reads deny missing, wrong, revoked credentials and unconfigured routes
       token ? { authorization: `Bearer ${token}` } : {},
     );
     expect(response.status).toBe(401);
+    expect(response.headers.get("connection")).toBe("close");
     expect(response.headers.get("content-type")).toBe("text/plain");
     expect(await response.text()).toBe("Request denied");
   }
@@ -527,6 +529,7 @@ test.each([
     } finally {
       child.kill("SIGKILL");
       await child.exited;
+      await cleanupDirectories(child.pid, before);
     }
   },
 );

@@ -8,9 +8,10 @@ function create(settings: Pick<CompanionConfig, "credentials" | "origins">) {
   const origins = new Set(settings.origins);
 
   function authenticated(request: Request) {
+    const authorization = request.headers.get("authorization");
     const match = /^Bearer ([a-z0-9-]{1,32})\.([A-Za-z0-9_-]{32,128})$/.exec(
       // Stryker disable next-line StringLiteral: Any nonmatching absent-header fallback denies access; no static replacement provisions a credential.
-      request.headers.get("authorization") ?? "",
+      authorization ?? "",
     );
     if (!match) return false;
     const credential = credentials.find((item) => item.id === match[1]);
