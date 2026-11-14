@@ -36,7 +36,7 @@ Configuration fields are:
 | ------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `hostname`                            | Exactly `127.0.0.1`; no LAN bind exists in this preparation                                |
 | `port`                                | Explicit integer, `0` for a synthetic fixture's assigned port                              |
-| `ingressMs`, `socketMs` | Optional admission/lifetime deadlines; see the ingress budgets below |
+| `ingressMs`, `socketMs`               | Optional admission/lifetime deadlines; see the ingress budgets below                       |
 | `tls.key`, `tls.cert`                 | PEM contents for a matching private key and certificate                                    |
 | `credentials`                         | One to sixteen unique `{ id, sha256 }` records                                             |
 | `origins`                             | Explicit canonical HTTPS origins, loopback HTTP development origins, or the literal `null` |
