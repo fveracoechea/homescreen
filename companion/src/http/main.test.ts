@@ -22,8 +22,15 @@ test("the typed status read validates its request and returns parsed status", as
     expect(request.headers.get("authorization")).toBe("Bearer synthetic-token");
     return Response.json({ availability: "available", state: "on" });
   });
+  expect(typeof Http.createStatusClient).toBe("function");
+  expect(() => Http.createStatusClient({ origin, token: "synthetic-token" })).not.toThrow();
   const read = Http.createStatusClient({ origin, token: "synthetic-token" });
-  expect(await read("@get/status/:key", { params: { key: "primary" }, query: {} })).toEqual({
+  expect(typeof read).toBe("function");
+  expect(
+    await read("@get/status/:key", { params: { key: "primary" }, query: {} }).catch(
+      (error: unknown) => error,
+    ),
+  ).toEqual({
     availability: "available",
     state: "on",
   });

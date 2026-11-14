@@ -80,7 +80,7 @@ The independent body deadline starts when headers arrive, without resetting the 
 External cancellation composes with both deadlines, including signals carried by `Request` objects.
 The byte count uses streamed, decompressed bytes, not `Content-Length`.
 Overflow cancels reading before the remaining body completes.
-Cleanup clears both timers and aborts the owned request controller.
+Cleanup clears both timers; stream iteration cancels an overflowing response and releases its reader.
 There are no automatic HTTP retries, redirect following, or environment-proxy forwarding.
 
 `origin` must be a canonical HTTPS origin, without path, query, fragment, or credentials.

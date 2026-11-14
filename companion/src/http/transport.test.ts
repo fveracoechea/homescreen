@@ -34,15 +34,29 @@ test("bounded transport returns a complete success body and rejects HTTP errors 
     calls++;
     return new Response("synthetic-secret", { status: 503, statusText: "synthetic-secret" });
   });
+  expect(typeof Http.createTransport).toBe("function");
+  for (const config of [
+    { origin },
+    { origin, totalMs: 30 },
+    { origin, bodyMs: 30 },
+    { origin, maxSuccessBytes: 8, maxErrorBytes: 8 },
+    { origin, ca: "synthetic-ca" },
+    { origin: "https://example.invalid" },
+    { origin: "http://[::1]" },
+  ])
+    expect(() => Http.createTransport(config)).not.toThrow();
   const fetch = Http.createTransport({ origin });
+  expect(typeof fetch).toBe("function");
   expect(await fetch(`${origin}/`).catch((error: unknown) => error)).toEqual(
     new Error("HTTP request failed"),
   );
   expect(calls).toBe(1);
   const success = fixture(() => Response.json({ state: "on" }));
-  expect(await (await Http.createTransport({ origin: success })(success)).text()).toBe(
-    '{"state":"on"}',
-  );
+  expect(
+    await Http.createTransport({ origin: success })(success)
+      .then((response) => response.text())
+      .catch(() => ({ rejected: true })),
+  ).toBe('{"state":"on"}');
 });
 
 test("the total deadline includes waiting for headers even with an external signal", async () => {
@@ -116,6 +130,12 @@ test("configuration rejects insecure non-loopback origins and invalid limits", (
     "Invalid HTTP configuration",
   );
   expect(() => Http.createTransport({ origin: "not a URL" })).toThrow("Invalid HTTP configuration");
+  expect(() => Http.createTransport({ origin: "ftp://example.invalid" })).toThrow(
+    "Invalid HTTP configuration",
+  );
+  expect(() => Http.createTransport({ origin: "ftp://127.0.0.1" })).toThrow(
+    "Invalid HTTP configuration",
+  );
   expect(() => Http.createTransport({ origin: "http://127.0.0.1", totalMs: 0 })).toThrow(
     "Invalid HTTP configuration",
   );
@@ -161,7 +181,11 @@ test("external cancellation reaches a body read and a pre-aborted request sends 
 test("exact byte limits accept complete bodies and error overflow rejects before a later stall", async () => {
   const origin = fixture(() => new Response("éé"));
   const fetch = Http.createTransport({ origin, maxSuccessBytes: 4 });
-  expect(await (await fetch(new URL(origin))).text()).toBe("éé");
+  expect(
+    await fetch(new URL(origin))
+      .then((response) => response.text())
+      .catch(() => ({ rejected: true })),
+  ).toBe("éé");
   const errorOrigin = fixture(() => new Response(streamed("12345", "late", 500), { status: 503 }));
   const errorFetch = Http.createTransport({
     origin: errorOrigin,
@@ -208,9 +232,15 @@ test("a permanently stalled error body is bounded and cancelled", async () => {
 
 test("a fetch-compatible transport preserves successful status and no-content bodies", async () => {
   const origin = fixture(() => new Response(null, { status: 204 }));
-  const response = await Http.createTransport({ origin })(origin);
-  expect(response.status).toBe(204);
-  expect(await response.text()).toBe("");
+  expect(
+    await Http.createTransport({ origin })(origin)
+      .then(async (response) => ({
+        status: response.status,
+        body: await response.text(),
+        nullBody: response.body === null,
+      }))
+      .catch(() => ({ rejected: true })),
+  ).toEqual({ status: 204, body: "", nullBody: true });
 });
 
 test("non-read methods cannot cause upstream side effects", async () => {
@@ -233,10 +263,52 @@ test("successful content types survive buffering without forwarding upstream hea
         headers: { "content-type": "text/plain", "x-private": "synthetic-secret" },
       }),
   );
-  const response = await Http.createTransport({ origin })(origin);
-  expect(response.headers.get("content-type")).toBe("text/plain");
-  expect(response.headers.get("x-private")).toBeNull();
-  expect(await response.text()).toBe("plain");
+  expect(
+    await Http.createTransport({ origin })(origin)
+      .then(async (response) => ({
+        type: response.headers.get("content-type"),
+        privateHeader: response.headers.get("x-private"),
+        body: await response.text(),
+      }))
+      .catch(() => ({ rejected: true })),
+  ).toEqual({ type: "text/plain", privateHeader: null, body: "plain" });
+});
+
+test("a response without content type receives the transport's binary default", async () => {
+  const listener = Bun.listen({
+    hostname: "127.0.0.1",
+    port: 0,
+    socket: {
+      data(socket) {
+        socket.end("HTTP/1.1 200 OK\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx");
+      },
+    },
+  });
+  try {
+    const origin = `http://127.0.0.1:${listener.port}`;
+    expect(
+      await Http.createTransport({ origin })(origin)
+        .then((response) => response.headers.get("content-type"))
+        .catch(() => ({ rejected: true })),
+    ).toBe("application/octet-stream");
+  } finally {
+    listener.stop(true);
+  }
+});
+
+test("completed reads release deadline timers so a host process can exit", async () => {
+  const origin = fixture(() => new Response("done"));
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      "--eval",
+      `import { Http } from ${JSON.stringify(import.meta.resolve("./main"))};
+     const response = await Http.createTransport({ origin: ${JSON.stringify(origin)}, totalMs: 800, bodyMs: 800 })(${JSON.stringify(origin)});
+     if (await response.text() !== "done") process.exitCode = 1;`,
+    ],
+    { stdout: "pipe", stderr: "pipe", timeout: 400 },
+  );
+  expect(await child.exited).toBe(0);
 });
 
 test("explicit synthetic CA trust works without disabling certificate verification", async () => {
@@ -278,8 +350,11 @@ test("explicit synthetic CA trust works without disabling certificate verificati
     expect(await Http.createTransport({ origin })(origin).catch((error: unknown) => error)).toEqual(
       new Error("HTTP request failed"),
     );
-    const response = await Http.createTransport({ origin, ca: cert })(origin);
-    expect(await response.text()).toBe('{"state":"on"}');
+    expect(
+      await Http.createTransport({ origin, ca: cert })(origin)
+        .then((response) => response.text())
+        .catch(() => ({ rejected: true })),
+    ).toBe('{"state":"on"}');
     expect(() => Http.createTransport({ origin, ca: "" })).toThrow("Invalid HTTP configuration");
   } finally {
     await Bun.file(keyPath).delete();

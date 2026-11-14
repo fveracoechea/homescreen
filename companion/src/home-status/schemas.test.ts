@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { statusParams, statusQuery, statusOutput } from "./schemas";
 
-test("status reads name only the configured primary key and no query", () => {
+test("status reads name only the configured primary key and no query", async () => {
+  expect(await import("./schemas").catch((error: unknown) => error)).toHaveProperty("statusOutput");
+  const { statusParams, statusQuery } = await import("./schemas");
   expect(statusParams.safeParse({ key: "primary" })).toEqual({
     success: true,
     data: { key: "primary" },
@@ -12,7 +13,9 @@ test("status reads name only the configured primary key and no query", () => {
   expect(statusQuery.safeParse({ entity: "private" }).success).toBe(false);
 });
 
-test("unavailable status never carries an observed state", () => {
+test("unavailable status never carries an observed state", async () => {
+  const { statusOutput } = await import("./schemas");
+  expect(() => statusOutput.safeParse({ availability: "available", state: "on" })).not.toThrow();
   expect(statusOutput.safeParse({ availability: "available", state: "on" })).toEqual({
     success: true,
     data: { availability: "available", state: "on" },

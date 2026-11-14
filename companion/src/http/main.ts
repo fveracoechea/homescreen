@@ -9,7 +9,11 @@ const statusSchema = createSchema(
   {
     "@get/status/:key": { params: statusParams, query: statusQuery, output: statusOutput },
   },
-  { strict: true },
+  // Stryker disable next-line ObjectLiteral: Better Fetch strictness affects types; the explicit route guard owns runtime rejection.
+  {
+    // Stryker disable next-line BooleanLiteral: Better Fetch strictness affects types; the explicit route guard owns runtime rejection.
+    strict: true,
+  },
 );
 
 type StatusRoute = keyof typeof statusSchema.schema;

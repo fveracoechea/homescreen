@@ -2,14 +2,16 @@ import { z } from "zod";
 import type { FetchEsque } from "@better-fetch/fetch";
 
 const transportConfig = z.strictObject({
-  origin: z.url().refine((value) => {
-    if (!URL.canParse(value)) return false;
-    const url = new URL(value);
-    const loopback = url.hostname === "127.0.0.1" || url.hostname === "[::1]";
-    return (
-      url.origin === value && (url.protocol === "https:" || (url.protocol === "http:" && loopback))
-    );
-  }),
+  origin: z.url().pipe(
+    z.string().refine((value) => {
+      const url = new URL(value);
+      const loopback = url.hostname === "127.0.0.1" || url.hostname === "[::1]";
+      return (
+        url.origin === value &&
+        (url.protocol === "https:" || (url.protocol === "http:" && loopback))
+      );
+    }),
+  ),
   totalMs: z.int().min(1).max(60_000).default(5_000),
   bodyMs: z.int().min(1).max(60_000).default(2_000),
   maxSuccessBytes: z.int().min(1).max(1_048_576).default(16_384),
@@ -20,25 +22,16 @@ const transportConfig = z.strictObject({
 export type TransportConfig = z.input<typeof transportConfig>;
 
 async function readBody(response: Response, limit: number): Promise<Blob> {
-  const reader = response.body?.getReader();
+  const body: ReadableStream<Uint8Array> | null = response.body;
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   let size = 0;
-  if (!reader) return new Blob();
-  try {
-    while (true) {
-      const result = await reader.read();
-      if (result.done) break;
-      const value: unknown = result.value;
-      if (!(value instanceof Uint8Array)) throw new Error();
-      size += value.byteLength;
-      if (size > limit) throw new Error();
-      chunks.push(new Uint8Array(value));
-    }
-    return new Blob(chunks);
-  } finally {
-    await reader.cancel().catch(() => undefined);
-    reader.releaseLock();
+  if (!body) return new Blob();
+  for await (const value of body) {
+    size += value.byteLength;
+    if (size > limit) throw new Error();
+    chunks.push(new Uint8Array(value));
   }
+  return new Blob(chunks);
 }
 
 function create(config: TransportConfig): FetchEsque {
@@ -61,7 +54,6 @@ function create(config: TransportConfig): FetchEsque {
       )
         throw new Error();
       const signal = AbortSignal.any([request.signal, controller.signal]);
-      signal.throwIfAborted();
       const response = await fetch(request, {
         signal,
         redirect: "manual",
@@ -85,7 +77,6 @@ function create(config: TransportConfig): FetchEsque {
     } finally {
       clearTimeout(totalTimer);
       clearTimeout(bodyTimer);
-      controller.abort();
     }
   };
 }
