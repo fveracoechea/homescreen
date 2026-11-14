@@ -110,3 +110,50 @@ test("public interface objects can use satisfies without a type assertion", () =
     ),
   ).toEqual([]);
 });
+
+test("public entries reject additional local, named and star value exports", () => {
+  for (const extra of [
+    "const secret = 1; export { secret };",
+    'export { secret } from "./private";',
+    'export * from "./private";',
+    'export * as secret from "./private";',
+    "export default {};",
+  ]) {
+    expect(
+      boundaries
+        .check(new Map([["src/modules/launcher/main.ts", `export const Launcher = {}; ${extra}`]]))
+        .join(),
+    ).toContain("interface object");
+  }
+});
+
+test("public entries allow explicit type-only exports", () => {
+  for (const extra of [
+    "type Id = string; export type { Id };",
+    "type Id = string; export { type Id };",
+    'export type * from "./private";',
+  ]) {
+    expect(
+      boundaries.check(
+        new Map([["src/modules/launcher/main.ts", `export const Launcher = {}; ${extra}`]]),
+      ),
+    ).toEqual([]);
+  }
+});
+
+test("browser imports reject bare and prefixed Node builtins, not browser packages", () => {
+  for (const module of [
+    "fs",
+    "fs/promises",
+    "node:fs",
+    "path",
+    "assert/strict",
+    "bun",
+    "bun:sqlite",
+  ]) {
+    expect(boundaries.check(new Map([["src/App.ts", `import "${module}";`]])).join()).toContain(
+      "runtime boundary",
+    );
+  }
+  expect(boundaries.check(new Map([["src/App.ts", 'import "preact";']]))).toEqual([]);
+});

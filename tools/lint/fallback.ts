@@ -7,21 +7,12 @@ import { stableClient, nativeImports } from "./stable-client";
 const eslint = new ESLint({
   overrideConfigFile: true,
   overrideConfig: [
+    { ignores: ["**/node_modules/**", "**/fixtures/**", "dist/**", "coverage/**"] },
     {
       files: ["**/*.{ts,tsx}"],
-      ignores: ["**/node_modules/**", "**/fixtures/**", "dist/**", "coverage/**"],
       languageOptions: {
         parser: tseslint.parser,
-        parserOptions: {
-          project: [
-            "tsconfig.tools.json",
-            "tsconfig.browser.json",
-            "tsconfig.companion.json",
-            "tsconfig.tv.json",
-            "tsconfig.tests.json",
-          ],
-          tsconfigRootDir: process.cwd(),
-        },
+        parserOptions: { tsconfigRootDir: process.cwd() },
       },
       linterOptions: { reportUnusedDisableDirectives: "error" },
       plugins: {
@@ -39,6 +30,33 @@ const eslint = new ESLint({
         "homescreen/native-imports": "error",
       },
     },
+    ...[
+      { files: ["tools/**/*.{ts,tsx}"], ignores: [], project: "tsconfig.tools.json" },
+      {
+        files: ["src/**/*.{ts,tsx}"],
+        ignores: ["**/*.test.{ts,tsx}"],
+        project: "tsconfig.browser.json",
+      },
+      {
+        files: ["companion/**/*.ts"],
+        ignores: ["**/*.test.ts"],
+        project: "tsconfig.companion.json",
+      },
+      {
+        files: ["native/**/*.ts"],
+        ignores: ["**/*.test.ts"],
+        project: "tsconfig.tv.json",
+      },
+      {
+        files: ["{src,companion,native}/**/*.test.{ts,tsx}"],
+        ignores: [],
+        project: "tsconfig.tests.json",
+      },
+    ].map(({ files, ignores, project }) => ({
+      files,
+      ignores,
+      languageOptions: { parserOptions: { project } },
+    })),
   ],
 });
 

@@ -35,6 +35,7 @@ afterAll(async () => {
 async function command(script: string, ...args: string[]) {
   const child = Bun.spawn([Bun.which("bun") ?? "bun", "run", script, ...args], {
     cwd: directory,
+    env: { ...process.env, CI: "true" },
     stdout: "pipe",
     stderr: "pipe",
     timeout: 25000,
@@ -286,8 +287,34 @@ test("browser and TV programs cannot inherit Bun globals; browser typed rules st
   await rm(`${directory}/src/environment.ts`);
 }, 30000);
 
+test("runtime beside-tests lint in CI without unrelated production programs", async () => {
+  for (const owner of ["src", "companion", "native"]) {
+    const file = `${directory}/${owner}/environment.test.ts`;
+    await Bun.write(
+      file,
+      'import {test, expect} from "bun:test"; test("boundary", () => { expect(1).toBe(1); });',
+    );
+    try {
+      const result = await command("lint");
+      expect(result.exitCode, result.output).toBe(0);
+    } finally {
+      await rm(file);
+    }
+  }
+}, 30000);
+
 test("real lint rejects direct and transitive boundary breaks and file cycles", async () => {
   const fixtures = [
+    [
+      new Map([
+        [
+          "src/modules/launcher/main.ts",
+          "export const Launcher = {}; const secret = 1; export { secret };",
+        ],
+      ]),
+      "interface object",
+    ],
+    [new Map([["src/node.ts", 'import "fs";']]), "runtime boundary"],
     [
       new Map([
         ["src/App.ts", 'import "./modules/launcher/private";'],

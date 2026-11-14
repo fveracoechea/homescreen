@@ -1,6 +1,10 @@
 // Bun has no path normalization API for import graphs.
 import { posix as path } from "node:path";
+// Bun has no API that classifies both bare and prefixed Node builtin imports.
+import { builtinModules } from "node:module";
 import ts from "typescript";
+
+const nodeBuiltins = new Set(builtinModules);
 
 function imports(file: string, text: string): string[] {
   const result: string[] = [];
@@ -49,9 +53,14 @@ function forbiddenRuntime(from: string, to: string): boolean {
   const destination = runtime(to);
   if (owner === "tools") return false;
   if (to === "<dynamic-import>") return true;
-  if (owner === "src" && /^(bun|node:)/.test(to)) return true;
-  if (owner === "native" && /^(bun|preact|@tanstack\/preact-query)/.test(to)) return true;
+  if (forbiddenRuntimePackage(owner, to)) return true;
   return Boolean(destination && owner !== destination && !to.endsWith("/schemas.ts"));
+}
+
+function forbiddenRuntimePackage(owner: string | undefined, specifier: string): boolean {
+  if (owner === "src") return /^(bun(?:$|:)|node:)/.test(specifier) || nodeBuiltins.has(specifier);
+  if (owner === "native") return /^(bun|preact|@tanstack\/preact-query)/.test(specifier);
+  return false;
 }
 
 function primitiveForbidden(file: string): boolean {
@@ -87,22 +96,34 @@ function publicEntryErrors(file: string, text: string): string[] {
     .split("-")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join("");
-  const values: string[] = [];
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  for (const statement of source.statements) {
-    if (
-      !ts.canHaveModifiers(statement) ||
-      !ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
-    )
-      continue;
-    if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) continue;
-    if (ts.isVariableStatement(statement))
-      values.push(...statement.declarationList.declarations.map(publicValue));
-    else values.push("<non-object>");
-  }
+  const values = source.statements.flatMap(publicExports);
   return values.length === 1 && values[0] === expected
     ? []
     : [`${file}: export only the ${expected} interface object and necessary types`];
+}
+
+function publicExports(statement: ts.Statement): string[] {
+  if (ts.isExportDeclaration(statement)) {
+    if (statement.isTypeOnly) return [];
+    if (
+      statement.exportClause &&
+      ts.isNamedExports(statement.exportClause) &&
+      statement.exportClause.elements.every((element) => element.isTypeOnly)
+    )
+      return [];
+    return ["<non-object>"];
+  }
+  if (ts.isExportAssignment(statement)) return ["<non-object>"];
+  if (
+    !ts.canHaveModifiers(statement) ||
+    !ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+  )
+    return [];
+  if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) return [];
+  if (ts.isVariableStatement(statement))
+    return statement.declarationList.declarations.map(publicValue);
+  return ["<non-object>"];
 }
 
 function publicValue(declaration: ts.VariableDeclaration): string {

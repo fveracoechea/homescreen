@@ -48,6 +48,7 @@ TypeScript 7.0.2 supplies the explicit `typescript7` compiler executable.
 Oxlint's pinned Go companion uses its own TypeScript 7 engine.
 The root `typescript` dependency is 6.0.3 because typescript-eslint 8.72.2 throws when imported with TypeScript 7.
 The fallback uses the supported TypeScript 6 compiler API, not the TypeScript 7 shim.
+The fallback assigns files to their owning runtime or test project instead of trying unrelated empty programs.
 Real typed unsafe-data probes and the typed Query probe verify both paths.
 Two described `@ts-expect-error` comments isolate upstream ESLint plugin metadata type mismatches; no lint or runtime failures are suppressed.
 
@@ -78,12 +79,13 @@ It follows local edges transitively from each shared component, including paths 
 Primitives cannot reach features, Query, webOS packages, tooling, companion, or native code.
 Private relative imports within an owner, direct primitive imports, and direct `src/lib` imports remain valid.
 Cross-feature imports require `main.ts` or `schemas.ts`.
-A module entry exports its PascalCase interface object and necessary types, not additional value exports.
+A module entry declares and exports its PascalCase interface object and necessary types, not additional value exports.
+Local export lists, named re-exports, star re-exports, and default exports cannot add a second value interface.
 Generic barrels fail Oxlint's native check.
 
 Browser, companion, native, and tooling source cannot cross runtime boundaries, except tooling inspecting source and pure public wire schemas.
 Schema files import only Zod or other schema entries.
-Browser code cannot import Bun/Node; TV code cannot import Bun or the browser renderer.
+Browser code cannot import Bun/Node, including bare Node builtin specifiers; TV code cannot import Bun or the browser renderer.
 Computed dynamic imports fail outside tooling because their target cannot be inspected.
 React, React DOM, and compat imports fail.
 Relative imports are normalized, including `.js` source specifiers resolved to TypeScript.
@@ -94,7 +96,8 @@ These are source-graph checks, not a production bundle or secret audit; #5 adds 
 
 `tools/quality/commands.test.ts` creates a disposable project outside product output and runs the actual package commands.
 It proves accepted Preact imports, complexity 14/15 in TS/TSX and tests, and rejected correctness/unsafe/async/hooks/Query/accessibility/Bun/performance fixtures.
-It also proves type-environment isolation, formatting failure and repair, boundary violations, cycles, assertion failure, focused selection, global isolation, empty suites, and missing lint tools.
+It also proves type-environment isolation, formatting failure and repair, boundary violations, cycles, assertion failure, focused selection, global isolation, empty discovery, and missing lint tools.
+Command probes set `CI=true` so typescript-eslint uses the same project-loading behavior locally and in CI.
 Children have process deadlines; a timeout is a failure, not a skip.
 Fixtures are strings inside tooling beside-tests, never application entry points.
 Missing test tools cannot trigger `bunx` downloads because package scripts use installed binaries.
