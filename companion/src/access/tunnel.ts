@@ -22,7 +22,7 @@ export async function tunnel(
   let admitted = false;
   socket.on("data", (chunk: Buffer) => {
     bytes += chunk.byteLength;
-    // Stryker disable next-line EqualityOperator: Exact-ceiling admission is unspecified; rejecting 16 KiB as well as larger input is equivalent.
+    // Stryker disable next-line EqualityOperator: >= changes only unspecified exact-ceiling admission; the sibling <= mutant is killed in the unsuppressed review run.
     if (bytes > 16384) socket.destroy();
   });
   listener.on("checkContinue", (_request, response) => {
