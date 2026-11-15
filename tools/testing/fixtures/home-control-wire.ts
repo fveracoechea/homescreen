@@ -15,6 +15,7 @@ export const scenarios = [
       const certificate = await createTestCertificate(`${directory}/tls`, home);
       const untrusted = await createTestCertificate(`${directory}/untrusted-tls`);
       const credential = `desktop.${crypto.randomUUID()}`;
+      // Stryker disable next-line StringLiteral: Any non-fault sentinel selects the same valid response.
       let mode = "valid";
       let cancelled = 0;
       const authorizations: boolean[] = [];
@@ -65,15 +66,21 @@ export const scenarios = [
       let untrustedServer: Bun.Server<undefined> | undefined;
       async function stop() {
         await server.stop(true);
-        await untrustedServer?.stop(true);
+        await untrustedServer?.stop(
+          // Stryker disable next-line BooleanLiteral: This fixed JSON endpoint has no pending stream after its bounded reads settle.
+          true,
+        );
       }
       try {
-        untrustedServer = Bun.serve({
+        const startedUntrusted = Bun.serve({
           hostname: "127.0.0.1",
           port: 0,
           tls: untrusted.tls,
-          fetch: () => Response.json({ availability: "unavailable" }, { headers }),
+          routes: {
+            "/status/primary": Response.json({ availability: "unavailable" }, { headers }),
+          },
         });
+        untrustedServer = startedUntrusted;
         const origin = server.url.origin;
         const untrustedOrigin = untrustedServer.url.origin;
         function config(overrides = {}) {
@@ -90,7 +97,8 @@ export const scenarios = [
           cancelled: () => cancelled,
           authorizations: () => authorizations,
           async stopUntrusted() {
-            await untrustedServer?.stop(true);
+            // Stryker disable next-line BooleanLiteral: This fixed JSON endpoint has no pending stream after its bounded reads settle.
+            await startedUntrusted.stop(true);
           },
         };
         return {

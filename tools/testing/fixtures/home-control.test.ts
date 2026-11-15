@@ -1,4 +1,6 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
+// The real Companion opens its listener through the host TLS boundary.
+import * as tlsRuntime from "node:tls";
 // Bun has no temporary-directory or recursive-removal API.
 import { mkdtemp, rm } from "node:fs/promises";
 import { z } from "zod";
@@ -97,6 +99,7 @@ test("the real Companion fixture gates upstream reads, stalls pending state and 
     expect(html.indexOf('<head><meta http-equiv="Content-Security-Policy"')).toBeGreaterThan(0);
     expect(html).toContain("script-src 'self'");
     expect(fixture.calls()).toBe(0);
+    expect(() => fixture.release()).not.toThrow();
     expect(await (await request()).json()).toEqual({
       availability: "available",
       state: "synthetic idle",
@@ -144,4 +147,58 @@ test("the real Companion fixture gates upstream reads, stalls pending state and 
     ),
   ).toBe(true);
   completed += 1;
+}, 10000);
+
+test.each([0, 1])(
+  "partial Companion startup failure preserves its rejection and closes the upstream %i",
+  async (started) => {
+    const host = `${directory}/startup-${started}`;
+    await Bun.write(`${host}/index.html`, Bun.file(`${directory}/page/index.html`));
+    const scenario = scenarios[0];
+    if (!scenario) throw new Error("Missing status fixture");
+    const original = tlsRuntime.createSecureContext;
+    const servers = spyOn(Bun, "serve").mockImplementation(Bun.serve);
+    const tls = spyOn(tlsRuntime, "createSecureContext");
+    for (let index = 0; index < started; index += 1) tls.mockImplementationOnce(original);
+    tls.mockImplementationOnce(() => {
+      throw new Error("Synthetic TLS startup failure");
+    });
+    try {
+      await expect(
+        scenario.setup({
+          fileUrl: Bun.pathToFileURL(`${host}/index.html`).href,
+          directory: host,
+          home: `${host}/home`,
+          artifacts: host,
+        }),
+      ).rejects.toThrow("Invalid companion configuration");
+      const upstream = servers.mock.results[0];
+      expect(upstream?.type).toBe("return");
+      if (upstream?.type === "return")
+        expect(
+          await fetch(upstream.value.url, { signal: AbortSignal.timeout(100) }).then(
+            () => "listening",
+            () => "closed",
+          ),
+        ).toBe("closed");
+    } finally {
+      tls.mockRestore();
+      servers.mockRestore();
+    }
+  },
+  10000,
+);
+
+test("the status fixture can stop before any pending read exists", async () => {
+  const host = `${directory}/idle-stop`;
+  await Bun.write(`${host}/index.html`, Bun.file(`${directory}/page/index.html`));
+  const scenario = scenarios[0];
+  if (!scenario) throw new Error("Missing status fixture");
+  const instance = await scenario.setup({
+    fileUrl: Bun.pathToFileURL(`${host}/index.html`).href,
+    directory: host,
+    home: `${host}/home`,
+    artifacts: host,
+  });
+  await expect(instance.stop()).resolves.toBeUndefined();
 }, 10000);

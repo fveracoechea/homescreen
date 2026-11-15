@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 // Bun has no temporary-directory or recursive-removal API.
 import { mkdtemp, rm } from "node:fs/promises";
 import { z } from "zod";
@@ -134,7 +134,10 @@ test("the HTTPS fault wire preserves distinct headers, bodies, authentication ob
     }
     const untrustedTls = { ca: await Bun.file(fixture.untrustedCaPath).text() };
     const untrustedUrl = `${fixture.untrustedOrigin}/status/primary`;
-    const untrusted = await fetch(untrustedUrl, { tls: untrustedTls });
+    const untrusted = await fetch(untrustedUrl, {
+      tls: untrustedTls,
+      signal: AbortSignal.timeout(500),
+    });
     expect(await untrusted.json()).toEqual({ availability: "unavailable" });
     expect(untrusted.headers.get("access-control-allow-origin")).toBe("null");
     await fixture.stopUntrusted();
@@ -147,12 +150,17 @@ test("the HTTPS fault wire preserves distinct headers, bodies, authentication ob
     for (const mode of ["headers", "body"]) {
       const before = fixture.cancelled();
       fixture.mode(mode);
-      const outcome = await request(30)
-        .then((response) => response.text())
-        .then(
-          () => "completed",
-          () => "cancelled",
-        );
+      const response = mode === "body" ? await request(100) : undefined;
+      if (response) {
+        expect(response.headers.get("access-control-allow-origin")).toBe("null");
+        expect(response.headers.get("content-type")).toBe("application/json");
+      }
+      const outcome = await (
+        response ? response.text() : request(30).then((value) => value.text())
+      ).then(
+        () => "completed",
+        () => "cancelled",
+      );
       expect(outcome).toBe("cancelled");
       if (mode === "body") {
         await new Promise((resolve) => setTimeout(resolve, 25));
@@ -187,4 +195,40 @@ test("the HTTPS fault wire preserves distinct headers, bodies, authentication ob
     ),
   ).toBe(true);
   completed += 1;
+}, 10000);
+
+test("partial wire startup failure rejects after stopping the trusted listener", async () => {
+  const host = `${directory}/startup-failure`;
+  const scenario = scenarios[0];
+  if (!scenario) throw new Error("Missing wire fixture");
+  const original = Bun.serve;
+  const server = spyOn(Bun, "serve")
+    .mockImplementationOnce(original)
+    .mockImplementationOnce(() => {
+      throw new Error("Synthetic listener startup failure");
+    });
+  try {
+    await expect(
+      scenario.setup({
+        fileUrl: Bun.pathToFileURL(`${directory}/page/index.html`).href,
+        directory: host,
+        home: `${host}/home`,
+        artifacts: host,
+      }),
+    ).rejects.toThrow("Synthetic listener startup failure");
+    const trusted = server.mock.results[0];
+    expect(trusted?.type).toBe("return");
+    if (trusted?.type === "return")
+      expect(
+        await fetch(trusted.value.url, {
+          tls: { ca: await Bun.file(`${host}/tls/ca.pem`).text() },
+          signal: AbortSignal.timeout(100),
+        }).then(
+          () => "listening",
+          () => "closed",
+        ),
+      ).toBe("closed");
+  } finally {
+    server.mockRestore();
+  }
 }, 10000);

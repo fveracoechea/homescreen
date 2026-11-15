@@ -48,6 +48,7 @@ export const scenarios = [
         release?.();
         await companion?.server.stop();
         await denied?.server.stop();
+        // Stryker disable next-line BooleanLiteral: Released responses and closed Companion sockets leave no active upstream request to force.
         await upstream.stop(true);
       }
       try {
