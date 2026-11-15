@@ -8,14 +8,13 @@ export const scenarios = [
     source: "src/modules/home-control/status.browser.tsx",
     async setup({ fileUrl, directory, home, artifacts }) {
       const id = process.env.__STRYKER_ACTIVE_MUTANT__;
-      if (id)
-        await Bun.write(
-          `${artifacts}/host-mutation.json`,
-          JSON.stringify({ id, source: import.meta.path }),
-        );
+      await Bun.write(
+        `${artifacts}/host-mutation.json`,
+        JSON.stringify({ id, source: import.meta.path }),
+      );
       const certificate = await createTestCertificate(`${directory}/tls`, home);
       const untrusted = await createTestCertificate(`${directory}/untrusted-tls`);
-      const credential = `desktop.${crypto.randomUUID().replaceAll("-", "")}`;
+      const credential = `desktop.${crypto.randomUUID()}`;
       let mode = "valid";
       let cancelled = 0;
       const authorizations: boolean[] = [];
@@ -34,14 +33,10 @@ export const scenarios = [
           authorizations.push(request.headers.get("authorization") === `Bearer ${credential}`);
           if (mode === "headers")
             await new Promise<void>((resolve) => {
-              request.signal.addEventListener(
-                "abort",
-                () => {
-                  cancelled += 1;
-                  resolve();
-                },
-                { once: true },
-              );
+              request.signal.addEventListener("abort", () => {
+                cancelled += 1;
+                resolve();
+              });
             });
           if (mode === "body")
             return new Response(

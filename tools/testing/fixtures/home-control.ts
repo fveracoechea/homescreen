@@ -9,11 +9,10 @@ export const scenarios = [
     source: "src/modules/home-control/status.browser.tsx",
     async setup({ fileUrl, directory, home, artifacts }) {
       const id = process.env.__STRYKER_ACTIVE_MUTANT__;
-      if (id)
-        await Bun.write(
-          `${artifacts}/host-mutation.json`,
-          JSON.stringify({ id, source: import.meta.path }),
-        );
+      await Bun.write(
+        `${artifacts}/host-mutation.json`,
+        JSON.stringify({ id, source: import.meta.path }),
+      );
       const html = Bun.file(new URL(fileUrl));
       await Bun.write(
         html,
@@ -23,7 +22,7 @@ export const scenarios = [
         ),
       );
       const certificate = await createTestCertificate(`${directory}/tls`, home);
-      const secret = crypto.randomUUID().replaceAll("-", "");
+      const secret = crypto.randomUUID();
       const credential = `desktop.${secret}`;
       const entity = "sensor.synthetic_desktop_status";
       let calls = 0;

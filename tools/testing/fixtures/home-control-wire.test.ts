@@ -88,6 +88,7 @@ test("the HTTPS fault wire preserves distinct headers, bodies, authentication ob
   const url = `${configuration.origin}/status/primary`;
   const tls = { ca: await Bun.file(fixture.caPath).text() };
   const headers = { authorization: `Bearer ${configuration.credential}` };
+  let pending: Promise<string> | undefined;
   async function request() {
     return fetch(url, { headers, tls, signal: AbortSignal.timeout(500) });
   }
@@ -131,20 +132,38 @@ test("the HTTPS fault wire preserves distinct headers, bodies, authentication ob
       }
       if (mode === "limit") expect(body).toBe(content.padEnd(16384));
     }
-    const untrusted = await fetch(`${fixture.untrustedOrigin}/status/primary`, {
-      tls: { ca: await Bun.file(fixture.untrustedCaPath).text() },
-    });
+    const untrustedTls = { ca: await Bun.file(fixture.untrustedCaPath).text() };
+    const untrustedUrl = `${fixture.untrustedOrigin}/status/primary`;
+    const untrusted = await fetch(untrustedUrl, { tls: untrustedTls });
     expect(await untrusted.json()).toEqual({ availability: "unavailable" });
     expect(untrusted.headers.get("access-control-allow-origin")).toBe("null");
     await fixture.stopUntrusted();
     expect(
-      await fetch(`${fixture.untrustedOrigin}/status/primary`, { tls }).then(
+      await fetch(untrustedUrl, { tls: untrustedTls }).then(
         () => false,
         () => true,
       ),
     ).toBe(true);
+    fixture.mode("body");
+    pending = request().then(
+      (response) =>
+        response.text().then(
+          () => "completed",
+          () => "cancelled",
+        ),
+      () => "cancelled",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 25));
   } finally {
-    await instance.stop();
+    const stopped = instance.stop();
+    if (pending)
+      expect(
+        await Promise.race([
+          pending,
+          new Promise<string>((resolve) => setTimeout(() => resolve("still pending"), 100)),
+        ]),
+      ).toBe("cancelled");
+    await stopped;
   }
   expect(
     await request().then(
