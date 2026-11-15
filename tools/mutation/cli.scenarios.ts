@@ -55,6 +55,8 @@ test("browser-tool mutation budgets are explicit and refuse unrelated selections
   const longer = await command("--browser-tools", "tools/testing/browser.ts");
   expect(longer.code, longer.output).toBe(0);
   expect(longer.output).toContain('"Killed":1');
+  expect(longer.output).toContain('"fileName":"tools/testing/browser.ts","id":"0"');
+  expect(longer.output).toContain('"status":"Killed"');
 }, 30000);
 
 test("actual CLI kills a TS mutant in a sandbox without touching its original", async () => {

@@ -28,11 +28,8 @@ test("the browser child preserves an actual assertion failure and writes diagnos
           : {}),
       },
     );
-    expect(result.exit).toBe(1);
-    expect(result.timedOut).toBe(false);
-    expect(await Bun.file(`${directory}/failure.json`).text()).toContain("injected failure");
-    expect(await Bun.file(`${directory}/failure.png`).exists()).toBe(true);
     if (process.env.__STRYKER_ACTIVE_MUTANT__) {
+      expect(await Bun.file(`${directory}/mutation.json`).exists()).toBe(true);
       const delivery = z
         .object({ id: z.string(), source: z.string() })
         .parse(await Bun.file(`${directory}/mutation.json`).json());
@@ -40,6 +37,10 @@ test("the browser child preserves an actual assertion failure and writes diagnos
       expect(delivery.source).toBe(`${process.cwd()}/tools/testing/browser-case.ts`);
       console.log(JSON.stringify({ mutantDelivery: delivery }));
     }
+    expect(result.exit).toBe(1);
+    expect(result.timedOut).toBe(false);
+    expect(await Bun.file(`${directory}/failure.json`).text()).toContain("injected failure");
+    expect(await Bun.file(`${directory}/failure.png`).exists()).toBe(true);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

@@ -47,6 +47,17 @@ try {
         status = "Survived";
     }
     counts[status] = (counts[status] ?? 0) + 1;
+    if (status === "Killed" && testDeadline === 10000)
+      console.log(
+        JSON.stringify({
+          fileName: mutant.fileName.slice(process.cwd().length + 1),
+          id: mutant.id,
+          location: mutant.location,
+          mutatorName: mutant.mutatorName,
+          replacement: mutant.replacement,
+          status,
+        }),
+      );
     if (status !== "Killed")
       console.log(
         JSON.stringify({
