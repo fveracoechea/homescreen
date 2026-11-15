@@ -111,6 +111,8 @@ test("location and visibility own bounded status reads, and unmount removes thei
   Object.assign(globalThis, { document: browser.document, window: browser });
   const root = document.createElement("div");
   document.body.append(root);
+  const added = spyOn(document, "addEventListener");
+  const removed = spyOn(document, "removeEventListener");
   let calls = 0;
   let aborts = 0;
   let respond: (response: Response) => void = () => {};
@@ -160,6 +162,8 @@ test("location and visibility own bounded status reads, and unmount removes thei
     await act(() => mount(scope));
     await flush();
     expect(calls).toBe(0);
+    const visibilitySubscription = added.mock.calls.find(([type]) => type === "visibilitychange");
+    expect(visibilitySubscription).toBeDefined();
     await visibility("visible");
     expect(calls).toBe(1);
     await visibility("hidden");
@@ -173,6 +177,8 @@ test("location and visibility own bounded status reads, and unmount removes thei
     await visibility("visible");
     expect(calls).toBe(2);
     await client.invalidateQueries({ queryKey: scope.options.queryKey, refetchType: "none" });
+    await visibility("visible");
+    expect(calls).toBe(2);
     browser.history.pushState(null, "", "?route=%2Fsettings%3Flocal%3Done");
     await act(() => {
       browser.dispatchEvent(new browser.PopStateEvent("popstate"));
@@ -199,6 +205,7 @@ test("location and visibility own bounded status reads, and unmount removes thei
     const beforeUnmount = aborts;
     await act(() => render(null, root));
     await flush();
+    expect(removed).toHaveBeenCalledWith("visibilitychange", visibilitySubscription?.[1]);
     expect(aborts).toBe(beforeUnmount + 1);
     await visibility("hidden");
     await visibility("visible");
@@ -211,6 +218,8 @@ test("location and visibility own bounded status reads, and unmount removes thei
     scope.dispose();
     client.clear();
     wire.mockRestore();
+    added.mockRestore();
+    removed.mockRestore();
     await browser.happyDOM.close();
   }
 });

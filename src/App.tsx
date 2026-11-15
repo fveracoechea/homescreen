@@ -3,6 +3,7 @@ import { Button } from "./components/button";
 import { HomeControl } from "./modules/home-control/main";
 import { routeHref } from "./lib/file-location";
 import { useLayoutEffect } from "preact/hooks";
+import { useSyncExternalStore } from "preact/compat";
 import type { StatusScope } from "./modules/home-control/main";
 
 function Overview() {
@@ -25,25 +26,33 @@ function NotFound() {
   );
 }
 
-function prefetchStatus(scope: StatusScope | undefined, url: string) {
-  scope?.prefetch(url, document.visibilityState !== "hidden").catch(() => {});
+function documentIsVisible() {
+  return document.visibilityState !== "hidden";
+}
+
+function subscribeToVisibility(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
+
+function prefetchStatus(
+  scope: StatusScope | undefined,
+  url: string,
+  visible = documentIsVisible(),
+) {
+  scope?.prefetch(url, visible).catch(() => {});
 }
 
 export function App({ statusScope }: { statusScope?: StatusScope }) {
   const { url } = useLocation();
+  const visible = useSyncExternalStore(subscribeToVisibility, documentIsVisible);
   const prefetch = prefetchStatus.bind(null, statusScope);
+  // Imperative Query prefetch covers initial/eager/search-only omissions without fetching during render.
   useLayoutEffect(
     function synchronizeStatusLocation() {
-      function update() {
-        prefetchStatus(statusScope, url);
-      }
-      update();
-      document.addEventListener("visibilitychange", update);
-      return () => {
-        document.removeEventListener("visibilitychange", update);
-      };
+      prefetchStatus(statusScope, url, visible);
     },
-    [statusScope, url],
+    [statusScope, url, visible],
   );
   return (
     <div class="shell">

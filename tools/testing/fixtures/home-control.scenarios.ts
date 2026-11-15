@@ -66,6 +66,10 @@ export async function assertStatus(
   expect(calls()).toBe(1);
   fixture.state("unavailable");
   await view.evaluate("window.homeControlFixture.stale()");
+  await view.evaluate(
+    "new Promise(resolve=>{document.dispatchEvent(new Event('visibilitychange'));requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))})",
+  );
+  expect(calls()).toBe(1);
   const resumeStale = await hide(view);
   await resumeStale();
   await waitFor(view, "document.body.textContent.includes('Unavailable')");

@@ -25,6 +25,11 @@ Callers must replace the App scope together with their configuration and dispose
 
 Both real Router callbacks call the same prefetch operation.
 A location subscription covers initial entry and synchronous or search-only omissions.
+App reads document visibility through Preact's public `useSyncExternalStore` hook with a stable subscription and pure boolean snapshot.
+Repeated visibility notifications with the same snapshot do not initiate reads.
+One named lifecycle effect invokes imperative feature prefetch for route and snapshot changes, never during render.
+The public hook-only import from `preact/compat` is the approved exception; rendering, Query, and routing remain native Preact.
+Query owns pending, response, and error state; there is no complex local state machine requiring a reducer.
 Product routes remain eager and do not suspend.
 The existing test-only suspended router characterizes `onLoadStart`; eager product navigation does not prove that callback fires.
 Query deduplicates pending reads and retains successful data for 30 seconds before another route or visibility return can refresh it.
