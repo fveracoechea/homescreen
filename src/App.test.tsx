@@ -24,14 +24,16 @@ test("the real shell navigates to honest unconfigured settings without a remote 
     ),
   );
   try {
-    render(
-      <QueryClientProvider client={client}>
-        <FileLocationProvider>
-          <App />
-        </FileLocationProvider>
-      </QueryClientProvider>,
-      root,
-    );
+    await act(() => {
+      render(
+        <QueryClientProvider client={client}>
+          <FileLocationProvider>
+            <App />
+          </FileLocationProvider>
+        </QueryClientProvider>,
+        root,
+      );
+    });
     expect(root.querySelector("h1")?.textContent).toBe("Overview");
     await act(() => root.querySelector("button")?.click());
     expect(root.querySelector("h1")?.textContent).toBe("Companion settings");
@@ -41,7 +43,7 @@ test("the real shell navigates to honest unconfigured settings without a remote 
     expect(client.getQueryCache().getAll()).toHaveLength(0);
     expect(requests).toBe(0);
   } finally {
-    render(null, root);
+    await act(() => render(null, root));
     client.clear();
     fetch.mockRestore();
     await browser.happyDOM.close();

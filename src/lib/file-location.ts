@@ -1,5 +1,6 @@
 import { h, type ComponentChildren } from "preact";
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useLayoutEffect } from "preact/hooks";
+import { useSyncExternalStore } from "preact/compat";
 import { LocationProvider } from "preact-iso";
 
 // Stryker disable next-line StringLiteral: The browser ignores History's legacy title argument; state and URL remain tested.
@@ -63,38 +64,41 @@ function clickedRoute(event: MouseEvent): string | undefined {
   return routes.length > 1 ? "/invalid" : routes[0] || "/";
 }
 
+function route(next: string, replace = false) {
+  const destination = routeHref(next);
+  if (!replace && destination === window.location.href) return;
+  const method = replace ? "replaceState" : "pushState";
+  window.history[method](window.history.state, legacyHistoryTitle, destination);
+  window.dispatchEvent(new window.Event("homescreen:route"));
+}
+
+function subscribeToHistory(notify: () => void) {
+  function click(event: MouseEvent) {
+    const next = clickedRoute(event);
+    if (next === undefined) return;
+    event.preventDefault();
+    route(next);
+  }
+  window.addEventListener("popstate", notify);
+  window.addEventListener("homescreen:route", notify);
+  window.addEventListener("click", click);
+  return () => {
+    window.removeEventListener("popstate", notify);
+    window.removeEventListener("homescreen:route", notify);
+    window.removeEventListener("click", click);
+  };
+}
+
 // Only URL transport changes. The unmodified preact-iso Router owns all matching.
 export function FileLocationProvider({ children }: { children?: ComponentChildren }) {
-  const [url, setUrl] = useState(readLocation);
-  function route(next: string, replace = false) {
-    const destination = routeHref(next);
-    if (!replace && destination === window.location.href) return;
-    const method = replace ? "replaceState" : "pushState";
-    window.history[method](window.history.state, legacyHistoryTitle, destination);
-    setUrl(readLocation());
-  }
-  useLayoutEffect(function subscribeToHistory() {
+  const url = useSyncExternalStore(subscribeToHistory, readLocation);
+  useLayoutEffect(function canonicalizeEntryUrl() {
     window.history.replaceState(
       window.history.state,
       legacyHistoryTitle,
       routeHref(readLocation()) + window.location.hash,
     );
-    function update() {
-      setUrl(readLocation());
-    }
-    function click(event: MouseEvent) {
-      const next = clickedRoute(event);
-      if (next === undefined) return;
-      event.preventDefault();
-      route(next);
-    }
-    window.addEventListener("popstate", update);
-    window.addEventListener("click", click);
-    return () => {
-      window.removeEventListener("popstate", update);
-      window.removeEventListener("click", click);
-    };
-  });
+  }, []);
   const parsed = new URL(url, "https://homescreen.invalid");
   const value = {
     url,

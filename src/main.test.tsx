@@ -10,13 +10,15 @@ test("the real browser bootstrap mounts its provider stack and usable settings n
   root.id = "app";
   document.body.append(root);
   try {
-    await import("./main");
+    await act(async () => {
+      await import("./main");
+    });
     expect(root.querySelector("h1")?.textContent).toBe("Overview");
     await act(() => root.querySelector("button")?.click());
     expect(root.querySelector("h1")?.textContent).toBe("Companion settings");
     expect(root.textContent).toContain("No status has been requested");
   } finally {
-    render(null, root);
+    await act(() => render(null, root));
     await browser.happyDOM.close();
   }
 });

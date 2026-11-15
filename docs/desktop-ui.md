@@ -30,7 +30,11 @@ The optional Nix shell pins its source revision and content hash in `flake.lock`
 It supplies Chromium 151.0.7922.108, NSS certificate tools, and OpenSSL, not Bun.
 It sets `BUN_CHROME_PATH` to that Chromium executable so Bun does not prefer a host-installed Google Chrome.
 It does not install a user profile or change system trust.
-CI enters this same shell and runs the same quality command.
+CI enters the shell for system tools and runs the same quality command.
+Ubuntu CI explicitly selects its preinstalled sandbox-capable Google Chrome and records its version.
+The Nix Chromium build aborts there because its SUID sandbox helper is not configured.
+CI uses the installed browser rather than changing helper privileges or disabling sandboxing.
+Local Chromium and hosted Chrome results carry separate executable/version evidence.
 Without Nix, provide a runnable Chromium-family executable, `certutil`, OpenSSL, D-Bus session tools, and `ps` on PATH.
 `BUN_CHROME_PATH` can select an explicit executable.
 That non-Nix path must repeat the browser checks; the pinned Nix environment is the reproducible reference.
@@ -76,6 +80,8 @@ This public-context composition is not an upstream location-adapter support guar
 
 The adapter normalizes logical URLs and rejects external, malformed, fragment-bearing, or duplicate route values.
 Startup canonicalizes with replaceState.
+The provider reads browser location through the approved `useSyncExternalStore` hook instead of mirroring it in local state.
+Its stable subscription releases history and click listeners when Preact completes subscription cleanup.
 Already-current destinations do not push another entry.
 Ordinary same-entry links and imperative navigation share the same URL policy.
 Modified clicks, downloads, other targets, other files, and native fragments remain browser-owned.

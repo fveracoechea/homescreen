@@ -15,7 +15,9 @@ Object.assign(globalThis, {
 });
 const root = document.createElement("div");
 document.body.append(root);
-afterEach(() => render(null, root));
+afterEach(async () => {
+  await act(() => render(null, root));
+});
 
 function LocationReadout() {
   const location = useLocation();
@@ -29,12 +31,14 @@ function LocationReadout() {
 }
 
 test("file transport supplies the stock location context and keeps the entry filename", async () => {
-  render(
-    <FileLocationProvider>
-      <LocationReadout />
-    </FileLocationProvider>,
-    root,
-  );
+  await act(() => {
+    render(
+      <FileLocationProvider>
+        <LocationReadout />
+      </FileLocationProvider>,
+      root,
+    );
+  });
   expect(root.querySelector("output")?.textContent).toBe("/settings");
   await act(() => root.querySelector("button")?.click());
   expect(root.querySelector("output")?.textContent).toBe("/");
@@ -44,12 +48,14 @@ test("file transport supplies the stock location context and keeps the entry fil
 
 test("push, replace, search and popstate use one location source without redundant history", async () => {
   window.history.replaceState({ retained: true }, "", "file:///desktop/index.html");
-  render(
-    <FileLocationProvider>
-      <LocationReadout />
-    </FileLocationProvider>,
-    root,
-  );
+  await act(() => {
+    render(
+      <FileLocationProvider>
+        <LocationReadout />
+      </FileLocationProvider>,
+      root,
+    );
+  });
   const before = window.history.length;
   await act(() => {
     context?.route("/");
@@ -94,6 +100,34 @@ test("logical URLs canonicalize without changing the packaged filename", () => {
   }
 });
 
+test("a parent render reads the current browser location instead of a mirrored previous URL", async () => {
+  window.history.replaceState(null, "", "file:///desktop/index.html");
+  await act(() => {
+    render(
+      <FileLocationProvider>
+        <LocationReadout />
+      </FileLocationProvider>,
+      root,
+    );
+  });
+  window.history.replaceState(
+    null,
+    "",
+    "file:///desktop/index.html?route=%2Fsettings%3Fq%3Dlatest",
+  );
+  await act(() => {
+    render(
+      <FileLocationProvider>
+        <LocationReadout />
+        <span>Parent updated</span>
+      </FileLocationProvider>,
+      root,
+    );
+  });
+  expect(root.querySelector("output")?.textContent).toBe("/settings?q=latest");
+  expect(context?.query).toEqual({ q: "latest" });
+});
+
 test("duplicate physical routes are invalid and startup replaces instead of pushing", () => {
   window.history.replaceState(
     null,
@@ -114,12 +148,14 @@ test("duplicate physical routes are invalid and startup replaces instead of push
 
 test("only plain same-entry links are intercepted and subscriptions stop after unmount", async () => {
   window.history.replaceState(null, "", "file:///desktop/index.html");
-  render(
-    <FileLocationProvider>
-      <LocationReadout />
-    </FileLocationProvider>,
-    root,
-  );
+  await act(() => {
+    render(
+      <FileLocationProvider>
+        <LocationReadout />
+      </FileLocationProvider>,
+      root,
+    );
+  });
   let intercepted = false;
   function preventNativeNavigation(event: MouseEvent) {
     intercepted = event.defaultPrevented;
@@ -170,7 +206,7 @@ test("only plain same-entry links are intercepted and subscriptions stop after u
   expect(event.defaultPrevented).toBe(true);
   expect(intercepted).toBe(true);
   expect(root.querySelector("output")?.textContent).toBe("/settings");
-  render(null, root);
+  await act(() => render(null, root));
   window.removeEventListener("click", preventNativeNavigation);
   document.body.append(anchor);
   const after = new MouseEvent("click", { bubbles: true, cancelable: true });
@@ -179,24 +215,31 @@ test("only plain same-entry links are intercepted and subscriptions stop after u
   anchor.remove();
 });
 
-test("the public history operations call the browser and unsubscribe both listeners", () => {
+test("the public history operations call the browser and unsubscribe every listener", async () => {
   window.history.replaceState(null, "", "file:///desktop/index.html");
   const back = spyOn(window.history, "back").mockImplementation(() => {});
   const forward = spyOn(window.history, "forward").mockImplementation(() => {});
   const add = spyOn(window, "addEventListener");
   const remove = spyOn(window, "removeEventListener");
   try {
-    render(
-      <FileLocationProvider>
-        <LocationReadout />
-      </FileLocationProvider>,
-      root,
-    );
+    await act(() => {
+      render(
+        <FileLocationProvider>
+          <LocationReadout />
+        </FileLocationProvider>,
+        root,
+      );
+    });
+    expect(add.mock.calls.map(([event]) => event)).toEqual([
+      "popstate",
+      "homescreen:route",
+      "click",
+    ]);
     context?.back();
     context?.forward();
     expect(back).toHaveBeenCalledTimes(1);
     expect(forward).toHaveBeenCalledTimes(1);
-    render(null, root);
+    await act(() => render(null, root));
     for (const [event, listener] of add.mock.calls)
       expect(
         remove.mock.calls.some(
@@ -214,12 +257,14 @@ test("the public history operations call the browser and unsubscribe both listen
 
 test("self links share canonical home and reject duplicate logical route parameters", async () => {
   window.history.replaceState(null, "", "file:///desktop/index.html");
-  render(
-    <FileLocationProvider>
-      <LocationReadout />
-    </FileLocationProvider>,
-    root,
-  );
+  await act(() => {
+    render(
+      <FileLocationProvider>
+        <LocationReadout />
+      </FileLocationProvider>,
+      root,
+    );
+  });
   const anchor = document.createElement("a");
   anchor.target = "_self";
   document.body.append(anchor);
