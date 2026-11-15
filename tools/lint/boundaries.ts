@@ -6,13 +6,33 @@ import ts from "typescript";
 
 const nodeBuiltins = new Set(builtinModules);
 
+function externalStoreHook(
+  node: ts.ImportDeclaration | ts.ExportDeclaration,
+  specifier: string,
+): boolean {
+  if (specifier !== "preact/compat" || !ts.isImportDeclaration(node)) return false;
+  const clause = node.importClause;
+  const bindings = clause?.namedBindings;
+  return Boolean(
+    clause &&
+    !clause.name &&
+    bindings &&
+    ts.isNamedImports(bindings) &&
+    bindings.elements.length > 0 &&
+    bindings.elements.every(
+      (element) => (element.propertyName ?? element.name).text === "useSyncExternalStore",
+    ),
+  );
+}
+
 function imports(file: string, text: string): string[] {
   const result: string[] = [];
   function visit(node: ts.Node): void {
     if (
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
       node.moduleSpecifier &&
-      ts.isStringLiteral(node.moduleSpecifier)
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      !externalStoreHook(node, node.moduleSpecifier.text)
     )
       result.push(node.moduleSpecifier.text);
     if (
@@ -164,7 +184,11 @@ export const boundaries = { check };
 if (import.meta.main) {
   const files = new Map<string, string>();
   for await (const file of new Bun.Glob("{src,tools,companion,native}/**/*.{ts,tsx}").scan()) {
-    if (file.includes("/fixtures/")) continue;
+    if (
+      file.includes("/fixtures/") &&
+      (!/^tools\/testing\/fixtures\/[^/]+\.tsx?$/.test(file) || /\.data\.tsx?$/.test(file))
+    )
+      continue;
     files.set(file, await Bun.file(file).text());
   }
   const errors = check(files);

@@ -4,6 +4,8 @@ const journal = process.env.MUTATION_JOURNAL;
 if (!journal) throw new Error("Missing mutation journal");
 const patterns = (process.env.MUTATION_PATTERNS ?? "").split(",").filter(Boolean);
 const runner = process.env.MUTATION_RUNNER;
+const testDeadline = Number(process.env.MUTATION_TEST_DEADLINE ?? "2000");
+if (![2000, 10000].includes(testDeadline)) throw new Error("Invalid mutation test deadline");
 if (!runner || !patterns.length) throw new Error("Missing mutation selection");
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
@@ -20,7 +22,7 @@ try {
     cleanTempDir: "always",
     incremental: false,
     disableTypeChecks: false,
-    timeoutMS: 10000,
+    timeoutMS: testDeadline + 8000,
     timeoutFactor: 0,
     dryRunTimeoutMinutes: 0.25,
     allowConsoleColors: false,
@@ -45,6 +47,17 @@ try {
         status = "Survived";
     }
     counts[status] = (counts[status] ?? 0) + 1;
+    if (status === "Killed" && testDeadline === 10000)
+      console.log(
+        JSON.stringify({
+          fileName: mutant.fileName.slice(process.cwd().length + 1),
+          id: mutant.id,
+          location: mutant.location,
+          mutatorName: mutant.mutatorName,
+          replacement: mutant.replacement,
+          status,
+        }),
+      );
     if (status !== "Killed")
       console.log(
         JSON.stringify({

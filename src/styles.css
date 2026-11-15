@@ -1,0 +1,68 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    margin: 0;
+    background: white;
+    color: #0f172a;
+    font-family: system-ui, sans-serif;
+    line-height: 1.6;
+  }
+  h1 {
+    font-size: 2rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+  }
+  h2 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+  p {
+    max-width: 65ch;
+    margin-bottom: 1.5rem;
+  }
+  a {
+    color: #1e40af;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  a:focus-visible {
+    outline: 2px solid #1d4ed8;
+    outline-offset: 4px;
+  }
+}
+
+.shell {
+  max-width: 72rem;
+  margin: auto;
+  padding: 2rem;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2rem;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid #cbd5e1;
+}
+.app-name {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+main {
+  padding: 3rem 0;
+  min-height: 22rem;
+}
+footer {
+  padding-top: 1rem;
+  border-top: 1px solid #cbd5e1;
+  color: #475569;
+}

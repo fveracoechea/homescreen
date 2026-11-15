@@ -1,0 +1,144 @@
+import { expect } from "bun:test";
+
+export function desktopAssertions({
+  view,
+  url,
+  directory,
+  requests,
+  waitFor,
+}: {
+  view: Bun.WebView;
+  url: string;
+  directory: string;
+  requests: readonly string[];
+  waitFor: (expression: string) => Promise<void>;
+}) {
+  async function heading(text: string) {
+    await waitFor(`document.querySelector('h1')?.textContent===${JSON.stringify(text)}`);
+  }
+  async function product() {
+    const initial = new URL(url).searchParams.get("route");
+    await heading(
+      initial === "/settings" ? "Companion settings" : initial ? "Screen not found" : "Overview",
+    );
+    expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
+    if (!initial) {
+      await Bun.write(`${directory}/overview.png`, await view.screenshot());
+      await view.press("Tab");
+      expect(await view.evaluate("document.activeElement?.textContent")).toBe("Overview");
+      await view.press("Tab");
+      await view.press("Tab");
+      expect(await view.evaluate("document.activeElement?.textContent")).toBe(
+        "Open companion settings",
+      );
+      expect(await view.evaluate("getComputedStyle(document.activeElement).outlineStyle")).toBe(
+        "solid",
+      );
+      await view.press("Enter");
+      await heading("Companion settings");
+    } else {
+      await view.reload();
+      await heading(initial === "/settings" ? "Companion settings" : "Screen not found");
+      await view.click("nav a");
+      await heading("Overview");
+      await view.click("main button");
+      await heading("Companion settings");
+    }
+    await Bun.write(`${directory}/settings.png`, await view.screenshot());
+    expect(await view.evaluate("document.body.textContent.includes('Not configured')")).toBe(true);
+    expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
+    await view.reload();
+    await heading("Companion settings");
+    await view.evaluate("history.back()");
+    await heading("Overview");
+    await view.evaluate("history.forward()");
+    await heading("Companion settings");
+    await view.click("nav a");
+    await heading("Overview");
+    await view.click("nav a:nth-child(2)");
+    await heading("Companion settings");
+    expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
+    expect(requests).toEqual([]);
+  }
+  async function button() {
+    await heading("Button examples");
+    await view.press("Tab");
+    expect(await view.evaluate("document.activeElement?.id")).toBe("enabled");
+    expect(await view.evaluate("getComputedStyle(document.activeElement).outlineWidth")).toBe(
+      "2px",
+    );
+    await view.press("Enter");
+    await view.press("Space");
+    await view.click("#enabled");
+    expect(await view.evaluate("document.querySelector('#events').textContent")).toBe(
+      "click:true:true;click:true:true;click:true:true;",
+    );
+    await view.click("#disabled");
+    await view.click("#busy");
+    expect(await view.evaluate("document.querySelector('#events').textContent")).toBe(
+      "click:true:true;click:true:true;click:true:true;",
+    );
+    expect(await view.evaluate("document.querySelector('#busy').getAttribute('aria-busy')")).toBe(
+      "true",
+    );
+    expect(
+      await view.evaluate("getComputedStyle(document.querySelector('#disabled')).opacity"),
+    ).toBe("0.5");
+    expect(
+      await view.evaluate("getComputedStyle(document.querySelector('#secondary')).backgroundColor"),
+    ).toBe("rgb(255, 255, 255)");
+    await view.evaluate("document.querySelector('#enabled').focus()");
+    await view.press("Tab");
+    expect(await view.evaluate("document.activeElement?.id")).toBe("secondary");
+  }
+  async function compatibility() {
+    await heading("Router compatibility");
+    await waitFor("document.querySelector('#query')?.textContent==='synthetic'");
+    expect(await view.evaluate("document.querySelector('#stable').textContent")).toBe("true:0");
+    expect(await view.evaluate("document.querySelector('#fetch-schema').textContent")).toBe(
+      "function",
+    );
+    expect(await view.evaluate("document.querySelector('#callbacks').textContent")).toBe("");
+    await view.click("aside button");
+    await waitFor("document.querySelector('#stable').textContent==='true:1'");
+    await view.click("a");
+    await waitFor("document.querySelector('#callbacks').textContent.includes('start:/slow')");
+    await view.click("main > button");
+    await waitFor("document.querySelector('h2')?.textContent==='Resolved test route'");
+    expect(await view.evaluate("document.querySelector('#callbacks').textContent")).toBe(
+      "start:/slow;change:/slow;",
+    );
+    await view.click("#ready");
+    await waitFor("document.querySelector('h2')?.textContent==='Ready test route'");
+    const before = await view.evaluate("document.querySelector('#callbacks').textContent");
+    await view.click("main > button:nth-of-type(2)");
+    await waitFor("document.querySelector('#location').textContent==='/ready?search=only'");
+    expect(await view.evaluate("document.querySelector('#callbacks').textContent")).toBe(before);
+    expect(requests).toEqual([]);
+  }
+  async function storage(write: boolean) {
+    expect(await view.evaluate("isSecureContext")).toBe(true);
+    expect(await view.evaluate("document.title")).toBe("Disposable HTTPS fixture");
+    expect(await view.evaluate("document.cookie")).toBe("");
+    expect(await view.evaluate("localStorage.getItem('isolation')")).toBeNull();
+    expect(await view.evaluate("indexedDB.databases().then(d=>d.map(x=>x.name))")).toEqual([]);
+    if (write) {
+      await view.evaluate(
+        "(()=>{document.cookie='isolation=written; SameSite=Strict';localStorage.setItem('isolation','written')})()",
+      );
+      await view.evaluate(
+        "new Promise((resolve,reject)=>{const r=indexedDB.open('isolation',1);r.onupgradeneeded=()=>r.result.createObjectStore('values');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result;const t=db.transaction('values','readwrite');t.objectStore('values').put('written','key');t.oncomplete=()=>{db.close();resolve(true)}}})",
+      );
+      expect(await view.evaluate("document.cookie")).toContain("isolation=written");
+      expect(await view.evaluate("localStorage.getItem('isolation')")).toBe("written");
+      expect(await view.evaluate("indexedDB.databases().then(d=>d.map(x=>x.name))")).toEqual([
+        "isolation",
+      ]);
+    } else {
+      expect(await view.evaluate("document.cookie")).toBe("");
+      expect(await view.evaluate("localStorage.getItem('isolation')")).toBeNull();
+      expect(await view.evaluate("indexedDB.databases().then(d=>d.map(x=>x.name))")).toEqual([]);
+    }
+  }
+  return { product, button, compatibility, storage };
+}

@@ -5,7 +5,17 @@
     { "name": "query", "specifier": "@tanstack/eslint-plugin-query" },
     { "name": "bun-test", "specifier": "eslint-plugin-jest" }
   ],
-  "ignorePatterns": ["node_modules", "dist", "coverage", "tools/**/fixtures/**", ".quality-probes"],
+  "ignorePatterns": [
+    "node_modules",
+    "dist",
+    "coverage",
+    "tools/**/fixtures/**/*",
+    "!tools/testing/fixtures/*.ts",
+    "!tools/testing/fixtures/*.tsx",
+    "tools/testing/fixtures/*.data.ts",
+    "tools/testing/fixtures/*.data.tsx",
+    ".quality-probes"
+  ],
   "settings": { "jest": { "globalPackage": "bun:test", "version": "29" } },
   "rules": {
     "react/exhaustive-deps": "error",
@@ -82,5 +92,19 @@
     "bun-test/valid-expect": ["error", { "maxArgs": 2 }],
     "bun-test/valid-expect-in-promise": "error",
     "bun-test/no-standalone-expect": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["tools/testing/fixtures/[a-z]*.ts"],
+      "rules": { "bun-test/no-standalone-expect": "off" }
+    },
+    {
+      "files": [
+        "tools/testing/fixtures/*[!a-z-]*.ts",
+        "tools/testing/fixtures/*--*.ts",
+        "tools/testing/fixtures/*-.ts"
+      ],
+      "rules": { "bun-test/no-standalone-expect": "error" }
+    }
+  ]
 }

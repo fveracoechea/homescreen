@@ -26,6 +26,25 @@ async function rejects(targets: string[], since?: string, message = ""): Promise
   expect(String(failure)).toContain(message);
 }
 
+test("runtime browser fixture units retain their direct test ownership", async () => {
+  await Bun.write(`${directory}/tools/testing/fixtures/host.ts`, "export const value=true;");
+  await Bun.write(`${directory}/tools/testing/fixtures/host.test.ts`, "export {};");
+  const selected = await selection.select(directory, ["tools/testing/fixtures/host.ts"]);
+  expect(selected).toEqual([
+    {
+      unit: "tools/testing/fixtures/host.ts",
+      mutate: ["tools/testing/fixtures/host.ts"],
+      tests: ["tools/testing/fixtures/host.test.ts"],
+    },
+  ]);
+  for (const file of [
+    "tools/testing/fixtures/invalid.data.ts",
+    "tools/testing/fixtures/data/host.ts",
+    "tools/lint/fixtures/host.ts",
+  ])
+    await rejects([file], undefined, "Unsupported");
+});
+
 test("selection refuses empty, unsupported, excluded, escaping, symlink and nonexistent paths", async () => {
   for (const file of [
     "native/relay.c",

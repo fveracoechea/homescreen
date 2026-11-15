@@ -34,6 +34,94 @@ async function commandAt(cwd: string, args: string[]) {
 
 const command = (...args: string[]) => commandAt(directory, args);
 
+test("native browser session budgets accept only the exact owned unit through the CLI", async () => {
+  const unit = "tools/testing/browser-session.ts";
+  await Bun.write(`${directory}/${unit}`, "export const value=true;");
+  await Bun.write(
+    `${directory}/tools/testing/browser-session.test.ts`,
+    'import {test,expect} from "bun:test";import {value} from "./browser-session";test("session",()=>{expect(value).toBe(true);});',
+  );
+  const accepted = await command("--browser-tools", unit);
+  expect(accepted.code, accepted.output).toBe(0);
+  expect(accepted.output).toContain('"Killed":1');
+  for (const invalid of [
+    "tools/testing/browser-session.test.ts",
+    "tools/testing/browser-session.helper.ts",
+    "tools/testing/../testing/browser-session.ts",
+    "tools/testing/browser-session*.ts",
+    "tools/testing/browser-sessions.ts",
+    "tools/testing/",
+    "src/main.tsx",
+  ]) {
+    const denied = await command("--browser-tools", invalid);
+    expect(denied.code, denied.output).toBe(2);
+    expect(denied.output).toContain("one literal browser-tool");
+  }
+});
+
+test("runtime browser fixtures execute mutations and missing beside-tests fail explicitly", async () => {
+  const unit = "tools/testing/fixtures/host.ts";
+  const beside = "tools/testing/fixtures/host.test.ts";
+  await Bun.write(`${directory}/${unit}`, "export const value=true;");
+  await Bun.write(
+    `${directory}/${beside}`,
+    'import {test,expect} from "bun:test";import {value} from "./host";test("fixture",()=>{expect(value).toBe(true);});',
+  );
+  const result = await command(unit);
+  expect(result.code, result.output).toBe(0);
+  expect(result.output).toContain('"Killed":1');
+  const extended = await command("--browser-tools", unit);
+  expect(extended.code, extended.output).toBe(0);
+  expect(extended.output).toContain('"Killed":1');
+  expect(extended.output).toContain('"status":"Killed"');
+  await rm(`${directory}/${beside}`);
+  const missing = await command("--browser-tools", unit);
+  expect(missing.code).toBe(3);
+  expect(missing.output).toContain("Missing beside-tests");
+  const excluded = await command("tools/testing/fixtures/invalid.data.ts");
+  expect(excluded.code).toBe(2);
+  expect(excluded.output).toContain("Unsupported");
+  for (const invalid of [
+    "tools/testing/fixtures/host.test.ts",
+    "tools/testing/fixtures/invalid.data.ts",
+    "tools/testing/fixtures/data/host.ts",
+    "tools/testing/fixtures/bad--name.ts",
+    "tools/testing/fixtures/bad_name.ts",
+    "src/main.tsx",
+    "tools/testing/fixtures/../host.ts",
+  ]) {
+    const denied = await command("--browser-tools", invalid);
+    expect(denied.code, denied.output).toBe(2);
+    expect(denied.output).toContain("one literal browser-tool");
+  }
+  await rm(`${directory}/${unit}`);
+}, 30000);
+
+test("browser-tool mutation budgets are explicit and refuse unrelated selections", async () => {
+  for (const args of [
+    ["--browser-tools"],
+    ["--browser-tools", "src/value.ts"],
+    ["--browser-tools", "tools/testing/*.ts"],
+  ]) {
+    const result = await command(...args);
+    expect(result.code).toBe(2);
+    expect(result.output).toContain("one literal browser-tool");
+  }
+  await Bun.write(`${directory}/tools/testing/browser.ts`, "export const value=true;");
+  await Bun.write(
+    `${directory}/tools/testing/browser.test.ts`,
+    'import {test,expect} from "bun:test";import {value} from "./browser";test("browser budget",async()=>{await Bun.sleep(2100);expect(value).toBe(true);});',
+  );
+  const ordinary = await command("tools/testing/browser.ts");
+  expect(ordinary.code).toBe(6);
+  expect(ordinary.output).toContain("timeout");
+  const longer = await command("--browser-tools", "tools/testing/browser.ts");
+  expect(longer.code, longer.output).toBe(0);
+  expect(longer.output).toContain('"Killed":1');
+  expect(longer.output).toContain('"fileName":"tools/testing/browser.ts","id":"0"');
+  expect(longer.output).toContain('"status":"Killed"');
+}, 30000);
+
 test("actual CLI kills a TS mutant in a sandbox without touching its original", async () => {
   const source = "export const value = true;\n";
   await Bun.write(`${directory}/src/value.ts`, source);

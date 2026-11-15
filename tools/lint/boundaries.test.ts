@@ -1,5 +1,58 @@
 import { test, expect } from "bun:test";
 import { boundaries } from "./boundaries";
+// Bun has no temporary-directory or recursive-removal API.
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+
+await mkdir("/tmp/opencode", { recursive: true });
+
+test("only the named public compat external-store hook is authorized", () => {
+  for (const statement of [
+    'import {useSyncExternalStore} from "preact/compat";',
+    'import {useSyncExternalStore as useStore} from "preact/compat";',
+  ])
+    expect(boundaries.check(new Map([["src/store.ts", statement]]))).toEqual([]);
+  for (const statement of [
+    'import {render} from "preact/compat";',
+    'import {useSyncExternalStore, useState} from "preact/compat";',
+    'import Compat from "preact/compat";',
+    'import Compat, {useSyncExternalStore} from "preact/compat";',
+    'import * as Compat from "preact/compat";',
+    'import "preact/compat";',
+    'import {} from "preact/compat";',
+    'export {useSyncExternalStore} from "preact/compat";',
+    'const Compat = await import("preact/compat");',
+    'const Compat = require("preact/compat");',
+    'import {useSyncExternalStore} from "preact/compat/src/render";',
+  ])
+    expect(boundaries.check(new Map([["src/store.ts", statement]])).join()).toContain(
+      "mixed renderer",
+    );
+});
+
+test("the boundary entry includes runtime browser fixtures and excludes historical data", async () => {
+  const directory = await mkdtemp("/tmp/opencode/boundaries-unit-");
+  try {
+    await Bun.write(`${directory}/tools/lint/fixtures/historical.ts`, 'import "react";');
+    await Bun.write(`${directory}/tools/testing/fixtures/invalid.data.ts`, 'import "react";');
+    for (const [body, exit] of [
+      ["export const value=1;", 0],
+      ['import "react";', 1],
+    ] as const) {
+      await Bun.write(`${directory}/tools/testing/fixtures/valid.ts`, body);
+      const child = Bun.spawnSync([process.execPath, `${import.meta.dir}/boundaries.ts`], {
+        cwd: directory,
+        env: process.env,
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: 1000,
+      });
+      expect(child.exitCode, child.stdout.toString() + child.stderr.toString()).toBe(exit);
+      if (exit) expect(child.stderr.toString()).toContain("mixed renderer");
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("private relative files, public entries, direct primitives and lib imports pass", () => {
   const files = new Map([

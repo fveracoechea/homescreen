@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, symlink, lstat, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { selection } from "./selection";
 import type { Selection } from "./selection";
+import { mutationBudget } from "./budget";
 
 let interrupted = false;
 
@@ -43,7 +44,11 @@ async function snapshot(root: string, destination: string): Promise<void> {
   await Bun.write(`${destination}/.mutation-config.json`, "{}");
 }
 
-async function execute(root: string, selected: Selection): Promise<number> {
+async function execute(
+  root: string,
+  selected: Selection,
+  budget: ReturnType<typeof mutationBudget>,
+): Promise<number> {
   const base = process.env.TMPDIR ?? "/tmp/opencode";
   await mkdir(base, { recursive: true });
   const directory = await mkdtemp(join(base, "homescreen-mutation-"));
@@ -66,6 +71,7 @@ async function execute(root: string, selected: Selection): Promise<number> {
         MUTATION_JOURNAL: `${directory}/journal.txt`,
         MUTATION_GROUP: `${directory}/active-group.txt`,
         MUTATION_RUNNER: `${import.meta.dir}/runner.ts`,
+        MUTATION_TEST_DEADLINE: String(budget.testDeadline),
       },
     });
     const stop = () => {
@@ -75,7 +81,7 @@ async function execute(root: string, selected: Selection): Promise<number> {
         /* The process group already exited. */
       }
     };
-    const timer = setTimeout(stop, 120000);
+    const timer = setTimeout(stop, budget.runDeadline);
     const cancel = () => {
       interrupted = true;
       stop();
@@ -111,7 +117,8 @@ async function execute(root: string, selected: Selection): Promise<number> {
 async function main(): Promise<number> {
   if (process.platform !== "linux")
     throw new Error("Mutation process-group cleanup currently requires Linux");
-  const args = process.argv.slice(2);
+  const budget = mutationBudget(process.argv.slice(2));
+  const args = budget.args;
   let since: string | undefined;
   if (args[0] === "--since") {
     args.shift();
@@ -135,7 +142,7 @@ async function main(): Promise<number> {
   let outcome = 0;
   for (const entry of selected) {
     console.log(`Mutating ${entry.mutate.join(", ")} with ${entry.tests.join(", ")}`);
-    const code = await execute(root, entry);
+    const code = await execute(root, entry, budget);
     if (code > outcome) outcome = code;
     if (interrupted) break;
   }
