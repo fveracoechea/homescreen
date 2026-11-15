@@ -28,16 +28,23 @@ test("the actual build permits only the external-store hook from compat", async 
     const emitted = await Bun.file("dist/main.js").text();
     expect(emitted.length).toBeGreaterThan(0);
     expect(await Bun.file("dist/metafile.json").text()).toContain("preact/compat/dist/compat.mjs");
-    await Bun.write("src/main.tsx", 'import {render} from "preact/compat"; console.log(render);');
+    await Bun.write("src/modules/probe/private.ts", "export const value=1;");
+    await Bun.write(
+      "src/main.tsx",
+      'import {render} from "preact/compat"; import {value} from "./modules/probe/private"; console.log(render,value);',
+    );
     let rejected = false;
     try {
       await buildDesktop();
     } catch (error) {
       if (
         !(error instanceof Error) ||
-        error.message !== "src/main.tsx: mixed renderer preact/compat"
+        !error.message.startsWith("src/main.tsx: mixed renderer preact/compat")
       )
         throw error;
+      expect(error.message).toBe(
+        "src/main.tsx: mixed renderer preact/compat\nsrc/main.tsx: private module import src/modules/probe/private.ts",
+      );
       rejected = true;
     }
     expect(rejected).toBe(true);

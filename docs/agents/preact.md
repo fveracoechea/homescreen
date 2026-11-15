@@ -40,7 +40,7 @@ The SuperAgent authorized this specific public import to implement the person's 
 import { useSyncExternalStore } from "preact/compat";
 ```
 
-Keep all other hooks imported from `preact/hooks`.
+Keep other Preact hooks imported from `preact/hooks`.
 Do not add other compat APIs, renderer aliases, private package imports, shim packages, or a hand-written substitute.
 
 ## Effects need a lifecycle reason
