@@ -89,8 +89,8 @@ test("the HTTPS fault wire preserves distinct headers, bodies, authentication ob
   const tls = { ca: await Bun.file(fixture.caPath).text() };
   const headers = { authorization: `Bearer ${configuration.credential}` };
   let pending: Promise<string> | undefined;
-  async function request() {
-    return fetch(url, { headers, tls, signal: AbortSignal.timeout(500) });
+  async function request(deadline = 500) {
+    return fetch(url, { headers, tls, signal: AbortSignal.timeout(deadline) });
   }
   try {
     const preflight = await fetch(url, { method: "OPTIONS", tls });
@@ -144,6 +144,21 @@ test("the HTTPS fault wire preserves distinct headers, bodies, authentication ob
         () => true,
       ),
     ).toBe(true);
+    for (const mode of ["headers", "body"]) {
+      const before = fixture.cancelled();
+      fixture.mode(mode);
+      const outcome = await request(30)
+        .then((response) => response.text())
+        .then(
+          () => "completed",
+          () => "cancelled",
+        );
+      expect(outcome).toBe("cancelled");
+      if (mode === "body") {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        expect(fixture.cancelled()).toBeGreaterThan(before);
+      }
+    }
     fixture.mode("body");
     pending = request().then(
       (response) =>
