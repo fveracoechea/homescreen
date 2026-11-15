@@ -1,0 +1,145 @@
+# Desktop Preact preview
+
+This slice adds the first runnable product UI, not the complete dashboard or a TV package.
+Overview opens companion settings through a source-owned Button.
+Settings reports "Not configured" and sends no remote requests.
+It does not report Home Assistant or helper activity.
+
+## Run it
+
+Use Bun 1.4.4 and Linux x86_64 for the tested browser commands.
+
+```sh
+bun install --frozen-lockfile
+bun run dev
+bun run build
+nix develop --no-update-lock-file --command bun run test:browser
+nix develop --no-update-lock-file --command bun run quality
+```
+
+`dev` listens only on `127.0.0.1:3000`.
+Use `PORT=33415 bun run dev` when another local service owns port 3000.
+Reload the page to rebuild source changes.
+This small preview intentionally has no HMR runtime or custom file watcher.
+`build` writes `dist/index.html`, `main.js`, `styles.css`, and an input/output metafile.
+Open the built HTML directly for the fixed-file flow.
+For example, `index.html?route=%2Fsettings` addresses companion settings.
+No packaging or deployment command exists in this slice.
+
+The optional Nix shell pins its source revision and content hash in `flake.lock`.
+It supplies Chromium 151.0.7922.108, NSS certificate tools, and OpenSSL, not Bun.
+It does not install a user profile or change system trust.
+CI enters this same shell and runs the same quality command.
+Without Nix, provide a runnable Chromium-family executable, `certutil`, OpenSSL, and `ps` on PATH.
+`BUN_CHROME_PATH` can select an explicit executable.
+That non-Nix path must repeat the browser checks; the pinned Nix environment is the reproducible reference.
+Missing tools, an empty fixture list, failed assertions, and timeouts fail the command.
+
+## Build choice and compatibility
+
+Bun 1.4.4 builds native Preact 11.2.0 TSX with the automatic Preact JSX runtime.
+The app uses native `@tanstack/preact-query` 5.107.1 and `preact-iso` 2.12.2.
+One QueryClient lives at bootstrap, outside component rendering.
+No React, React DOM, or compat adapter is used.
+
+Retain Bun for this bounded desktop slice; Vite is not needed here.
+The maintained pipeline is Bun's browser IIFE build plus Tailwind's own CLI, invoked by Bun.
+The entry is a local classic script with no separately fetched chunks.
+The HTML template explicitly names local assets instead of relying on module-script HTML output.
+The direct Bun HTML probe emitted a module script whose `file:` request Chromium rejected with `CorsDisabledScheme`.
+The delivered classic script loads under the same unchanged browser security policy.
+Bun's browser target does not downlevel JavaScript for a TV engine.
+Neither the JavaScript target nor the C3 CSS target is selected here.
+
+Tailwind 3.4.19 and `tailwind-variants` 0.3.1 use the Tailwind 3-compatible merger.
+Tailwind 4 requires Chrome 111+, Safari 16.4+, and Firefox 128+ according to its upgrade guide.
+Bundler transforms cannot repair that CSS floor.
+The selected Tailwind 3 output is tested only on the recorded desktop Chromium, not certified for an unknown C3 engine.
+See [Tailwind's browser requirements](https://tailwindcss.com/docs/upgrade-guide#browser-requirements).
+
+The browser compatibility fixture mounts the native Query provider and a parsed synthetic local query.
+It constructs a Better Fetch 1.3.3 schema client with Zod 4.6.7.
+This establishes bundle/runtime composition, not authenticated HTTP or CSP acceptance.
+The product itself has no HTTP client or synthetic status read yet.
+
+## Fixed-file navigation
+
+`src/lib/file-location.ts` supplies the public typed `LocationProvider.ctx`.
+It only transports logical URLs through the entry file's `route` query parameter.
+The real `preact-iso` Router and Route retain all route matching and rendering.
+There is no custom matcher, hash-routing option, or router fork.
+This public-context composition is not an upstream location-adapter support guarantee.
+
+The adapter normalizes logical URLs and rejects external, malformed, fragment-bearing, or duplicate route values.
+Startup canonicalizes with replaceState.
+Already-current destinations do not push another entry.
+Ordinary same-entry links and imperative navigation share the same URL policy.
+Modified clicks, downloads, other targets, other files, and native fragments remain browser-owned.
+Native physical fragments stay separate from logical route state.
+Unrelated entry query parameters are discarded by this desktop policy.
+Actual webOS launch metadata must be checked before production adoption.
+
+Product screens stay eager and synchronous.
+The test-only fixture characterizes real `onLoadStart` and `onRouteChange` callbacks with one released suspension.
+Initial entry and search-only transitions do not call those callbacks.
+Synchronous path changes call `onRouteChange`, not `onLoadStart`.
+There are no remote reads to prefetch in this slice.
+The dependent status slice must wire both callbacks to its public read operation and handle omitted initial/search-only transitions itself.
+Do not add product lazy routes based on this fixture.
+Earlier controlled probes found unsafe blank/obsolete content during competing suspended routes.
+
+Desktop history uses ordinary browser history traversal and popstate.
+The app does not translate physical Back key events or claim platform exit ownership.
+C3 packaged URLs, launch metadata, physical Back, and app return remain untested.
+
+## Button and module ownership
+
+Import `Button` directly from `src/components/button`.
+Its closed variants are `primary` and `secondary`.
+It renders a native button, defaults to `type="button"`, and forwards native events, children, and a DOM ref.
+Use `disabled` for unavailable interaction and `aria-busy` for pending interaction.
+Busy buttons retain their name and become natively disabled.
+`class` accepts a plain string; signal-valued class, disabled, and busy props are intentionally outside this small API.
+
+`src/components/button.browser.tsx` is the small browser example page, not a component catalog.
+The browser checks native Enter, Space, pointer activation, DOM focus, forwarded references/events, and disabled/busy behavior.
+No icon control or dialog exists without a consumer.
+Spatial focus remains future Navigation ownership.
+HomeControl owns its finished settings view behind `HomeControl.UI.Settings`.
+Shared components remain independent of Query and feature/runtime implementations.
+
+The visual baseline is deliberately functional, as #7 requires.
+It uses system text, white (`#ffffff`), slate text (`#0f172a`), muted text (`#475569`), borders (`#cbd5e1`), and blue focus (`#1d4ed8`).
+The layout is a wrapping header/nav, one left-aligned main region, and a preview limitation footer.
+There are no remote fonts, animation, theme tokens, or visual-golden assertions.
+This is not a final palette or dashboard layout.
+
+## Test evidence and limits
+
+`bun run test` runs isolated Bun tests, including native Preact rendering in happy-dom.
+Tests sit beside Button, App, bootstrap, HomeControl, URL transport, and the build/test tooling they exercise.
+`bun run test:browser` uses fresh Bun processes and explicit Bun.WebView spawn mode.
+It never attaches to a personal browser.
+Each case has an owned profile and HOME/XDG directories.
+The command proves cookie, localStorage, and IndexedDB separation at one HTTPS origin.
+It imports a one-day disposable CA only into the fixture HOME's NSS database.
+The same endpoint must fail in a different untrusted HOME.
+No TLS-ignore flag, security override, global trust change, or real credential is used.
+
+The parent bounds each child and kills its Linux process group after success, failure, and watchdog timeout.
+It checks process-group liveness and recorded browser process IDs before accepting cleanup.
+The timeout probe must first reach a pending browser evaluation.
+Profiles, temporary directories, test trust, and certificate keys are removed.
+Screenshots, process logs, page-error summaries, browser command lines/versions, and timeout diagnostics remain outside Git under the printed `/tmp/opencode/homescreen-browser-*` directory.
+The overview and settings screenshots are inspection artifacts, not golden baselines.
+
+`build` checks the resolved browser inputs and a synthetic credential canary.
+The existing boundary checks reject feature/server imports from shared components and mixed renderers.
+No companion implementation or schema shape changes are part of this slice.
+
+Run targeted mutations with `bun run mutate <literal-unit-path>` inside the same Nix shell when system tools are needed.
+Browser fixtures and browser-executed component behavior are not Bun mutation coverage.
+Mutation results, survivors, runtime-incomplete cases, and narrow suppressions belong in the delivery evidence, not an invented app-wide score.
+
+This work does not complete #1, #5, #6, #7, #11, #12, or #14.
+Device access, native feasibility, deployment, launch, startup, input interception, physical recovery, real feeds/entities/actions, and complete-story prerequisites remain open.

@@ -1,0 +1,142 @@
+// Bun has no directory creation, temporary directory or recursive removal API.
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { buildDesktop } from "../build/build";
+import { runIsolated } from "./process";
+import { createTlsFixture } from "./tls";
+import { z } from "zod";
+
+export function selectFixtures(paths: readonly string[]) {
+  if (!paths.length) throw new Error("No browser fixtures discovered");
+  return paths.map((source) => {
+    if (source === "src/components/button.browser.tsx") return { source, kind: "button" };
+    if (source === "src/App.browser.tsx") return { source, kind: "compatibility" };
+    throw new Error(`Unsupported browser fixture: ${source}`);
+  });
+}
+
+async function runCase(
+  kind: string,
+  url: string,
+  directory: string,
+  deadline = 15000,
+  home = `${directory}/home`,
+) {
+  await mkdir(directory, { recursive: true });
+  await mkdir(home, { recursive: true });
+  // Chromium's Unix socket path includes TMPDIR and must fit sockaddr_un.
+  const runtime = await mkdtemp("/tmp/opencode/hb-");
+  const env = {
+    PATH: process.env.PATH ?? "",
+    ...(process.env.BUN_CHROME_PATH ? { BUN_CHROME_PATH: process.env.BUN_CHROME_PATH } : {}),
+    HOME: home,
+    XDG_CONFIG_HOME: `${home}/config`,
+    XDG_CACHE_HOME: `${home}/cache`,
+    XDG_DATA_HOME: `${home}/.local/share`,
+    TMPDIR: runtime,
+  };
+  try {
+    const result = await runIsolated(
+      [process.execPath, "tools/testing/browser-case.ts", kind, url, directory],
+      deadline,
+      env,
+    );
+    await Bun.write(`${directory}/process.log`, result.output);
+    await Bun.write(`${directory}/result.json`, JSON.stringify(result, null, 2));
+    const processesFile = Bun.file(`${directory}/processes.json`);
+    if (await processesFile.exists()) {
+      const processes = z
+        .object({ processInfo: z.array(z.object({ id: z.number() })) })
+        .parse(await processesFile.json());
+      for (const child of processes.processInfo) {
+        const stat = await Bun.file(`/proc/${child.id}/stat`)
+          .text()
+          .catch(() => "");
+        if (stat && !/\) Z /.test(stat))
+          throw new Error(`Browser process ${child.id} survived cleanup`);
+      }
+    }
+    console.log(`${kind}: exit=${result.exit} timeout=${result.timedOut} pid=${result.pid}`);
+    return result;
+  } finally {
+    await rm(`${directory}/profile`, { recursive: true, force: true });
+    await rm(runtime, { recursive: true, force: true });
+    if (home === `${directory}/home`) await rm(home, { recursive: true, force: true });
+  }
+}
+
+export async function runBrowserSuite() {
+  const fixtures = selectFixtures(Array.from(new Bun.Glob("src/**/*.browser.tsx").scanSync()));
+  await mkdir("/tmp/opencode", { recursive: true });
+  const directory = await mkdtemp("/tmp/opencode/homescreen-browser-");
+  console.log(`Browser evidence: ${directory}`);
+  await buildDesktop();
+  const file = Bun.pathToFileURL(`${process.cwd()}/dist/index.html`).href;
+  for (const [name, suffix] of [
+    ["overview", ""],
+    ["settings", "?route=%2Fsettings"],
+    ["unknown", "?route=%2Fmissing"],
+  ]) {
+    const result = await runCase("product", file + suffix, `${directory}/${name}`);
+    if (result.exit !== 0 || result.timedOut)
+      throw new Error(`Product browser scenario failed. See ${directory}/${name}`);
+  }
+  for (const fixture of fixtures) {
+    const output = `${directory}/${fixture.kind}/page`;
+    const result = await Bun.build({
+      entrypoints: [fixture.source],
+      outdir: output,
+      target: "browser",
+      format: "iife",
+      splitting: false,
+      jsx: { runtime: "automatic", importSource: "preact" },
+      env: "disable",
+      define: { "process.env.NODE_ENV": '"production"' },
+      naming: "main.js",
+    });
+    if (!result.success) throw new Error("Browser fixture build failed");
+    await Bun.write(`${output}/index.html`, Bun.file("index.html"));
+    await Bun.write(`${output}/styles.css`, Bun.file("dist/styles.css"));
+    const scenario = await runCase(
+      fixture.kind,
+      Bun.pathToFileURL(`${output}/index.html`).href,
+      `${directory}/${fixture.kind}/run`,
+    );
+    if (scenario.exit !== 0 || scenario.timedOut)
+      throw new Error(`Browser fixture failed. See ${directory}/${fixture.kind}`);
+  }
+  const tlsDirectory = `${directory}/tls`;
+  let fixture: Awaited<ReturnType<typeof createTlsFixture>> | undefined;
+  try {
+    fixture = await createTlsFixture(tlsDirectory);
+    for (const kind of ["storage-write", "storage-read"]) {
+      const result = await runCase(kind, fixture.url, `${directory}/${kind}`, 15000, fixture.home);
+      if (result.exit !== 0 || result.timedOut)
+        throw new Error(`Storage isolation failed. See ${directory}/${kind}`);
+    }
+    const untrusted = await runCase("untrusted", fixture.url, `${directory}/untrusted`);
+    if (untrusted.exit !== 0 || untrusted.timedOut)
+      throw new Error("Untrusted test CA was not rejected");
+  } finally {
+    await fixture?.stop();
+    await rm(tlsDirectory, { recursive: true, force: true });
+  }
+  await teardownProbes(file, directory);
+  console.log(
+    `Passed ${3 + fixtures.length + 3} browser scenarios and failure/timeout cleanup probes. Evidence: ${directory}`,
+  );
+}
+
+async function teardownProbes(file: string, directory: string) {
+  const failure = await runCase("failure", file, `${directory}/failure`);
+  if (failure.exit === 0 || failure.timedOut)
+    throw new Error("Injected browser failure was not preserved");
+  if (!(await Bun.file(`${directory}/failure/failure.json`).exists()))
+    throw new Error("Injected failure did not reach browser assertions");
+  const timeout = await runCase("timeout", file, `${directory}/timeout`, 5000);
+  if (!timeout.timedOut || timeout.exit === 0)
+    throw new Error("Injected browser timeout was not bounded");
+  if (!(await Bun.file(`${directory}/timeout/pending.json`).exists()))
+    throw new Error("Timeout did not reach the pending browser operation");
+}
+
+if (import.meta.main) await runBrowserSuite();

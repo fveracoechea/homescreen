@@ -8,7 +8,7 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -17,5 +17,19 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      - run: bun run quality
-      - run: bun run coverage
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - run: nix develop --no-update-lock-file --command bun run quality
+      - run: nix develop --no-update-lock-file --command bun run coverage
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: desktop-browser-evidence
+          retention-days: 7
+          path: |
+            /tmp/opencode/homescreen-browser-*/**/*.png
+            /tmp/opencode/homescreen-browser-*/**/process.log
+            /tmp/opencode/homescreen-browser-*/**/result.json
+            /tmp/opencode/homescreen-browser-*/**/failure.json
+            /tmp/opencode/homescreen-browser-*/**/browser.json
+            /tmp/opencode/homescreen-browser-*/**/processes.json
+            /tmp/opencode/homescreen-browser-*/**/pending.json
