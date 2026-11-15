@@ -1,35 +1,24 @@
-import { expect } from "bun:test";
 import { createTestCertificate } from "../tls";
+import { assertWire } from "./home-control-wire.scenarios";
 import type { BrowserScenario } from "../scenario";
-
-async function waitFor(view: Bun.WebView, expression: string) {
-  await view.evaluate(
-    `new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(${expression})resolve(true);else if(Date.now()>end)reject(new Error('Status condition timed out: '+${JSON.stringify(expression)}));else setTimeout(check,25)}check()})`,
-  );
-}
-
-const source = "src/modules/home-control/status.browser.tsx";
-
-async function recordDelivery(artifacts: string) {
-  const id = process.env.__STRYKER_ACTIVE_MUTANT__;
-  if (id)
-    await Bun.write(
-      `${artifacts}/host-mutation.json`,
-      JSON.stringify({ id, source: import.meta.path }),
-    );
-}
 
 export const scenarios = [
   {
     name: "home-control-wire-errors",
-    source,
+    source: "src/modules/home-control/status.browser.tsx",
     async setup({ fileUrl, directory, home, artifacts }) {
-      await recordDelivery(artifacts);
+      const id = process.env.__STRYKER_ACTIVE_MUTANT__;
+      if (id)
+        await Bun.write(
+          `${artifacts}/host-mutation.json`,
+          JSON.stringify({ id, source: import.meta.path }),
+        );
       const certificate = await createTestCertificate(`${directory}/tls`, home);
       const untrusted = await createTestCertificate(`${directory}/untrusted-tls`);
       const credential = `desktop.${crypto.randomUUID().replaceAll("-", "")}`;
       let mode = "valid";
       let cancelled = 0;
+      const authorizations: boolean[] = [];
       const headers = {
         "access-control-allow-origin": "null",
         "access-control-allow-methods": "GET",
@@ -42,7 +31,7 @@ export const scenarios = [
         tls: certificate.tls,
         async fetch(request) {
           if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-          expect(request.headers.get("authorization") === `Bearer ${credential}`).toBe(true);
+          authorizations.push(request.headers.get("authorization") === `Bearer ${credential}`);
           if (mode === "headers")
             await new Promise<void>((resolve) => {
               request.signal.addEventListener(
@@ -79,6 +68,10 @@ export const scenarios = [
         },
       });
       let untrustedServer: Bun.Server<undefined> | undefined;
+      async function stop() {
+        await server.stop(true);
+        await untrustedServer?.stop(true);
+      }
       try {
         untrustedServer = Bun.serve({
           hostname: "127.0.0.1",
@@ -91,71 +84,30 @@ export const scenarios = [
         function config(overrides = {}) {
           return { mode: "synthetic", origin, credential, totalMs: 150, bodyMs: 50, ...overrides };
         }
-        return {
-          url: fileUrl,
-          async run(view) {
-            await waitFor(view, "typeof window.homeControlFixture==='object'");
-            expect(
-              await view.evaluate(`window.homeControlFixture.read(${JSON.stringify(config())})`),
-            ).toEqual({ availability: "available", state: "synthetic wire" });
-            mode = "limit";
-            expect(
-              await view.evaluate(`window.homeControlFixture.read(${JSON.stringify(config())})`),
-            ).toEqual({ availability: "available", state: "synthetic wire" });
-            for (mode of [
-              "invalid",
-              "non-json",
-              "http-error",
-              "error-overflow",
-              "gzip-overflow",
-              "body",
-              "headers",
-            ]) {
-              expect(
-                await view.evaluate(`window.homeControlFixture.read(${JSON.stringify(config())})`),
-              ).toBe("Status request failed");
-            }
-            mode = "body";
-            expect(
-              await view.evaluate(`window.homeControlFixture.read(${JSON.stringify(config())},5)`),
-            ).toBe("Status request failed");
-            expect(
-              await view.evaluate(
-                `Promise.all([window.homeControlFixture.read(${JSON.stringify(config())}),window.homeControlFixture.read(${JSON.stringify(config({ bodyMs: 80 }))})])`,
-              ),
-            ).toEqual(["Status request failed", "Status request failed"]);
-            expect(cancelled >= 4).toBe(true);
-            expect(
-              await view.evaluate(
-                `window.homeControlFixture.read(${JSON.stringify(config({ origin: untrustedOrigin }))})`,
-              ),
-            ).toBe("Status request failed");
-            await untrustedServer?.stop(true);
-            expect(
-              await view.evaluate(
-                `window.homeControlFixture.read(${JSON.stringify(config({ origin: untrustedOrigin }))})`,
-              ),
-            ).toBe("Status request failed");
-            mode = "invalid";
-            await view.evaluate(`window.homeControlFixture.configure(${JSON.stringify(config())})`);
-            await view.click("nav a:nth-child(2)");
-            await waitFor(view, "document.body.textContent.includes('Status read failed')");
-            expect(await view.evaluate("document.body.textContent.includes('never shown')")).toBe(
-              false,
-            );
-            await Bun.write(`${artifacts}/invalid-output.png`, await view.screenshot());
-            await view.evaluate("window.homeControlFixture.configure(undefined)");
+        const fixture = {
+          config,
+          caPath: certificate.caPath,
+          untrustedCaPath: untrusted.caPath,
+          untrustedOrigin,
+          mode(value: string) {
+            mode = value;
           },
-          async stop() {
-            await server.stop(true);
+          cancelled: () => cancelled,
+          authorizations: () => authorizations,
+          async stopUntrusted() {
             await untrustedServer?.stop(true);
           },
         };
+        return {
+          url: fileUrl,
+          fixture,
+          run: (view) => assertWire(view, fixture, artifacts),
+          stop,
+        };
       } catch (error) {
-        await server.stop(true);
-        await untrustedServer?.stop(true);
+        await stop();
         throw error;
       }
     },
   },
-] satisfies readonly BrowserScenario[];
+] as const satisfies readonly BrowserScenario[];

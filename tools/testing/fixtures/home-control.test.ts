@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { z } from "zod";
 import { buildDesktop } from "../../build/build";
 import { runCase } from "../browser";
+import { scenarios } from "./home-control";
 
 let directory: string;
 let built = false;
@@ -25,7 +26,7 @@ beforeAll(async () => {
   built = result.success;
 });
 afterAll(async () => {
-  if (directory && completed === 1) await rm(directory, { recursive: true, force: true });
+  if (directory && completed === 2) await rm(directory, { recursive: true, force: true });
   else console.error(`Status fixture failure evidence: ${directory}`);
 });
 
@@ -69,5 +70,62 @@ test("the actual registered home-control-status scenario validates its wire and 
   expect(result.exit).toBe(0);
   const evidence = Bun.file(`${artifacts}/configured.png`);
   expect(await evidence.exists()).toBe(true);
+  completed += 1;
+}, 10000);
+
+test("the real Companion fixture gates upstream reads, stalls pending state and stops its listeners", async () => {
+  const host = `${directory}/host`;
+  await Bun.write(`${host}/index.html`, Bun.file(`${directory}/page/index.html`));
+  const instance = await scenarios[0].setup({
+    fileUrl: Bun.pathToFileURL(`${host}/index.html`).href,
+    directory: host,
+    home: `${host}/home`,
+    artifacts: host,
+  });
+  const { fixture } = instance;
+  const configuration = fixture.config();
+  const url = `${configuration.origin}/status/primary`;
+  const tls = { ca: await Bun.file(`${host}/tls/ca.pem`).text() };
+  const headers = { origin: "null", authorization: `Bearer ${configuration.credential}` };
+  async function request() {
+    return fetch(url, { headers, tls, signal: AbortSignal.timeout(500) });
+  }
+  try {
+    const html = await Bun.file(`${host}/index.html`).text();
+    expect(html.indexOf('<head><meta http-equiv="Content-Security-Policy"')).toBeGreaterThan(0);
+    expect(html).toContain("script-src 'self'");
+    expect(fixture.calls()).toBe(0);
+    expect(await (await request()).json()).toEqual({
+      availability: "available",
+      state: "synthetic idle",
+    });
+    expect(fixture.calls()).toBe(1);
+    fixture.state("pending");
+    let settled = false;
+    const pending = request().then((response) => {
+      settled = true;
+      return response;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(fixture.calls()).toBe(2);
+    expect(settled).toBe(false);
+    fixture.release();
+    expect(await (await pending).json()).toEqual({ availability: "available", state: "pending" });
+    expect(fixture.paths()).toEqual([
+      "/api/states/sensor.synthetic_desktop_status",
+      "/api/states/sensor.synthetic_desktop_status",
+    ]);
+    const denied = await fetch(url, {
+      tls,
+      headers: { ...headers, authorization: "Bearer invalid" },
+    });
+    expect(denied.status).toBe(401);
+    const wrongOrigin = await fetch(`${fixture.deniedOrigin}/status/primary`, { headers, tls });
+    expect(wrongOrigin.status).toBe(403);
+    expect(fixture.calls()).toBe(2);
+  } finally {
+    await instance.stop();
+  }
+  await expect(request()).rejects.toThrow();
   completed += 1;
 }, 10000);
