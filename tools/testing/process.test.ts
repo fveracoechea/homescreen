@@ -194,12 +194,16 @@ test("a failed command before readiness preserves its failure instead of becomin
   expect(result.timeoutPhase).toBeNull();
 });
 
-async function verifyCommand(ps: string): Promise<unknown> {
+async function verifyCommand(ps: string) {
   const directory = await mkdtemp("/tmp/opencode/process-wire-");
+  let passed = false;
   try {
-    await Bun.write(`${directory}/ps`, `#!/bin/sh\n${ps}`);
+    await Bun.write(
+      `${directory}/ps`,
+      `#!/bin/sh\necho invoked >> "$OWNED_TEST_PID_FILE.trace"\n${ps}`,
+    );
     await chmod(`${directory}/ps`, 0o700);
-    const script = `console.error('process-wire: importing');const {runIsolated}=await import(${JSON.stringify(`${import.meta.dir}/process.ts`)});console.error('process-wire: imported');try{const result=await runIsolated([process.execPath,'-e',"await Bun.write(process.env.OWNED_TEST_PID_FILE,String(process.pid));console.log('done')"],1000);console.log(JSON.stringify({exit:result.exit,output:result.output}));}catch(error){console.log(JSON.stringify({error:String(error)}));}console.error('process-wire: complete');`;
+    const script = `const {runIsolated}=await import(${JSON.stringify(`${import.meta.dir}/process.ts`)});try{const result=await runIsolated([process.execPath,'-e',"await Bun.write(process.env.OWNED_TEST_PID_FILE,String(process.pid));console.log('done')"],1000);console.log(JSON.stringify({exit:result.exit,output:result.output}));}catch(error){console.log(JSON.stringify({error:String(error)}));}`;
     const child = Bun.spawn([process.execPath, "-e", script], {
       env: {
         ...process.env,
@@ -208,20 +212,31 @@ async function verifyCommand(ps: string): Promise<unknown> {
       },
       stdout: "pipe",
       stderr: "pipe",
+      detached: true,
       timeout: 6500,
       killSignal: "SIGKILL",
     });
-    const [output, errors, code] = await Promise.all([
+    const outputs = Promise.all([
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
-      child.exited,
     ]);
+    const code = await child.exited;
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+      /* The owned group already exited. */
+    }
+    const [output, errors] = await outputs;
+    await Bun.write(`${directory}/output.json`, JSON.stringify({ output, errors, code }));
     if (child.signalCode) console.error("error: Test timed out in process-list collaborator");
     expect(code, errors).toBe(0);
     const result: unknown = JSON.parse(output);
-    return result;
+    const scans = (await Bun.file(`${directory}/pid.trace`).text()).trim().split("\n").length;
+    passed = true;
+    return { result, scans };
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    if (passed) await rm(directory, { recursive: true, force: true });
+    else console.error(`Process-list diagnostics retained in ${directory}`);
   }
 }
 
@@ -233,12 +248,19 @@ test("cleanup verification fails closed when the process-list command fails or r
       "Browser process group survived cleanup",
     ],
   ] as const) {
-    expect(await verifyCommand(ps)).toEqual({ error: `Error: ${message}` });
+    const observed = await verifyCommand(ps);
+    // A starved process-list command must also fail closed under the same wall deadline.
+    const failures: unknown[] = [
+      { error: `Error: ${message}` },
+      { error: "Error: Could not verify browser process cleanup" },
+    ];
+    expect(failures).toContainEqual(observed.result);
+    expect(observed.scans).toBeGreaterThan(0);
   }
 }, 9000);
 
 test("cleanup verification waits for live descendants but accepts zombies and unrelated groups", async () => {
   const ps =
     'read pid < "$OWNED_TEST_PID_FILE"; if [ -f "$OWNED_TEST_PID_FILE.scanned" ]; then printf "%s Z\\n999999999 S\\n" "$pid"; else echo scanned > "$OWNED_TEST_PID_FILE.scanned"; printf "%s S\\n" "$pid"; fi';
-  expect(await verifyCommand(ps)).toEqual({ exit: 0, output: "done\n" });
+  expect(await verifyCommand(ps)).toEqual({ result: { exit: 0, output: "done\n" }, scans: 2 });
 });

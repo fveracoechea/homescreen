@@ -81,8 +81,14 @@ export async function runIsolated(
 }
 
 async function verifyProcessGroup(pid: number) {
-  for (let attempt = 0; ; attempt += 1) {
-    const scan = Bun.spawn(["ps", "-eo", "pgid=,stat="], { stdout: "pipe", stderr: "pipe" });
+  const deadline = performance.now() + 1000;
+  for (;;) {
+    const scan = Bun.spawn(["ps", "-eo", "pgid=,stat="], {
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 1000,
+      killSignal: "SIGKILL",
+    });
     const groups = await new Response(scan.stdout).text();
     if ((await scan.exited) !== 0) throw new Error("Could not verify browser process cleanup");
     const live = groups
@@ -93,7 +99,7 @@ async function verifyProcessGroup(pid: number) {
         return group === String(pid) && !state?.startsWith("Z");
       });
     if (!live) break;
-    if (attempt >= 100) throw new Error("Browser process group survived cleanup");
+    if (performance.now() >= deadline) throw new Error("Browser process group survived cleanup");
     await Bun.sleep(10);
   }
 }
