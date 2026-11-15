@@ -133,6 +133,9 @@ Chromium setup has a separate thirty-second startup bound; the scenario watchdog
 The normal scenario bound remains fifteen seconds; the injected pending-operation probe retains its five-second bound after startup.
 This avoids spending the scenario budget on the measured cold CI startup, which reached BrowserReady after 14.9 seconds.
 No startup retry or browser security change is used.
+Product, Button, router and storage assertions live in `tools/testing/desktop.scenarios.ts`.
+They still run through `test:browser`, `quality` and CI; test assertions are not mutation targets.
+The generic child retains validated dispatch, browser security, navigation, failure detection and cleanup.
 It checks process-group liveness and recorded browser process IDs before accepting cleanup.
 The timeout probe must first reach a pending browser evaluation.
 Profiles, temporary directories, test trust, and certificate keys are removed.

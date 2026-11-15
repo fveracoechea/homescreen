@@ -3,83 +3,8 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, lstat } from "node:fs/promises";
 import { runCase } from "./browser";
 import { z } from "zod";
-import { buildDesktop } from "../build/build";
-import { createTlsFixture } from "./tls";
 
 await mkdir("/tmp/opencode", { recursive: true });
-
-test("the browser child executes product, control, router and isolated TLS assertions", async () => {
-  const directory = await mkdtemp("/tmp/opencode/child-contract-");
-  let fixture: Awaited<ReturnType<typeof createTlsFixture>> | undefined;
-  try {
-    await buildDesktop(`${directory}/product`);
-    for (const [name, source] of [
-      ["button", "src/components/button.browser.tsx"],
-      ["compatibility", "src/App.browser.tsx"],
-    ] as const) {
-      const build = await Bun.build({
-        entrypoints: [source],
-        outdir: `${directory}/${name}`,
-        target: "browser",
-        format: "iife",
-        jsx: { runtime: "automatic", importSource: "preact" },
-        env: "disable",
-        define: { "process.env.NODE_ENV": '"production"' },
-        naming: "main.js",
-      });
-      expect(build.success).toBe(true);
-      await Bun.write(`${directory}/${name}/index.html`, Bun.file("index.html"));
-      await Bun.write(
-        `${directory}/${name}/styles.css`,
-        Bun.file(`${directory}/product/styles.css`),
-      );
-    }
-    fixture = await createTlsFixture(`${directory}/tls`);
-    const cases = [
-      ["product", "product", ""],
-      ["product", "product", "?route=%2Fsettings"],
-      ["product", "product", "?route=%2Fmissing"],
-      ["button", "button", ""],
-      ["compatibility", "compatibility", ""],
-    ] as const;
-    const results = await Promise.allSettled(
-      cases.map(([kind, page, suffix], index) =>
-        runCase(
-          kind,
-          Bun.pathToFileURL(`${directory}/${page}/index.html`).href + suffix,
-          `${directory}/case-${index}`,
-        ),
-      ),
-    );
-    for (const result of results) {
-      expect(result.status).toBe("fulfilled");
-      if (result.status === "fulfilled") {
-        expect(result.value.exit, result.value.output).toBe(0);
-        expect(result.value.timedOut).toBe(false);
-        expect(result.value.output).toContain('"result":"passed"');
-      }
-    }
-    for (const kind of ["storage-write", "storage-read", "untrusted"]) {
-      let result: Awaited<ReturnType<typeof runCase>> | undefined;
-      try {
-        result = await runCase(
-          kind,
-          fixture.url,
-          `${directory}/${kind}`,
-          15000,
-          kind === "untrusted" ? undefined : fixture.home,
-        );
-      } catch (error) {
-        expect(error).toBeUndefined();
-      }
-      expect(result?.exit, result?.output).toBe(0);
-      expect(result?.timedOut).toBe(false);
-    }
-  } finally {
-    await fixture?.stop();
-    await rm(directory, { recursive: true, force: true });
-  }
-}, 120000);
 
 async function assertRemoved(paths: readonly string[]) {
   for (const path of paths) {
