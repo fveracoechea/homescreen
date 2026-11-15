@@ -55,10 +55,10 @@ test("registered scenarios prepare isolated trust before launch and stop on brow
       module,
       `import {expect} from 'bun:test';
       import {createTestCertificate} from '../tls';
-      export const scenarios=[{name:'runner-check',source:'src/components/button.browser.tsx',async setup({directory,home}) {
+      export const scenarios=[{name:'runner-check',source:'src/components/button.browser.tsx',async setup({directory,home,artifacts}) {
         const certificate=await createTestCertificate(directory+'/tls',home);
         const server=Bun.serve({hostname:'127.0.0.1',port:0,tls:certificate.tls,fetch:()=>new Response('<!doctype html><title>Registered trust</title>',{headers:{'Content-Type':'text/html'}})});
-        return {url:server.url.href,async run(view){expect(await view.evaluate('document.title')).toBe('Registered trust');throw new Error('registered failure');},stop(){server.stop(true);return Bun.write(directory+'/../stopped.txt','stopped').then(()=>{});}};
+        return {url:server.url.href,async run(view){expect(await view.evaluate('document.title')).toBe('Registered trust');await Bun.write(artifacts+'/registered.png',await view.screenshot());throw new Error('registered failure');},stop(){server.stop(true);return Bun.write(artifacts+'/stopped.txt','stopped').then(()=>{});}};
       }}];`,
     );
     const result = await runCase("scenario", "file:///unused.html", directory, 10000, undefined, {
@@ -69,6 +69,7 @@ test("registered scenarios prepare isolated trust before launch and stop on brow
     expect(result.timedOut).toBe(false);
     expect(await Bun.file(`${directory}/failure.json`).text()).toContain("registered failure");
     expect(await Bun.file(`${directory}/stopped.txt`).text()).toBe("stopped");
+    expect(await Bun.file(`${directory}/registered.png`).exists()).toBe(true);
     expect(await Bun.file(`${directory}/fixture`).exists()).toBe(false);
     expect(await Bun.file(`${directory}/home`).exists()).toBe(false);
   } finally {

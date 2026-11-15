@@ -34,6 +34,27 @@ async function commandAt(cwd: string, args: string[]) {
 
 const command = (...args: string[]) => commandAt(directory, args);
 
+test("runtime browser fixtures execute mutations and missing beside-tests fail explicitly", async () => {
+  const unit = "tools/testing/fixtures/host.ts";
+  const beside = "tools/testing/fixtures/host.test.ts";
+  await Bun.write(`${directory}/${unit}`, "export const value=true;");
+  await Bun.write(
+    `${directory}/${beside}`,
+    'import {test,expect} from "bun:test";import {value} from "./host";test("fixture",()=>{expect(value).toBe(true);});',
+  );
+  const result = await command(unit);
+  expect(result.code, result.output).toBe(0);
+  expect(result.output).toContain('"Killed":1');
+  await rm(`${directory}/${beside}`);
+  const missing = await command(unit);
+  expect(missing.code).toBe(3);
+  expect(missing.output).toContain("Missing beside-tests");
+  const excluded = await command("tools/testing/fixtures/invalid.data.ts");
+  expect(excluded.code).toBe(2);
+  expect(excluded.output).toContain("Unsupported");
+  await rm(`${directory}/${unit}`);
+}, 30000);
+
 test("browser-tool mutation budgets are explicit and refuse unrelated selections", async () => {
   for (const args of [
     ["--browser-tools"],

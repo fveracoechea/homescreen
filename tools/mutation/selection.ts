@@ -35,11 +35,16 @@ async function owner(root: string, file: string): Promise<string> {
 }
 
 function eligible(file: string): boolean {
+  const runtimeFixture =
+    /^tools\/testing\/fixtures\/[a-z]+(?:-[a-z]+)*(?:\.(?:helper|test|spec|scenarios?))?\.tsx?$/.test(
+      file,
+    );
   return (
     /^(src|tools|companion|native)\/[A-Za-z0-9_./-]+\.tsx?$/.test(file) &&
-    !/(^|\/)(?:\.{1,2}|fixtures|__fixtures__|__tests__|generated|vendor|node_modules|dist|coverage)(\/|$)/.test(
-      file,
-    ) &&
+    (runtimeFixture ||
+      !/(^|\/)(?:\.{1,2}|fixtures|__fixtures__|__tests__|generated|vendor|node_modules|dist|coverage)(\/|$)/.test(
+        file,
+      )) &&
     !/(?:\.d|\.generated)\.tsx?$/.test(file) &&
     (!/[._](?:test|spec)\./.test(file) || /[._](?:test|spec)\.tsx?$/.test(file)) &&
     !file.includes("//")

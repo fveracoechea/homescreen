@@ -178,6 +178,7 @@ async function prepareScenario() {
     return await selected.scenario.setup({
       fileUrl: url,
       directory: `${directory}/fixture`,
+      artifacts: directory,
       home: z.string().parse(process.env.HOME),
     });
   }

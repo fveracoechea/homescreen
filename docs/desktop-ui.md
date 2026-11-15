@@ -158,9 +158,11 @@ Reserved built-in scenario names cannot be reused.
 Paths must name regular repository files without traversal or symlink escapes.
 Every discovered browser source needs a declaration, except the existing Button and App compatibility examples.
 
-`setup({ fileUrl, directory, home })` runs in the owned child before Chromium starts.
+`setup({ fileUrl, directory, home, artifacts })` runs in the owned child before Chromium starts.
 `fileUrl` names the built classic browser fixture.
 `directory` is private disposable fixture storage; `home` is the child's isolated HOME and XDG trust context.
+`artifacts` is the retained per-case diagnostic directory for secret-free screenshots and summaries.
+Keep certificates, configuration and credential material in `directory` or `home`, never in `artifacts`.
 Return `{ url, run(view), stop() }`.
 The runner navigates to `url`, waits for document readiness, and calls `run` with its fresh `Bun.WebView`.
 `stop` releases fixture servers in `finally`, including assertion failure.
@@ -172,6 +174,11 @@ Use only synthetic loopback collaborators in this desktop preparation.
 Call it during setup to create a one-day loopback certificate and trust its CA in that isolated HOME before browser launch.
 Pass `tls` to the actual fixture server; do not disable certificate verification.
 Fixture host modules and their configuration never enter the browser bundle.
+Runtime modules, helpers and beside-tests directly inside `tools/testing/fixtures` receive strict Bun type checks, lint and formatting.
+Historical fixture data elsewhere remains excluded.
+Put intentionally invalid test data in a nested data directory or a `*.data.ts` file, not an executable fixture module.
+Explicit mutation targets support declared fixture modules and their direct beside-tests; missing tests and excluded data fail without a success skip.
+The longer `--browser-tools` budget does not accept fixture modules; their ordinary mutation deadlines remain unchanged.
 
 This work does not complete #1, #5, #6, #7, #11, #12, or #14.
 Device access, native feasibility, deployment, launch, startup, input interception, physical recovery, real feeds/entities/actions, and complete-story prerequisites remain open.

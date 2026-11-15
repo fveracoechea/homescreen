@@ -16,6 +16,7 @@ for (const file of [
   "tsconfig.base.json",
   "tsconfig.json",
   "tsconfig.tools.json",
+  "tsconfig.browser-fixtures.json",
   "tsconfig.browser.json",
   "tsconfig.companion.json",
   "tsconfig.tv.json",
@@ -418,3 +419,56 @@ test("runtime guard refuses a missing lockfile even when frozen install would re
   expect(result.output).toContain("bun.lock");
   await Bun.write(`${directory}/bun.lock`, Bun.file(`${root}/bun.lock`));
 });
+
+test("runtime browser fixture modules and beside-tests receive strict type checks", async () => {
+  const fixture = `${directory}/tools/testing/fixtures/quality-probe.ts`;
+  const beside = `${directory}/tools/testing/fixtures/quality-probe.test.ts`;
+  try {
+    await Bun.write(fixture, "export const value: string = 123;\n");
+    const rejected = await command("typecheck");
+    expect(rejected.exitCode, rejected.output).not.toBe(0);
+    expect(rejected.output).toContain("quality-probe.ts");
+    await Bun.write(fixture, "export const value: string = 'valid';\n");
+    await Bun.write(beside, "export const value: string = 123;\n");
+    const rejectedTest = await command("typecheck");
+    expect(rejectedTest.exitCode, rejectedTest.output).not.toBe(0);
+    expect(rejectedTest.output).toContain("quality-probe.test.ts");
+    await Bun.write(beside, "export const value: string = 'valid';\n");
+    expect((await command("typecheck")).exitCode).toBe(0);
+  } finally {
+    await rm(fixture, { force: true });
+    await rm(beside, { force: true });
+  }
+}, 30000);
+
+test("runtime fixture quality includes executable files but excludes historical invalid data", async () => {
+  const fixture = `${directory}/tools/testing/fixtures/quality-probe.ts`;
+  const historical = `${directory}/tools/lint/fixtures/historical.ts`;
+  const data = `${directory}/tools/testing/fixtures/invalid.data.ts`;
+  try {
+    await Bun.write(historical, "intentionally invalid historical syntax !!");
+    await Bun.write(data, "intentionally invalid fixture data !!");
+    await Bun.write(fixture, "export const value = 1;\n");
+    expect((await command("typecheck")).exitCode).toBe(0);
+    const accepted = await command("lint");
+    expect(accepted.exitCode, accepted.output).toBe(0);
+    await Bun.write(fixture, "export const value:any = 1;\n");
+    const denied = await command("lint");
+    expect(denied.exitCode, denied.output).not.toBe(0);
+    expect(denied.output).toContain("no-explicit-any");
+    await Bun.write(
+      fixture,
+      'import { useState } from "preact/hooks"; export function useBad(flag: boolean) { if (flag) useState(1); }',
+    );
+    const fallback = await command("lint");
+    expect(fallback.exitCode, fallback.output).not.toBe(0);
+    expect(fallback.output).toContain("rules-of-hooks");
+    await Bun.write(fixture, "export const value={a:1,b:2};");
+    expect((await command("format:check")).exitCode).not.toBe(0);
+    const formatted = await command("format");
+    expect(formatted.exitCode, formatted.output).toBe(0);
+    expect((await command("format:check")).exitCode).toBe(0);
+  } finally {
+    for (const file of [fixture, historical, data]) await rm(file, { force: true });
+  }
+}, 30000);

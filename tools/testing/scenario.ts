@@ -5,7 +5,7 @@ import { realpath, lstat } from "node:fs/promises";
 export type BrowserScenario = {
   name: string;
   source: string;
-  setup(input: { fileUrl: string; directory: string; home: string }): Promise<{
+  setup(input: { fileUrl: string; directory: string; home: string; artifacts: string }): Promise<{
     url: string;
     run(view: Bun.WebView): Promise<void>;
     stop(): void | Promise<void>;

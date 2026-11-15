@@ -164,7 +164,11 @@ export const boundaries = { check };
 if (import.meta.main) {
   const files = new Map<string, string>();
   for await (const file of new Bun.Glob("{src,tools,companion,native}/**/*.{ts,tsx}").scan()) {
-    if (file.includes("/fixtures/")) continue;
+    if (
+      file.includes("/fixtures/") &&
+      (!/^tools\/testing\/fixtures\/[^/]+\.tsx?$/.test(file) || /\.data\.tsx?$/.test(file))
+    )
+      continue;
     files.set(file, await Bun.file(file).text());
   }
   const errors = check(files);

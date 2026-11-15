@@ -7,7 +7,18 @@ import { stableClient, nativeImports } from "./stable-client";
 const eslint = new ESLint({
   overrideConfigFile: true,
   overrideConfig: [
-    { ignores: ["**/node_modules/**", "**/fixtures/**", "dist/**", "coverage/**"] },
+    {
+      ignores: [
+        "**/node_modules/**",
+        "**/fixtures/**/*",
+        "!tools/testing/fixtures/*.ts",
+        "!tools/testing/fixtures/*.tsx",
+        "tools/testing/fixtures/*.data.ts",
+        "tools/testing/fixtures/*.data.tsx",
+        "dist/**",
+        "coverage/**",
+      ],
+    },
     {
       files: ["**/*.{ts,tsx}"],
       languageOptions: {
@@ -32,6 +43,11 @@ const eslint = new ESLint({
     },
     ...[
       { files: ["tools/**/*.{ts,tsx}"], ignores: [], project: "tsconfig.tools.json" },
+      {
+        files: ["tools/testing/fixtures/*.{ts,tsx}"],
+        ignores: [],
+        project: "tsconfig.browser-fixtures.json",
+      },
       {
         files: ["src/**/*.{ts,tsx}"],
         ignores: ["**/*.test.{ts,tsx}"],

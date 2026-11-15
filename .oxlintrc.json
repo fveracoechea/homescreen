@@ -5,7 +5,17 @@
     { "name": "query", "specifier": "@tanstack/eslint-plugin-query" },
     { "name": "bun-test", "specifier": "eslint-plugin-jest" }
   ],
-  "ignorePatterns": ["node_modules", "dist", "coverage", "tools/**/fixtures/**", ".quality-probes"],
+  "ignorePatterns": [
+    "node_modules",
+    "dist",
+    "coverage",
+    "tools/**/fixtures/**/*",
+    "!tools/testing/fixtures/*.ts",
+    "!tools/testing/fixtures/*.tsx",
+    "tools/testing/fixtures/*.data.ts",
+    "tools/testing/fixtures/*.data.tsx",
+    ".quality-probes"
+  ],
   "settings": { "jest": { "globalPackage": "bun:test", "version": "29" } },
   "rules": {
     "react/exhaustive-deps": "error",
