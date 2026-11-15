@@ -1,7 +1,19 @@
 import { expect, test } from "bun:test";
 import { selectFixtures, runCase } from "./browser";
 // Bun has no directory lifecycle API.
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, lstat } from "node:fs/promises";
+
+async function assertRemoved(paths: readonly string[]) {
+  for (const path of paths) {
+    let missing = false;
+    try {
+      await lstat(path);
+    } catch (error) {
+      missing = error instanceof Error && "code" in error && error.code === "ENOENT";
+    }
+    expect(missing).toBe(true);
+  }
+}
 
 test("the browser command refuses empty or unsupported fixture discovery", () => {
   expect(() => selectFixtures([])).toThrow("No browser fixtures");
@@ -37,8 +49,7 @@ test("the browser runner completes an owned scenario and bounds a pending browse
     expect(timeout.timedOut).toBe(true);
     expect(timeout.exit).not.toBe(0);
     expect(await Bun.file(`${directory}/timeout/pending.json`).exists()).toBe(true);
-    expect(await Bun.file(`${directory}/timeout/profile`).exists()).toBe(false);
-    expect(await Bun.file(`${directory}/timeout/home`).exists()).toBe(false);
+    await assertRemoved([`${directory}/timeout/profile`, `${directory}/timeout/home`]);
   } finally {
     await rm(module, { force: true });
     await rm(directory, { recursive: true, force: true });
@@ -60,8 +71,11 @@ test("the browser runner preserves real child failures and removes its profile a
     expect(await Bun.file(`${directory}/case/failure.png`).exists()).toBe(true);
     expect(await Bun.file(`${directory}/case/process.log`).text()).toContain("injected failure");
     expect(await Bun.file(`${directory}/case/result.json`).json()).toEqual(result);
-    expect(await Bun.file(`${directory}/case/home`).exists()).toBe(false);
-    expect(await Bun.file(`${directory}/case/profile`).exists()).toBe(false);
+    await assertRemoved([
+      `${directory}/case/home`,
+      `${directory}/case/profile`,
+      `${directory}/case/fixture`,
+    ]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

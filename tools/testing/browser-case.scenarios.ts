@@ -1,9 +1,21 @@
 import { expect, test } from "bun:test";
 // Bun has no directory creation, temporary-directory or recursive removal API.
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, lstat } from "node:fs/promises";
 import { runIsolated } from "./process";
 import { runCase } from "./browser";
 import { z } from "zod";
+
+async function assertRemoved(paths: readonly string[]) {
+  for (const path of paths) {
+    let missing = false;
+    try {
+      await lstat(path);
+    } catch (error) {
+      missing = error instanceof Error && "code" in error && error.code === "ENOENT";
+    }
+    expect(missing).toBe(true);
+  }
+}
 
 test("the browser child preserves an actual assertion failure and writes diagnostics", async () => {
   const directory = await mkdtemp("/tmp/opencode/hc-");
@@ -70,8 +82,7 @@ test("registered scenarios prepare isolated trust before launch and stop on brow
     expect(await Bun.file(`${directory}/failure.json`).text()).toContain("registered failure");
     expect(await Bun.file(`${directory}/stopped.txt`).text()).toBe("stopped");
     expect(await Bun.file(`${directory}/registered.png`).exists()).toBe(true);
-    expect(await Bun.file(`${directory}/fixture`).exists()).toBe(false);
-    expect(await Bun.file(`${directory}/home`).exists()).toBe(false);
+    await assertRemoved([`${directory}/fixture`, `${directory}/home`]);
   } finally {
     await rm(module, { force: true });
     await rm(directory, { recursive: true, force: true });
@@ -103,7 +114,7 @@ test("partial setup failure releases its listener and removes disposable fixture
       refused = true;
     }
     expect(refused).toBe(true);
-    expect(await Bun.file(`${directory}/fixture`).exists()).toBe(false);
+    await assertRemoved([`${directory}/fixture`]);
   } finally {
     await rm(module, { force: true });
     await rm(directory, { recursive: true, force: true });
