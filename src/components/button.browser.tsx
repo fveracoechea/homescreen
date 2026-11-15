@@ -1,9 +1,32 @@
 import { createRef, render } from "preact";
 import { Button } from "./button";
+import { IconButton } from "./icon-button";
 
 const root = document.getElementById("app");
 if (!root) throw new Error("Missing browser fixture root");
 const ref = createRef<HTMLButtonElement>();
+const iconRef = createRef<HTMLButtonElement>();
+function RefreshIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      focusable="false"
+    >
+      <title>Decorative refresh</title>
+      <path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1" />
+    </svg>
+  );
+}
+function recordIcon(event: MouseEvent) {
+  document
+    .getElementById("icon-events")
+    ?.append(`${event.type}:${event.isTrusted}:${event.currentTarget === iconRef.current};`);
+}
 function record(event: MouseEvent) {
   document
     .getElementById("events")
@@ -25,6 +48,29 @@ render(
       Return to overview
     </Button>
     <output id="events" />
+    <h2>Settings refresh control</h2>
+    <IconButton
+      id="icon-enabled"
+      ref={iconRef}
+      label="Refresh status"
+      icon={<RefreshIcon />}
+      onClick={recordIcon}
+    />
+    <IconButton
+      id="icon-disabled"
+      label="Disabled refresh"
+      icon={<RefreshIcon />}
+      disabled
+      onClick={recordIcon}
+    />
+    <IconButton
+      id="icon-busy"
+      label="Busy refresh"
+      icon={<RefreshIcon />}
+      aria-busy
+      onClick={recordIcon}
+    />
+    <output id="icon-events" />
   </main>,
   root,
 );

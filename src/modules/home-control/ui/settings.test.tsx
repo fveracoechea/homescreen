@@ -68,6 +68,9 @@ test("real settings preserve response text during refresh and expose pending, un
     expect(root.textContent).not.toContain("Unavailable");
     expect(root.querySelector<HTMLButtonElement>("section button")?.disabled).toBe(true);
     expect(root.querySelector("section button")?.getAttribute("aria-busy")).toBe("true");
+    expect(root.querySelector("section button")?.getAttribute("aria-label")).toBe("Refresh status");
+    expect(root.querySelector("section button")?.textContent).toBe("Refresh status");
+    expect(root.querySelector('section button [aria-hidden="true"] svg') !== null).toBe(true);
     expect(root.querySelector("[role=alert]")).toBeNull();
     respond(Response.json({ availability: "available", state: "synthetic idle" }));
     await flush();
@@ -105,8 +108,6 @@ test("real settings preserve response text during refresh and expose pending, un
     expect(root.textContent).not.toContain("Loading status");
     expect(root.querySelector<HTMLButtonElement>("section button")?.disabled).toBe(false);
     empty.dispose();
-  } catch (error) {
-    expect(error === undefined).toBe(true);
   } finally {
     mount(null, root);
     scope.dispose();
@@ -162,8 +163,6 @@ test("real settings distinguish rejected access from a failed refresh and concea
     );
     expect(root.textContent).not.toContain("synthetic idle");
     expect(root.querySelector<HTMLButtonElement>("section button")?.disabled).toBe(false);
-  } catch (error) {
-    expect(error === undefined).toBe(true);
   } finally {
     mount(null, root);
     scope.dispose();
@@ -212,8 +211,6 @@ test("a hidden initial settings mount observes Query without starting an automat
     await flush();
     expect(calls).toBe(1);
     expect(root.textContent).toContain("Unavailable");
-  } catch (error) {
-    expect(error === undefined).toBe(true);
   } finally {
     mount(null, root);
     scope.dispose();
