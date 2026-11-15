@@ -24,6 +24,7 @@ async function sessionCase(mode: (typeof modes)[number]) {
     import {createTestCertificate} from ${JSON.stringify(`${import.meta.dir}/tls.ts`)};
     const directory=${JSON.stringify(directory)},mode=${JSON.stringify(mode)};
     const fileUrl=${JSON.stringify(Bun.pathToFileURL(`${directory}/index.html`).href)};
+    let ownedBrowser;
     await runBrowserSession({kind:mode,url:fileUrl,directory,source:${JSON.stringify(source)},
       async prepare(){
         expect(process.env.HOME).toBe(directory+'/home');expect(process.env.XDG_CONFIG_HOME).toBe(directory+'/home/config');expect(process.env.SHELL).toBeUndefined();
@@ -35,12 +36,29 @@ async function sessionCase(mode: (typeof modes)[number]) {
       },
       async run(context,prepared){
         await context.view.navigate(context.url);await context.recordStage('navigated');await context.waitFor("document.readyState==='complete'");
+        if(mode==='success'){
+          const scan=Bun.spawnSync(['ps','-eo','pid=,ppid=,comm='],{stdout:'pipe',stderr:'pipe'});
+          expect(scan.exitCode).toBe(0);
+          const browsers=scan.stdout.toString().trim().split('\\n').map(row=>row.trim().split(/\\s+/)).filter(([,parent,name])=>Number(parent)===process.pid&&/chrome|chromium/.test(name??''));
+          expect(browsers.length).toBe(1);ownedBrowser=Number(browsers[0][0]);
+          await Bun.write(directory+'/browser-owned-pid.txt',String(ownedBrowser));
+        }
         if(prepared){await prepared.run(context.view);throw new Error('trusted callback failure');}
         if(mode==='timeout'){await Bun.write(directory+'/pending.json','pending');await context.view.evaluate('new Promise(()=>{})');}
         if(mode==='assertion')expect(await context.view.evaluate('document.title')).toBe('Expected assertion failure');
         else expect(await context.view.evaluate('document.title')).toBe('Owned session');
       }
     });
+    if(mode==='success'){
+      expect(ownedBrowser>1).toBe(true);
+      async function browserAlive(){
+        try{return !/\\) Z /.test(await Bun.file('/proc/'+ownedBrowser+'/stat').text());}
+        catch(error){if(error instanceof Error&&error.code==='ENOENT')return false;throw error;}
+      }
+      for(let attempt=0;attempt<25&&await browserAlive();attempt++)await Bun.sleep(10);
+      expect(await browserAlive()).toBe(false);
+      await Bun.write(directory+'/browser-closed.txt','closed before driver exit');
+    }
   `;
   const pageScript =
     mode === "console"
@@ -118,6 +136,9 @@ async function checkSessionResult(
   expect(result.exit, result.output).toBe(mode === "success" ? 0 : 1);
   if (mode === "success") {
     expect(result.output).toContain('"result":"passed"');
+    expect(await (await artifact(directory, "browser-closed.txt")).text()).toBe(
+      "closed before driver exit",
+    );
     const stages = z
       .array(z.object({ name: z.string() }))
       .parse(await (await artifact(directory, "stage.json")).json());

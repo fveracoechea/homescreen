@@ -149,6 +149,7 @@ The generic child retains validated dispatch, browser security, navigation, fail
 Its four direct browser-child tests use the normal `browser-case.test.ts` name and run in `bun run test`, `quality`, and CI.
 `browser-case.ts` owns command validation and scenario dispatch; `browser-session.ts` owns native browser creation, readiness, diagnostics, and lifecycle cleanup.
 The session's beside-test exercises minimal real success, console/page errors, assertion failure, trusted setup cleanup, partial setup failure, and timeout cases.
+It also checks that the owned browser terminates before the successful driver exits, without relying on the outer process-group cleanup.
 These direct tests also run in normal Bun discovery, without replaying product assertions for the session's mutation target.
 They cover console/page errors, assertion diagnostics, registered trust setup, and partial-setup listener cleanup.
 It checks process-group liveness and recorded browser process IDs before accepting cleanup.
