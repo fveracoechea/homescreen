@@ -1,8 +1,21 @@
 import { expect, test } from "bun:test";
 import { mutationBudget } from "./budget";
 
+function budgetOutcome(args: readonly string[]) {
+  try {
+    return mutationBudget(args);
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      error.message !== "--browser-tools requires one literal browser-tool unit"
+    )
+      throw error;
+    return error.message;
+  }
+}
+
 test("ordinary mutation budgets remain unchanged", () => {
-  expect(mutationBudget(["src/main.tsx"])).toEqual({
+  expect(budgetOutcome(["src/main.tsx"])).toEqual({
     args: ["src/main.tsx"],
     testDeadline: 2000,
     runDeadline: 120000,
@@ -10,21 +23,26 @@ test("ordinary mutation budgets remain unchanged", () => {
 });
 
 test("longer mutation budgets require one explicitly selected browser tool", () => {
-  for (const unit of ["browser", "browser-case", "scenario", "tls", "process"])
-    expect(mutationBudget(["--browser-tools", `tools/testing/${unit}.ts`])).toEqual({
+  for (const unit of ["browser", "browser-case", "browser-session", "scenario", "tls", "process"])
+    expect(budgetOutcome(["--browser-tools", `tools/testing/${unit}.ts`])).toEqual({
       args: [`tools/testing/${unit}.ts`],
       testDeadline: 10000,
       runDeadline: 1200000,
     });
-  expect(mutationBudget(["--browser-tools", "tools/testing/fixtures/home-control.ts"])).toEqual({
-    args: ["tools/testing/fixtures/home-control.ts"],
-    testDeadline: 10000,
-    runDeadline: 1200000,
-  });
+  for (const name of ["host", "home-control", "home-control-wire"])
+    expect(budgetOutcome(["--browser-tools", `tools/testing/fixtures/${name}.ts`])).toEqual({
+      args: [`tools/testing/fixtures/${name}.ts`],
+      testDeadline: 10000,
+      runDeadline: 1200000,
+    });
   for (const args of [
     ["--browser-tools"],
     ["--browser-tools", "src/main.tsx"],
     ["--browser-tools", "tools/testing/*.ts"],
+    ["--browser-tools", "tools/testing/browser-session.test.ts"],
+    ["--browser-tools", "tools/testing/browser-session.helper.ts"],
+    ["--browser-tools", "tools/testing/../testing/browser-session.ts"],
+    ["--browser-tools", "tools/testing/browser-session.ts", "tools/testing/browser.ts"],
     ["--browser-tools", "--since", "main"],
     ["--browser-tools", "tools/testing/browser.ts", "tools/testing/tls.ts"],
     ["--browser-tools", "tools/testing/fixtures/host.test.ts"],
@@ -33,6 +51,8 @@ test("longer mutation budgets require one explicitly selected browser tool", () 
     ["--browser-tools", "tools/testing/fixtures/bad--name.ts"],
     ["--browser-tools", "tools/testing/fixtures/bad_name.ts"],
     ["--browser-tools", "tools/testing/fixtures/../host.ts"],
+    ["--browser-tools", "other/tools/testing/fixtures/host.ts"],
+    ["--browser-tools", "tools/testing/fixtures/host.ts.extra"],
   ])
-    expect(() => mutationBudget(args)).toThrow("one literal browser-tool");
+    expect(budgetOutcome(args)).toBe("--browser-tools requires one literal browser-tool unit");
 });

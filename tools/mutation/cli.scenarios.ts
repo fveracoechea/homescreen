@@ -34,6 +34,31 @@ async function commandAt(cwd: string, args: string[]) {
 
 const command = (...args: string[]) => commandAt(directory, args);
 
+test("native browser session budgets accept only the exact owned unit through the CLI", async () => {
+  const unit = "tools/testing/browser-session.ts";
+  await Bun.write(`${directory}/${unit}`, "export const value=true;");
+  await Bun.write(
+    `${directory}/tools/testing/browser-session.test.ts`,
+    'import {test,expect} from "bun:test";import {value} from "./browser-session";test("session",()=>{expect(value).toBe(true);});',
+  );
+  const accepted = await command("--browser-tools", unit);
+  expect(accepted.code, accepted.output).toBe(0);
+  expect(accepted.output).toContain('"Killed":1');
+  for (const invalid of [
+    "tools/testing/browser-session.test.ts",
+    "tools/testing/browser-session.helper.ts",
+    "tools/testing/../testing/browser-session.ts",
+    "tools/testing/browser-session*.ts",
+    "tools/testing/browser-sessions.ts",
+    "tools/testing/",
+    "src/main.tsx",
+  ]) {
+    const denied = await command("--browser-tools", invalid);
+    expect(denied.code, denied.output).toBe(2);
+    expect(denied.output).toContain("one literal browser-tool");
+  }
+});
+
 test("runtime browser fixtures execute mutations and missing beside-tests fail explicitly", async () => {
   const unit = "tools/testing/fixtures/host.ts";
   const beside = "tools/testing/fixtures/host.test.ts";

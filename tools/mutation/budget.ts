@@ -2,7 +2,7 @@ export function mutationBudget(args: readonly string[]) {
   if (args[0] !== "--browser-tools")
     return { args: [...args], testDeadline: 2000, runDeadline: 120000 };
   const units = new Set(
-    ["browser", "browser-case", "scenario", "tls", "process"].map(
+    ["browser", "browser-case", "browser-session", "scenario", "tls", "process"].map(
       (name) => `tools/testing/${name}.ts`,
     ),
   );

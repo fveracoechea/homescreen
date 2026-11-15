@@ -140,6 +140,9 @@ Product, Button, router and storage assertions live in `tools/testing/desktop.sc
 They still run through `test:browser`, `quality` and CI; test assertions are not mutation targets.
 The generic child retains validated dispatch, browser security, navigation, failure detection and cleanup.
 Its four direct browser-child tests use the normal `browser-case.test.ts` name and run in `bun run test`, `quality`, and CI.
+`browser-case.ts` owns command validation and scenario dispatch; `browser-session.ts` owns native browser creation, readiness, diagnostics, and lifecycle cleanup.
+The session's beside-test exercises minimal real success, console/page errors, assertion failure, trusted setup cleanup, partial setup failure, and timeout cases.
+These direct tests also run in normal Bun discovery, without replaying product assertions for the session's mutation target.
 They cover console/page errors, assertion diagnostics, registered trust setup, and partial-setup listener cleanup.
 It checks process-group liveness and recorded browser process IDs before accepting cleanup.
 The timeout probe must first reach a pending browser evaluation.
@@ -153,7 +156,7 @@ No companion implementation or schema shape changes are part of this slice.
 
 Run targeted mutations with `bun run mutate <literal-unit-path>` inside the same Nix shell when system tools are needed.
 For an explicitly selected browser-tool unit, use `bun run mutate --browser-tools tools/testing/browser-case.ts`.
-This opt-in accepts exactly one literal unit among `browser.ts`, `browser-case.ts`, `scenario.ts`, `tls.ts`, and `process.ts` under `tools/testing`, or a lowercase hyphenated executable module under `tools/testing/fixtures`.
+This opt-in accepts exactly one literal unit among `browser.ts`, `browser-case.ts`, `browser-session.ts`, `scenario.ts`, `tls.ts`, and `process.ts` under `tools/testing`, or a lowercase hyphenated executable module under `tools/testing/fixtures`.
 It rejects fixture beside-tests, helpers, invalid data, malformed names and nested paths.
 It raises the per-test watchdog to 10 seconds and the selected-unit watchdog to 20 minutes.
 Ordinary commands retain their 2-second and 120-second watchdogs.
