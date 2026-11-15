@@ -207,10 +207,19 @@ async function recordProcesses() {
   });
   expect(processList.exitCode).toBe(0);
   const processInfo: { id: number }[] = [];
-  for (const line of processList.stdout.toString().trim().split("\n")) {
-    const [id, group] = line.trim().split(/\s+/).map(Number);
-    if (id !== undefined && group === process.pid && id !== process.pid) processInfo.push({ id });
-  }
+  const rows = processList.stdout
+    .toString()
+    .trim()
+    .split("\n")
+    .map((line) => {
+      const [id, group] = line.trim().split(/\s+/).map(Number);
+      return { id, group };
+    });
+  const group = rows.find((row) => row.id === process.pid)?.group;
+  expect(Number.isSafeInteger(group)).toBe(true);
+  for (const row of rows)
+    if (row.id !== undefined && row.group === group && row.id !== process.pid)
+      processInfo.push({ id: row.id });
   expect(processInfo.length > 1).toBe(true);
   await Bun.write(`${directory}/processes.json`, JSON.stringify({ processInfo }));
 }

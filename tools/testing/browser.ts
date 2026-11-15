@@ -30,6 +30,10 @@ export async function runCase(
   await mkdir(`${directory}/fixture`, { recursive: true, mode: 0o700 });
   // Chromium's Unix socket path includes TMPDIR and must fit sockaddr_un.
   const runtime = await mkdtemp("/tmp/opencode/hb-");
+  await Bun.write(
+    `${runtime}/dbus.conf`,
+    `<busconfig><type>session</type><listen>unix:path=${runtime}/bus</listen><auth>EXTERNAL</auth><policy context="default"><allow user="*"/><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>`,
+  );
   const env = {
     PATH: process.env.PATH ?? "",
     ...(process.env.BUN_CHROME_PATH ? { BUN_CHROME_PATH: process.env.BUN_CHROME_PATH } : {}),
@@ -50,6 +54,9 @@ export async function runCase(
   try {
     const result = await runIsolated(
       [
+        "dbus-run-session",
+        `--config-file=${runtime}/dbus.conf`,
+        "--",
         process.execPath,
         "tools/testing/browser-case.ts",
         kind,

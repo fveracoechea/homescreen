@@ -30,7 +30,7 @@ The optional Nix shell pins its source revision and content hash in `flake.lock`
 It supplies Chromium 151.0.7922.108, NSS certificate tools, and OpenSSL, not Bun.
 It does not install a user profile or change system trust.
 CI enters this same shell and runs the same quality command.
-Without Nix, provide a runnable Chromium-family executable, `certutil`, OpenSSL, and `ps` on PATH.
+Without Nix, provide a runnable Chromium-family executable, `certutil`, OpenSSL, D-Bus session tools, and `ps` on PATH.
 `BUN_CHROME_PATH` can select an explicit executable.
 That non-Nix path must repeat the browser checks; the pinned Nix environment is the reproducible reference.
 Missing tools, an empty fixture list, failed assertions, and timeouts fail the command.
@@ -121,6 +121,8 @@ Tests sit beside Button, App, bootstrap, HomeControl, URL transport, and the bui
 `bun run test:browser` uses fresh Bun processes and explicit Bun.WebView spawn mode.
 It never attaches to a personal browser.
 Each case has an owned profile and HOME/XDG directories.
+The parent starts an owned private D-Bus session with a filesystem socket in its disposable directory and no activatable services.
+It never connects Chromium to a personal session bus.
 The command proves cookie, localStorage, and IndexedDB separation at one HTTPS origin.
 It imports a one-day disposable CA only into the fixture HOME's NSS database.
 The same endpoint must fail in a different untrusted HOME.

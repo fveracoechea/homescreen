@@ -14,6 +14,7 @@
       devShells.${system}.default = pkgs.mkShellNoCC {
         packages = [
           pkgs.chromium
+          pkgs.dbus
           pkgs.nssTools
           pkgs.openssl
         ];

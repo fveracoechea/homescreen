@@ -70,6 +70,8 @@ test("registered scenarios prepare isolated trust before launch and stop on brow
       `import {expect} from 'bun:test';
       import {createTestCertificate} from '../tls';
       export const scenarios=[{name:'runner-check',source:'src/components/button.browser.tsx',async setup({directory,home,artifacts}) {
+        const bus=Bun.spawnSync(['dbus-send','--session','--print-reply','--dest=org.freedesktop.DBus','/','org.freedesktop.DBus.ListActivatableNames'],{stdout:'pipe',stderr:'pipe'});
+        expect(bus.exitCode).toBe(0);expect(bus.stdout.toString().match(/string "/g)?.length).toBe(1);
         const certificate=await createTestCertificate(directory+'/tls',home);
         const server=Bun.serve({hostname:'127.0.0.1',port:0,tls:certificate.tls,fetch:()=>new Response('<!doctype html><title>Registered trust</title>',{headers:{'Content-Type':'text/html'}})});
         return {url:server.url.href,async run(view){expect(await view.evaluate('document.title')).toBe('Registered trust');await Bun.write(artifacts+'/registered.png',await view.screenshot());throw new Error('registered failure');},stop(){server.stop(true);return Bun.write(artifacts+'/stopped.txt','stopped').then(()=>{});}};
