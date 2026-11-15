@@ -75,7 +75,10 @@ No new dashboard, fonts, icons, or decorative cards are included.
 Direct tests exercise the real client and Query implementation with only the external fetch wire replaced.
 App tests mount the real native Query provider, fixed-file location provider, and router.
 Run `bun run test src/modules/home-control src/App.test.tsx` for these isolated checks.
-The browser suite also discovers `tools/testing/fixtures/home-control.ts` through the parent shell's registered scenario contract.
+The browser suite discovers `tools/testing/fixtures/home-control.ts` and `home-control-wire.ts` through the parent shell's registered scenario contract.
+Each fixture has one registered scenario and one direct beside-test.
+The first exercises the real Companion; the second owns the independent external HTTPS fault matrix.
+Both remain in normal quality, browser discovery, and targeted mutation commands.
 Run `nix develop --no-update-lock-file --command bun run test:browser` for the full desktop composition.
 Run `nix develop --no-update-lock-file --command bun run quality` for the same CI entry point.
 
