@@ -93,7 +93,9 @@ test("the browser runner completes an owned scenario and bounds a pending browse
       expect(delivery).toEqual({
         id: process.env.__STRYKER_ACTIVE_MUTANT__,
         source: `${process.cwd()}/tools/testing/browser-case.ts`,
+        sessionSource: `${process.cwd()}/tools/testing/browser-session.ts`,
       });
+      console.log(JSON.stringify({ mutantDelivery: delivery }));
     }
     const timeout = await runCase("timeout", url, `${directory}/timeout`, 500);
     expect(timeout.timedOut, timeout.output).toBe(true);
