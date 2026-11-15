@@ -472,3 +472,50 @@ test("runtime fixture quality includes executable files but excludes historical 
     for (const file of [fixture, historical, data]) await rm(file, { force: true });
   }
 }, 30000);
+
+test("runtime fixture assertions are accepted without weakening expect validation or beside-tests", async () => {
+  const folder = `${directory}/tools/testing/fixtures`;
+  const good = `${folder}/quality-probe.ts`;
+  try {
+    await Bun.write(
+      good,
+      'import { expect } from "bun:test"; export const scenarios = [{ run() { expect(1).toBe(1); } }];',
+    );
+    const accepted = await command("lint");
+    expect(accepted.exitCode, accepted.output).toBe(0);
+    await Bun.write(
+      good,
+      'import { expect } from "bun:test"; export const scenarios = [{ run() { expect(1); } }];',
+    );
+    const invalid = await command("lint");
+    expect(invalid.exitCode, invalid.output).not.toBe(0);
+    expect(invalid.output).toContain("valid-expect");
+    await rm(good);
+    for (const name of [
+      "quality-probe.test.ts",
+      "quality-probe.helper.ts",
+      "Bad.ts",
+      "bad_name.ts",
+      "bad--name.ts",
+      "bad-.ts",
+    ]) {
+      const path = `${folder}/${name}`;
+      await Bun.write(path, 'import { expect } from "bun:test"; expect(1).toBe(1);');
+      const rejected = await command("lint");
+      expect(rejected.exitCode, rejected.output).not.toBe(0);
+      expect(rejected.output).toContain("no-standalone-expect");
+      await rm(path);
+    }
+  } finally {
+    for (const name of [
+      "quality-probe.ts",
+      "quality-probe.test.ts",
+      "quality-probe.helper.ts",
+      "Bad.ts",
+      "bad_name.ts",
+      "bad--name.ts",
+      "bad-.ts",
+    ])
+      await rm(`${folder}/${name}`, { force: true });
+  }
+}, 30000);

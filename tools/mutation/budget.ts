@@ -6,7 +6,8 @@ export function mutationBudget(args: readonly string[]) {
       (name) => `tools/testing/${name}.ts`,
     ),
   );
-  if (args.length !== 2 || !units.has(args[1] ?? ""))
+  const fixture = /^tools\/testing\/fixtures\/[a-z]+(?:-[a-z]+)*\.ts$/.test(args[1] ?? "");
+  if (args.length !== 2 || (!units.has(args[1] ?? "") && !fixture))
     throw new Error("--browser-tools requires one literal browser-tool unit");
   return { args: args.slice(1), testDeadline: 10000, runDeadline: 1200000 };
 }

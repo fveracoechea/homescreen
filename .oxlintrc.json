@@ -92,5 +92,19 @@
     "bun-test/valid-expect": ["error", { "maxArgs": 2 }],
     "bun-test/valid-expect-in-promise": "error",
     "bun-test/no-standalone-expect": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["tools/testing/fixtures/[a-z]*.ts"],
+      "rules": { "bun-test/no-standalone-expect": "off" }
+    },
+    {
+      "files": [
+        "tools/testing/fixtures/*[!a-z-]*.ts",
+        "tools/testing/fixtures/*--*.ts",
+        "tools/testing/fixtures/*-.ts"
+      ],
+      "rules": { "bun-test/no-standalone-expect": "error" }
+    }
+  ]
 }

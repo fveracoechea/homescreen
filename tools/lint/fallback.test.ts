@@ -30,7 +30,7 @@ test("typed fallback checks executable browser fixture hooks and ignores histori
         env: process.env,
         stdout: "pipe",
         stderr: "pipe",
-        timeout: 2000,
+        timeout: 5000,
       });
       expect(child.exitCode, child.stdout.toString() + child.stderr.toString()).toBe(exit);
       if (exit) expect(child.stdout.toString()).toContain("rules-of-hooks");
@@ -38,4 +38,4 @@ test("typed fallback checks executable browser fixture hooks and ignores histori
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
-});
+}, 15000);

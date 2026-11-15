@@ -45,13 +45,30 @@ test("runtime browser fixtures execute mutations and missing beside-tests fail e
   const result = await command(unit);
   expect(result.code, result.output).toBe(0);
   expect(result.output).toContain('"Killed":1');
+  const extended = await command("--browser-tools", unit);
+  expect(extended.code, extended.output).toBe(0);
+  expect(extended.output).toContain('"Killed":1');
+  expect(extended.output).toContain('"status":"Killed"');
   await rm(`${directory}/${beside}`);
-  const missing = await command(unit);
+  const missing = await command("--browser-tools", unit);
   expect(missing.code).toBe(3);
   expect(missing.output).toContain("Missing beside-tests");
   const excluded = await command("tools/testing/fixtures/invalid.data.ts");
   expect(excluded.code).toBe(2);
   expect(excluded.output).toContain("Unsupported");
+  for (const invalid of [
+    "tools/testing/fixtures/host.test.ts",
+    "tools/testing/fixtures/invalid.data.ts",
+    "tools/testing/fixtures/data/host.ts",
+    "tools/testing/fixtures/bad--name.ts",
+    "tools/testing/fixtures/bad_name.ts",
+    "src/main.tsx",
+    "tools/testing/fixtures/../host.ts",
+  ]) {
+    const denied = await command("--browser-tools", invalid);
+    expect(denied.code, denied.output).toBe(2);
+    expect(denied.output).toContain("one literal browser-tool");
+  }
   await rm(`${directory}/${unit}`);
 }, 30000);
 

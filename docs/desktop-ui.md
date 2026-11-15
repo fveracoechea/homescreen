@@ -139,7 +139,8 @@ No companion implementation or schema shape changes are part of this slice.
 
 Run targeted mutations with `bun run mutate <literal-unit-path>` inside the same Nix shell when system tools are needed.
 For an explicitly selected browser-tool unit, use `bun run mutate --browser-tools tools/testing/browser-case.ts`.
-This opt-in accepts exactly one literal unit among `browser.ts`, `browser-case.ts`, `scenario.ts`, `tls.ts`, and `process.ts` under `tools/testing`.
+This opt-in accepts exactly one literal unit among `browser.ts`, `browser-case.ts`, `scenario.ts`, `tls.ts`, and `process.ts` under `tools/testing`, or a lowercase hyphenated executable module under `tools/testing/fixtures`.
+It rejects fixture beside-tests, helpers, invalid data, malformed names and nested paths.
 It raises the per-test watchdog to 10 seconds and the selected-unit watchdog to 20 minutes.
 Ordinary commands retain their 2-second and 120-second watchdogs.
 Globs, empty selections, unrelated units and combined selections fail this opt-in.
@@ -178,7 +179,9 @@ Runtime modules, helpers and beside-tests directly inside `tools/testing/fixture
 Historical fixture data elsewhere remains excluded.
 Put intentionally invalid test data in a nested data directory or a `*.data.ts` file, not an executable fixture module.
 Explicit mutation targets support declared fixture modules and their direct beside-tests; missing tests and excluded data fail without a success skip.
-The longer `--browser-tools` budget does not accept fixture modules; their ordinary mutation deadlines remain unchanged.
+Fixture modules use ordinary deadlines unless the explicit `--browser-tools` opt-in is supplied.
+Only correctly named executable fixture modules allow standalone runtime assertions.
+`valid-expect` remains enabled, and beside-tests, helpers and malformed fixture names retain `no-standalone-expect`.
 
 This work does not complete #1, #5, #6, #7, #11, #12, or #14.
 Device access, native feasibility, deployment, launch, startup, input interception, physical recovery, real feeds/entities/actions, and complete-story prerequisites remain open.
