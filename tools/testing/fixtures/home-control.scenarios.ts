@@ -63,6 +63,9 @@ export async function assertStatus(
   expect(calls()).toBe(1);
   const resumeFresh = await hide(view);
   await resumeFresh();
+  await view.evaluate(
+    "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))",
+  );
   expect(calls()).toBe(1);
   fixture.state("unavailable");
   await view.evaluate("window.homeControlFixture.stale()");
