@@ -34,6 +34,29 @@ async function commandAt(cwd: string, args: string[]) {
 
 const command = (...args: string[]) => commandAt(directory, args);
 
+test("browser-tool mutation budgets are explicit and refuse unrelated selections", async () => {
+  for (const args of [
+    ["--browser-tools"],
+    ["--browser-tools", "src/value.ts"],
+    ["--browser-tools", "tools/testing/*.ts"],
+  ]) {
+    const result = await command(...args);
+    expect(result.code).toBe(2);
+    expect(result.output).toContain("one literal browser-tool");
+  }
+  await Bun.write(`${directory}/tools/testing/browser.ts`, "export const value=true;");
+  await Bun.write(
+    `${directory}/tools/testing/browser.test.ts`,
+    'import {test,expect} from "bun:test";import {value} from "./browser";test("browser budget",async()=>{await Bun.sleep(2100);expect(value).toBe(true);});',
+  );
+  const ordinary = await command("tools/testing/browser.ts");
+  expect(ordinary.code).toBe(6);
+  expect(ordinary.output).toContain("timeout");
+  const longer = await command("--browser-tools", "tools/testing/browser.ts");
+  expect(longer.code, longer.output).toBe(0);
+  expect(longer.output).toContain('"Killed":1');
+}, 30000);
+
 test("actual CLI kills a TS mutant in a sandbox without touching its original", async () => {
   const source = "export const value = true;\n";
   await Bun.write(`${directory}/src/value.ts`, source);

@@ -155,7 +155,7 @@ test("only plain same-entry links are intercepted and subscriptions stop after u
     expect(intercepted).toBe(false);
   }
   anchor.href = routeHref("/settings");
-  for (const attributes of [{ download: "" }, { target: "_blank" }]) {
+  for (const attributes of [{ download: "" }, { target: "_blank" }, { target: "self" }]) {
     for (const [name, value] of Object.entries(attributes)) anchor.setAttribute(name, value);
     const event = new MouseEvent("click", { bubbles: true, cancelable: true });
     anchor.dispatchEvent(event);
@@ -221,7 +221,7 @@ test("self links share canonical home and reject duplicate logical route paramet
     root,
   );
   const anchor = document.createElement("a");
-  anchor.target = "self";
+  anchor.target = "_self";
   document.body.append(anchor);
   try {
     for (const [physical, logical] of [

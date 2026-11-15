@@ -1,3 +1,6 @@
+const testDeadline = Number(process.env.MUTATION_TEST_DEADLINE ?? "2000");
+if (![2000, 10000].includes(testDeadline)) throw new Error("Invalid mutation test deadline");
+
 function stopGroup(pid: number): void {
   try {
     process.kill(-pid, "SIGKILL");
@@ -31,7 +34,7 @@ async function runTests(tests: string[], groupFile: string) {
   const timer = setTimeout(() => {
     timeout = true;
     stopGroup(child.pid);
-  }, 2000);
+  }, testDeadline);
   async function capture(stream: ReadableStream<Uint8Array>): Promise<string> {
     let output = "";
     const decoder = new TextDecoder();

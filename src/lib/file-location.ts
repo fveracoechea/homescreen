@@ -48,7 +48,7 @@ function clickedRoute(event: MouseEvent): string | undefined {
   const anchor = event
     .composedPath()
     .find((node): node is HTMLAnchorElement => node instanceof window.HTMLAnchorElement);
-  if (!anchor || anchor.hasAttribute("download") || !/^(_?self)?$/i.test(anchor.target)) return;
+  if (!anchor || anchor.hasAttribute("download") || !/^(_self)?$/i.test(anchor.target)) return;
   const destination = new URL(anchor.href);
   const entry = new URL(window.location.href);
   if (

@@ -8,10 +8,11 @@ import { loadScenarios, validateFixturePath } from "./scenario";
 
 export function selectFixtures(paths: readonly string[], registered: readonly string[] = []) {
   if (!paths.length) throw new Error("No browser fixtures discovered");
+  const registeredSources = new Set(registered);
   return paths.map((source) => {
     if (source === "src/components/button.browser.tsx") return { source, kind: "button" };
     if (source === "src/App.browser.tsx") return { source, kind: "compatibility" };
-    if (registered.includes(source)) return { source, kind: "scenario" };
+    if (registeredSources.has(source)) return { source, kind: "scenario" };
     throw new Error(`Unsupported browser fixture: ${source}`);
   });
 }

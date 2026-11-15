@@ -138,6 +138,12 @@ The existing boundary checks reject feature/server imports from shared component
 No companion implementation or schema shape changes are part of this slice.
 
 Run targeted mutations with `bun run mutate <literal-unit-path>` inside the same Nix shell when system tools are needed.
+For an explicitly selected browser-tool unit, use `bun run mutate --browser-tools tools/testing/browser-case.ts`.
+This opt-in accepts exactly one literal unit among `browser.ts`, `browser-case.ts`, `scenario.ts`, `tls.ts`, and `process.ts` under `tools/testing`.
+It raises the per-test watchdog to 10 seconds and the selected-unit watchdog to 20 minutes.
+Ordinary commands retain their 2-second and 120-second watchdogs.
+Globs, empty selections, unrelated units and combined selections fail this opt-in.
+Runtime errors and expired watchdogs remain incomplete, never killed mutants.
 Browser fixtures and browser-executed component behavior are not Bun mutation coverage.
 Mutation results, survivors, runtime-incomplete cases, and narrow suppressions belong in the delivery evidence, not an invented app-wide score.
 
