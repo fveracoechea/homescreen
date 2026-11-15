@@ -142,6 +142,7 @@ export const scenarios = [
             await waitFor(view, "document.querySelector('section button')?.disabled===true");
             await view.click("nav a");
             await waitFor(view, "document.querySelector('h1')?.textContent==='Overview'");
+            expect(await view.evaluate("document.activeElement?.textContent")).toBe("Overview");
             release?.();
             upstreamState = "synthetic returned";
             await view.evaluate("window.homeControlFixture.stale()");
