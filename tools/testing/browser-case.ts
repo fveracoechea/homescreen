@@ -1,5 +1,6 @@
 import { expect } from "bun:test";
 import { z } from "zod";
+import { loadScenarios } from "./scenario";
 
 const kind = z
   .enum([
@@ -11,27 +12,31 @@ const kind = z
     "untrusted",
     "failure",
     "timeout",
+    "scenario",
   ])
   .parse(process.argv[2]);
 const url = z.url().parse(process.argv[3]);
 const directory = z.string().min(1).parse(process.argv[4]);
 const errors: string[] = [];
 const requests: string[] = [];
-const view = new Bun.WebView({
-  backend: {
-    type: "chrome",
-    url: false,
-    argv: ["--enable-automation"],
-    stderr: "inherit",
-    ...(process.env.BUN_CHROME_PATH ? { path: process.env.BUN_CHROME_PATH } : {}),
-  },
-  dataStore: { directory: `${directory}/profile` },
-  width: 1280,
-  height: 800,
-  console: (type, ...args) => {
-    if (type === "error") errors.push(args.map(String).join(" "));
-  },
-});
+let view: Bun.WebView;
+function createView() {
+  return new Bun.WebView({
+    backend: {
+      type: "chrome",
+      url: false,
+      argv: ["--enable-automation"],
+      stderr: "inherit",
+      ...(process.env.BUN_CHROME_PATH ? { path: process.env.BUN_CHROME_PATH } : {}),
+    },
+    dataStore: { directory: `${directory}/profile` },
+    width: 1280,
+    height: 800,
+    console: (type, ...args) => {
+      if (type === "error") errors.push(args.map(String).join(" "));
+    },
+  });
+}
 
 async function waitFor(expression: string) {
   await view.evaluate(
@@ -164,8 +169,56 @@ async function storage() {
   }
 }
 
+async function prepareScenario() {
+  if (kind === "scenario") {
+    const module = z.string().parse(process.argv[5]);
+    const name = z.string().parse(process.argv[6]);
+    const selected = (await loadScenarios([module])).find(({ scenario }) => scenario.name === name);
+    if (!selected) throw new Error("Unknown registered browser scenario");
+    return await selected.scenario.setup({
+      fileUrl: url,
+      directory: `${directory}/fixture`,
+      home: z.string().parse(process.env.HOME),
+    });
+  }
+}
+
+async function exerciseCase() {
+  if (kind === "product") await product();
+  else if (kind === "button") await button();
+  else if (kind === "compatibility") await compatibility();
+  else if (kind === "failure") expect("injected failure").toBe("pass");
+  else if (kind === "timeout") {
+    await Bun.write(`${directory}/pending.json`, JSON.stringify({ pid: process.pid, ready: true }));
+    await view.evaluate("new Promise(()=>{})");
+  } else await storage();
+}
+
+async function recordProcesses() {
+  const processList = Bun.spawnSync(["ps", "-eo", "pid=,pgid="], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  expect(processList.exitCode).toBe(0);
+  const processInfo: { id: number }[] = [];
+  for (const line of processList.stdout.toString().trim().split("\n")) {
+    const [id, group] = line.trim().split(/\s+/).map(Number);
+    if (id !== undefined && group === process.pid && id !== process.pid) processInfo.push({ id });
+  }
+  expect(processInfo.length > 1).toBe(true);
+  await Bun.write(`${directory}/processes.json`, JSON.stringify({ processInfo }));
+}
+
 async function run() {
+  let prepared: Awaited<ReturnType<typeof prepareScenario>>;
   try {
+    prepared = await prepareScenario();
+    view = createView();
+    if (process.env.__STRYKER_ACTIVE_MUTANT__)
+      await Bun.write(
+        `${directory}/mutation.json`,
+        JSON.stringify({ id: process.env.__STRYKER_ACTIVE_MUTANT__, source: import.meta.path }),
+      );
     await view.navigate("about:blank");
     const command = z
       .object({ arguments: z.array(z.string()) })
@@ -181,18 +234,7 @@ async function run() {
       `${directory}/browser.json`,
       JSON.stringify({ command, version: await view.cdp("Browser.getVersion") }, null, 2),
     );
-    const processList = Bun.spawnSync(["ps", "-eo", "pid=,pgid="], {
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    expect(processList.exitCode).toBe(0);
-    const processInfo: { id: number }[] = [];
-    for (const line of processList.stdout.toString().trim().split("\n")) {
-      const [id, group] = line.trim().split(/\s+/).map(Number);
-      if (id !== undefined && group === process.pid && id !== process.pid) processInfo.push({ id });
-    }
-    expect(processInfo.length > 1).toBe(true);
-    await Bun.write(`${directory}/processes.json`, JSON.stringify({ processInfo }));
+    await recordProcesses();
     await view.cdp("Network.enable");
     if (kind === "untrusted") {
       let rejection = "";
@@ -213,19 +255,10 @@ async function run() {
       if (/^https?:/.test(parsed.data.request.url)) requests.push(parsed.data.request.url);
     });
     view.addEventListener("Runtime.exceptionThrown", () => errors.push("Uncaught page exception"));
-    await view.navigate(url);
+    await view.navigate(prepared?.url ?? url);
     await waitFor("document.readyState==='complete'");
-    if (kind === "product") await product();
-    else if (kind === "button") await button();
-    else if (kind === "compatibility") await compatibility();
-    else if (kind === "failure") expect("injected failure").toBe("pass");
-    else if (kind === "timeout") {
-      await Bun.write(
-        `${directory}/pending.json`,
-        JSON.stringify({ pid: process.pid, ready: true }),
-      );
-      await view.evaluate("new Promise(()=>{})");
-    } else await storage();
+    if (prepared) await prepared.run(view);
+    else await exerciseCase();
     expect(errors).toEqual([]);
     console.log(
       JSON.stringify({
@@ -239,7 +272,7 @@ async function run() {
     );
   } catch (error) {
     try {
-      await Bun.write(`${directory}/failure.png`, await view.screenshot());
+      if (view) await Bun.write(`${directory}/failure.png`, await view.screenshot());
     } catch {
       /* The original failure remains authoritative if the browser has closed. */
     }
@@ -249,8 +282,12 @@ async function run() {
     );
     throw error;
   } finally {
-    view.close();
-    Bun.WebView.closeAll();
+    try {
+      await prepared?.stop();
+    } finally {
+      view?.close();
+      Bun.WebView.closeAll();
+    }
   }
 }
 

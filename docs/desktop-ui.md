@@ -141,5 +141,31 @@ Run targeted mutations with `bun run mutate <literal-unit-path>` inside the same
 Browser fixtures and browser-executed component behavior are not Bun mutation coverage.
 Mutation results, survivors, runtime-incomplete cases, and narrow suppressions belong in the delivery evidence, not an invented app-wide score.
 
+## Adding an owned browser scenario
+
+`tools/testing/scenario.ts` exports the host-only `BrowserScenario` type.
+Declare `export const scenarios = [...] satisfies readonly BrowserScenario[]` in `tools/testing/fixtures/<name>.ts`.
+Discovery accepts lowercase hyphenated module names, not dotted test or helper filenames.
+Keep helpers under `*.helper.ts` and beside-tests under `*.test.ts`.
+Each declaration has a unique lowercase hyphenated `name`, a `source` under `src/**/*.browser.tsx`, and an async `setup` function.
+Reserved built-in scenario names cannot be reused.
+Paths must name regular repository files without traversal or symlink escapes.
+Every discovered browser source needs a declaration, except the existing Button and App compatibility examples.
+
+`setup({ fileUrl, directory, home })` runs in the owned child before Chromium starts.
+`fileUrl` names the built classic browser fixture.
+`directory` is private disposable fixture storage; `home` is the child's isolated HOME and XDG trust context.
+Return `{ url, run(view), stop() }`.
+The runner navigates to `url`, waits for document readiness, and calls `run` with its fresh `Bun.WebView`.
+`stop` releases fixture servers in `finally`, including assertion failure.
+The independent parent watchdog kills the process group even when setup, browser evaluation, or cleanup stalls.
+It removes fixture storage, HOME and the browser profile but retains diagnostics outside Git.
+Use only synthetic loopback collaborators in this desktop preparation.
+
+`createTestCertificate(directory, home)` in `tools/testing/tls.ts` returns `{ home, caPath, tls }`.
+Call it during setup to create a one-day loopback certificate and trust its CA in that isolated HOME before browser launch.
+Pass `tls` to the actual fixture server; do not disable certificate verification.
+Fixture host modules and their configuration never enter the browser bundle.
+
 This work does not complete #1, #5, #6, #7, #11, #12, or #14.
 Device access, native feasibility, deployment, launch, startup, input interception, physical recovery, real feeds/entities/actions, and complete-story prerequisites remain open.

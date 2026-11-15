@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 // Bun has no directory creation, temporary-directory or recursive removal API.
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { runIsolated } from "./process";
+import { runCase } from "./browser";
+import { z } from "zod";
 
 test("the browser child preserves an actual assertion failure and writes diagnostics", async () => {
   const directory = await mkdtemp("/tmp/opencode/hc-");
@@ -17,13 +19,91 @@ test("the browser child preserves an actual assertion failure and writes diagnos
         directory,
       ],
       5000,
-      { PATH: process.env.PATH ?? "", HOME: `${directory}/home`, TMPDIR: `${directory}/runtime` },
+      {
+        PATH: process.env.PATH ?? "",
+        HOME: `${directory}/home`,
+        TMPDIR: `${directory}/runtime`,
+        ...(process.env.__STRYKER_ACTIVE_MUTANT__
+          ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
+          : {}),
+      },
     );
     expect(result.exit).toBe(1);
     expect(result.timedOut).toBe(false);
     expect(await Bun.file(`${directory}/failure.json`).text()).toContain("injected failure");
     expect(await Bun.file(`${directory}/failure.png`).exists()).toBe(true);
+    if (process.env.__STRYKER_ACTIVE_MUTANT__) {
+      const delivery = z
+        .object({ id: z.string(), source: z.string() })
+        .parse(await Bun.file(`${directory}/mutation.json`).json());
+      expect(delivery.id).toBe(process.env.__STRYKER_ACTIVE_MUTANT__);
+      expect(delivery.source).toBe(`${process.cwd()}/tools/testing/browser-case.ts`);
+      console.log(JSON.stringify({ mutantDelivery: delivery }));
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("registered scenarios prepare isolated trust before launch and stop on browser failure", async () => {
+  const directory = await mkdtemp("/tmp/opencode/registered-unit-");
+  const module = "tools/testing/fixtures/runner-check.ts";
+  await mkdir("tools/testing/fixtures", { recursive: true });
+  try {
+    await Bun.write(
+      module,
+      `import {expect} from 'bun:test';
+      import {createTestCertificate} from '../tls';
+      export const scenarios=[{name:'runner-check',source:'src/components/button.browser.tsx',async setup({directory,home}) {
+        const certificate=await createTestCertificate(directory+'/tls',home);
+        const server=Bun.serve({hostname:'127.0.0.1',port:0,tls:certificate.tls,fetch:()=>new Response('<!doctype html><title>Registered trust</title>',{headers:{'Content-Type':'text/html'}})});
+        return {url:server.url.href,async run(view){expect(await view.evaluate('document.title')).toBe('Registered trust');throw new Error('registered failure');},stop(){server.stop(true);return Bun.write(directory+'/../stopped.txt','stopped').then(()=>{});}};
+      }}];`,
+    );
+    const result = await runCase("scenario", "file:///unused.html", directory, 10000, undefined, {
+      module,
+      name: "runner-check",
+    });
+    expect(result.exit).toBe(1);
+    expect(result.timedOut).toBe(false);
+    expect(await Bun.file(`${directory}/failure.json`).text()).toContain("registered failure");
+    expect(await Bun.file(`${directory}/stopped.txt`).text()).toBe("stopped");
+    expect(await Bun.file(`${directory}/fixture`).exists()).toBe(false);
+    expect(await Bun.file(`${directory}/home`).exists()).toBe(false);
+  } finally {
+    await rm(module, { force: true });
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 15000);
+
+test("partial setup failure releases its listener and removes disposable fixture files", async () => {
+  const directory = await mkdtemp("/tmp/opencode/partial-unit-");
+  const module = "tools/testing/fixtures/partial-check.ts";
+  await mkdir("tools/testing/fixtures", { recursive: true });
+  try {
+    await Bun.write(
+      module,
+      `export const scenarios=[{name:'partial-check',source:'src/components/button.browser.tsx',async setup(){const server=Bun.serve({hostname:'127.0.0.1',port:0,fetch:()=>new Response('owned')});console.log('owned-port:'+server.port);throw new Error('partial setup failure');}}];`,
+    );
+    const result = await runCase("scenario", "file:///unused.html", directory, 5000, undefined, {
+      module,
+      name: "partial-check",
+    });
+    expect(result.exit).toBe(1);
+    expect(result.timedOut).toBe(false);
+    expect(await Bun.file(`${directory}/failure.json`).text()).toContain("partial setup failure");
+    const port = result.output.match(/owned-port:(\d+)/)?.[1];
+    expect(port).toBeDefined();
+    let refused = false;
+    try {
+      await fetch(`http://127.0.0.1:${port}`);
+    } catch {
+      refused = true;
+    }
+    expect(refused).toBe(true);
+    expect(await Bun.file(`${directory}/fixture`).exists()).toBe(false);
+  } finally {
+    await rm(module, { force: true });
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 10000);

@@ -11,7 +11,7 @@ function command(args: string[], directory: string) {
   if (child.exitCode !== 0) throw new Error(`Disposable TLS command failed: ${args[0]}`);
 }
 
-export async function createTlsFixture(directory: string) {
+export async function createTestCertificate(directory: string, home = `${directory}/trusted-home`) {
   await mkdir(directory, { recursive: true, mode: 0o700 });
   command(
     [
@@ -75,7 +75,6 @@ export async function createTlsFixture(directory: string) {
     ],
     directory,
   );
-  const home = `${directory}/trusted-home`;
   const database = `${home}/.local/share/pki/nssdb`;
   await mkdir(database, { recursive: true });
   command(["certutil", "-N", "--empty-password", "-d", `sql:${database}`], directory);
@@ -94,15 +93,24 @@ export async function createTlsFixture(directory: string) {
     ],
     directory,
   );
+  return {
+    home,
+    caPath: `${directory}/ca.pem`,
+    tls: { key: Bun.file(`${directory}/leaf.key`), cert: Bun.file(`${directory}/leaf.pem`) },
+  };
+}
+
+export async function createTlsFixture(directory: string) {
+  const certificate = await createTestCertificate(directory);
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
-    tls: { key: Bun.file(`${directory}/leaf.key`), cert: Bun.file(`${directory}/leaf.pem`) },
+    tls: certificate.tls,
     fetch: () =>
       new Response(
         "<!doctype html><title>Disposable HTTPS fixture</title><h1>Disposable HTTPS fixture</h1>",
         { headers: { "Content-Type": "text/html" } },
       ),
   });
-  return { url: server.url.href, home, stop: () => server.stop(true) };
+  return { url: server.url.href, home: certificate.home, stop: () => server.stop(true) };
 }

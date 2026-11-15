@@ -4,25 +4,29 @@ import { buildDesktop } from "../build/build";
 import { runIsolated } from "./process";
 import { createTlsFixture } from "./tls";
 import { z } from "zod";
+import { loadScenarios, validateFixturePath } from "./scenario";
 
-export function selectFixtures(paths: readonly string[]) {
+export function selectFixtures(paths: readonly string[], registered: readonly string[] = []) {
   if (!paths.length) throw new Error("No browser fixtures discovered");
   return paths.map((source) => {
     if (source === "src/components/button.browser.tsx") return { source, kind: "button" };
     if (source === "src/App.browser.tsx") return { source, kind: "compatibility" };
+    if (registered.includes(source)) return { source, kind: "scenario" };
     throw new Error(`Unsupported browser fixture: ${source}`);
   });
 }
 
-async function runCase(
+export async function runCase(
   kind: string,
   url: string,
   directory: string,
   deadline = 15000,
   home = `${directory}/home`,
+  scenario?: { module: string; name: string },
 ) {
   await mkdir(directory, { recursive: true });
   await mkdir(home, { recursive: true });
+  await mkdir(`${directory}/fixture`, { recursive: true, mode: 0o700 });
   // Chromium's Unix socket path includes TMPDIR and must fit sockaddr_un.
   const runtime = await mkdtemp("/tmp/opencode/hb-");
   const env = {
@@ -33,10 +37,25 @@ async function runCase(
     XDG_CACHE_HOME: `${home}/cache`,
     XDG_DATA_HOME: `${home}/.local/share`,
     TMPDIR: runtime,
+    ...(process.env.__STRYKER_ACTIVE_MUTANT__
+      ? {
+          __STRYKER_ACTIVE_MUTANT__: z
+            .string()
+            .regex(/^\d+$/)
+            .parse(process.env.__STRYKER_ACTIVE_MUTANT__),
+        }
+      : {}),
   };
   try {
     const result = await runIsolated(
-      [process.execPath, "tools/testing/browser-case.ts", kind, url, directory],
+      [
+        process.execPath,
+        "tools/testing/browser-case.ts",
+        kind,
+        url,
+        directory,
+        ...(scenario ? [scenario.module, scenario.name] : []),
+      ],
       deadline,
       env,
     );
@@ -59,13 +78,22 @@ async function runCase(
     return result;
   } finally {
     await rm(`${directory}/profile`, { recursive: true, force: true });
+    await rm(`${directory}/fixture`, { recursive: true, force: true });
     await rm(runtime, { recursive: true, force: true });
     if (home === `${directory}/home`) await rm(home, { recursive: true, force: true });
   }
 }
 
 export async function runBrowserSuite() {
-  const fixtures = selectFixtures(Array.from(new Bun.Glob("src/**/*.browser.tsx").scanSync()));
+  const declarations = await loadScenarios(
+    Array.from(new Bun.Glob("tools/testing/fixtures/*.ts").scanSync()).filter(
+      (path) => !/\.[^.]+\.ts$/.test(path),
+    ),
+  );
+  const fixtures = selectFixtures(
+    Array.from(new Bun.Glob("src/**/*.browser.tsx").scanSync()),
+    declarations.map(({ scenario }) => scenario.source),
+  );
   await mkdir("/tmp/opencode", { recursive: true });
   const directory = await mkdtemp("/tmp/opencode/homescreen-browser-");
   console.log(`Browser evidence: ${directory}`);
@@ -81,6 +109,7 @@ export async function runBrowserSuite() {
       throw new Error(`Product browser scenario failed. See ${directory}/${name}`);
   }
   for (const fixture of fixtures) {
+    await validateFixturePath(fixture.source, "browser");
     const output = `${directory}/${fixture.kind}/page`;
     const result = await Bun.build({
       entrypoints: [fixture.source],
@@ -96,14 +125,33 @@ export async function runBrowserSuite() {
     if (!result.success) throw new Error("Browser fixture build failed");
     await Bun.write(`${output}/index.html`, Bun.file("index.html"));
     await Bun.write(`${output}/styles.css`, Bun.file("dist/styles.css"));
-    const scenario = await runCase(
-      fixture.kind,
-      Bun.pathToFileURL(`${output}/index.html`).href,
-      `${directory}/${fixture.kind}/run`,
-    );
-    if (scenario.exit !== 0 || scenario.timedOut)
-      throw new Error(`Browser fixture failed. See ${directory}/${fixture.kind}`);
+    const registered =
+      fixture.kind === "scenario"
+        ? declarations.filter(({ scenario }) => scenario.source === fixture.source)
+        : [{ module: "", scenario: { name: fixture.kind } }];
+    for (const entry of registered) {
+      const scenario = await runCase(
+        fixture.kind,
+        Bun.pathToFileURL(`${output}/index.html`).href,
+        `${directory}/${entry.scenario.name}/run`,
+        15000,
+        undefined,
+        fixture.kind === "scenario"
+          ? { module: entry.module, name: entry.scenario.name }
+          : undefined,
+      );
+      if (scenario.exit !== 0 || scenario.timedOut)
+        throw new Error(`Browser fixture failed. See ${directory}/${entry.scenario.name}`);
+    }
   }
+  await trustProbes(directory);
+  await teardownProbes(file, directory);
+  console.log(
+    `Passed product, fixture and trust scenarios plus failure/timeout cleanup probes. Evidence: ${directory}`,
+  );
+}
+
+async function trustProbes(directory: string) {
   const tlsDirectory = `${directory}/tls`;
   let fixture: Awaited<ReturnType<typeof createTlsFixture>> | undefined;
   try {
@@ -120,10 +168,6 @@ export async function runBrowserSuite() {
     await fixture?.stop();
     await rm(tlsDirectory, { recursive: true, force: true });
   }
-  await teardownProbes(file, directory);
-  console.log(
-    `Passed ${3 + fixtures.length + 3} browser scenarios and failure/timeout cleanup probes. Evidence: ${directory}`,
-  );
 }
 
 async function teardownProbes(file: string, directory: string) {
