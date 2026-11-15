@@ -196,7 +196,10 @@ async function readinessController(mode: "sleep" | "metadata" | "latched") {
       if(ms===400)void releaseChild();
       return timer(callback,ms,...args);
     };
-    process.kill=(pid,signal)=>{try{return kill(pid,signal);}finally{if(pid<0&&signal==='SIGKILL')release?.(mode==='metadata');}};
+    let fallback;
+    function finishRead(){clearTimeout(fallback);release?.(mode==='metadata');}
+    process.kill=(pid,signal)=>{try{return kill(pid,signal);}finally{if(pid<0&&signal==='SIGKILL')finishRead();}};
+    fallback=timer(finishRead,1000);
     const childScript="await Bun.write(process.env.OWNED_TEST_PID_FILE,String(process.pid));if(process.env.OWNED_TEST_MODE==='latched')await Bun.write(process.env.OWNED_TEST_READY_FILE,'ready');while(!await Bun.file(process.env.OWNED_TEST_RELEASE_FILE).exists())await Bun.sleep(1);if(process.env.OWNED_TEST_MODE==='latched')await Bun.file(process.env.OWNED_TEST_READY_FILE).delete();process.exit(process.env.OWNED_TEST_MODE==='latched'?0:7)";
     try{
       const result=await runIsolated([process.execPath,'-e',childScript],mode==='latched'?400:1000,process.env,{deadline:1000,readyFile:ready});
@@ -359,7 +362,7 @@ test("a failed command before readiness preserves its failure instead of becomin
   expect(result.timeoutPhase).toBeNull();
 });
 
-async function verifyCommand(ps: string) {
+async function verifyCommand(ps: string, atDeadline = false) {
   const directory = await mkdtemp("/tmp/opencode/process-wire-");
   let passed = false;
   try {
@@ -368,7 +371,7 @@ async function verifyCommand(ps: string) {
       `#!/bin/sh\necho invoked >> "$OWNED_TEST_PID_FILE.trace"\n${ps}`,
     );
     await chmod(`${directory}/ps`, 0o700);
-    const script = `const {runIsolated}=await import(${JSON.stringify(`${import.meta.dir}/process.ts`)});try{const result=await runIsolated([process.execPath,'-e',"await Bun.write(process.env.OWNED_TEST_PID_FILE,String(process.pid));console.log('done')"],1000);console.log(JSON.stringify({exit:result.exit,output:result.output}));}catch(error){if(!(error instanceof Error)||!['Could not verify browser process cleanup','Browser process group survived cleanup'].includes(error.message))throw error;console.log(JSON.stringify({error:String(error)}));}`;
+    const script = `const {runIsolated}=await import(${JSON.stringify(`${import.meta.dir}/process.ts`)});${atDeadline ? "let ticks=0;performance.now=()=>ticks++===0?0:1000;" : ""}try{const result=await runIsolated([process.execPath,'-e',"await Bun.write(process.env.OWNED_TEST_PID_FILE,String(process.pid));console.log('done')"],1000);console.log(JSON.stringify({exit:result.exit,output:result.output}));}catch(error){if(!(error instanceof Error)||!['Could not verify browser process cleanup','Browser process group survived cleanup'].includes(error.message))throw error;console.log(JSON.stringify({error:String(error)}));}`;
     const child = Bun.spawn([process.execPath, "-e", script], {
       env: {
         ...process.env,
@@ -456,6 +459,23 @@ test("slow process scans respect the wall deadline before exhausting ten attempt
   expect(observed.scans).toBeLessThan(10);
   expect(observed.scans).toBeGreaterThan(1);
 }, 5000);
+
+test("a process scan at the exact wall deadline cannot start another attempt", async () => {
+  const observed = await verifyCommand(
+    'read pid < "$OWNED_TEST_PID_FILE"; printf "%s S\\n" "$pid"',
+    true,
+  );
+  expect(observed).toEqual({
+    result: { error: "Error: Browser process group survived cleanup" },
+    scans: 1,
+  });
+});
+
+test("an owned process row without a state fails closed rather than assuming cleanup", async () => {
+  const observed = await verifyCommand('read pid < "$OWNED_TEST_PID_FILE"; printf "%s\\n" "$pid"');
+  expect(observed.result).toEqual({ error: "Error: Browser process group survived cleanup" });
+  expect(observed.scans).toBe(10);
+});
 
 test("a stalled process-list command cannot evade its watchdog by ignoring termination", async () => {
   const observed = await verifyCommand("trap '' TERM; sleep 1.8; exit 0");

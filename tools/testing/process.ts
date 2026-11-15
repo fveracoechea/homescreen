@@ -34,7 +34,7 @@ export async function runIsolated(
   let timer = setTimeout(expire, startup?.deadline ?? deadline);
   async function observeStartup() {
     if (!startup) return;
-    for (let wait = 0; wait <= startup.deadline && !done && !timedOut; wait += 10) {
+    while (!done && !timedOut) {
       const ready = await Bun.file(startup.readyFile).exists();
       if (done || timedOut) return;
       if (ready) {
@@ -91,13 +91,10 @@ async function verifyProcessGroup(pid: number) {
     });
     const groups = await new Response(scan.stdout).text();
     if ((await scan.exited) !== 0) throw new Error("Could not verify browser process cleanup");
-    const live = groups
-      .trim()
-      .split("\n")
-      .some((line) => {
-        const [group, state] = line.trim().split(/\s+/);
-        return group === String(pid) && !state?.startsWith("Z");
-      });
+    const live = groups.split("\n").some((line) => {
+      const [group, state] = line.trim().split(/\s+/);
+      return group === String(pid) && !state?.startsWith("Z");
+    });
     if (!live) break;
     if (performance.now() >= deadline || attempt === 9)
       throw new Error("Browser process group survived cleanup");
