@@ -28,6 +28,7 @@ No packaging or deployment command exists in this slice.
 
 The optional Nix shell pins its source revision and content hash in `flake.lock`.
 It supplies Chromium 151.0.7922.108, NSS certificate tools, and OpenSSL, not Bun.
+It sets `BUN_CHROME_PATH` to that Chromium executable so Bun does not prefer a host-installed Google Chrome.
 It does not install a user profile or change system trust.
 CI enters this same shell and runs the same quality command.
 Without Nix, provide a runnable Chromium-family executable, `certutil`, OpenSSL, D-Bus session tools, and `ps` on PATH.

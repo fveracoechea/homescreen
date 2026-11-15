@@ -12,6 +12,7 @@
     in
     {
       devShells.${system}.default = pkgs.mkShellNoCC {
+        BUN_CHROME_PATH = "${pkgs.chromium}/bin/chromium";
         packages = [
           pkgs.chromium
           pkgs.dbus
