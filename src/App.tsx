@@ -25,12 +25,17 @@ function NotFound() {
   );
 }
 
+function prefetchStatus(scope: StatusScope | undefined, url: string) {
+  scope?.prefetch(url, document.visibilityState !== "hidden").catch(() => {});
+}
+
 export function App({ statusScope }: { statusScope?: StatusScope }) {
   const { url } = useLocation();
+  const prefetch = prefetchStatus.bind(null, statusScope);
   useLayoutEffect(
     function synchronizeStatusLocation() {
       function update() {
-        statusScope?.prefetch(url, document.visibilityState !== "hidden").catch(() => {});
+        prefetchStatus(statusScope, url);
       }
       update();
       document.addEventListener("visibilitychange", update);
@@ -40,17 +45,6 @@ export function App({ statusScope }: { statusScope?: StatusScope }) {
     },
     [statusScope, url],
   );
-  useLayoutEffect(
-    function cancelUnmountedScope() {
-      return () => {
-        statusScope?.cancel().catch(() => {});
-      };
-    },
-    [statusScope],
-  );
-  function prefetch(url: string) {
-    statusScope?.prefetch(url, document.visibilityState !== "hidden").catch(() => {});
-  }
   return (
     <div class="shell">
       <header>

@@ -52,6 +52,8 @@ Cancellation reaches both the native request and the stream reader.
 Errors disclose neither wire bodies nor validation details.
 Authentication denial has a separate fixed message.
 Zod jitless configuration evaluates before the shared object schemas.
+Configuration and request options require plain enumerable data properties.
+Non-enumerable, symbol, accessor, and inherited transport overrides are rejected rather than forwarded or silently accepted.
 
 ## Settings presentation
 
@@ -70,6 +72,24 @@ No new dashboard, fonts, icons, or decorative cards are included.
 
 Direct tests exercise the real client and Query implementation with only the external fetch wire replaced.
 App tests mount the real native Query provider, fixed-file location provider, and router.
+Run `bun run test src/modules/home-control src/App.test.tsx` for these isolated checks.
+The browser suite also discovers `tools/testing/fixtures/home-control.ts` through the parent shell's registered scenario contract.
+Run `nix develop --no-update-lock-file --command bun run test:browser` for the full desktop composition.
+Run `nix develop --no-update-lock-file --command bun run quality` for the same CI entry point.
+
+The status scenario starts the actual Companion entry and Access/TLS pipeline with a synthetic loopback upstream.
+Authorization triggers a real file-origin CORS preflight.
+Wrong credentials and denied origins produce no upstream requests.
+The scenario checks fresh and stale cache returns, search navigation, pending refresh, rapid navigation, real browser tab hiding, and scope replacement.
+Its classic-script page has a CSP without unsafe-eval; schema construction and successful reads produce no CSP violations.
+The separate HTTPS wire scenario checks malformed JSON/output, non-2xx replies, exact and decompressed oversized bodies, stalled headers/bodies, external cancellation, and concurrent deadlines.
+It rejects an untrusted CA and an offline endpoint without a TLS bypass.
+Only that external wire is synthetic; no internal client, Query result, or companion module is replaced.
+
+Each browser case gets an isolated process, profile, HOME, and disposable CA trust.
+The generic parent runner owns hard deadlines, failure diagnostics, process-group cleanup, and deletion of private trust material.
+Status screenshots remain in its per-scenario evidence directory, outside Git.
+The standard production bundle contains neither the fixture entry nor its ephemeral credentials.
 Browser evidence and Bun-executed mutation evidence are separate.
 Exact executed commands, source identities, outcomes, artifacts, and any suppressions belong in the PR evidence.
 No configured browser acceptance follows from the direct wire tests alone.

@@ -21,6 +21,34 @@ test("validation disables Zod compilation before shared object schemas are used"
   ).not.toThrow();
 });
 
+test("configuration rejects non-data fields, hidden keys and inherited overrides", () => {
+  for (const field of ["customFetchImpl", Symbol("transport")]) {
+    const input = { ...valid };
+    Object.defineProperty(input, field, { value: "hidden" });
+    expect(() => HomeControl.createScope(client, input)).toThrow("Invalid synthetic configuration");
+  }
+  const accessor = { ...valid };
+  Object.defineProperty(accessor, "credential", {
+    enumerable: true,
+    get() {
+      return valid.credential;
+    },
+  });
+  expect(() => HomeControl.createScope(client, accessor)).toThrow(
+    "Invalid synthetic configuration",
+  );
+  const inherited = { ...valid };
+  Object.setPrototypeOf(inherited, { customFetchImpl: "inherited" });
+  expect(() => HomeControl.createScope(client, inherited)).toThrow(
+    "Invalid synthetic configuration",
+  );
+  const nonPlain = { ...valid };
+  Object.setPrototypeOf(nonPlain, {});
+  expect(() => HomeControl.createScope(client, nonPlain)).toThrow(
+    "Invalid synthetic configuration",
+  );
+});
+
 test.each([
   undefined,
   null,

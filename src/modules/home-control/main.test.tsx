@@ -3,6 +3,7 @@ import render from "preact-render-to-string";
 import { HomeControl } from "./main";
 
 test("HomeControl exposes honest unconfigured settings without a credential form", () => {
+  expect(() => render(<HomeControl.UI.Settings />)).not.toThrow();
   const html = render(<HomeControl.UI.Settings />);
   expect(html).toContain("Companion settings");
   expect(html).toContain("Not configured");

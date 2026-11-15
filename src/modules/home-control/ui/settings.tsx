@@ -2,6 +2,17 @@ import { useQuery } from "@tanstack/preact-query";
 import { Button } from "../../../components/button";
 import type { StatusScope } from "../query";
 
+function ResponseStatus({ data }: { data: Awaited<ReturnType<StatusScope["read"]>> }) {
+  return data.availability === "available" ? (
+    <>
+      <p>Available</p>
+      <p>{data.state}</p>
+    </>
+  ) : (
+    <p>Unavailable</p>
+  );
+}
+
 function ConfiguredStatus({ scope }: { scope: StatusScope }) {
   // Non-suspending reads keep the eager router and local navigation usable during failure.
   const status = useQuery({ ...scope.options, enabled: false });
@@ -20,12 +31,7 @@ function ConfiguredStatus({ scope }: { scope: StatusScope }) {
               : "Status read failed. Check the isolated companion fixture, then refresh."}
           </p>
         )}
-        {status.data && !status.isError && (
-          <>
-            <p>{status.data.availability === "available" ? "Available" : "Unavailable"}</p>
-            {status.data.availability === "available" && <p>{status.data.state}</p>}
-          </>
-        )}
+        {status.data && !status.isError && <ResponseStatus data={status.data} />}
       </div>
       <p>
         This is a synthetic entity response, not physical helper activity or action confirmation.

@@ -94,10 +94,123 @@ test("the real shell navigates to honest unconfigured settings without a remote 
     expect(window.location.search).toBe("?route=%2Fsettings");
     expect(client.getQueryCache().getAll()).toHaveLength(0);
     expect(requests).toBe(0);
+  } catch (error) {
+    expect(error === undefined).toBe(true);
   } finally {
-    await act(() => render(null, root));
+    await act(() => {
+      expect(() => render(null, root)).not.toThrow();
+    });
     client.clear();
     fetch.mockRestore();
+    await browser.happyDOM.close();
+  }
+});
+
+test("location and visibility own bounded status reads, and unmount removes their listeners", async () => {
+  const browser = new Window({ url: "file:///desktop/index.html?route=%2Fsettings" });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  let calls = 0;
+  let aborts = 0;
+  let respond: (response: Response) => void = () => {};
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      (input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          calls += 1;
+          respond = resolve;
+          new Request(input, init).signal.addEventListener("abort", () => {
+            aborts += 1;
+            reject(new Error("wire cancellation"));
+          });
+        }),
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  const scope = HomeControl.createScope(client, {
+    mode: "synthetic",
+    origin: "https://127.0.0.1:4443",
+    credential: "desktop." + "x".repeat(32),
+  });
+  async function flush() {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  }
+  async function visibility(value: "hidden" | "visible") {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value });
+    await act(() => {
+      browser.document.dispatchEvent(new browser.Event("visibilitychange"));
+    });
+    await flush();
+  }
+  function mount(current: typeof scope) {
+    render(
+      <QueryClientProvider client={client}>
+        <FileLocationProvider>
+          <App statusScope={current} />
+        </FileLocationProvider>
+      </QueryClientProvider>,
+      root,
+    );
+  }
+  try {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    await act(() => mount(scope));
+    await flush();
+    expect(calls).toBe(0);
+    await visibility("visible");
+    expect(calls).toBe(1);
+    await visibility("hidden");
+    expect(aborts).toBe(1);
+    await visibility("visible");
+    expect(calls).toBe(2);
+    respond(Response.json({ availability: "available", state: "synthetic visible" }));
+    await flush();
+    expect(root.textContent).toContain("synthetic visible");
+    await visibility("hidden");
+    await visibility("visible");
+    expect(calls).toBe(2);
+    await client.invalidateQueries({ queryKey: scope.options.queryKey, refetchType: "none" });
+    browser.history.pushState(null, "", "?route=%2Fsettings%3Flocal%3Done");
+    await act(() => {
+      browser.dispatchEvent(new browser.PopStateEvent("popstate"));
+    });
+    await flush();
+    expect(calls).toBe(3);
+    await act(() => root.querySelector<HTMLAnchorElement>("nav a")?.click());
+    await flush();
+    expect(aborts).toBe(2);
+    await visibility("hidden");
+    await visibility("visible");
+    expect(calls).toBe(3);
+    await act(() => root.querySelector<HTMLAnchorElement>("nav a:nth-child(2)")?.click());
+    await flush();
+    expect(calls).toBe(4);
+    const replacement = HomeControl.createScope(client, {
+      mode: "synthetic",
+      origin: "https://127.0.0.1:4443",
+      credential: "rotated." + "y".repeat(32),
+    });
+    await act(() => mount(replacement));
+    await flush();
+    expect(calls).toBe(5);
+    const beforeUnmount = aborts;
+    await act(() => render(null, root));
+    await flush();
+    expect(aborts).toBe(beforeUnmount + 1);
+    await visibility("hidden");
+    await visibility("visible");
+    expect(calls).toBe(5);
+    replacement.dispose();
+  } catch (error) {
+    expect(error === undefined).toBe(true);
+  } finally {
+    render(null, root);
+    scope.dispose();
+    client.clear();
+    wire.mockRestore();
     await browser.happyDOM.close();
   }
 });

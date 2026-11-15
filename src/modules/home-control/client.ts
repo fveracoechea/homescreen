@@ -1,4 +1,4 @@
-import { configuration } from "./validation";
+import { configuration, plainInput } from "./validation";
 import { createFetch, createSchema, type InferOptions } from "@better-fetch/fetch";
 import { z } from "zod";
 import {
@@ -23,16 +23,22 @@ type Options = Pick<
   InferOptions<(typeof schema.schema)[Route], Route>,
   "params" | "query" | "signal"
 >;
-const optionsSchema = z.strictObject({
-  params: statusParams,
-  query: statusQuery,
-  signal: z.instanceof(AbortSignal).optional(),
-});
+const optionsSchema = z.preprocess(
+  plainInput,
+  z.strictObject({
+    params: statusParams,
+    query: statusQuery,
+    signal: z.instanceof(AbortSignal).optional(),
+  }),
+);
 
 export function createClient(input: unknown) {
-  const parsed = configuration.safeParse(input);
-  if (!parsed.success) throw new Error("Invalid synthetic configuration");
-  const settings = parsed.data;
+  let settings: z.output<typeof configuration>;
+  try {
+    settings = configuration.parse(input);
+  } catch {
+    throw new Error("Invalid synthetic configuration");
+  }
   const client = createFetch({
     baseURL: settings.origin,
     schema,

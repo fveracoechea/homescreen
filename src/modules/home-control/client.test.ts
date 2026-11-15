@@ -1,4 +1,6 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, expectTypeOf, spyOn, test } from "bun:test";
+import type { z } from "zod";
+import type { statusOutput } from "../../../companion/src/home-status/schemas";
 import { HomeControl } from "./main";
 import { QueryClient } from "@tanstack/preact-query";
 import { createClient } from "./client";
@@ -96,6 +98,7 @@ test("the inferred HTTP boundary rejects route and hidden option overrides at ru
   );
   try {
     const read = createClient(configuration);
+    expectTypeOf<Awaited<ReturnType<typeof read>>>().toEqualTypeOf<z.output<typeof statusOutput>>();
     const options = { params: { key: "primary" as const }, query: {} };
     // @ts-expect-error Unknown routes must remain outside the inferred contract.
     expect(await read("@get/arbitrary", options).catch((error: unknown) => error)).toEqual(
@@ -162,5 +165,36 @@ test("the HTTP client forwards cancellation and preserves only the fixed rejecte
   } finally {
     wire.mockRestore();
     client.clear();
+  }
+});
+
+test("non-enumerable, symbol and inherited transport overrides are rejected, not silently accepted", async () => {
+  let calls = 0;
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async () => {
+        calls += 1;
+        return Response.json({ availability: "unavailable" });
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  try {
+    const read = createClient(configuration);
+    for (const name of ["headers", "output", "customFetchImpl", Symbol("transport")]) {
+      const options = { params: { key: "primary" as const }, query: {} };
+      Object.defineProperty(options, name, { value: "hidden" });
+      expect(await read("@get/status/:key", options).catch((error: unknown) => error)).toEqual(
+        new Error("Status request failed"),
+      );
+    }
+    const options = { params: { key: "primary" as const }, query: {} };
+    Object.setPrototypeOf(options, { headers: "inherited" });
+    expect(await read("@get/status/:key", options).catch((error: unknown) => error)).toEqual(
+      new Error("Status request failed"),
+    );
+    expect(calls).toBe(0);
+  } finally {
+    wire.mockRestore();
   }
 });
