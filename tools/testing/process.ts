@@ -1,8 +1,25 @@
-export async function runIsolated(command: string[], deadline: number, env = process.env) {
+function validateStartup(startup: { deadline: number; readyFile: string } | undefined) {
+  if (
+    startup &&
+    (!Number.isSafeInteger(startup.deadline) || startup.deadline <= 0 || startup.deadline > 30000)
+  )
+    throw new Error("Invalid startup deadline");
+}
+
+export async function runIsolated(
+  command: string[],
+  deadline: number,
+  env = process.env,
+  startup?: { deadline: number; readyFile: string },
+) {
   if (process.platform !== "linux")
     throw new Error("Browser process cleanup currently requires Linux process groups");
+  validateStartup(startup);
   const child = Bun.spawn(command, { env, detached: true, stdout: "pipe", stderr: "pipe" });
   let timedOut = false;
+  let done = false;
+  let phase = startup ? "startup" : "running";
+  let readinessError: unknown;
   function terminateGroup() {
     try {
       process.kill(-child.pid, "SIGKILL");
@@ -10,20 +27,55 @@ export async function runIsolated(command: string[], deadline: number, env = pro
       if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
     }
   }
-  const timer = setTimeout(() => {
+  function expire() {
     timedOut = true;
     terminateGroup();
-  }, deadline);
+  }
+  let timer = setTimeout(expire, startup?.deadline ?? deadline);
+  async function observeStartup() {
+    if (!startup) return;
+    while (!done && !timedOut) {
+      const ready = await Bun.file(startup.readyFile).exists();
+      if (done || timedOut) return;
+      if (ready) {
+        clearTimeout(timer);
+        phase = "running";
+        timer = setTimeout(expire, deadline);
+        return;
+      }
+      await Bun.sleep(10);
+    }
+  }
+  const observer = observeStartup().catch((error: unknown) => {
+    readinessError = error;
+    terminateGroup();
+  });
   try {
     const [exit, stdout, stderr] = await Promise.all([
       child.exited,
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
     ]);
-    return { exit, output: stdout + stderr, timedOut, pid: child.pid };
+    if (readinessError) throw readinessError;
+    if (
+      startup &&
+      phase === "startup" &&
+      exit === 0 &&
+      !(await Bun.file(startup.readyFile).exists())
+    )
+      throw new Error("Child exited before startup readiness");
+    return {
+      exit,
+      output: stdout + stderr,
+      timedOut,
+      pid: child.pid,
+      timeoutPhase: timedOut ? phase : null,
+    };
   } finally {
+    done = true;
     clearTimeout(timer);
     terminateGroup();
+    await observer;
     await verifyProcessGroup(child.pid);
   }
 }

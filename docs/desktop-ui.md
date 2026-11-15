@@ -129,6 +129,10 @@ The same endpoint must fail in a different untrusted HOME.
 No TLS-ignore flag, security override, global trust change, or real credential is used.
 
 The parent bounds each child and kills its Linux process group after success, failure, and watchdog timeout.
+Chromium setup has a separate thirty-second startup bound; the scenario watchdog starts after its first about:blank navigation succeeds.
+The normal scenario bound remains fifteen seconds; the injected pending-operation probe retains its five-second bound after startup.
+This avoids spending the scenario budget on the measured cold CI startup, which reached BrowserReady after 14.9 seconds.
+No startup retry or browser security change is used.
 It checks process-group liveness and recorded browser process IDs before accepting cleanup.
 The timeout probe must first reach a pending browser evaluation.
 Profiles, temporary directories, test trust, and certificate keys are removed.

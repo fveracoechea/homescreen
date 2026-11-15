@@ -238,6 +238,11 @@ async function run() {
       );
     await view.navigate("about:blank");
     await recordStage("browser-ready");
+    if (process.env.HOMESCREEN_BROWSER_READY_FILE)
+      await Bun.write(
+        process.env.HOMESCREEN_BROWSER_READY_FILE,
+        JSON.stringify({ pid: process.pid, at: performance.now() }),
+      );
     const command = z
       .object({ arguments: z.array(z.string()) })
       .parse(await view.cdp("Browser.getBrowserCommandLine"));

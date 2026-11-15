@@ -30,6 +30,7 @@ export async function runCase(
   await mkdir(`${directory}/fixture`, { recursive: true, mode: 0o700 });
   // Chromium's Unix socket path includes TMPDIR and must fit sockaddr_un.
   const runtime = await mkdtemp("/tmp/opencode/hb-");
+  const readyFile = `${directory}/ready-${crypto.randomUUID()}.json`;
   await Bun.write(
     `${runtime}/dbus.conf`,
     `<busconfig><type>session</type><listen>unix:path=${runtime}/bus</listen><auth>EXTERNAL</auth><policy context="default"><allow user="*"/><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>`,
@@ -42,6 +43,7 @@ export async function runCase(
     XDG_CACHE_HOME: `${home}/cache`,
     XDG_DATA_HOME: `${home}/.local/share`,
     TMPDIR: runtime,
+    HOMESCREEN_BROWSER_READY_FILE: readyFile,
     ...(process.env.__STRYKER_ACTIVE_MUTANT__
       ? {
           __STRYKER_ACTIVE_MUTANT__: z
@@ -66,6 +68,7 @@ export async function runCase(
       ],
       deadline,
       env,
+      { deadline: 30000, readyFile },
     );
     await Bun.write(`${directory}/process.log`, result.output);
     await Bun.write(`${directory}/result.json`, JSON.stringify(result, null, 2));

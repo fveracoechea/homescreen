@@ -68,7 +68,7 @@ test("the browser runner completes an owned scenario and bounds a pending browse
       console.error(`Browser unit diagnostics retained in ${directory}`);
     }
   }
-}, 25000);
+}, 85000);
 
 test("the browser runner preserves real child failures and removes its profile and home", async () => {
   const directory = await mkdtemp("/tmp/opencode/homescreen-browser-unit-failure-");
@@ -99,4 +99,4 @@ test("the browser runner preserves real child failures and removes its profile a
       console.error(`Browser unit diagnostics retained in ${directory}`);
     }
   }
-}, 20000);
+}, 50000);

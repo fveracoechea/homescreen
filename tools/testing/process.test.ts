@@ -25,7 +25,12 @@ function removeOwnedProcess(marker: string) {
   }
 }
 
-async function runOwned(script: string, deadline: number) {
+async function runOwned(
+  script: string,
+  deadline: number,
+  startupDeadline?: number,
+  inspect?: (result: Awaited<ReturnType<typeof runIsolated>>) => Promise<void>,
+) {
   const directory = await mkdtemp("/tmp/opencode/homescreen-process-test-");
   const marker = `${directory}/pid`;
   function cleanup() {
@@ -35,15 +40,20 @@ async function runOwned(script: string, deadline: number) {
   // Mutating the production watchdog must not disable test-owned cleanup.
   const watchdog = setTimeout(cleanup, 700);
   try {
-    return await runIsolated(
+    const result = await runIsolated(
       [
         process.execPath,
         "-e",
         `await Bun.write(process.env.OWNED_TEST_PID_FILE,String(process.pid));${script}`,
       ],
       deadline,
-      { ...process.env, OWNED_TEST_PID_FILE: marker },
+      { ...process.env, OWNED_TEST_PID_FILE: marker, OWNED_TEST_READY_FILE: `${directory}/ready` },
+      startupDeadline === undefined
+        ? undefined
+        : { deadline: startupDeadline, readyFile: `${directory}/ready` },
     );
+    await inspect?.(result);
+    return result;
   } finally {
     clearTimeout(watchdog);
     cleanup();
@@ -51,27 +61,91 @@ async function runOwned(script: string, deadline: number) {
   }
 }
 
+async function runCompleted(...args: Parameters<typeof runOwned>) {
+  try {
+    return await runOwned(...args);
+  } catch (error) {
+    expect(error).toBeUndefined();
+    throw error;
+  }
+}
+
+test("startup readiness has an independent bound before the work deadline starts", async () => {
+  const completed = await runCompleted(
+    "await Bun.sleep(100);await Bun.write(process.env.OWNED_TEST_READY_FILE,'ready');await Bun.sleep(80)",
+    100,
+    500,
+  );
+  expect(completed.exit).toBe(0);
+  expect(completed.timedOut).toBe(false);
+  expect(completed.timeoutPhase).toBeNull();
+  const startup = await runCompleted("setInterval(()=>{},1000)", 100, 50);
+  expect(startup.timedOut).toBe(true);
+  expect(startup.timeoutPhase).toBe("startup");
+  const work = await runCompleted(
+    "await Bun.write(process.env.OWNED_TEST_READY_FILE,'ready');setInterval(()=>{},1000)",
+    50,
+    500,
+  );
+  expect(work.timedOut).toBe(true);
+  expect(work.timeoutPhase).toBe("running");
+});
+
+test("startup configuration and missing readiness fail rather than reporting an empty success", async () => {
+  for (const [startup, message] of [
+    [0, "Invalid startup deadline"],
+    [-1, "Invalid startup deadline"],
+    [0.5, "Invalid startup deadline"],
+    [NaN, "Invalid startup deadline"],
+    [Infinity, "Invalid startup deadline"],
+    [30001, "Invalid startup deadline"],
+    [500, "Child exited before startup readiness"],
+  ] as const) {
+    let failure: unknown;
+    try {
+      await runOwned("console.log('unready')", 100, startup);
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toBeInstanceOf(Error);
+    expect(String(failure)).toContain(message);
+  }
+});
+
 test("isolated commands preserve failures and bound timeouts", async () => {
-  const success = await runOwned("console.log('done')", 1000);
+  const success = await runCompleted("console.log('done')", 1000);
   expect(success.exit).toBe(0);
   expect(success.output).toContain("done");
   expect(success.timedOut).toBe(false);
+  expect(success.timeoutPhase).toBeNull();
   expect(Number.isInteger(success.pid)).toBe(true);
-  const failure = await runOwned("console.error('diagnostic');process.exit(7)", 1000);
+  expect(success.pid).toBeGreaterThan(1);
+  expect(success.pid).not.toBe(process.pid);
+  const failure = await runCompleted("console.error('diagnostic');process.exit(7)", 1000);
   expect(failure.exit).toBe(7);
   expect(failure.output).toContain("diagnostic");
-  const timeout = await runOwned("setInterval(()=>{},1000)", 50);
+  expect(failure.timedOut).toBe(false);
+  expect(failure.timeoutPhase).toBeNull();
+  const timeout = await runCompleted("setInterval(()=>{},1000)", 50);
   expect(timeout.timedOut).toBe(true);
   expect(timeout.exit).not.toBe(0);
+  expect(timeout.timeoutPhase).toBe("running");
 });
 
 test("an orphaned descendant cannot keep a listener after its parent's failure", async () => {
-  const result = await runOwned(
+  await runCompleted(
     "Bun.spawn([process.execPath,'-e',\"await Bun.write(process.env.OWNED_TEST_PID_FILE+'.child',String(process.pid));const s=Bun.serve({hostname:'127.0.0.1',port:0,fetch:()=>new Response('owned')});console.log(s.port);setInterval(()=>{},1000)\"],{stdout:'inherit',stderr:'inherit'});setTimeout(()=>process.exit(7),30)",
     200,
+    undefined,
+    async (result) => {
+      expect(result.timedOut).toBe(true);
+      await expectListenerClosed(result.output);
+    },
   );
-  expect(result.timedOut).toBe(true);
-  const port = Number(result.output.trim());
+});
+
+async function expectListenerClosed(output: string) {
+  const port = Number(output.trim());
   expect(port > 0).toBe(true);
   let refused = false;
   try {
@@ -80,4 +154,37 @@ test("an orphaned descendant cannot keep a listener after its parent's failure",
     refused = true;
   }
   expect(refused).toBe(true);
+}
+
+test("successful parent exit also closes its descendant's listener before returning", async () => {
+  await runCompleted(
+    "Bun.spawn([process.execPath,'-e',\"await Bun.write(process.env.OWNED_TEST_PID_FILE+'.child',String(process.pid));const s=Bun.serve({hostname:'127.0.0.1',port:0,fetch:()=>new Response('owned')});await Bun.write(process.env.OWNED_TEST_READY_FILE,String(s.port));setInterval(()=>{},1000)\"],{stdout:'ignore',stderr:'ignore'});while(!await Bun.file(process.env.OWNED_TEST_READY_FILE).exists())await Bun.sleep(5);console.log(await Bun.file(process.env.OWNED_TEST_READY_FILE).text());process.exit(0)",
+    1000,
+    undefined,
+    async (result) => {
+      expect(result.exit).toBe(0);
+      expect(result.timedOut).toBe(false);
+      await expectListenerClosed(result.output);
+    },
+  );
+});
+
+test("the maximum startup bound accepts readiness and preserves command diagnostics", async () => {
+  const result = await runCompleted(
+    "await Bun.write(process.env.OWNED_TEST_READY_FILE,'ready');console.log('stdout');console.error('stderr');process.exit(7)",
+    1000,
+    30000,
+  );
+  expect(result.exit).toBe(7);
+  expect(result.output).toBe("stdout\nstderr\n");
+  expect(result.timedOut).toBe(false);
+  expect(result.timeoutPhase).toBeNull();
+});
+
+test("a failed command before readiness preserves its failure instead of becoming a startup error", async () => {
+  const result = await runCompleted("console.error('startup failed');process.exit(7)", 100, 500);
+  expect(result.exit).toBe(7);
+  expect(result.output).toBe("startup failed\n");
+  expect(result.timedOut).toBe(false);
+  expect(result.timeoutPhase).toBeNull();
 });
