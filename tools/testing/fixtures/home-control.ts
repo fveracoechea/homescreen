@@ -24,11 +24,21 @@ async function hide(view: Bun.WebView) {
 
 const source = "src/modules/home-control/status.browser.tsx";
 
+async function recordDelivery(artifacts: string) {
+  const id = process.env.__STRYKER_ACTIVE_MUTANT__;
+  if (id)
+    await Bun.write(
+      `${artifacts}/host-mutation.json`,
+      JSON.stringify({ id, source: import.meta.path }),
+    );
+}
+
 export const scenarios = [
   {
     name: "home-control-status",
     source,
     async setup({ fileUrl, directory, home, artifacts }) {
+      await recordDelivery(artifacts);
       const html = Bun.file(new URL(fileUrl));
       await Bun.write(
         html,
@@ -194,6 +204,7 @@ export const scenarios = [
     name: "home-control-wire-errors",
     source,
     async setup({ fileUrl, directory, home, artifacts }) {
+      await recordDelivery(artifacts);
       const certificate = await createTestCertificate(`${directory}/tls`, home);
       const untrusted = await createTestCertificate(`${directory}/untrusted-tls`);
       const credential = `desktop.${crypto.randomUUID().replaceAll("-", "")}`;
@@ -211,7 +222,7 @@ export const scenarios = [
         tls: certificate.tls,
         async fetch(request) {
           if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-          expect(request.headers.get("authorization")).toBe(`Bearer ${credential}`);
+          expect(request.headers.get("authorization") === `Bearer ${credential}`).toBe(true);
           if (mode === "headers")
             await new Promise<void>((resolve) => {
               request.signal.addEventListener(
