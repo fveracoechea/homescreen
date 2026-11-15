@@ -2,13 +2,15 @@ import { Route, Router, useLocation } from "preact-iso";
 import { Button } from "./components/button";
 import { HomeControl } from "./modules/home-control/main";
 import { routeHref } from "./lib/file-location";
+import { useLayoutEffect } from "preact/hooks";
+import type { StatusScope } from "./modules/home-control/main";
 
 function Overview() {
   const { route } = useLocation();
   return (
     <>
       <h1>Overview</h1>
-      <p>This desktop preview has no configured companion.</p>
+      <p>Companion status is available only through an isolated synthetic fixture.</p>
       <Button onClick={() => route("/settings")}>Open companion settings</Button>
     </>
   );
@@ -23,7 +25,32 @@ function NotFound() {
   );
 }
 
-export function App() {
+export function App({ statusScope }: { statusScope?: StatusScope }) {
+  const { url } = useLocation();
+  useLayoutEffect(
+    function synchronizeStatusLocation() {
+      function update() {
+        statusScope?.prefetch(url, document.visibilityState !== "hidden").catch(() => {});
+      }
+      update();
+      document.addEventListener("visibilitychange", update);
+      return () => {
+        document.removeEventListener("visibilitychange", update);
+      };
+    },
+    [statusScope, url],
+  );
+  useLayoutEffect(
+    function cancelUnmountedScope() {
+      return () => {
+        statusScope?.cancel().catch(() => {});
+      };
+    },
+    [statusScope],
+  );
+  function prefetch(url: string) {
+    statusScope?.prefetch(url, document.visibilityState !== "hidden").catch(() => {});
+  }
   return (
     <div class="shell">
       <header>
@@ -34,9 +61,9 @@ export function App() {
         </nav>
       </header>
       <main id="main">
-        <Router>
+        <Router onLoadStart={prefetch} onRouteChange={prefetch}>
           <Route path="/" component={Overview} />
-          <Route path="/settings" component={HomeControl.UI.Settings} />
+          <Route path="/settings" component={HomeControl.UI.Settings} scope={statusScope} />
           <Route default component={NotFound} />
         </Router>
       </main>

@@ -1,0 +1,163 @@
+import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
+import { onlineManager, QueryClient } from "@tanstack/preact-query";
+import { HomeControl } from "./main";
+
+const client = new QueryClient();
+afterAll(() => wire.mockRestore());
+const config = {
+  mode: "synthetic",
+  origin: "https://127.0.0.1:4443",
+  credential: "desktop." + "x".repeat(32),
+};
+let calls = 0;
+const wire = spyOn(globalThis, "fetch").mockImplementation(
+  Object.assign(
+    async () => {
+      calls += 1;
+      return Response.json({ availability: "available", state: "synthetic idle" });
+    },
+    { preconnect: globalThis.fetch.preconnect },
+  ),
+);
+afterEach(() => {
+  client.clear();
+  calls = 0;
+});
+
+test("initial, callback, rendered and search-only reads share one fresh cache scope", async () => {
+  try {
+    const scope = HomeControl.createScope(client, config);
+    await Promise.all([
+      scope.prefetch("/settings"),
+      scope.prefetch("/settings?local=one"),
+      client.query(scope.options),
+    ]);
+    expect(calls).toBe(1);
+    await scope.prefetch("/");
+    await scope.prefetch("/settings");
+    expect(calls).toBe(1);
+    await client.invalidateQueries({ queryKey: scope.options.queryKey, refetchType: "none" });
+    await scope.prefetch("/settings");
+    expect(calls).toBe(2);
+    scope.dispose();
+  } catch (error) {
+    expect(error === undefined).toBe(true);
+  }
+});
+
+test("hidden and unrelated screens never initiate reads", async () => {
+  try {
+    const scope = HomeControl.createScope(client, config);
+    await scope.prefetch("/settings", false);
+    await scope.prefetch("/settings-other");
+    await scope.prefetch("/");
+    expect(calls).toBe(0);
+    expect(client.getQueryCache().getAll()).toHaveLength(0);
+    scope.dispose();
+  } catch (error) {
+    expect(error === undefined).toBe(true);
+  }
+});
+
+test("failed reads stay rejected until explicit refresh instead of retrying on omitted route callbacks", async () => {
+  try {
+    wire.mockImplementationOnce(
+      Object.assign(
+        async () => {
+          calls += 1;
+          throw new Error("wire credential");
+        },
+        { preconnect: globalThis.fetch.preconnect },
+      ),
+    );
+    const scope = HomeControl.createScope(client, config);
+    await scope.prefetch("/settings");
+    expect(client.getQueryState(scope.options.queryKey)?.status).toBe("error");
+    await scope.prefetch("/settings?local=one");
+    await scope.prefetch("/settings", false);
+    await scope.prefetch("/settings");
+    expect(calls).toBe(1);
+    await client.query(scope.options);
+    expect(calls).toBe(2);
+    scope.dispose();
+  } catch (error) {
+    expect(error === undefined).toBe(true);
+  }
+});
+
+test("configuration and credential changes remove the old cache without secret keys", async () => {
+  try {
+    client.setQueryData(["unrelated"], "retained");
+    const first = HomeControl.createScope(client, config);
+    await first.prefetch("/settings");
+    const second = HomeControl.createScope(client, {
+      ...config,
+      credential: "rotated." + "y".repeat(32),
+    });
+    expect(client.getQueryData(first.options.queryKey)).toBeUndefined();
+    expect(second.options.queryKey).not.toEqual(first.options.queryKey);
+    expect(JSON.stringify(second.options.queryKey)).not.toContain("rotated");
+    expect(await first.read().catch((error: unknown) => error)).toEqual(
+      new Error("Status scope ended"),
+    );
+    await first.prefetch("/settings");
+    expect(calls).toBe(1);
+    await second.prefetch("/settings");
+    expect(calls).toBe(2);
+    second.dispose();
+    expect(client.getQueryData(["unrelated"])).toBe("retained");
+    expect(client.getQueryCache().getAll()).toHaveLength(1);
+  } catch (error) {
+    expect(error === undefined).toBe(true);
+  }
+});
+
+test("abandoned pending reads are aborted and a later return can read", async () => {
+  try {
+    let aborted = false;
+    wire.mockImplementationOnce(
+      Object.assign(
+        (input: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            const request = new Request(input, init);
+            request.signal.addEventListener(
+              "abort",
+              () => {
+                aborted = true;
+                reject(new Error("wire secret"));
+              },
+              { once: true },
+            );
+          }),
+        { preconnect: globalThis.fetch.preconnect },
+      ),
+    );
+    const scope = HomeControl.createScope(client, config);
+    const pending = scope.prefetch("/settings");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await scope.prefetch("/");
+    await pending;
+    expect(aborted).toBe(true);
+    await scope.prefetch("/settings");
+    expect(calls).toBe(1);
+    scope.dispose();
+  } catch (error) {
+    expect(error === undefined).toBe(true);
+  }
+});
+
+test("offline reads reach the bounded wire instead of pausing indefinitely", async () => {
+  onlineManager.setOnline(false);
+  try {
+    const scope = HomeControl.createScope(client, config);
+    const outcome = await Promise.race([
+      scope.prefetch("/settings").then(() => "settled"),
+      new Promise((resolve) => setTimeout(() => resolve("paused"), 100)),
+    ]);
+    expect(outcome).toBe("settled");
+    expect(calls).toBe(1);
+    scope.dispose();
+  } finally {
+    onlineManager.setOnline(true);
+  }
+});

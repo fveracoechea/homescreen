@@ -5,8 +5,60 @@ import { act } from "preact/test-utils";
 import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
 import { App } from "./App";
 import { FileLocationProvider } from "./lib/file-location";
+import { HomeControl } from "./modules/home-control/main";
 
 const client = new QueryClient();
+
+test("configured settings show the synthetic response and refresh without blocking navigation", async () => {
+  const browser = new Window({ url: "file:///desktop/index.html?route=%2Fsettings" });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  let requests = 0;
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async () => {
+        requests += 1;
+        return Response.json({ availability: "available", state: "synthetic idle" });
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  const scope = HomeControl.createScope(client, {
+    mode: "synthetic",
+    origin: "https://127.0.0.1:4443",
+    credential: "desktop." + "x".repeat(32),
+  });
+  try {
+    await act(async () => {
+      render(
+        <QueryClientProvider client={client}>
+          <FileLocationProvider>
+            <App statusScope={scope} />
+          </FileLocationProvider>
+        </QueryClientProvider>,
+        root,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+    expect(root.textContent).toContain("synthetic idle");
+    expect(root.textContent).toContain("Configured synthetic entity");
+    expect(requests).toBe(1);
+    await act(async () => {
+      root.querySelector<HTMLButtonElement>("section button")?.click();
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+    expect(requests).toBe(2);
+    await act(() => root.querySelector<HTMLAnchorElement>("nav a")?.click());
+    expect(root.querySelector("h1")?.textContent).toBe("Overview");
+  } finally {
+    render(null, root);
+    scope.dispose();
+    client.clear();
+    wire.mockRestore();
+    await browser.happyDOM.close();
+  }
+});
 
 test("the real shell navigates to honest unconfigured settings without a remote read", async () => {
   const browser = new Window({ url: "file:///desktop/index.html" });
