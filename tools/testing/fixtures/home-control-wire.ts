@@ -32,13 +32,14 @@ export const scenarios = [
         async fetch(request) {
           if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
           authorizations.push(request.headers.get("authorization") === `Bearer ${credential}`);
-          if (mode === "headers")
+          if (mode === "headers") {
             await new Promise<void>((resolve) => {
               request.signal.addEventListener("abort", () => {
-                cancelled += 1;
                 resolve();
               });
             });
+            cancelled += 1;
+          }
           if (mode === "body")
             return new Response(
               new ReadableStream<Uint8Array>({

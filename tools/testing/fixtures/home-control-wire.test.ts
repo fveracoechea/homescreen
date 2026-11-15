@@ -34,6 +34,7 @@ async function assertStalls(
   fixture: { mode(value: string): void; cancelled(): number },
   request: (deadline?: number) => Promise<Response>,
 ) {
+  const beforeHeaders = fixture.cancelled();
   fixture.mode("headers");
   expect(
     await request(30).then(
@@ -41,6 +42,8 @@ async function assertStalls(
       () => "cancelled",
     ),
   ).toBe("cancelled");
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(fixture.cancelled()).toBeGreaterThan(beforeHeaders);
   fixture.mode("body");
   const before = fixture.cancelled();
   const response = await request(200).catch(() => undefined);
