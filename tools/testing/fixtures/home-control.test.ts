@@ -28,7 +28,7 @@ beforeAll(async () => {
   built = result.success;
 });
 afterAll(async () => {
-  if (directory && completed === 2) await rm(directory, { recursive: true, force: true });
+  if (directory && completed === 5) await rm(directory, { recursive: true, force: true });
   else console.error(`Status fixture failure evidence: ${directory}`);
 });
 
@@ -183,6 +183,7 @@ test.each([0, 1])(
             () => "closed",
           ),
         ).toBe("closed");
+      completed += 1;
     } finally {
       tls.mockRestore();
       servers.mockRestore();
@@ -202,5 +203,6 @@ test("the status fixture can stop before any pending read exists", async () => {
     home: `${host}/home`,
     artifacts: host,
   });
-  expect(await instance.stop()).toBeUndefined();
+  expect(await instance.stop().catch((error: unknown) => error)).toBeUndefined();
+  completed += 1;
 }, 10000);

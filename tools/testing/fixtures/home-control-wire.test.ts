@@ -26,7 +26,7 @@ beforeAll(async () => {
   built = result.success;
 });
 afterAll(async () => {
-  if (directory && completed === 2) await rm(directory, { recursive: true, force: true });
+  if (directory && completed === 3) await rm(directory, { recursive: true, force: true });
   else console.error(`Status fixture failure evidence: ${directory}`);
 });
 
@@ -236,6 +236,7 @@ test("partial wire startup failure rejects after stopping the trusted listener",
           () => "closed",
         ),
       ).toBe("closed");
+    completed += 1;
   } finally {
     server.mockRestore();
   }
