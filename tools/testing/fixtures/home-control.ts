@@ -94,4 +94,4 @@ export const scenarios = [
       }
     },
   },
-] as const satisfies readonly BrowserScenario[];
+] satisfies readonly BrowserScenario[];

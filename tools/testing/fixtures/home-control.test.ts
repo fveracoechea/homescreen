@@ -76,7 +76,9 @@ test("the actual registered home-control-status scenario validates its wire and 
 test("the real Companion fixture gates upstream reads, stalls pending state and stops its listeners", async () => {
   const host = `${directory}/host`;
   await Bun.write(`${host}/index.html`, Bun.file(`${directory}/page/index.html`));
-  const instance = await scenarios[0].setup({
+  const scenario = scenarios[0];
+  if (!scenario) throw new Error("Missing status fixture");
+  const instance = await scenario.setup({
     fileUrl: Bun.pathToFileURL(`${host}/index.html`).href,
     directory: host,
     home: `${host}/home`,

@@ -79,6 +79,9 @@ The browser suite discovers `tools/testing/fixtures/home-control.ts` and `home-c
 Each fixture has one registered scenario and one direct beside-test.
 The first exercises the real Companion; the second owns the independent external HTTPS fault matrix.
 Both remain in normal quality, browser discovery, and targeted mutation commands.
+Their `.scenarios.ts` companions contain only browser assertions and interactions, not host setup or wire behavior.
+They remain in strict type, lint, format, and real-browser checks without duplicate fixture registration.
+Direct host tests additionally distinguish HTTPS headers, exact bodies, malformed replies, compressed sizes, authentication observations, and listener cleanup.
 Run `nix develop --no-update-lock-file --command bun run test:browser` for the full desktop composition.
 Run `nix develop --no-update-lock-file --command bun run quality` for the same CI entry point.
 

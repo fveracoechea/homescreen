@@ -75,7 +75,9 @@ test("the actual registered home-control-wire-errors scenario validates its wire
 
 test("the HTTPS fault wire preserves distinct headers, bodies, authentication observations and cleanup", async () => {
   const host = `${directory}/wire`;
-  const instance = await scenarios[0].setup({
+  const scenario = scenarios[0];
+  if (!scenario) throw new Error("Missing wire fixture");
+  const instance = await scenario.setup({
     fileUrl: Bun.pathToFileURL(`${directory}/page/index.html`).href,
     directory: host,
     home: `${host}/home`,
