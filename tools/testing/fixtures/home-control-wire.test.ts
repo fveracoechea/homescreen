@@ -135,10 +135,20 @@ test("the HTTPS fault wire preserves distinct headers, bodies, authentication ob
     expect(await untrusted.json()).toEqual({ availability: "unavailable" });
     expect(untrusted.headers.get("access-control-allow-origin")).toBe("null");
     await fixture.stopUntrusted();
-    await expect(fetch(`${fixture.untrustedOrigin}/status/primary`, { tls })).rejects.toThrow();
+    expect(
+      await fetch(`${fixture.untrustedOrigin}/status/primary`, { tls }).then(
+        () => false,
+        () => true,
+      ),
+    ).toBe(true);
   } finally {
     await instance.stop();
   }
-  await expect(request()).rejects.toThrow();
+  expect(
+    await request().then(
+      () => false,
+      () => true,
+    ),
+  ).toBe(true);
   completed += 1;
 }, 10000);

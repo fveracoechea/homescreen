@@ -3,7 +3,7 @@ import { expect } from "bun:test";
 export async function assertWire(
   view: Bun.WebView,
   fixture: {
-    config(overrides?: object): object;
+    config: (overrides?: object) => object;
     mode(value: string): void;
     cancelled(): number;
     authorizations(): boolean[];

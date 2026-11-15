@@ -22,9 +22,9 @@ async function hide(view: Bun.WebView) {
 export async function assertStatus(
   view: Bun.WebView,
   fixture: {
-    config(overrides?: object): object;
+    config: (overrides?: object) => object;
     deniedOrigin: string;
-    calls(): number;
+    calls: () => number;
     paths(): string[];
     state(value: string): void;
     release(): void;
@@ -122,6 +122,6 @@ export async function assertStatus(
   expect(await view.evaluate("window.homeControlFixture.keys().length")).toBe(0);
   expect(await view.evaluate("window.homeControlFixture.violations")).toEqual([]);
   expect(fixture.paths()).toEqual(
-    Array(calls()).fill("/api/states/sensor.synthetic_desktop_status"),
+    Array<string>(calls()).fill("/api/states/sensor.synthetic_desktop_status"),
   );
 }

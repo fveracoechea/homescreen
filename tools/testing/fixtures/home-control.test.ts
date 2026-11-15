@@ -126,6 +126,11 @@ test("the real Companion fixture gates upstream reads, stalls pending state and 
   } finally {
     await instance.stop();
   }
-  await expect(request()).rejects.toThrow();
+  expect(
+    await request().then(
+      () => false,
+      () => true,
+    ),
+  ).toBe(true);
   completed += 1;
 }, 10000);
