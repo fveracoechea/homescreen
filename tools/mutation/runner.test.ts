@@ -40,6 +40,18 @@ test("runner validates bounded deadlines and preserves passed, killed and runtim
       ["10000", "expect(true).toBe(false)", 1, "killed:1"],
       ["10000", "throw new TypeError('runtime')", 0, "incomplete:1"],
       ["10000", "throw new Error('unknown configuration failure')", 0, "incomplete:1"],
+      [
+        "10000",
+        "const signal=false;if(signal)console.error('error: Owned controller exceeded its hard deadline');expect(true).toBe(false)",
+        1,
+        "killed:1",
+      ],
+      [
+        "10000",
+        "console.error('error: Owned controller exceeded its hard deadline');expect(true).toBe(false)",
+        0,
+        "incomplete:1",
+      ],
     ] as const) {
       await Bun.write(
         `${directory}/unit.test.ts`,

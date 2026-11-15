@@ -7,7 +7,8 @@ import { z } from "zod";
 await mkdir("/tmp/opencode", { recursive: true });
 
 test("the browser child accepts genuine assertions and rejects console and page errors", async () => {
-  const directory = await mkdtemp("/tmp/opencode/child-errors-");
+  const directory = await mkdtemp("/tmp/opencode/homescreen-browser-child-errors-");
+  let passed = false;
   const module = "tools/testing/fixtures/child-errors.ts";
   await mkdir("tools/testing/fixtures", { recursive: true });
   try {
@@ -62,15 +63,18 @@ test("the browser child accepts genuine assertions and rejects console and page 
       "timeout",
       Bun.pathToFileURL(`${directory}/success.html`).href,
       `${directory}/pending`,
-      100,
+      500,
     );
     expect(pending.timedOut, pending.output).toBe(true);
+    expect(pending.timeoutPhase).toBe("running");
     expect(pending.exit).not.toBe(0);
     expect(await Bun.file(`${directory}/pending/pending.json`).exists()).toBe(true);
     await assertRemoved([`${directory}/pending/profile`, `${directory}/pending/home`]);
+    passed = true;
   } finally {
     await rm(module, { force: true });
-    await rm(directory, { recursive: true, force: true });
+    if (passed) await rm(directory, { recursive: true, force: true });
+    else console.error(`Browser child diagnostics retained in ${directory}`);
   }
 }, 120000);
 

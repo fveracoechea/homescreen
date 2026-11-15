@@ -122,6 +122,56 @@ test("readiness filesystem errors reject and release the owned child", async () 
   }
 });
 
+test("readiness cancels its startup timer before a longer running phase", async () => {
+  const result = await runOwned(
+    "await Bun.write(process.env.OWNED_TEST_READY_FILE,'ready');await Bun.sleep(250);console.log('finished')",
+    500,
+    100,
+  );
+  expect(result.exit).toBe(0);
+  expect(result.timedOut).toBe(false);
+  expect(result.output).toBe("finished\n");
+});
+
+test("child completion stops the readiness observer and leaves no startup timer alive", async () => {
+  const directory = await mkdtemp("/tmp/opencode/process-controller-");
+  const marker = `${directory}/pid`;
+  const script = `const {runIsolated}=await import(${JSON.stringify(`${import.meta.dir}/process.ts`)});try{await runIsolated([process.execPath,'-e',"await Bun.write(process.env.OWNED_TEST_PID_FILE,String(process.pid));console.log('finished')"],1000,process.env,{deadline:1000,readyFile:process.env.OWNED_TEST_READY_FILE});}catch(error){if(!(error instanceof Error)||error.message!=='Child exited before startup readiness')throw error;console.log('readiness rejected');}`;
+  const started = performance.now();
+  const child = Bun.spawn([process.execPath, "-e", script], {
+    env: {
+      ...process.env,
+      OWNED_TEST_PID_FILE: marker,
+      OWNED_TEST_READY_FILE: `${directory}/ready`,
+    },
+    detached: true,
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 2000,
+    killSignal: "SIGKILL",
+  });
+  try {
+    const [code, output, errors] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    if (child.signalCode)
+      console.error("error: Owned readiness controller exceeded its hard deadline");
+    expect(code, errors).toBe(0);
+    expect(output).toBe("readiness rejected\n");
+    expect(performance.now() - started).toBeLessThan(700);
+  } finally {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+      /* The owned controller already exited. */
+    }
+    removeOwnedProcess(marker);
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("startup configuration and missing readiness fail rather than reporting an empty success", async () => {
   for (const [startup, message] of [
     [0, "Invalid startup deadline"],
@@ -254,7 +304,8 @@ async function verifyCommand(ps: string) {
     }
     const [output, errors] = await outputs;
     await Bun.write(`${directory}/output.json`, JSON.stringify({ output, errors, code }));
-    if (child.signalCode) console.error("error: Test timed out in process-list collaborator");
+    if (child.signalCode)
+      console.error("error: Owned process-list collaborator exceeded its hard deadline");
     expect(code, errors).toBe(0);
     const result: unknown = JSON.parse(output);
     const trace = Bun.file(`${directory}/pid.trace`);
@@ -294,7 +345,7 @@ test("cleanup verification waits for live descendants but accepts zombies and un
 
 test("an unrelated group cannot hide a live owned descendant in the same process scan", async () => {
   const observed = await verifyCommand(
-    'read pid < "$OWNED_TEST_PID_FILE"; printf "999999999 S\\n%s S\\n" "$pid"',
+    'read pid < "$OWNED_TEST_PID_FILE"; printf "   999999999 S\\n   %s S\\n" "$pid"',
   );
   expect(observed.result).toEqual({ error: "Error: Browser process group survived cleanup" });
   expect(observed.scans).toBe(10);
@@ -316,6 +367,12 @@ test("slow process scans respect the wall deadline before exhausting ten attempt
   expect(observed.scans).toBeLessThan(10);
   expect(observed.scans).toBeGreaterThan(1);
 }, 5000);
+
+test("a stalled process-list command cannot evade its watchdog by ignoring termination", async () => {
+  const observed = await verifyCommand("trap '' TERM; sleep 1.8; exit 0");
+  expect(observed.result).toEqual({ error: "Error: Could not verify browser process cleanup" });
+  expect(observed.scans).toBe(1);
+});
 
 test("unsupported process platforms fail before creating an isolated command", async () => {
   const platform = Object.getOwnPropertyDescriptor(process, "platform");
