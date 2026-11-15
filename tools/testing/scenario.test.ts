@@ -3,6 +3,8 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { loadScenarios, validateFixturePath } from "./scenario";
 
+await mkdir("/tmp/opencode", { recursive: true });
+
 async function rejects(operation: Promise<unknown>, message = "") {
   let failure: unknown;
   try {

@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 // Bun has no temporary-directory or recursive-removal API.
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+
+await mkdir("/tmp/opencode", { recursive: true });
 
 test("runner validates bounded deadlines and preserves passed, killed and runtime-incomplete results", async () => {
   const directory = await mkdtemp("/tmp/opencode/runner-unit-");

@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 // Bun has no temporary-directory or recursive removal API.
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { createTlsFixture } from "./tls";
+
+await mkdir("/tmp/opencode", { recursive: true });
 
 async function rejects(promise: Promise<unknown>) {
   let rejected = false;

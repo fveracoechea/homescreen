@@ -1,7 +1,9 @@
 import { test, expect } from "bun:test";
 import { boundaries } from "./boundaries";
 // Bun has no temporary-directory or recursive-removal API.
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+
+await mkdir("/tmp/opencode", { recursive: true });
 
 test("the boundary entry includes runtime browser fixtures and excludes historical data", async () => {
   const directory = await mkdtemp("/tmp/opencode/boundaries-unit-");

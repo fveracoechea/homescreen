@@ -19,6 +19,11 @@ const url = z.url().parse(process.argv[3]);
 const directory = z.string().min(1).parse(process.argv[4]);
 const errors: string[] = [];
 const requests: string[] = [];
+const stages: { name: string; at: number }[] = [];
+async function recordStage(name: string) {
+  stages.push({ name, at: performance.now() });
+  await Bun.write(`${directory}/stage.json`, JSON.stringify(stages));
+}
 let view: Bun.WebView;
 function createView() {
   return new Bun.WebView({
@@ -213,14 +218,17 @@ async function recordProcesses() {
 async function run() {
   let prepared: Awaited<ReturnType<typeof prepareScenario>>;
   try {
+    await recordStage("setup");
     prepared = await prepareScenario();
     view = createView();
+    await recordStage("browser-created");
     if (process.env.__STRYKER_ACTIVE_MUTANT__)
       await Bun.write(
         `${directory}/mutation.json`,
         JSON.stringify({ id: process.env.__STRYKER_ACTIVE_MUTANT__, source: import.meta.path }),
       );
     await view.navigate("about:blank");
+    await recordStage("browser-ready");
     const command = z
       .object({ arguments: z.array(z.string()) })
       .parse(await view.cdp("Browser.getBrowserCommandLine"));
@@ -257,10 +265,12 @@ async function run() {
     });
     view.addEventListener("Runtime.exceptionThrown", () => errors.push("Uncaught page exception"));
     await view.navigate(prepared?.url ?? url);
+    await recordStage("navigated");
     await waitFor("document.readyState==='complete'");
     if (prepared) await prepared.run(view);
     else await exerciseCase();
     expect(errors).toEqual([]);
+    await recordStage("assertions-complete");
     console.log(
       JSON.stringify({
         kind,
@@ -284,6 +294,7 @@ async function run() {
     throw error;
   } finally {
     try {
+      await recordStage("cleanup");
       await prepared?.stop();
     } finally {
       view?.close();

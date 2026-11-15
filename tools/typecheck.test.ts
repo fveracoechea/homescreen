@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 // Bun has no temporary-directory, symlink or recursive-removal API.
-import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+
+await mkdir("/tmp/opencode", { recursive: true });
 
 test("the typecheck entry checks executable browser fixtures but not invalid data", async () => {
   const directory = await mkdtemp("/tmp/opencode/typecheck-unit-");

@@ -3,6 +3,14 @@ import { selectFixtures, runCase } from "./browser";
 // Bun has no directory lifecycle API.
 import { mkdir, mkdtemp, rm, lstat } from "node:fs/promises";
 
+await mkdir("/tmp/opencode", { recursive: true });
+
+async function removePrivate(directories: readonly string[]) {
+  for (const directory of directories)
+    for (const name of ["home", "profile", "fixture"])
+      await rm(`${directory}/${name}`, { recursive: true, force: true });
+}
+
 async function assertRemoved(paths: readonly string[]) {
   for (const path of paths) {
     let missing = false;
@@ -28,7 +36,8 @@ test("the browser command refuses empty or unsupported fixture discovery", () =>
 });
 
 test("the browser runner completes an owned scenario and bounds a pending browser operation", async () => {
-  const directory = await mkdtemp("/tmp/opencode/browser-success-");
+  const directory = await mkdtemp("/tmp/opencode/homescreen-browser-unit-success-");
+  let passed = false;
   const module = "tools/testing/fixtures/runner-success.ts";
   await mkdir("tools/testing/fixtures", { recursive: true });
   try {
@@ -50,14 +59,20 @@ test("the browser runner completes an owned scenario and bounds a pending browse
     expect(timeout.exit).not.toBe(0);
     expect(await Bun.file(`${directory}/timeout/pending.json`).exists()).toBe(true);
     await assertRemoved([`${directory}/timeout/profile`, `${directory}/timeout/home`]);
+    passed = true;
   } finally {
     await rm(module, { force: true });
-    await rm(directory, { recursive: true, force: true });
+    if (passed) await rm(directory, { recursive: true, force: true });
+    else {
+      await removePrivate([`${directory}/success`, `${directory}/timeout`]);
+      console.error(`Browser unit diagnostics retained in ${directory}`);
+    }
   }
 }, 25000);
 
 test("the browser runner preserves real child failures and removes its profile and home", async () => {
-  const directory = await mkdtemp("/tmp/opencode/browser-unit-");
+  const directory = await mkdtemp("/tmp/opencode/homescreen-browser-unit-failure-");
+  let passed = false;
   try {
     await Bun.write(`${directory}/index.html`, "<!doctype html><h1>Runner fixture</h1>");
     const result = await runCase(
@@ -76,7 +91,12 @@ test("the browser runner preserves real child failures and removes its profile a
       `${directory}/case/profile`,
       `${directory}/case/fixture`,
     ]);
+    passed = true;
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    if (passed) await rm(directory, { recursive: true, force: true });
+    else {
+      await removePrivate([`${directory}/case`]);
+      console.error(`Browser unit diagnostics retained in ${directory}`);
+    }
   }
 }, 20000);

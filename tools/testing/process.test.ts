@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
 // Bun has no directory lifecycle or synchronous read API for this independent test watchdog.
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 // Bun has no synchronous file read API.
 import { readFileSync } from "node:fs";
 import { runIsolated } from "./process";
+
+await mkdir("/tmp/opencode", { recursive: true });
 
 function removeOwnedProcess(marker: string) {
   try {

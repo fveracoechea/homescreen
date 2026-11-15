@@ -33,3 +33,4 @@ jobs:
             /tmp/opencode/homescreen-browser-*/**/browser.json
             /tmp/opencode/homescreen-browser-*/**/processes.json
             /tmp/opencode/homescreen-browser-*/**/pending.json
+            /tmp/opencode/homescreen-browser-*/**/stage.json

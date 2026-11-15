@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 // Bun has no temporary-directory creation or recursive directory removal API.
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { buildDesktop } from "./build";
+
+await mkdir("/tmp/opencode", { recursive: true });
 
 test("the desktop build emits a local classic entry and generated Tailwind CSS", async () => {
   const directory = await mkdtemp("/tmp/opencode/homescreen-build-");

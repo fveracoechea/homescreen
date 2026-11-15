@@ -5,6 +5,8 @@ import { runIsolated } from "./process";
 import { runCase } from "./browser";
 import { z } from "zod";
 
+await mkdir("/tmp/opencode", { recursive: true });
+
 async function assertRemoved(paths: readonly string[]) {
   for (const path of paths) {
     let missing = false;
