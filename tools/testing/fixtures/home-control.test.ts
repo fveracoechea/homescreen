@@ -157,21 +157,23 @@ test.each([0, 1])(
     const scenario = scenarios[0];
     if (!scenario) throw new Error("Missing status fixture");
     const original = tlsRuntime.createSecureContext;
-    const servers = spyOn(Bun, "serve").mockImplementation(Bun.serve);
+    const serve = Bun.serve;
+    const servers = spyOn(Bun, "serve").mockImplementation(serve);
     const tls = spyOn(tlsRuntime, "createSecureContext");
     for (let index = 0; index < started; index += 1) tls.mockImplementationOnce(original);
     tls.mockImplementationOnce(() => {
       throw new Error("Synthetic TLS startup failure");
     });
     try {
-      await expect(
-        scenario.setup({
+      const result = await scenario
+        .setup({
           fileUrl: Bun.pathToFileURL(`${host}/index.html`).href,
           directory: host,
           home: `${host}/home`,
           artifacts: host,
-        }),
-      ).rejects.toThrow("Invalid companion configuration");
+        })
+        .catch((error: unknown) => error);
+      expect(result).toEqual(new Error("Invalid companion configuration"));
       const upstream = servers.mock.results[0];
       expect(upstream?.type).toBe("return");
       if (upstream?.type === "return")
@@ -200,5 +202,5 @@ test("the status fixture can stop before any pending read exists", async () => {
     home: `${host}/home`,
     artifacts: host,
   });
-  await expect(instance.stop()).resolves.toBeUndefined();
+  expect(await instance.stop()).toBeUndefined();
 }, 10000);

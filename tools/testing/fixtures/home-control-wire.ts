@@ -42,6 +42,9 @@ export const scenarios = [
           if (mode === "body")
             return new Response(
               new ReadableStream<Uint8Array>({
+                start(controller) {
+                  controller.enqueue(new TextEncoder().encode(" "));
+                },
                 cancel() {
                   cancelled += 1;
                 },

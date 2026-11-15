@@ -30,6 +30,32 @@ afterAll(async () => {
   else console.error(`Status fixture failure evidence: ${directory}`);
 });
 
+async function assertStalls(
+  fixture: { mode(value: string): void; cancelled(): number },
+  request: (deadline?: number) => Promise<Response>,
+) {
+  fixture.mode("headers");
+  expect(
+    await request(30).then(
+      () => "completed",
+      () => "cancelled",
+    ),
+  ).toBe("cancelled");
+  fixture.mode("body");
+  const before = fixture.cancelled();
+  const response = await request(200).catch(() => undefined);
+  expect(response?.headers.get("access-control-allow-origin")).toBe("null");
+  expect(response?.headers.get("content-type")).toBe("application/json");
+  expect(
+    await response?.text().then(
+      () => "completed",
+      () => "cancelled",
+    ),
+  ).toBe("cancelled");
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(fixture.cancelled()).toBeGreaterThan(before);
+}
+
 test("the actual registered home-control-wire-errors scenario validates its wire and cleans up", async () => {
   const name = "home-control-wire-errors";
   expect(built).toBe(true);
@@ -147,26 +173,7 @@ test("the HTTPS fault wire preserves distinct headers, bodies, authentication ob
         () => true,
       ),
     ).toBe(true);
-    for (const mode of ["headers", "body"]) {
-      const before = fixture.cancelled();
-      fixture.mode(mode);
-      const response = mode === "body" ? await request(100) : undefined;
-      if (response) {
-        expect(response.headers.get("access-control-allow-origin")).toBe("null");
-        expect(response.headers.get("content-type")).toBe("application/json");
-      }
-      const outcome = await (
-        response ? response.text() : request(30).then((value) => value.text())
-      ).then(
-        () => "completed",
-        () => "cancelled",
-      );
-      expect(outcome).toBe("cancelled");
-      if (mode === "body") {
-        await new Promise((resolve) => setTimeout(resolve, 25));
-        expect(fixture.cancelled()).toBeGreaterThan(before);
-      }
-    }
+    await assertStalls(fixture, request);
     fixture.mode("body");
     pending = request().then(
       (response) =>
@@ -208,14 +215,15 @@ test("partial wire startup failure rejects after stopping the trusted listener",
       throw new Error("Synthetic listener startup failure");
     });
   try {
-    await expect(
-      scenario.setup({
+    const result = await scenario
+      .setup({
         fileUrl: Bun.pathToFileURL(`${directory}/page/index.html`).href,
         directory: host,
         home: `${host}/home`,
         artifacts: host,
-      }),
-    ).rejects.toThrow("Synthetic listener startup failure");
+      })
+      .catch((error: unknown) => error);
+    expect(result).toEqual(new Error("Synthetic listener startup failure"));
     const trusted = server.mock.results[0];
     expect(trusted?.type).toBe("return");
     if (trusted?.type === "return")
