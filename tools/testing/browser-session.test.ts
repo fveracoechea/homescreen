@@ -40,8 +40,33 @@ async function sessionCase(mode: (typeof modes)[number]) {
           const scan=Bun.spawnSync(['ps','-eo','pid=,ppid=,comm='],{stdout:'pipe',stderr:'pipe'});
           expect(scan.exitCode).toBe(0);
           const browsers=scan.stdout.toString().trim().split('\\n').map(row=>row.trim().split(/\\s+/)).filter(([,parent,name])=>Number(parent)===process.pid&&/chrome|chromium/.test(name??''));
-          expect(browsers.length).toBe(1);ownedBrowser=Number(browsers[0][0]);
-          await Bun.write(directory+'/browser-owned-pid.txt',String(ownedBrowser));
+         expect(browsers.length).toBe(1);ownedBrowser=Number(browsers[0][0]);
+         await Bun.write(directory+'/browser-owned-pid.txt',String(ownedBrowser));
+         const readiness=await Bun.file(process.env.HOMESCREEN_BROWSER_READY_FILE).json();
+         expect(readiness.pid).toBe(process.pid);expect(typeof readiness.at).toBe('number');
+         const ownGroup=Bun.spawnSync(['ps','-o','pgid=','-p',String(process.pid)],{stdout:'pipe',stderr:'pipe'});
+         expect(ownGroup.exitCode).toBe(0);
+         const members=(await Bun.file(directory+'/processes.json').json()).processInfo;
+         let liveMembers=0;
+         for(const {id} of members){
+           expect(Number.isSafeInteger(id)&&id>1).toBe(true);
+           expect(id).not.toBe(process.pid);
+           const group=Bun.spawnSync(['ps','-o','pgid=','-p',String(id)],{stdout:'pipe',stderr:'pipe'});
+           if(group.exitCode===1)continue;
+           expect(group.exitCode).toBe(0);expect(group.stdout.toString().trim()).toBe(ownGroup.stdout.toString().trim());
+           liveMembers++;
+         }
+         expect(liveMembers).toBeGreaterThan(1);
+         await context.view.evaluate("setTimeout(()=>{const ready=document.createElement('p');ready.id='ready';ready.textContent='Ready';document.body.append(ready)},250)");
+         await context.waitFor("document.getElementById('ready')?.textContent==='Ready'");
+         expect(await context.view.evaluate("document.getElementById('ready')?.textContent")).toBe('Ready');
+         expect(context.requests).toEqual([]);
+         const wire=Bun.serve({hostname:'127.0.0.1',port:0,fetch:()=>new Response('owned wire',{headers:{'Access-Control-Allow-Origin':'*'}})});
+         try{
+           const address=wire.url.href+'session';
+           expect(await context.view.evaluate('fetch('+JSON.stringify(address)+').then(response=>response.text())')).toBe('owned wire');
+           expect(context.requests).toEqual([address]);
+         }finally{wire.stop(true);}
         }
         if(prepared){await prepared.run(context.view);throw new Error('trusted callback failure');}
         if(mode==='timeout'){await Bun.write(directory+'/pending.json','pending');await context.view.evaluate('new Promise(()=>{})');}
@@ -62,10 +87,10 @@ async function sessionCase(mode: (typeof modes)[number]) {
   `;
   const pageScript =
     mode === "console"
-      ? "console.error('owned console failure')"
+      ? "console.error('owned','console failure')"
       : mode === "page"
         ? "throw new Error('owned page failure')"
-        : "";
+        : "console.log('owned informational message')";
   await Bun.write(
     `${directory}/index.html`,
     `<!doctype html><title>Owned session</title><script>${pageScript}</script>`,
@@ -113,7 +138,7 @@ async function sessionCase(mode: (typeof modes)[number]) {
 
 async function artifact(directory: string, name: string) {
   const file = Bun.file(`${directory}/${name}`);
-  expect(await file.exists(), name).toBe(true);
+  expect(await file.exists()).toBe(true);
   return file;
 }
 
@@ -132,25 +157,19 @@ async function checkSessionResult(
     expect(result.exit).not.toBe(0);
     return;
   }
-  expect(result.timedOut, result.output).toBe(false);
-  expect(result.exit, result.output).toBe(mode === "success" ? 0 : 1);
+  if (result.exit !== (mode === "success" ? 0 : 1)) console.error(result.output);
+  expect(result.timedOut).toBe(false);
+  expect(result.exit).toBe(mode === "success" ? 0 : 1);
   if (mode === "success") {
     expect(result.output).toContain('"result":"passed"');
     expect(await (await artifact(directory, "browser-closed.txt")).text()).toBe(
       "closed before driver exit",
     );
-    const stages = z
-      .array(z.object({ name: z.string() }))
-      .parse(await (await artifact(directory, "stage.json")).json());
-    expect(stages.map(({ name }) => name)).toEqual([
-      "setup",
-      "browser-created",
-      "browser-ready",
-      "navigated",
-      "assertions-complete",
-      "cleanup",
-    ]);
+    await checkStages(directory);
     expect(await (await artifact(directory, "browser.json")).text()).toContain("HeadlessChrome");
+    expect(await (await artifact(directory, "browser.json")).text()).toContain(
+      `--user-data-dir=${directory}/profile`,
+    );
     const groups = z
       .object({ processInfo: z.array(z.object({ id: z.number() })) })
       .parse(await (await artifact(directory, "processes.json")).json());
@@ -191,6 +210,22 @@ async function checkSessionResult(
     }
     expect(refused).toBe(true);
   }
+}
+
+async function checkStages(directory: string) {
+  const result = z
+    .array(z.object({ name: z.string() }))
+    .safeParse(await (await artifact(directory, "stage.json")).json());
+  expect(result.success).toBe(true);
+  if (!result.success) throw result.error;
+  expect(result.data.map(({ name }) => name)).toEqual([
+    "setup",
+    "browser-created",
+    "browser-ready",
+    "navigated",
+    "assertions-complete",
+    "cleanup",
+  ]);
 }
 
 for (const mode of modes) {

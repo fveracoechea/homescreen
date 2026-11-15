@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mutationBudget } from "./budget";
 
-function budgetOutcome(args: readonly string[]) {
+function budgetOrRejection(args: readonly string[]) {
   try {
     return mutationBudget(args);
   } catch (error) {
@@ -15,7 +15,7 @@ function budgetOutcome(args: readonly string[]) {
 }
 
 test("ordinary mutation budgets remain unchanged", () => {
-  expect(budgetOutcome(["src/main.tsx"])).toEqual({
+  expect(budgetOrRejection(["src/main.tsx"])).toEqual({
     args: ["src/main.tsx"],
     testDeadline: 2000,
     runDeadline: 120000,
@@ -24,13 +24,13 @@ test("ordinary mutation budgets remain unchanged", () => {
 
 test("longer mutation budgets require one explicitly selected browser tool", () => {
   for (const unit of ["browser", "browser-case", "browser-session", "scenario", "tls", "process"])
-    expect(budgetOutcome(["--browser-tools", `tools/testing/${unit}.ts`])).toEqual({
+    expect(budgetOrRejection(["--browser-tools", `tools/testing/${unit}.ts`])).toEqual({
       args: [`tools/testing/${unit}.ts`],
       testDeadline: 10000,
       runDeadline: 1200000,
     });
   for (const name of ["host", "home-control", "home-control-wire"])
-    expect(budgetOutcome(["--browser-tools", `tools/testing/fixtures/${name}.ts`])).toEqual({
+    expect(budgetOrRejection(["--browser-tools", `tools/testing/fixtures/${name}.ts`])).toEqual({
       args: [`tools/testing/fixtures/${name}.ts`],
       testDeadline: 10000,
       runDeadline: 1200000,
@@ -54,5 +54,7 @@ test("longer mutation budgets require one explicitly selected browser tool", () 
     ["--browser-tools", "other/tools/testing/fixtures/host.ts"],
     ["--browser-tools", "tools/testing/fixtures/host.ts.extra"],
   ])
-    expect(budgetOutcome(args)).toBe("--browser-tools requires one literal browser-tool unit");
+    expect(() => mutationBudget(args)).toThrow(
+      "--browser-tools requires one literal browser-tool unit",
+    );
 });

@@ -21,6 +21,7 @@ afterEach(async () => {
 
 function LocationReadout() {
   const location = useLocation();
+  expect(location).toBeDefined();
   context = location;
   return (
     <>
@@ -29,6 +30,26 @@ function LocationReadout() {
     </>
   );
 }
+
+test("logical URLs canonicalize without changing the packaged filename", () => {
+  for (const [input, expected] of [
+    ["/settings/", "/settings"],
+    ["/settings///", "/settings"],
+    ["/a/../settings?q=one&q=two", "/settings?q=one&q=two"],
+    ["https://outside.invalid", "/invalid"],
+    ["//outside.invalid/x", "/invalid"],
+    ["//homescreen.invalid/settings", "/invalid"],
+    ["/\\outside.invalid", "/invalid"],
+    ["/x#fragment", "/invalid"],
+    ["/%zz", "/invalid"],
+    ["/settings?q=%zz", "/invalid"],
+    ["", "/invalid"],
+  ]) {
+    const destination = new URL(routeHref(input ?? ""));
+    expect(destination.pathname).toBe("/desktop/index.html");
+    expect(destination.searchParams.get("route")).toBe(expected ?? "");
+  }
+});
 
 test("file transport supplies the stock location context and keeps the entry filename", async () => {
   await act(() => {
@@ -78,26 +99,6 @@ test("push, replace, search and popstate use one location source without redunda
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
   expect(root.querySelector("output")?.textContent).toBe("/");
-});
-
-test("logical URLs canonicalize without changing the packaged filename", () => {
-  for (const [input, expected] of [
-    ["/settings/", "/settings"],
-    ["/settings///", "/settings"],
-    ["/a/../settings?q=one&q=two", "/settings?q=one&q=two"],
-    ["https://outside.invalid", "/invalid"],
-    ["//outside.invalid/x", "/invalid"],
-    ["//homescreen.invalid/settings", "/invalid"],
-    ["/\\outside.invalid", "/invalid"],
-    ["/x#fragment", "/invalid"],
-    ["/%zz", "/invalid"],
-    ["/settings?q=%zz", "/invalid"],
-    ["", "/invalid"],
-  ]) {
-    const destination = new URL(routeHref(input ?? ""));
-    expect(destination.pathname).toBe("/desktop/index.html");
-    expect(destination.searchParams.get("route")).toBe(expected ?? "");
-  }
 });
 
 test("a parent render reads the current browser location instead of a mirrored previous URL", async () => {

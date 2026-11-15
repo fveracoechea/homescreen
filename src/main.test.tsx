@@ -1,27 +1,7 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { render } from "preact";
 import { act } from "preact/test-utils";
-
-test("the real browser bootstrap mounts its provider stack and usable settings navigation", async () => {
-  const browser = new Window({ url: "file:///desktop/index.html" });
-  Object.assign(globalThis, { document: browser.document, window: browser });
-  const root = document.createElement("div");
-  root.id = "app";
-  document.body.append(root);
-  try {
-    await act(async () => {
-      await import("./main");
-    });
-    expect(root.querySelector("h1")?.textContent).toBe("Overview");
-    await act(() => root.querySelector("button")?.click());
-    expect(root.querySelector("h1")?.textContent).toBe("Companion settings");
-    expect(root.textContent).toContain("No status has been requested");
-  } finally {
-    await act(() => render(null, root));
-    await browser.happyDOM.close();
-  }
-});
 
 test("bootstrap fails clearly when its HTML root is absent", () => {
   const child = Bun.spawnSync(
@@ -34,4 +14,38 @@ test("bootstrap fails clearly when its HTML root is absent", () => {
   );
   expect(child.exitCode).toBe(1);
   expect(child.stdout.toString().trim()).toBe("Homescreen requires its app root");
+});
+
+test("the real browser bootstrap mounts its provider stack and usable settings navigation", async () => {
+  const browser = new Window({ url: "file:///desktop/index.html" });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  root.id = "app";
+  document.body.append(root);
+  const getElementById = document.getElementById.bind(document);
+  const lookup = spyOn(document, "getElementById").mockImplementation((id) => {
+    expect(id).toBe("app");
+    return getElementById(id);
+  });
+  try {
+    let rootRejection: string | undefined;
+    await act(async () => {
+      try {
+        await import("./main");
+      } catch (error) {
+        if (!(error instanceof Error) || error.message !== "Homescreen requires its app root")
+          throw error;
+        rootRejection = error.message;
+      }
+    });
+    expect(rootRejection).toBeUndefined();
+    expect(root.querySelector("h1")?.textContent).toBe("Overview");
+    await act(() => root.querySelector("button")?.click());
+    expect(root.querySelector("h1")?.textContent).toBe("Companion settings");
+    expect(root.textContent).toContain("No status has been requested");
+  } finally {
+    lookup.mockRestore();
+    await act(() => render(null, root));
+    await browser.happyDOM.close();
+  }
 });
