@@ -7,8 +7,10 @@ const scopes = new WeakMap<QueryClient, { dispose: () => void }>();
 export function createScope(client: QueryClient, configuration: unknown) {
   scopes.get(client)?.dispose();
   const http = createClient(configuration);
-  // Stryker disable next-line StringLiteral,UpdateOperator: The private namespace spelling and counter direction do not change scope uniqueness.
-  const key = ["home-control", ++sequence];
+  // Stryker disable next-line UpdateOperator: Either counter direction generates unique scopes.
+  const id = ++sequence;
+  // Stryker disable next-line StringLiteral: The private namespace spelling does not change scope uniqueness.
+  const key = ["home-control", id];
   let disposed = false;
   function read(signal?: AbortSignal) {
     if (disposed) return Promise.reject(new Error("Status scope ended"));
@@ -23,6 +25,7 @@ export function createScope(client: QueryClient, configuration: unknown) {
     queryFn: ({ signal }) => read(signal),
     staleTime: 30000,
     retry: false,
+    // Stryker disable next-line StringLiteral: Query treats an invalid empty mode as non-online too; the offline wire test verifies the supported always policy.
     networkMode: "always",
   });
   function cancel() {
@@ -39,7 +42,6 @@ export function createScope(client: QueryClient, configuration: unknown) {
   }
   function dispose() {
     disposed = true;
-    cancel().catch(() => {});
     client.removeQueries({ queryKey: key });
   }
   const scope = { read, options, prefetch, cancel, dispose };

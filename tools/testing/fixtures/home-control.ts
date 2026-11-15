@@ -6,8 +6,20 @@ import type { BrowserScenario } from "../scenario";
 
 async function waitFor(view: Bun.WebView, expression: string) {
   await view.evaluate(
-    `new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(${expression})resolve(true);else if(Date.now()>end)reject(new Error('Status condition timed out'));else requestAnimationFrame(check)}check()})`,
+    `new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(${expression})resolve(true);else if(Date.now()>end)reject(new Error('Status condition timed out'));else setTimeout(check,25)}check()})`,
   );
+}
+
+async function hide(view: Bun.WebView) {
+  const target = z
+    .object({ targetId: z.string() })
+    .parse(await view.cdp("Target.createTarget", { url: "about:blank", background: false }));
+  await waitFor(view, "document.visibilityState==='hidden'");
+  return async () => {
+    await view.cdp("Target.closeTarget", { targetId: target.targetId });
+    await view.cdp("Page.bringToFront");
+    await waitFor(view, "document.visibilityState==='visible'");
+  };
 }
 
 const source = "src/modules/home-control/status.browser.tsx";
@@ -92,6 +104,11 @@ export const scenarios = [
             await waitFor(view, "document.body.textContent.includes('synthetic idle')");
             expect(calls).toBe(1);
             expect(preflights > 0).toBe(true);
+            expect(
+              await view.evaluate(
+                "document.querySelector('meta[http-equiv=\"Content-Security-Policy\"]').content",
+              ),
+            ).toContain("script-src 'self'");
             expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
             await Bun.write(`${directory}/../configured.png`, await view.screenshot());
             await view.click("#search-only");
@@ -99,10 +116,13 @@ export const scenarios = [
             await view.click("nav a:nth-child(2)");
             await waitFor(view, "document.body.textContent.includes('synthetic idle')");
             expect(calls).toBe(1);
+            const resumeFresh = await hide(view);
+            await resumeFresh();
+            expect(calls).toBe(1);
             upstreamState = "unavailable";
             await view.evaluate("window.homeControlFixture.stale()");
-            await view.click("nav a");
-            await view.click("nav a:nth-child(2)");
+            const resumeStale = await hide(view);
+            await resumeStale();
             await waitFor(view, "document.body.textContent.includes('Unavailable')");
             expect(calls).toBe(2);
             upstreamState = "pending";
@@ -114,6 +134,12 @@ export const scenarios = [
               ),
             ).toBe("true");
             await Bun.write(`${directory}/../pending.png`, await view.screenshot());
+            const resumePending = await hide(view);
+            await waitFor(view, "document.querySelector('section button')?.disabled===false");
+            release?.();
+            await resumePending();
+            await view.click("section button");
+            await waitFor(view, "document.querySelector('section button')?.disabled===true");
             await view.click("nav a");
             await waitFor(view, "document.querySelector('h1')?.textContent==='Overview'");
             release?.();

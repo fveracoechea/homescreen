@@ -12,8 +12,11 @@ const schema = createSchema(
   {
     "@get/status/:key": { params: statusParams, query: statusQuery, output: statusOutput },
   },
-  // Stryker disable next-line ObjectLiteral,BooleanLiteral: Strictness constrains inferred route types; the explicit guard owns runtime route rejection.
-  { strict: true },
+  // Stryker disable next-line ObjectLiteral: Strictness constrains inferred route types; the explicit guard owns runtime route rejection.
+  {
+    // Stryker disable next-line BooleanLiteral: Strict route inference is compiler-verified; the guard owns runtime route rejection.
+    strict: true,
+  },
 );
 type Route = keyof typeof schema.schema;
 type Options = Pick<

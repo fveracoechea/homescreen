@@ -114,6 +114,21 @@ test("configuration and credential changes remove the old cache without secret k
 
 test("abandoned pending reads are aborted and a later return can read", async () => {
   try {
+    let unrelatedAborted = false;
+    let release: (() => void) | undefined;
+    const unrelated = client
+      .query({
+        queryKey: ["unrelated"],
+        queryFn: ({ signal }) => {
+          signal.addEventListener("abort", () => {
+            unrelatedAborted = true;
+          });
+          return new Promise<string>((resolve) => {
+            release = () => resolve("retained");
+          });
+        },
+      })
+      .catch((error: unknown) => error);
     let aborted = false;
     wire.mockImplementationOnce(
       Object.assign(
@@ -138,9 +153,44 @@ test("abandoned pending reads are aborted and a later return can read", async ()
     await scope.prefetch("/");
     await pending;
     expect(aborted).toBe(true);
+    release?.();
+    expect(await unrelated).toBe("retained");
+    expect(unrelatedAborted).toBe(false);
     await scope.prefetch("/settings");
     expect(calls).toBe(1);
     scope.dispose();
+  } catch (error) {
+    expect(error === undefined).toBe(true);
+  }
+});
+
+test("replacement cancels an old pending scope before removing its cached identity", async () => {
+  try {
+    let aborted = false;
+    wire.mockImplementationOnce(
+      Object.assign(
+        (input: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            const request = new Request(input, init);
+            request.signal.addEventListener("abort", () => {
+              aborted = true;
+              reject(new Error("wire credential"));
+            });
+          }),
+        { preconnect: globalThis.fetch.preconnect },
+      ),
+    );
+    const old = HomeControl.createScope(client, config);
+    const pending = old.prefetch("/settings");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const next = HomeControl.createScope(client, {
+      ...config,
+      credential: "rotated." + "y".repeat(32),
+    });
+    await pending;
+    expect(aborted).toBe(true);
+    expect(client.getQueryData(old.options.queryKey)).toBeUndefined();
+    next.dispose();
   } catch (error) {
     expect(error === undefined).toBe(true);
   }

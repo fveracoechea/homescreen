@@ -30,9 +30,11 @@ export function createTransport(settings: Configuration): FetchEsque {
     if (request.signal.aborted) cancel();
     const totalTimer = setTimeout(cancel, settings.totalMs);
     let bodyTimer: ReturnType<typeof setTimeout> | undefined;
+    let response: Response;
+    let content: Blob;
     try {
       controller.signal.throwIfAborted();
-      const response = await fetch(request, {
+      response = await fetch(request, {
         signal: controller.signal,
         redirect: "error",
         credentials: "omit",
@@ -40,21 +42,20 @@ export function createTransport(settings: Configuration): FetchEsque {
         referrerPolicy: "no-referrer",
       });
       bodyTimer = setTimeout(cancel, settings.bodyMs);
-      const content = await body(response, controller.signal);
-      if (!response.ok)
-        throw new Error(
-          response.status === 401 || response.status === 403
-            ? "Status access rejected"
-            : "Status request failed",
-        );
-      return new Response(content, { headers: { "content-type": "application/json" } });
-    } catch (error) {
-      if (error instanceof Error && error.message === "Status access rejected") throw error;
+      content = await body(response, controller.signal);
+    } catch {
       throw new Error("Status request failed");
     } finally {
       clearTimeout(totalTimer);
       clearTimeout(bodyTimer);
       request.signal.removeEventListener("abort", cancel);
     }
+    if (!response.ok)
+      throw new Error(
+        response.status === 401 || response.status === 403
+          ? "Status access rejected"
+          : "Status request failed",
+      );
+    return new Response(content, { headers: { "content-type": "application/json" } });
   };
 }
