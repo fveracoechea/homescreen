@@ -34,3 +34,11 @@ jobs:
             /tmp/opencode/homescreen-browser-*/**/processes.json
             /tmp/opencode/homescreen-browser-*/**/pending.json
             /tmp/opencode/homescreen-browser-*/**/stage.json
+            /tmp/opencode/native-session-*/*.png
+            /tmp/opencode/native-session-*/process.log
+            /tmp/opencode/native-session-*/result.json
+            /tmp/opencode/native-session-*/failure.json
+            /tmp/opencode/native-session-*/browser.json
+            /tmp/opencode/native-session-*/processes.json
+            /tmp/opencode/native-session-*/pending.json
+            /tmp/opencode/native-session-*/stage.json
