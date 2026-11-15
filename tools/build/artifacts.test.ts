@@ -6,6 +6,7 @@ test("the artifact check accepts native Preact and rejects mixed renderers and h
     checkArtifacts(
       [
         "node_modules/preact/dist/preact.module.js",
+        "node_modules/preact/compat/dist/compat.mjs",
         "src/main.tsx",
         "src/modules/native/view.tsx",
         "companion/src/home-status/schemas.ts",
@@ -18,6 +19,8 @@ test("the artifact check accepts native Preact and rejects mixed renderers and h
     "node_modules/react/index.js",
     "node_modules/react-dom/client.js",
     "node_modules/preact/compat/dist/compat.js",
+    "node_modules/preact/compat/src/render.js",
+    "node_modules/preact/compat/dist/compat.mjs.map",
     "companion/src/main.ts",
     "tools/build/build.ts",
     "bun:sqlite",

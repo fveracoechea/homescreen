@@ -5,6 +5,30 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 
 await mkdir("/tmp/opencode", { recursive: true });
 
+test("only the named public compat external-store hook is authorized", () => {
+  for (const statement of [
+    'import {useSyncExternalStore} from "preact/compat";',
+    'import {useSyncExternalStore as useStore} from "preact/compat";',
+  ])
+    expect(boundaries.check(new Map([["src/store.ts", statement]]))).toEqual([]);
+  for (const statement of [
+    'import {render} from "preact/compat";',
+    'import {useSyncExternalStore, useState} from "preact/compat";',
+    'import Compat from "preact/compat";',
+    'import Compat, {useSyncExternalStore} from "preact/compat";',
+    'import * as Compat from "preact/compat";',
+    'import "preact/compat";',
+    'import {} from "preact/compat";',
+    'export {useSyncExternalStore} from "preact/compat";',
+    'const Compat = await import("preact/compat");',
+    'const Compat = require("preact/compat");',
+    'import {useSyncExternalStore} from "preact/compat/src/render";',
+  ])
+    expect(boundaries.check(new Map([["src/store.ts", statement]])).join()).toContain(
+      "mixed renderer",
+    );
+});
+
 test("the boundary entry includes runtime browser fixtures and excludes historical data", async () => {
   const directory = await mkdtemp("/tmp/opencode/boundaries-unit-");
   try {

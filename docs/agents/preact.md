@@ -3,7 +3,8 @@
 This project uses native Preact 11, not React.
 Use `preact` for components, rendering, context, and types, and `preact/hooks` for native hooks.
 Keep the native `@tanstack/preact-query` adapter for remote data.
-React, React DOM, and `preact/compat` remain excluded unless the person explicitly changes that constraint.
+React, React DOM, and compat renderer aliases remain excluded.
+The only authorized compat import is the named `useSyncExternalStore` hook described below.
 
 Before using an unfamiliar API, consult the [official v11 Hooks guide](https://preactjs.com/guide/v11/hooks/).
 Check its import and behavior against the installed version in `package.json` and the corresponding upstream source.
@@ -30,12 +31,17 @@ The requested subscription mechanism for global/external state and browser APIs 
 Its subscription returns an unsubscribe function; its snapshot reader returns the current value.
 Keep subscription identity stable and snapshots stable when the underlying value has not changed.
 
-There is an unresolved prerequisite under the native-only constraint.
 The [official guide](https://preactjs.com/guide/v11/hooks/#usesyncexternalstore) documents `useSyncExternalStore` as compat-specific, imported from `preact/compat`.
 Preact 11.2.0 exports it through [compat's entry](https://github.com/preactjs/preact/blob/11.2.0/compat/src/index.js), not `preact` or `preact/hooks`.
 Its [type declaration](https://github.com/preactjs/preact/blob/11.2.0/compat/src/index.d.ts) accepts `subscribe`, `getSnapshot`, and an optional `getServerSnapshot`.
-Request a decision before implementing a subscription that needs this hook.
-Do not invent a native import, add compat, or create an identically named substitute to bypass this conflict.
+The SuperAgent authorized this specific public import to implement the person's external-state requirement:
+
+```ts
+import { useSyncExternalStore } from "preact/compat";
+```
+
+Keep all other hooks imported from `preact/hooks`.
+Do not add other compat APIs, renderer aliases, private package imports, shim packages, or a hand-written substitute.
 
 ## Effects need a lifecycle reason
 
@@ -56,3 +62,11 @@ Retain `onLoadStart` and `onRouteChange` for needed Query prefetching through th
 Verify initial entry, synchronous and search-only navigation, and callback behavior through the real route composition.
 Preserve the fixed-file URL adapter and its entry, reload, unknown-path, and history tests.
 The guide supplies no hash-routing option; desktop browser evidence does not prove packaged C3 or physical Back behavior.
+
+## Refs pass through native components
+
+Preact 11 [forwards refs by default](https://preactjs.com/guide/v11/upgrade-guide/#refs-are-forwarded-by-default).
+Accept the caller's `ref` prop and pass it to the intended DOM element, using Preact types such as `ComponentProps<"button">`.
+Do not add React-style `forwardRef` wrappers or compat imports for forwarding.
+Use `useImperativeHandle` from `preact/hooks` only when the component deliberately exposes a restricted imperative interface instead of its DOM node.
+Test the actual referenced element and event target through the native component.

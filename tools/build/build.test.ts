@@ -1,9 +1,51 @@
 import { expect, test } from "bun:test";
 // Bun has no temporary-directory creation or recursive directory removal API.
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { buildDesktop } from "./build";
 
 await mkdir("/tmp/opencode", { recursive: true });
+
+test("the actual build permits only the external-store hook from compat", async () => {
+  const previous = process.cwd();
+  const directory = await mkdtemp("/tmp/opencode/compat-build-");
+  try {
+    await mkdir(`${directory}/node_modules`);
+    const preact = Bun.fileURLToPath(import.meta.resolve("preact/package.json"));
+    await symlink(
+      preact.slice(0, -"/package.json".length),
+      `${directory}/node_modules/preact`,
+      "dir",
+    );
+    await Bun.write(`${directory}/bun.lock`, Bun.file(`${previous}/bun.lock`));
+    await Bun.write(`${directory}/index.html`, "<!doctype html><title>Hook probe</title>");
+    await Bun.write(`${directory}/src/styles.css`, "@tailwind utilities;");
+    process.chdir(directory);
+    await Bun.write(
+      "src/main.tsx",
+      'import {useSyncExternalStore} from "preact/compat"; console.log(useSyncExternalStore);',
+    );
+    await buildDesktop();
+    const emitted = await Bun.file("dist/main.js").text();
+    expect(emitted.length).toBeGreaterThan(0);
+    expect(await Bun.file("dist/metafile.json").text()).toContain("preact/compat/dist/compat.mjs");
+    await Bun.write("src/main.tsx", 'import {render} from "preact/compat"; console.log(render);');
+    let rejected = false;
+    try {
+      await buildDesktop();
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        error.message !== "src/main.tsx: mixed renderer preact/compat"
+      )
+        throw error;
+      rejected = true;
+    }
+    expect(rejected).toBe(true);
+  } finally {
+    process.chdir(previous);
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("the desktop build emits a local classic entry and generated Tailwind CSS", async () => {
   const directory = await mkdtemp("/tmp/opencode/homescreen-build-");

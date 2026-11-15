@@ -6,13 +6,33 @@ import ts from "typescript";
 
 const nodeBuiltins = new Set(builtinModules);
 
+function externalStoreHook(
+  node: ts.ImportDeclaration | ts.ExportDeclaration,
+  specifier: string,
+): boolean {
+  if (specifier !== "preact/compat" || !ts.isImportDeclaration(node)) return false;
+  const clause = node.importClause;
+  const bindings = clause?.namedBindings;
+  return Boolean(
+    clause &&
+    !clause.name &&
+    bindings &&
+    ts.isNamedImports(bindings) &&
+    bindings.elements.length > 0 &&
+    bindings.elements.every(
+      (element) => (element.propertyName ?? element.name).text === "useSyncExternalStore",
+    ),
+  );
+}
+
 function imports(file: string, text: string): string[] {
   const result: string[] = [];
   function visit(node: ts.Node): void {
     if (
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
       node.moduleSpecifier &&
-      ts.isStringLiteral(node.moduleSpecifier)
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      !externalStoreHook(node, node.moduleSpecifier.text)
     )
       result.push(node.moduleSpecifier.text);
     if (

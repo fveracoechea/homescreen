@@ -40,7 +40,10 @@ Missing tools, an empty fixture list, failed assertions, and timeouts fail the c
 Bun 1.4.4 builds native Preact 11.2.0 TSX with the automatic Preact JSX runtime.
 The app uses native `@tanstack/preact-query` 5.107.1 and `preact-iso` 2.12.2.
 One QueryClient lives at bootstrap, outside component rendering.
-No React, React DOM, or compat adapter is used.
+React and React DOM remain excluded; rendering and Query use their native Preact APIs.
+The sole authorized compat import is `useSyncExternalStore`, as recorded in `docs/agents/preact.md`.
+The build checks source imports as well as resolved artifact inputs to reject other compat APIs.
+The pinned public compat entry retains some package initialization even when only this hook is imported; this is not a zero-compat-byte claim.
 
 Retain Bun for this bounded desktop slice; Vite is not needed here.
 The maintained pipeline is Bun's browser IIFE build plus Tailwind's own CLI, invoked by Bun.

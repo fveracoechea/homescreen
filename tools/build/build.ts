@@ -1,5 +1,6 @@
 import { checkArtifacts, checkDependencies } from "./artifacts";
 import { z } from "zod";
+import { boundaries } from "../lint/boundaries";
 
 export async function buildDesktop(directory = "dist"): Promise<void> {
   const lock = z
@@ -19,6 +20,11 @@ export async function buildDesktop(directory = "dist"): Promise<void> {
     metafile: true,
   });
   if (!result.success || !result.metafile) throw new Error("Desktop JavaScript build failed");
+  const sources = new Map<string, string>();
+  for (const input of Object.keys(result.metafile.inputs))
+    if (!input.includes("node_modules/")) sources.set(input, await Bun.file(input).text());
+  const errors = boundaries.check(sources);
+  if (errors.length) throw new Error(errors.join("\n"));
   const javascript = await Bun.file(`${directory}/main.js`).text();
   checkArtifacts(Object.keys(result.metafile.inputs), javascript, [
     "HOMESCREEN_BROWSER_CREDENTIAL_CANARY",

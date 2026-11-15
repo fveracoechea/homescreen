@@ -5,7 +5,9 @@ export function checkArtifacts(
 ): void {
   for (const input of inputs) {
     if (
-      /(?:^|\/)node_modules\/(?:react(?:-dom)?\/|preact\/compat\/)/.test(input) ||
+      /(?:^|\/)node_modules\/react(?:-dom)?\//.test(input) ||
+      (/(?:^|\/)node_modules\/preact\/compat\//.test(input) &&
+        !/(?:^|\/)node_modules\/preact\/compat\/dist\/compat\.mjs$/.test(input)) ||
       /^(?:bun:|node:|tools\/|native\/)/.test(input) ||
       (input.startsWith("companion/") && !input.endsWith("/schemas.ts"))
     ) {
