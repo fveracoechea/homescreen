@@ -165,6 +165,7 @@ Discovery accepts lowercase hyphenated module names, not dotted test or helper f
 Keep helpers under `*.helper.ts` and beside-tests under `*.test.ts`.
 Each declaration has a unique lowercase hyphenated `name`, a `source` under `src/**/*.browser.tsx`, and an async `setup` function.
 Reserved built-in scenario names cannot be reused.
+Discovery permits at most 64 host modules and 128 registered cases in total.
 Paths must name regular repository files without traversal or symlink escapes.
 Every discovered browser source needs a declaration, except the existing Button and App compatibility examples.
 

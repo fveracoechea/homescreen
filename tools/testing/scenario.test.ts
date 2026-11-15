@@ -5,6 +5,46 @@ import { loadScenarios, validateFixturePath } from "./scenario";
 
 await mkdir("/tmp/opencode", { recursive: true });
 
+test("scenario discovery bounds host modules and total registered cases", async () => {
+  const directory = await mkdtemp("/tmp/opencode/scenario-limits-");
+  const previous = process.cwd();
+  try {
+    process.chdir(directory);
+    await Bun.write("src/limit.browser.tsx", "export {};");
+    const setup = "async setup(){return {url:'about:blank',async run(){},stop(){}}}";
+    const declarations = Array.from(
+      { length: 128 },
+      (_, index) => `{name:'limit-${index}',source:'src/limit.browser.tsx',${setup}}`,
+    );
+    await Bun.write(
+      "tools/testing/fixtures/at-limit.ts",
+      `export const scenarios=[${declarations.join(",")}];`,
+    );
+    const accepted = await succeeds(loadScenarios(["tools/testing/fixtures/at-limit.ts"]));
+    expect(accepted?.length).toBe(128);
+    await Bun.write(
+      "tools/testing/fixtures/above-limit.ts",
+      `export const scenarios=[${declarations.join(",")},{name:'overflow',source:'src/limit.browser.tsx',${setup}}];`,
+    );
+    await rejects(loadScenarios(["tools/testing/fixtures/above-limit.ts"]), "Too big");
+    await Bun.write(
+      "tools/testing/fixtures/tail.ts",
+      `export const scenarios=[{name:'tail',source:'src/limit.browser.tsx',${setup}}];`,
+    );
+    await rejects(
+      loadScenarios(["tools/testing/fixtures/at-limit.ts", "tools/testing/fixtures/tail.ts"]),
+      "Browser scenario limit exceeded",
+    );
+    await rejects(
+      loadScenarios(Array.from({ length: 65 }, () => "tools/testing/fixtures/tail.ts")),
+      "Too big",
+    );
+  } finally {
+    process.chdir(previous);
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 async function rejects(operation: Promise<unknown>, message = "") {
   let failure: unknown;
   try {
