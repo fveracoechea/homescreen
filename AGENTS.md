@@ -4,6 +4,10 @@
 
 ## Agent skills
 
+### Preact
+
+Before changing components, state, browser subscriptions, hooks, or routing, read `docs/agents/preact.md`.
+
 ### Issue tracker
 
 Issues and specs live in this repo's GitHub Issues.
