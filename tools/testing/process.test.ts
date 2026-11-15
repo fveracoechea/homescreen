@@ -172,6 +172,95 @@ test("child completion stops the readiness observer and leaves no startup timer 
   }
 });
 
+async function readinessController(mode: "sleep" | "metadata" | "latched") {
+  const directory = await mkdtemp("/tmp/opencode/process-readiness-contract-");
+  const marker = `${directory}/pid`;
+  const script = `
+    const mode=${JSON.stringify(mode)};
+    const {runIsolated}=await import(${JSON.stringify(`${import.meta.dir}/process.ts`)});
+    const ready=process.env.OWNED_TEST_READY_FILE;
+    const releaseFile=process.env.OWNED_TEST_RELEASE_FILE;
+    const file=Bun.file.bind(Bun),sleep=Bun.sleep.bind(Bun),kill=process.kill.bind(process),timer=globalThis.setTimeout;
+    let reads=0,release;
+    function releaseChild(){return Bun.write(releaseFile,'released').catch(error=>{console.error(error);process.exitCode=1;});}
+    Bun.file=(path,options)=>{
+      const result=file(path,options);
+      if(path===ready){
+        reads+=1;
+        if(mode==='metadata')Object.defineProperty(result,'exists',{value:()=>new Promise(resolve=>{release=resolve;void releaseChild();})});
+      }
+      return result;
+    };
+    if(mode==='sleep')Bun.sleep=ms=>ms===10?new Promise(resolve=>{release=resolve;void releaseChild();}):sleep(ms);
+    if(mode==='latched')globalThis.setTimeout=(callback,ms,...args)=>{
+      if(ms===400)void releaseChild();
+      return timer(callback,ms,...args);
+    };
+    process.kill=(pid,signal)=>{try{return kill(pid,signal);}finally{if(pid<0&&signal==='SIGKILL')release?.(mode==='metadata');}};
+    const childScript="await Bun.write(process.env.OWNED_TEST_PID_FILE,String(process.pid));if(process.env.OWNED_TEST_MODE==='latched')await Bun.write(process.env.OWNED_TEST_READY_FILE,'ready');while(!await Bun.file(process.env.OWNED_TEST_RELEASE_FILE).exists())await Bun.sleep(1);if(process.env.OWNED_TEST_MODE==='latched')await Bun.file(process.env.OWNED_TEST_READY_FILE).delete();process.exit(process.env.OWNED_TEST_MODE==='latched'?0:7)";
+    try{
+      const result=await runIsolated([process.execPath,'-e',childScript],mode==='latched'?400:1000,process.env,{deadline:1000,readyFile:ready});
+      console.log(JSON.stringify({kind:'completed',exit:result.exit,reads}));
+    }catch(error){
+      if(!(error instanceof Error)||error.name!=='Error'||error.message!=='Child exited before startup readiness')throw error;
+      console.log(JSON.stringify({kind:'not-ready'}));
+    }
+  `;
+  const started = performance.now();
+  const child = Bun.spawn([process.execPath, "-e", script], {
+    env: {
+      ...process.env,
+      OWNED_TEST_MODE: mode,
+      OWNED_TEST_PID_FILE: marker,
+      OWNED_TEST_READY_FILE: `${directory}/ready`,
+      OWNED_TEST_RELEASE_FILE: `${directory}/release`,
+    },
+    detached: true,
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 2200,
+    killSignal: "SIGKILL",
+  });
+  try {
+    const [code, output, errors] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    if (child.signalCode)
+      console.error("error: Owned observer controller exceeded its hard deadline");
+    expect(code, errors).toBe(0);
+    const result: unknown = JSON.parse(output);
+    return { result, elapsed: performance.now() - started };
+  } finally {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+      /* The owned controller already exited. */
+    }
+    removeOwnedProcess(marker);
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+test("a sleeping readiness observer performs no metadata reads after command completion", async () => {
+  const observed = await readinessController("sleep");
+  expect(observed.result).toEqual({ kind: "completed", exit: 7, reads: 1 });
+  expect(observed.elapsed).toBeLessThan(700);
+});
+
+test("a late readiness metadata response cannot rearm a timer after command completion", async () => {
+  const observed = await readinessController("metadata");
+  expect(observed.result).toEqual({ kind: "completed", exit: 7, reads: 1 });
+  expect(observed.elapsed).toBeLessThan(700);
+});
+
+test("observed readiness stays latched after the child removes its signal file", async () => {
+  const observed = await readinessController("latched");
+  expect(observed.result).toMatchObject({ kind: "completed", exit: 0 });
+  expect(observed.elapsed).toBeLessThan(700);
+});
+
 test("startup configuration and missing readiness fail rather than reporting an empty success", async () => {
   for (const [startup, message] of [
     [0, "Invalid startup deadline"],
