@@ -3,8 +3,36 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, lstat } from "node:fs/promises";
 import { runCase } from "./browser";
 import { z } from "zod";
+import { createTlsFixture } from "./tls";
 
 await mkdir("/tmp/opencode", { recursive: true });
+
+test("the untrusted child requires an actual certificate-authority rejection", async () => {
+  const directory = await mkdtemp("/tmp/opencode/child-untrusted-");
+  const fixture = await createTlsFixture(`${directory}/tls`);
+  try {
+    const rejected = await runCase("untrusted", fixture.url, `${directory}/rejected`, 2000);
+    if (rejected.exit !== 0) console.error(rejected.output);
+    expect(rejected.timedOut).toBe(false);
+    expect(rejected.exit).toBe(0);
+    expect(rejected.output).toContain('"result":"passed"');
+    await Bun.write(`${directory}/plain.html`, "<!doctype html><title>Not TLS</title>");
+    const accepted = await runCase(
+      "untrusted",
+      Bun.pathToFileURL(`${directory}/plain.html`).href,
+      `${directory}/accepted`,
+      2000,
+    );
+    expect(accepted.timedOut).toBe(false);
+    expect(accepted.exit).toBe(1);
+    expect(await Bun.file(`${directory}/accepted/failure.json`).text()).toContain(
+      "ERR_CERT_AUTHORITY_INVALID",
+    );
+  } finally {
+    await fixture.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("the browser child accepts genuine assertions and rejects console and page errors", async () => {
   const directory = await mkdtemp("/tmp/opencode/homescreen-browser-child-errors-");

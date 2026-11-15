@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-// Bun has no temporary-directory creation or recursive removal API.
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+// Bun has no temporary-directory creation, chmod or recursive removal API.
+import { mkdir, mkdtemp, rm, chmod } from "node:fs/promises";
 import { z } from "zod";
 import { runIsolated } from "./process";
 
@@ -12,6 +12,20 @@ async function sessionCase(mode: (typeof modes)[number]) {
   const runtime = await mkdtemp("/tmp/opencode/ns-");
   const home = `${directory}/home`;
   await mkdir(home);
+  const processList = Bun.which("ps");
+  if (!processList) throw new Error("Native session checks require ps");
+  await mkdir(`${directory}/commands`);
+  await Bun.write(
+    `${directory}/commands/ps`,
+    `#!/bin/sh
+if [ "$1" = "-eo" ] && [ "$2" = "pid=,pgid=" ]; then
+  '${processList.replaceAll("'", "'\\''")}' "$@" | while read -r pid group; do printf '  %s \\t   %s  \\n' "$pid" "$group"; done
+else
+  exec '${processList.replaceAll("'", "'\\''")}' "$@"
+fi
+`,
+  );
+  await chmod(`${directory}/commands/ps`, 0o700);
   await Bun.write(
     `${runtime}/dbus.conf`,
     `<busconfig><type>session</type><listen>unix:path=${runtime}/bus</listen><auth>EXTERNAL</auth><policy context="default"><allow user="*"/><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>`,
@@ -23,7 +37,7 @@ async function sessionCase(mode: (typeof modes)[number]) {
     import {runBrowserSession} from ${JSON.stringify(source)};
     import {createTestCertificate} from ${JSON.stringify(`${import.meta.dir}/tls.ts`)};
     const directory=${JSON.stringify(directory)},mode=${JSON.stringify(mode)};
-    const fileUrl=${JSON.stringify(Bun.pathToFileURL(`${directory}/index.html`).href)};
+    const fileUrl=${JSON.stringify(Bun.pathToFileURL(`${directory}/https:/index.html`).href)};
     let ownedBrowser;
     await runBrowserSession({kind:mode,url:fileUrl,directory,source:${JSON.stringify(source)},
       async prepare(){
@@ -92,7 +106,7 @@ async function sessionCase(mode: (typeof modes)[number]) {
         ? "throw new Error('owned page failure')"
         : "console.log('owned informational message')";
   await Bun.write(
-    `${directory}/index.html`,
+    `${directory}/https:/index.html`,
     `<!doctype html><title>Owned session</title><script>${pageScript}</script>`,
   );
   await Bun.write(`${directory}/driver.ts`, script);
@@ -109,7 +123,7 @@ async function sessionCase(mode: (typeof modes)[number]) {
       ],
       mode === "timeout" ? 500 : 2000,
       {
-        PATH: process.env.PATH ?? "",
+        PATH: `${directory}/commands:${process.env.PATH ?? ""}`,
         ...(process.env.BUN_CHROME_PATH ? { BUN_CHROME_PATH: process.env.BUN_CHROME_PATH } : {}),
         HOME: home,
         XDG_CONFIG_HOME: `${home}/config`,
