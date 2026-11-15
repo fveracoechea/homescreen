@@ -21,7 +21,7 @@ async function succeeds<T>(operation: Promise<T>) {
     (value) => ({ value, error: undefined }),
     (error: unknown) => ({ value: undefined, error }),
   );
-  expect(result.error).toBeUndefined();
+  expect(result.error === undefined).toBe(true);
   return result.value;
 }
 

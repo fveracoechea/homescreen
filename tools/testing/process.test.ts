@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-// Bun has no directory lifecycle or synchronous read API for this independent test watchdog.
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+// Bun has no directory lifecycle or chmod API for these independent test collaborators.
+import { mkdir, mkdtemp, rm, chmod } from "node:fs/promises";
 // Bun has no synchronous file read API.
 import { readFileSync } from "node:fs";
 import { runIsolated } from "./process";
@@ -38,20 +38,25 @@ async function runOwned(
     removeOwnedProcess(marker);
   }
   // Mutating the production watchdog must not disable test-owned cleanup.
-  const watchdog = setTimeout(cleanup, 700);
+  const watchdog = setTimeout(cleanup, 2500);
   try {
     const result = await runIsolated(
       [
         process.execPath,
         "-e",
-        `await Bun.write(process.env.OWNED_TEST_PID_FILE,String(process.pid));${script}`,
+        `try{await Bun.write(process.env.OWNED_TEST_PID_FILE,String(process.pid));${script}}catch{console.log('Owned fixture failed');process.exit(91)}`,
       ],
       deadline,
-      { ...process.env, OWNED_TEST_PID_FILE: marker, OWNED_TEST_READY_FILE: `${directory}/ready` },
+      {
+        ...process.env,
+        OWNED_TEST_PID_FILE: marker,
+        OWNED_TEST_READY_FILE: `${directory}/ready`,
+      },
       startupDeadline === undefined
         ? undefined
         : { deadline: startupDeadline, readyFile: `${directory}/ready` },
     );
+    expect(result !== undefined).toBe(true);
     await inspect?.(result);
     return result;
   } finally {
@@ -65,7 +70,7 @@ async function runCompleted(...args: Parameters<typeof runOwned>) {
   try {
     return await runOwned(...args);
   } catch (error) {
-    expect(error).toBeUndefined();
+    expect(error === undefined).toBe(true);
     throw error;
   }
 }
@@ -187,4 +192,53 @@ test("a failed command before readiness preserves its failure instead of becomin
   expect(result.output).toBe("startup failed\n");
   expect(result.timedOut).toBe(false);
   expect(result.timeoutPhase).toBeNull();
+});
+
+async function verifyCommand(ps: string): Promise<unknown> {
+  const directory = await mkdtemp("/tmp/opencode/process-wire-");
+  try {
+    await Bun.write(`${directory}/ps`, `#!/bin/sh\n${ps}`);
+    await chmod(`${directory}/ps`, 0o700);
+    const script = `console.error('process-wire: importing');const {runIsolated}=await import(${JSON.stringify(`${import.meta.dir}/process.ts`)});console.error('process-wire: imported');try{const result=await runIsolated([process.execPath,'-e',"await Bun.write(process.env.OWNED_TEST_PID_FILE,String(process.pid));console.log('done')"],1000);console.log(JSON.stringify({exit:result.exit,output:result.output}));}catch(error){console.log(JSON.stringify({error:String(error)}));}console.error('process-wire: complete');`;
+    const child = Bun.spawn([process.execPath, "-e", script], {
+      env: {
+        ...process.env,
+        PATH: `${directory}:${process.env.PATH ?? ""}`,
+        OWNED_TEST_PID_FILE: `${directory}/pid`,
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 6500,
+      killSignal: "SIGKILL",
+    });
+    const [output, errors, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    if (child.signalCode) console.error("error: Test timed out in process-list collaborator");
+    expect(code, errors).toBe(0);
+    const result: unknown = JSON.parse(output);
+    return result;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+test("cleanup verification fails closed when the process-list command fails or reports live descendants", async () => {
+  for (const [ps, message] of [
+    ["exit 7", "Could not verify browser process cleanup"],
+    [
+      'read pid < "$OWNED_TEST_PID_FILE"; printf "%s S\\n" "$pid"',
+      "Browser process group survived cleanup",
+    ],
+  ] as const) {
+    expect(await verifyCommand(ps)).toEqual({ error: `Error: ${message}` });
+  }
+}, 9000);
+
+test("cleanup verification waits for live descendants but accepts zombies and unrelated groups", async () => {
+  const ps =
+    'read pid < "$OWNED_TEST_PID_FILE"; if [ -f "$OWNED_TEST_PID_FILE.scanned" ]; then printf "%s Z\\n999999999 S\\n" "$pid"; else echo scanned > "$OWNED_TEST_PID_FILE.scanned"; printf "%s S\\n" "$pid"; fi';
+  expect(await verifyCommand(ps)).toEqual({ exit: 0, output: "done\n" });
 });

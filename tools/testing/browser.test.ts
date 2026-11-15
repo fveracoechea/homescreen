@@ -5,6 +5,15 @@ import { mkdir, mkdtemp, rm, lstat } from "node:fs/promises";
 
 await mkdir("/tmp/opencode", { recursive: true });
 
+async function completedCase(...args: Parameters<typeof runCase>) {
+  try {
+    return await runCase(...args);
+  } catch (error) {
+    expect(error === undefined).toBe(true);
+    throw error;
+  }
+}
+
 async function removePrivate(directories: readonly string[]) {
   for (const directory of directories)
     for (const name of ["home", "profile", "fixture"])
@@ -44,17 +53,35 @@ test("the browser runner completes an owned scenario and bounds a pending browse
     await Bun.write(`${directory}/index.html`, "<!doctype html><h1>Runner success</h1>");
     await Bun.write(
       module,
-      `import {expect} from 'bun:test';export const scenarios=[{name:'runner-success',source:'src/components/button.browser.tsx',async setup({fileUrl}){return {url:fileUrl,async run(view){expect(await view.evaluate("document.querySelector('h1').textContent")).toBe('Runner success');},stop(){}}}}];`,
+      `import {expect} from 'bun:test';export const scenarios=[{name:'runner-success',source:'src/components/button.browser.tsx',async setup({fileUrl,home,directory,artifacts}){
+        expect(process.env.HOME).toBe(home);expect(process.env.XDG_CONFIG_HOME).toBe(home+'/config');expect(process.env.XDG_CACHE_HOME).toBe(home+'/cache');expect(process.env.XDG_DATA_HOME).toBe(home+'/.local/share');expect(process.env.SHELL).toBeUndefined();
+        expect(directory.endsWith('/fixture')).toBe(true);await Bun.write(artifacts+'/runtime.txt',process.env.TMPDIR);
+        return {url:fileUrl,async run(view){expect(await view.evaluate("document.querySelector('h1').textContent")).toBe('Runner success');},stop(){}}}}];`,
     );
     const url = Bun.pathToFileURL(`${directory}/index.html`).href;
-    const success = await runCase("scenario", url, `${directory}/success`, 15000, undefined, {
+    const success = await completedCase("scenario", url, `${directory}/success`, 15000, undefined, {
       module,
       name: "runner-success",
     });
     expect(success.exit).toBe(0);
     expect(success.timedOut).toBe(false);
     expect(success.output).toContain('"result":"passed"');
-    const timeout = await runCase("timeout", url, `${directory}/timeout`, 5000);
+    const runtime = await Bun.file(`${directory}/success/runtime.txt`).text();
+    expect(runtime.startsWith("/tmp/opencode/hb-")).toBe(true);
+    await assertRemoved([
+      runtime,
+      `${directory}/success/home`,
+      `${directory}/success/profile`,
+      `${directory}/success/fixture`,
+    ]);
+    if (process.env.__STRYKER_ACTIVE_MUTANT__) {
+      const delivery: unknown = await Bun.file(`${directory}/success/mutation.json`).json();
+      expect(delivery).toEqual({
+        id: process.env.__STRYKER_ACTIVE_MUTANT__,
+        source: `${process.cwd()}/tools/testing/browser-case.ts`,
+      });
+    }
+    const timeout = await completedCase("timeout", url, `${directory}/timeout`, 500);
     expect(timeout.timedOut).toBe(true);
     expect(timeout.exit).not.toBe(0);
     expect(await Bun.file(`${directory}/timeout/pending.json`).exists()).toBe(true);
@@ -75,7 +102,7 @@ test("the browser runner preserves real child failures and removes its profile a
   let passed = false;
   try {
     await Bun.write(`${directory}/index.html`, "<!doctype html><h1>Runner fixture</h1>");
-    const result = await runCase(
+    const result = await completedCase(
       "failure",
       Bun.pathToFileURL(`${directory}/index.html`).href,
       `${directory}/case`,

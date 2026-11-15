@@ -2,6 +2,7 @@ import { expect } from "bun:test";
 import { z } from "zod";
 import { loadScenarios } from "./scenario";
 import { desktopAssertions } from "./desktop.scenarios";
+import { verifiedBrowserCommand } from "./browser-policy";
 
 const kind = z
   .enum([
@@ -126,16 +127,7 @@ async function run() {
           at: performance.now(),
         }),
       );
-    const command = z
-      .object({ arguments: z.array(z.string()) })
-      .parse(await view.cdp("Browser.getBrowserCommandLine"));
-    expect(
-      command.arguments.some((argument) =>
-        /ignore-certificate|ignore-ssl|disable-web-security|allow-insecure|no-sandbox/.test(
-          argument,
-        ),
-      ),
-    ).toBe(false);
+    const command = verifiedBrowserCommand(await view.cdp("Browser.getBrowserCommandLine"));
     await Bun.write(
       `${directory}/browser.json`,
       JSON.stringify(
