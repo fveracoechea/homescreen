@@ -34,7 +34,7 @@ export async function runIsolated(
   let timer = setTimeout(expire, startup?.deadline ?? deadline);
   async function observeStartup() {
     if (!startup) return;
-    while (!done && !timedOut) {
+    for (let wait = 0; wait <= startup.deadline && !done && !timedOut; wait += 10) {
       const ready = await Bun.file(startup.readyFile).exists();
       if (done || timedOut) return;
       if (ready) {
@@ -82,7 +82,7 @@ export async function runIsolated(
 
 async function verifyProcessGroup(pid: number) {
   const deadline = performance.now() + 1000;
-  for (;;) {
+  for (const attempt of Array.from({ length: 10 }, (_, index) => index)) {
     const scan = Bun.spawn(["ps", "-eo", "pgid=,stat="], {
       stdout: "pipe",
       stderr: "pipe",
@@ -99,7 +99,8 @@ async function verifyProcessGroup(pid: number) {
         return group === String(pid) && !state?.startsWith("Z");
       });
     if (!live) break;
-    if (performance.now() >= deadline) throw new Error("Browser process group survived cleanup");
-    await Bun.sleep(10);
+    if (performance.now() >= deadline || attempt === 9)
+      throw new Error("Browser process group survived cleanup");
+    await Bun.sleep(100);
   }
 }

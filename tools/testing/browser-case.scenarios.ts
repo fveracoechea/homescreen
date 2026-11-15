@@ -28,26 +28,37 @@ test("the browser child accepts genuine assertions and rejects console and page 
         return {url:fileUrl,async run(view){expect(await view.evaluate('document.title')).toBe('Owned child');},stop(){}};
       }}];`,
     );
-    for (const [name, script, exit] of [
+    const cases = [
       ["success", "", 0],
       ["console", "console.error('owned console failure')", 1],
       ["exception", "throw new Error('owned page failure')", 1],
-    ] as const) {
-      await Bun.write(
-        `${directory}/${name}.html`,
-        `<!doctype html><title>Owned child</title><script>${script}</script>`,
-      );
-      const result = await completedCase(
-        "scenario",
-        Bun.pathToFileURL(`${directory}/${name}.html`).href,
-        `${directory}/${name}`,
-        5000,
-        undefined,
-        { module, name: "child-errors" },
-      );
-      expect(result.exit, result.output).toBe(exit);
-      expect(result.timedOut).toBe(false);
-      if (exit === 0) expect(result.output).toContain('"result":"passed"');
+    ] as const;
+    const results = await Promise.allSettled(
+      cases.map(async ([name, script]) => {
+        await Bun.write(
+          `${directory}/${name}.html`,
+          `<!doctype html><title>Owned child</title><script>${script}</script>`,
+        );
+        return await completedCase(
+          "scenario",
+          Bun.pathToFileURL(`${directory}/${name}.html`).href,
+          `${directory}/${name}`,
+          5000,
+          undefined,
+          { module, name: "child-errors" },
+        );
+      }),
+    );
+    for (const [index, result] of results.entries()) {
+      expect(result.status).toBe("fulfilled");
+      if (result.status !== "fulfilled") continue;
+      const current = cases[index];
+      expect(current !== undefined).toBe(true);
+      if (!current) continue;
+      const [name, , exit] = current;
+      expect(result.value.exit, result.value.output).toBe(exit);
+      expect(result.value.timedOut).toBe(false);
+      if (exit === 0) expect(result.value.output).toContain('"result":"passed"');
       else
         expect(await Bun.file(`${directory}/${name}/failure.json`).text()).toContain(
           name === "console" ? "owned console failure" : "Uncaught page exception",

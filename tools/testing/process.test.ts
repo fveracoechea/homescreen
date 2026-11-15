@@ -67,12 +67,13 @@ async function runOwned(
 }
 
 async function runCompleted(...args: Parameters<typeof runOwned>) {
-  try {
-    return await runOwned(...args);
-  } catch (error) {
-    expect(error === undefined).toBe(true);
-    throw error;
-  }
+  const outcome = await runOwned(...args).then(
+    (value) => ({ ok: true as const, value }),
+    () => ({ ok: false as const }),
+  );
+  expect(outcome.ok).toBe(true);
+  if (!outcome.ok) throw new Error("The owned process unexpectedly rejected");
+  return outcome.value;
 }
 
 test("startup readiness has an independent bound before the work deadline starts", async () => {
@@ -120,7 +121,7 @@ test("startup configuration and missing readiness fail rather than reporting an 
 test("isolated commands preserve failures and bound timeouts", async () => {
   const success = await runCompleted("console.log('done')", 1000);
   expect(success.exit).toBe(0);
-  expect(success.output).toContain("done");
+  expect(success.output).toBe("done\n");
   expect(success.timedOut).toBe(false);
   expect(success.timeoutPhase).toBeNull();
   expect(Number.isInteger(success.pid)).toBe(true);
@@ -231,7 +232,8 @@ async function verifyCommand(ps: string) {
     if (child.signalCode) console.error("error: Test timed out in process-list collaborator");
     expect(code, errors).toBe(0);
     const result: unknown = JSON.parse(output);
-    const scans = (await Bun.file(`${directory}/pid.trace`).text()).trim().split("\n").length;
+    const trace = Bun.file(`${directory}/pid.trace`);
+    const scans = (await trace.exists()) ? (await trace.text()).trim().split("\n").length : 0;
     passed = true;
     return { result, scans };
   } finally {
@@ -263,4 +265,54 @@ test("cleanup verification waits for live descendants but accepts zombies and un
   const ps =
     'read pid < "$OWNED_TEST_PID_FILE"; if [ -f "$OWNED_TEST_PID_FILE.scanned" ]; then printf "%s Z\\n999999999 S\\n" "$pid"; else echo scanned > "$OWNED_TEST_PID_FILE.scanned"; printf "%s S\\n" "$pid"; fi';
   expect(await verifyCommand(ps)).toEqual({ result: { exit: 0, output: "done\n" }, scans: 2 });
+});
+
+test("unsupported process platforms fail before creating an isolated command", async () => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  if (!platform) throw new Error("The test requires a platform descriptor");
+  Object.defineProperty(process, "platform", { value: "darwin", configurable: true });
+  try {
+    let failure: unknown;
+    try {
+      await runOwned("console.log('not supported')", 1000);
+    } catch (error) {
+      failure = error;
+    }
+    expect(String(failure)).toContain(
+      "Browser process cleanup currently requires Linux process groups",
+    );
+  } finally {
+    Object.defineProperty(process, "platform", platform);
+  }
+});
+
+test("process-group kill handles only genuine missing-process errors and propagates other failures", async () => {
+  const kill = process.kill.bind(process);
+  for (const failure of [
+    Object.assign(new Error("owned permission denial"), { code: "EPERM" }),
+    { code: "ESRCH" },
+    Object.assign(new Error("owned missing process"), { code: "ESRCH" }),
+  ]) {
+    let calls = 0;
+    process.kill = (pid, signal) => {
+      if (pid < 0 && signal === "SIGKILL") {
+        calls += 1;
+        throw failure;
+      }
+      return kill(pid, signal);
+    };
+    try {
+      let rejection: unknown;
+      try {
+        await runOwned("console.log('done')", 1000);
+      } catch (error) {
+        rejection = error;
+      }
+      expect(calls).toBeGreaterThan(0);
+      const missing = failure instanceof Error && failure.message === "owned missing process";
+      expect(rejection === (missing ? undefined : failure)).toBe(true);
+    } finally {
+      process.kill = kill;
+    }
+  }
 });

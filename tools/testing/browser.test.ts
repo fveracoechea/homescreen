@@ -44,6 +44,29 @@ test("the browser command refuses empty or unsupported fixture discovery", () =>
   ).toEqual([{ source: "src/modules/example.browser.tsx", kind: "scenario" }]);
 });
 
+test("the real browser command refuses an empty checkout instead of succeeding without cases", async () => {
+  const directory = await mkdtemp("/tmp/opencode/browser-empty-");
+  try {
+    const child = Bun.spawn([process.execPath, `${import.meta.dir}/browser.ts`], {
+      cwd: directory,
+      env: process.env,
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 3000,
+      killSignal: "SIGKILL",
+    });
+    const [output, errors, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    expect(code).toBe(1);
+    expect((output + errors).includes("No browser fixtures discovered")).toBe(true);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("the browser runner completes an owned scenario and bounds a pending browser operation", async () => {
   const directory = await mkdtemp("/tmp/opencode/homescreen-browser-unit-success-");
   let passed = false;
