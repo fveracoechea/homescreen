@@ -1,6 +1,8 @@
 import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/preact-query";
 import { HomeControl } from "./main";
+import { createTransport } from "./transport";
+import { configuration as configurationSchema } from "./validation";
 
 const client = new QueryClient();
 const configuration = {
@@ -11,6 +13,12 @@ const configuration = {
   bodyMs: 20,
 };
 const wire = spyOn(globalThis, "fetch");
+async function bounded(promise: Promise<unknown>) {
+  return Promise.race([
+    promise.catch((error: unknown) => error),
+    new Promise((resolve) => setTimeout(() => resolve(new Error("Test deadline exceeded")), 250)),
+  ]);
+}
 afterEach(() => {
   client.clear();
   wire.mockReset();
@@ -31,7 +39,7 @@ test.each([401, 403, 404, 500, 302])(
       ),
     );
     const scope = HomeControl.createScope(client, configuration);
-    expect(await scope.read().catch((error: unknown) => error)).toEqual(
+    expect(await bounded(scope.read())).toEqual(
       new Error(
         status === 401 || status === 403 ? "Status access rejected" : "Status request failed",
       ),
@@ -51,7 +59,10 @@ test.each([200, 500])(
           new Response(
             new ReadableStream<Uint8Array>({
               start(controller) {
-                controller.enqueue(new Uint8Array(status === 200 ? 16385 : 4097));
+                const content = JSON.stringify({ availability: "unavailable" }).padEnd(
+                  status === 200 ? 16385 : 4097,
+                );
+                controller.enqueue(new TextEncoder().encode(content));
               },
               cancel() {
                 cancelled = true;
@@ -62,10 +73,12 @@ test.each([200, 500])(
         { preconnect: globalThis.fetch.preconnect },
       ),
     );
-    const scope = HomeControl.createScope(client, configuration);
-    expect(await scope.read().catch((error: unknown) => error)).toEqual(
-      new Error("Status request failed"),
-    );
+    const scope = HomeControl.createScope(client, {
+      ...configuration,
+      totalMs: 1000,
+      bodyMs: 1000,
+    });
+    expect(await bounded(scope.read())).toEqual(new Error("Status request failed"));
     expect(cancelled).toBe(true);
     scope.dispose();
   },
@@ -87,7 +100,7 @@ test("stalled body deadlines cancel the reader without retaining wire errors", a
     ),
   );
   const scope = HomeControl.createScope(client, configuration);
-  expect(await Promise.all([scope.read(), scope.read()]).catch((error: unknown) => error)).toEqual(
+  expect(await bounded(Promise.all([scope.read(), scope.read()]))).toEqual(
     new Error("Status request failed"),
   );
   await new Promise((resolve) => setTimeout(resolve, 30));
@@ -119,8 +132,11 @@ test("total deadline and external abort reach stalled header requests independen
   const external = scope.read(controller.signal);
   const deadline = scope.read();
   setTimeout(() => controller.abort(), 5);
-  const outcomes = await Promise.allSettled([external, deadline]);
-  expect(outcomes.map((outcome) => outcome.status)).toEqual(["rejected", "rejected"]);
+  const outcomes = await Promise.all([bounded(external), bounded(deadline)]);
+  expect(outcomes).toEqual([
+    new Error("Status request failed"),
+    new Error("Status request failed"),
+  ]);
   expect(cancelled).toBe(2);
   scope.dispose();
 });
@@ -144,4 +160,65 @@ test("a preaborted signal sends no wire request", async () => {
   );
   expect(calls).toBe(0);
   scope.dispose();
+});
+
+test("the transport preserves valid bytes and fixed browser credential/cache/redirect policy", async () => {
+  let request: Request | undefined;
+  let policy: RequestInit | undefined;
+  wire.mockImplementation(
+    Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        policy = init;
+        request = new Request(input, init);
+        return Response.json({ availability: "available", state: "synthetic idle" });
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  const scope = HomeControl.createScope(client, configuration);
+  expect(await bounded(scope.read())).toEqual({
+    availability: "available",
+    state: "synthetic idle",
+  });
+  expect(request?.redirect).toBe("error");
+  expect(policy?.credentials).toBe("omit");
+  expect(policy?.cache).toBe("no-store");
+  expect(policy?.referrerPolicy).toBe("no-referrer");
+  scope.dispose();
+});
+
+test("the transport accepts exact success byte limits and handles a missing body", async () => {
+  const transport = createTransport(configurationSchema.parse(configuration));
+  const content = JSON.stringify({ availability: "unavailable" }).padEnd(16384);
+  wire.mockImplementationOnce(
+    Object.assign(async () => new Response(content), { preconnect: globalThis.fetch.preconnect }),
+  );
+  const response = await transport(`${configuration.origin}/status/primary`);
+  expect(response.headers.get("content-type")).toBe("application/json");
+  expect(await response.text()).toBe(content);
+  wire.mockImplementationOnce(
+    Object.assign(async () => new Response(null), { preconnect: globalThis.fetch.preconnect }),
+  );
+  expect(await (await transport(`${configuration.origin}/status/primary`)).text()).toBe("");
+});
+
+test("foreign origins and non-GET transport requests fail before the wire", async () => {
+  let calls = 0;
+  wire.mockImplementation(
+    Object.assign(
+      async () => {
+        calls += 1;
+        return Response.json({});
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  const transport = createTransport(configurationSchema.parse(configuration));
+  expect(await bounded(transport("https://127.0.0.1:4444/status/primary"))).toEqual(
+    new Error("Status request failed"),
+  );
+  expect(
+    await bounded(transport(`${configuration.origin}/status/primary`, { method: "POST" })),
+  ).toEqual(new Error("Status request failed"));
+  expect(calls).toBe(0);
 });

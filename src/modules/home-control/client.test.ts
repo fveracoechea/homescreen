@@ -84,39 +84,83 @@ test("unavailable is parsed as a status, not a request failure", async () => {
 });
 
 test("the inferred HTTP boundary rejects route and hidden option overrides at runtime", async () => {
-  const read = createClient(configuration);
-  const options = { params: { key: "primary" as const }, query: {} };
-  // @ts-expect-error Unknown routes must remain outside the inferred contract.
-  expect(await read("@get/arbitrary", options).catch((error: unknown) => error)).toEqual(
-    new Error("Status request failed"),
+  let calls = 0;
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async () => {
+        calls += 1;
+        return Response.json({ availability: "unavailable" });
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
   );
-  for (const override of [
-    "headers",
-    "schema",
-    "output",
-    "customFetchImpl",
-    "baseURL",
-    "retry",
-    "method",
-    "disableValidation",
-    "plugins",
-  ]) {
+  try {
+    const read = createClient(configuration);
+    const options = { params: { key: "primary" as const }, query: {} };
+    // @ts-expect-error Unknown routes must remain outside the inferred contract.
+    expect(await read("@get/arbitrary", options).catch((error: unknown) => error)).toEqual(
+      new Error("Status request failed"),
+    );
+    for (const override of [
+      "headers",
+      "schema",
+      "output",
+      "customFetchImpl",
+      "baseURL",
+      "retry",
+      "method",
+      "disableValidation",
+      "plugins",
+    ]) {
+      expect(
+        await read("@get/status/:key", { ...options, [override]: "hidden override" }).catch(
+          (error: unknown) => error,
+        ),
+      ).toEqual(new Error("Status request failed"));
+    }
     expect(
-      await read("@get/status/:key", { ...options, [override]: "hidden override" }).catch(
+      // @ts-expect-error A different status key must fail inferred request typing.
+      await read("@get/status/:key", { params: { key: "other" }, query: {} }).catch(
         (error: unknown) => error,
       ),
     ).toEqual(new Error("Status request failed"));
+    expect(
+      // @ts-expect-error Arbitrary query forwarding is outside the inferred contract.
+      await read("@get/status/:key", { ...options, query: { secret: "no" } }).catch(
+        (error: unknown) => error,
+      ),
+    ).toEqual(new Error("Status request failed"));
+    expect(calls).toBe(0);
+  } finally {
+    wire.mockRestore();
   }
-  expect(
-    // @ts-expect-error A different status key must fail inferred request typing.
-    await read("@get/status/:key", { params: { key: "other" }, query: {} }).catch(
-      (error: unknown) => error,
+});
+
+test("the HTTP client forwards cancellation and preserves only the fixed rejected-access message", async () => {
+  let calls = 0;
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async () => {
+        calls += 1;
+        return new Response("sensitive", { status: 401 });
+      },
+      { preconnect: globalThis.fetch.preconnect },
     ),
-  ).toEqual(new Error("Status request failed"));
-  expect(
-    // @ts-expect-error Arbitrary query forwarding is outside the inferred contract.
-    await read("@get/status/:key", { ...options, query: { secret: "no" } }).catch(
-      (error: unknown) => error,
-    ),
-  ).toEqual(new Error("Status request failed"));
+  );
+  try {
+    const scope = HomeControl.createScope(client, configuration);
+    expect(await scope.read().catch((error: unknown) => error)).toEqual(
+      new Error("Status access rejected"),
+    );
+    const controller = new AbortController();
+    controller.abort();
+    expect(await scope.read(controller.signal).catch((error: unknown) => error)).toEqual(
+      new Error("Status request failed"),
+    );
+    expect(calls).toBe(1);
+    scope.dispose();
+  } finally {
+    wire.mockRestore();
+    client.clear();
+  }
 });

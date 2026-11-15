@@ -93,7 +93,7 @@ export const scenarios = [
             expect(calls).toBe(1);
             expect(preflights > 0).toBe(true);
             expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
-            await Bun.write(`${directory}/configured.png`, await view.screenshot());
+            await Bun.write(`${directory}/../configured.png`, await view.screenshot());
             await view.click("#search-only");
             await view.click("nav a");
             await view.click("nav a:nth-child(2)");
@@ -113,11 +113,12 @@ export const scenarios = [
                 "document.querySelector('section button').getAttribute('aria-busy')",
               ),
             ).toBe("true");
-            await Bun.write(`${directory}/pending.png`, await view.screenshot());
+            await Bun.write(`${directory}/../pending.png`, await view.screenshot());
             await view.click("nav a");
             await waitFor(view, "document.querySelector('h1')?.textContent==='Overview'");
             release?.();
             upstreamState = "synthetic returned";
+            await view.evaluate("window.homeControlFixture.stale()");
             await view.click("nav a:nth-child(2)");
             await waitFor(view, "document.body.textContent.includes('synthetic returned')");
             const beforeDenial = calls;
@@ -129,13 +130,13 @@ export const scenarios = [
             expect(
               await view.evaluate("document.body.textContent.includes('synthetic returned')"),
             ).toBe(false);
-            await Bun.write(`${directory}/rejected.png`, await view.screenshot());
+            await Bun.write(`${directory}/../rejected.png`, await view.screenshot());
             await view.evaluate(
               `window.homeControlFixture.configure(${JSON.stringify(config({ origin: deniedOrigin }))})`,
             );
             await waitFor(view, "document.body.textContent.includes('Status read failed')");
             expect(calls).toBe(beforeDenial);
-            await Bun.write(`${directory}/error.png`, await view.screenshot());
+            await Bun.write(`${directory}/../error.png`, await view.screenshot());
             expect(
               await view.evaluate(
                 "JSON.stringify(window.homeControlFixture.keys()).includes('desktop')",
@@ -284,7 +285,7 @@ export const scenarios = [
             expect(await view.evaluate("document.body.textContent.includes('never shown')")).toBe(
               false,
             );
-            await Bun.write(`${directory}/invalid-output.png`, await view.screenshot());
+            await Bun.write(`${directory}/../invalid-output.png`, await view.screenshot());
             await view.evaluate("window.homeControlFixture.configure(undefined)");
           },
           async stop() {
