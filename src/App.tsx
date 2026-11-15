@@ -2,13 +2,16 @@ import { Route, Router, useLocation } from "preact-iso";
 import { Button } from "./components/button";
 import { HomeControl } from "./modules/home-control/main";
 import { routeHref } from "./lib/file-location";
+import { useLayoutEffect } from "preact/hooks";
+import { useSyncExternalStore } from "preact/compat";
+import type { StatusScope } from "./modules/home-control/main";
 
 function Overview() {
   const { route } = useLocation();
   return (
     <>
       <h1>Overview</h1>
-      <p>This desktop preview has no configured companion.</p>
+      <p>Companion status is available only through an isolated synthetic fixture.</p>
       <Button onClick={() => route("/settings")}>Open companion settings</Button>
     </>
   );
@@ -23,7 +26,34 @@ function NotFound() {
   );
 }
 
-export function App() {
+function documentIsVisible() {
+  return document.visibilityState !== "hidden";
+}
+
+function subscribeToVisibility(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
+
+function prefetchStatus(
+  scope: StatusScope | undefined,
+  url: string,
+  visible = documentIsVisible(),
+) {
+  scope?.prefetch(url, visible).catch(() => {});
+}
+
+export function App({ statusScope }: { statusScope?: StatusScope }) {
+  const { url } = useLocation();
+  const visible = useSyncExternalStore(subscribeToVisibility, documentIsVisible);
+  const prefetch = prefetchStatus.bind(null, statusScope);
+  // Imperative Query prefetch covers initial/eager/search-only omissions without fetching during render.
+  useLayoutEffect(
+    function synchronizeStatusLocation() {
+      prefetchStatus(statusScope, url, visible);
+    },
+    [statusScope, url, visible],
+  );
   return (
     <div class="shell">
       <header>
@@ -34,9 +64,9 @@ export function App() {
         </nav>
       </header>
       <main id="main">
-        <Router>
+        <Router onLoadStart={prefetch} onRouteChange={prefetch}>
           <Route path="/" component={Overview} />
-          <Route path="/settings" component={HomeControl.UI.Settings} />
+          <Route path="/settings" component={HomeControl.UI.Settings} scope={statusScope} />
           <Route default component={NotFound} />
         </Router>
       </main>
