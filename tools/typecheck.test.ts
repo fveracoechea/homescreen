@@ -1,13 +1,23 @@
 import { expect, test } from "bun:test";
-// Bun has no temporary-directory, symlink or recursive-removal API.
-import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+// Bun has no directory lifecycle, canonical-path or symlink APIs.
+import { mkdir, mkdtemp, rm, symlink, realpath } from "node:fs/promises";
 
 await mkdir("/tmp/opencode", { recursive: true });
 
 test("the typecheck entry checks executable browser fixtures but not invalid data", async () => {
   const directory = await mkdtemp("/tmp/opencode/typecheck-unit-");
   try {
-    await symlink(`${import.meta.dir}/../node_modules`, `${directory}/node_modules`, "dir");
+    let parent = import.meta.dir;
+    let dependencies: string | undefined;
+    while (parent && !dependencies) {
+      dependencies = await realpath(`${parent}/node_modules`).catch((error: unknown) => {
+        if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
+        throw error;
+      });
+      parent = parent.slice(0, parent.lastIndexOf("/"));
+    }
+    if (!dependencies) throw new Error("Installed dependencies were not found");
+    await symlink(dependencies, `${directory}/node_modules`, "dir");
     for (const file of [
       "tsconfig.base.json",
       "tsconfig.tools.json",

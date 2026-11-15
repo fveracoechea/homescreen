@@ -1,3 +1,7 @@
+const compiler = Bun.fileURLToPath(
+  new URL("./bin/tsc", import.meta.resolve("typescript7/package.json")),
+);
+
 for (const [pattern, config] of [
   ["tools/**/*.{ts,tsx}", "tsconfig.tools.json"],
   ["tools/testing/fixtures/*.{ts,tsx}", "tsconfig.browser-fixtures.json"],
@@ -14,7 +18,7 @@ for (const [pattern, config] of [
       (config !== "tsconfig.browser-fixtures.json" && !/\.test\.tsx?$/.test(file)),
   );
   if (!hasInputs) continue;
-  const child = Bun.spawn(["bun", "node_modules/typescript7/bin/tsc", "-p", config], {
+  const child = Bun.spawn([process.execPath, compiler, "-p", config], {
     stdout: "inherit",
     stderr: "inherit",
   });
