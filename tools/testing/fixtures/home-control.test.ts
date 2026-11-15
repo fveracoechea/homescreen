@@ -104,15 +104,24 @@ test("the real Companion fixture gates upstream reads, stalls pending state and 
     expect(fixture.calls()).toBe(1);
     fixture.state("pending");
     let settled = false;
-    const pending = request().then((response) => {
-      settled = true;
-      return response;
-    });
+    const pending = request().then(
+      (response) => {
+        settled = true;
+        return response;
+      },
+      () => {
+        settled = true;
+        return undefined;
+      },
+    );
     await new Promise((resolve) => setTimeout(resolve, 25));
     expect(fixture.calls()).toBe(2);
     expect(settled).toBe(false);
     fixture.release();
-    expect(await (await pending).json()).toEqual({ availability: "available", state: "pending" });
+    const pendingResponse = await pending;
+    expect(pendingResponse?.ok).toBe(true);
+    if (pendingResponse)
+      expect(await pendingResponse.json()).toEqual({ availability: "available", state: "pending" });
     expect(fixture.paths()).toEqual([
       "/api/states/sensor.synthetic_desktop_status",
       "/api/states/sensor.synthetic_desktop_status",
