@@ -7,6 +7,7 @@ import { runCase } from "../browser";
 
 let directory: string;
 let built = false;
+let completed = 0;
 beforeAll(async () => {
   directory = await mkdtemp("/tmp/opencode/status-fixture-unit-");
   await buildDesktop(`${directory}/page`);
@@ -24,7 +25,8 @@ beforeAll(async () => {
   built = result.success;
 });
 afterAll(async () => {
-  if (directory) await rm(directory, { recursive: true, force: true });
+  if (directory && completed === 2) await rm(directory, { recursive: true, force: true });
+  else console.error(`Status fixture failure evidence: ${directory}`);
 });
 
 test.each(["home-control-status", "home-control-wire-errors"])(
@@ -70,6 +72,7 @@ test.each(["home-control-status", "home-control-wire-errors"])(
       `${artifacts}/${name === "home-control-status" ? "configured" : "invalid-output"}.png`,
     );
     expect(await evidence.exists()).toBe(true);
+    completed += 1;
   },
   10000,
 );

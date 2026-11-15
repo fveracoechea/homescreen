@@ -6,7 +6,7 @@ import type { BrowserScenario } from "../scenario";
 
 async function waitFor(view: Bun.WebView, expression: string) {
   await view.evaluate(
-    `new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(${expression})resolve(true);else if(Date.now()>end)reject(new Error('Status condition timed out'));else setTimeout(check,25)}check()})`,
+    `new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(${expression})resolve(true);else if(Date.now()>end)reject(new Error('Status condition timed out: '+${JSON.stringify(expression)}));else setTimeout(check,25)}check()})`,
   );
 }
 
