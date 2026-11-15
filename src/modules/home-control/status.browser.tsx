@@ -42,8 +42,12 @@ const fixture = {
   violations,
   configure(input: unknown) {
     scope?.dispose();
-    scope = input === undefined ? undefined : HomeControl.createScope(client, input);
-    mount();
+    scope = undefined;
+    try {
+      if (input !== undefined) scope = HomeControl.createScope(client, input);
+    } finally {
+      mount();
+    }
   },
   async read(input: unknown, abortMs?: number) {
     const temporary = HomeControl.createScope(client, input);

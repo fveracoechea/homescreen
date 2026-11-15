@@ -179,6 +179,13 @@ export const scenarios = [
                 "JSON.stringify(window.homeControlFixture.keys()).includes('desktop')",
               ),
             ).toBe(false);
+            expect(
+              await view.evaluate(
+                "(()=>{try{window.homeControlFixture.configure({mode:'production'});return false}catch{return true}})()",
+              ),
+            ).toBe(true);
+            await waitFor(view, "document.body.textContent.includes('Not configured')");
+            expect(calls).toBe(beforeDenial);
             await view.evaluate("window.homeControlFixture.configure(undefined)");
             await waitFor(view, "document.body.textContent.includes('Not configured')");
             expect(await view.evaluate("window.homeControlFixture.keys().length")).toBe(0);

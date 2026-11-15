@@ -6,6 +6,7 @@ import { buildDesktop } from "../../build/build";
 import { runCase } from "../browser";
 
 let directory: string;
+let built = false;
 beforeAll(async () => {
   directory = await mkdtemp("/tmp/opencode/status-fixture-unit-");
   await buildDesktop(`${directory}/page`);
@@ -20,7 +21,7 @@ beforeAll(async () => {
     define: { "process.env.NODE_ENV": '"production"' },
     naming: "main.js",
   });
-  expect(result.success).toBe(true);
+  built = result.success;
 });
 afterAll(async () => {
   if (directory) await rm(directory, { recursive: true, force: true });
@@ -29,6 +30,7 @@ afterAll(async () => {
 test.each(["home-control-status", "home-control-wire-errors"])(
   "the actual registered %s scenario validates its wire and cleans up",
   async (name) => {
+    expect(built).toBe(true);
     const artifacts = `${directory}/${name}`;
     const result = await runCase(
       "scenario",
