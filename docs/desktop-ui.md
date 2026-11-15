@@ -136,6 +136,8 @@ No startup retry or browser security change is used.
 Product, Button, router and storage assertions live in `tools/testing/desktop.scenarios.ts`.
 They still run through `test:browser`, `quality` and CI; test assertions are not mutation targets.
 The generic child retains validated dispatch, browser security, navigation, failure detection and cleanup.
+Its four direct browser-child tests use the normal `browser-case.test.ts` name and run in `bun run test`, `quality`, and CI.
+They cover console/page errors, assertion diagnostics, registered trust setup, and partial-setup listener cleanup.
 It checks process-group liveness and recorded browser process IDs before accepting cleanup.
 The timeout probe must first reach a pending browser evaluation.
 Profiles, temporary directories, test trust, and certificate keys are removed.
@@ -154,6 +156,8 @@ It raises the per-test watchdog to 10 seconds and the selected-unit watchdog to 
 Ordinary commands retain their 2-second and 120-second watchdogs.
 Globs, empty selections, unrelated units and combined selections fail this opt-in.
 Runtime errors and expired watchdogs remain incomplete, never killed mutants.
+Success tests propagate unknown exceptions instead of replacing them with failed expectations.
+The mutation runner's beside-tests exercise a real browser-test configuration failure and require an incomplete result.
 Browser fixtures and browser-executed component behavior are not Bun mutation coverage.
 Mutation results, survivors, runtime-incomplete cases, and narrow suppressions belong in the delivery evidence, not an invented app-wide score.
 

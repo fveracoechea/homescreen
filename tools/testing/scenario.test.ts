@@ -20,7 +20,7 @@ test("scenario discovery bounds host modules and total registered cases", async 
       "tools/testing/fixtures/at-limit.ts",
       `export const scenarios=[${declarations.join(",")}];`,
     );
-    const accepted = await succeeds(loadScenarios(["tools/testing/fixtures/at-limit.ts"]));
+    const accepted = await loadScenarios(["tools/testing/fixtures/at-limit.ts"]);
     expect(accepted?.length).toBe(128);
     await Bun.write(
       "tools/testing/fixtures/above-limit.ts",
@@ -56,15 +56,6 @@ async function rejects(operation: Promise<unknown>, message = "") {
   if (message) expect(String(failure)).toContain(message);
 }
 
-async function succeeds<T>(operation: Promise<T>) {
-  const result = await operation.then(
-    (value) => ({ value, error: undefined }),
-    (error: unknown) => ({ value: undefined, error }),
-  );
-  expect(result.error === undefined).toBe(true);
-  return result.value;
-}
-
 test("scenario discovery validates declarations and refuses missing, empty or escaped fixtures", async () => {
   const directory = await mkdtemp("/tmp/opencode/scenario-unit-");
   const previous = process.cwd();
@@ -77,7 +68,7 @@ test("scenario discovery validates declarations and refuses missing, empty or es
       "tools/testing/fixtures/valid.ts",
       "export const scenarios=[{name:'valid',source:'src/valid.browser.tsx',async setup(){return {url:'about:blank',async run(){},stop(){}}}}];",
     );
-    const scenarios = await succeeds(loadScenarios(["tools/testing/fixtures/valid.ts"]));
+    const scenarios = await loadScenarios(["tools/testing/fixtures/valid.ts"]);
     expect(
       scenarios?.map((entry) => [entry?.module, entry?.scenario?.name, entry?.scenario?.source]),
     ).toEqual([["tools/testing/fixtures/valid.ts", "valid", "src/valid.browser.tsx"]]);
@@ -115,10 +106,10 @@ test("scenario discovery validates declarations and refuses missing, empty or es
 
     for (const path of ["src/modules/Launcher_2/nested-view.browser.tsx", "src/a.browser.tsx"]) {
       await Bun.write(path, "export {};");
-      await succeeds(validateFixturePath(path, "browser"));
+      await validateFixturePath(path, "browser");
     }
     await Bun.write("tools/testing/fixtures/multi-word-fixture.ts", "export {};");
-    await succeeds(validateFixturePath("tools/testing/fixtures/multi-word-fixture.ts", "host"));
+    await validateFixturePath("tools/testing/fixtures/multi-word-fixture.ts", "host");
 
     for (const path of [
       "prefix/src/valid.browser.tsx",
@@ -150,7 +141,7 @@ test("scenario discovery validates declarations and refuses missing, empty or es
       `{name:'multi-part-42',source:'src/modules/Launcher_2/nested-view.browser.tsx',${setup}},` +
         `{name:'${"a".repeat(80)}',source:'src/a.browser.tsx',${setup}}`,
     );
-    const registered = await succeeds(loadScenarios([multiple]));
+    const registered = await loadScenarios([multiple]);
     expect(
       registered?.map(({ module, scenario }) => ({
         module,
@@ -172,7 +163,7 @@ test("scenario discovery validates declarations and refuses missing, empty or es
         setup: "function",
       },
     ]);
-    expect(await succeeds(loadScenarios([]))).toEqual([]);
+    expect(await loadScenarios([])).toEqual([]);
 
     let suffix = "";
     for (const name of ["!valid", "valid!", "a".repeat(81), "", "two--words"]) {

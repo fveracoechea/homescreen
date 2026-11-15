@@ -6,15 +6,6 @@ import { z } from "zod";
 
 await mkdir("/tmp/opencode", { recursive: true });
 
-async function completedCase(...args: Parameters<typeof runCase>) {
-  try {
-    return await runCase(...args);
-  } catch (error) {
-    expect(error === undefined).toBe(true);
-    throw error;
-  }
-}
-
 test("the browser child accepts genuine assertions and rejects console and page errors", async () => {
   const directory = await mkdtemp("/tmp/opencode/child-errors-");
   const module = "tools/testing/fixtures/child-errors.ts";
@@ -39,7 +30,7 @@ test("the browser child accepts genuine assertions and rejects console and page 
           `${directory}/${name}.html`,
           `<!doctype html><title>Owned child</title><script>${script}</script>`,
         );
-        return await completedCase(
+        return await runCase(
           "scenario",
           Bun.pathToFileURL(`${directory}/${name}.html`).href,
           `${directory}/${name}`,
@@ -50,8 +41,10 @@ test("the browser child accepts genuine assertions and rejects console and page 
       }),
     );
     for (const [index, result] of results.entries()) {
-      expect(result.status).toBe("fulfilled");
-      if (result.status !== "fulfilled") continue;
+      if (result.status === "rejected") {
+        const error: unknown = result.reason;
+        throw error;
+      }
       const current = cases[index];
       expect(current !== undefined).toBe(true);
       if (!current) continue;
@@ -60,17 +53,18 @@ test("the browser child accepts genuine assertions and rejects console and page 
       expect(result.value.timedOut).toBe(false);
       if (exit === 0) expect(result.value.output).toContain('"result":"passed"');
       else
-        expect(await Bun.file(`${directory}/${name}/failure.json`).text()).toContain(
-          name === "console" ? "owned console failure" : "Uncaught page exception",
-        );
+        expect(
+          await Bun.file(`${directory}/${name}/failure.json`).text(),
+          result.value.output,
+        ).toContain(name === "console" ? "owned console failure" : "Uncaught page exception");
     }
-    const pending = await completedCase(
+    const pending = await runCase(
       "timeout",
       Bun.pathToFileURL(`${directory}/success.html`).href,
       `${directory}/pending`,
       100,
     );
-    expect(pending.timedOut).toBe(true);
+    expect(pending.timedOut, pending.output).toBe(true);
     expect(pending.exit).not.toBe(0);
     expect(await Bun.file(`${directory}/pending/pending.json`).exists()).toBe(true);
     await assertRemoved([`${directory}/pending/profile`, `${directory}/pending/home`]);
@@ -96,7 +90,7 @@ test("the browser child preserves an actual assertion failure and writes diagnos
   const directory = await mkdtemp("/tmp/opencode/hc-");
   try {
     await Bun.write(`${directory}/index.html`, "<!doctype html><h1>Failure fixture</h1>");
-    const result = await completedCase(
+    const result = await runCase(
       "failure",
       Bun.pathToFileURL(`${directory}/index.html`).href,
       directory,
@@ -111,9 +105,11 @@ test("the browser child preserves an actual assertion failure and writes diagnos
       expect(delivery.source).toBe(`${process.cwd()}/tools/testing/browser-case.ts`);
       console.log(JSON.stringify({ mutantDelivery: delivery }));
     }
-    expect(result.exit).toBe(1);
+    expect(result.exit, result.output).toBe(1);
     expect(result.timedOut).toBe(false);
-    expect(await Bun.file(`${directory}/failure.json`).text()).toContain("injected failure");
+    expect(await Bun.file(`${directory}/failure.json`).text(), result.output).toContain(
+      "injected failure",
+    );
     expect(await Bun.file(`${directory}/failure.png`).exists()).toBe(true);
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -137,20 +133,15 @@ test("registered scenarios prepare isolated trust before launch and stop on brow
         return {url:server.url.href,async run(view){expect(await view.evaluate('document.title')).toBe('Registered trust');await Bun.write(artifacts+'/registered.png',await view.screenshot());throw new Error('registered failure');},stop(){server.stop(true);return Bun.write(artifacts+'/stopped.txt','stopped').then(()=>{});}};
       }}];`,
     );
-    const result = await completedCase(
-      "scenario",
-      "file:///unused.html",
-      directory,
-      10000,
-      undefined,
-      {
-        module,
-        name: "runner-check",
-      },
-    );
-    expect(result.exit).toBe(1);
+    const result = await runCase("scenario", "file:///unused.html", directory, 10000, undefined, {
+      module,
+      name: "runner-check",
+    });
+    expect(result.exit, result.output).toBe(1);
     expect(result.timedOut).toBe(false);
-    expect(await Bun.file(`${directory}/failure.json`).text()).toContain("registered failure");
+    expect(await Bun.file(`${directory}/failure.json`).text(), result.output).toContain(
+      "registered failure",
+    );
     expect(await Bun.file(`${directory}/stopped.txt`).text()).toBe("stopped");
     expect(await Bun.file(`${directory}/registered.png`).exists()).toBe(true);
     await assertRemoved([`${directory}/fixture`, `${directory}/home`]);
@@ -169,20 +160,15 @@ test("partial setup failure releases its listener and removes disposable fixture
       module,
       `export const scenarios=[{name:'partial-check',source:'src/components/button.browser.tsx',async setup(){const server=Bun.serve({hostname:'127.0.0.1',port:0,fetch:()=>new Response('owned')});console.log('owned-port:'+server.port);throw new Error('partial setup failure');}}];`,
     );
-    const result = await completedCase(
-      "scenario",
-      "file:///unused.html",
-      directory,
-      5000,
-      undefined,
-      {
-        module,
-        name: "partial-check",
-      },
-    );
-    expect(result.exit).toBe(1);
+    const result = await runCase("scenario", "file:///unused.html", directory, 5000, undefined, {
+      module,
+      name: "partial-check",
+    });
+    expect(result.exit, result.output).toBe(1);
     expect(result.timedOut).toBe(false);
-    expect(await Bun.file(`${directory}/failure.json`).text()).toContain("partial setup failure");
+    expect(await Bun.file(`${directory}/failure.json`).text(), result.output).toContain(
+      "partial setup failure",
+    );
     const port = result.output.match(/owned-port:(\d+)/)?.[1];
     expect(port).toBeDefined();
     let refused = false;

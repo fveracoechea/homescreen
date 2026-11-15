@@ -5,15 +5,6 @@ import { mkdir, mkdtemp, rm, lstat } from "node:fs/promises";
 
 await mkdir("/tmp/opencode", { recursive: true });
 
-async function completedCase(...args: Parameters<typeof runCase>) {
-  try {
-    return await runCase(...args);
-  } catch (error) {
-    expect(error === undefined).toBe(true);
-    throw error;
-  }
-}
-
 async function removePrivate(directories: readonly string[]) {
   for (const directory of directories)
     for (const name of ["home", "profile", "fixture"])
@@ -82,11 +73,11 @@ test("the browser runner completes an owned scenario and bounds a pending browse
         return {url:fileUrl,async run(view){expect(await view.evaluate("document.querySelector('h1').textContent")).toBe('Runner success');},stop(){}}}}];`,
     );
     const url = Bun.pathToFileURL(`${directory}/index.html`).href;
-    const success = await completedCase("scenario", url, `${directory}/success`, 15000, undefined, {
+    const success = await runCase("scenario", url, `${directory}/success`, 15000, undefined, {
       module,
       name: "runner-success",
     });
-    expect(success.exit).toBe(0);
+    expect(success.exit, success.output).toBe(0);
     expect(success.timedOut).toBe(false);
     expect(success.output).toContain('"result":"passed"');
     const runtime = await Bun.file(`${directory}/success/runtime.txt`).text();
@@ -104,8 +95,8 @@ test("the browser runner completes an owned scenario and bounds a pending browse
         source: `${process.cwd()}/tools/testing/browser-case.ts`,
       });
     }
-    const timeout = await completedCase("timeout", url, `${directory}/timeout`, 500);
-    expect(timeout.timedOut).toBe(true);
+    const timeout = await runCase("timeout", url, `${directory}/timeout`, 500);
+    expect(timeout.timedOut, timeout.output).toBe(true);
     expect(timeout.exit).not.toBe(0);
     expect(await Bun.file(`${directory}/timeout/pending.json`).exists()).toBe(true);
     await assertRemoved([`${directory}/timeout/profile`, `${directory}/timeout/home`]);
@@ -125,14 +116,16 @@ test("the browser runner preserves real child failures and removes its profile a
   let passed = false;
   try {
     await Bun.write(`${directory}/index.html`, "<!doctype html><h1>Runner fixture</h1>");
-    const result = await completedCase(
+    const result = await runCase(
       "failure",
       Bun.pathToFileURL(`${directory}/index.html`).href,
       `${directory}/case`,
     );
-    expect(result.exit).toBe(1);
+    expect(result.exit, result.output).toBe(1);
     expect(result.timedOut).toBe(false);
-    expect(await Bun.file(`${directory}/case/failure.json`).text()).toContain("injected failure");
+    expect(await Bun.file(`${directory}/case/failure.json`).text(), result.output).toContain(
+      "injected failure",
+    );
     expect(await Bun.file(`${directory}/case/failure.png`).exists()).toBe(true);
     expect(await Bun.file(`${directory}/case/process.log`).text()).toContain("injected failure");
     expect(await Bun.file(`${directory}/case/result.json`).json()).toEqual(result);

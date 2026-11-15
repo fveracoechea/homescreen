@@ -1,18 +1,27 @@
 import { expect, test } from "bun:test";
 import { verifiedBrowserCommand } from "./browser-policy";
 
-function accepted(value: unknown) {
+function browserCommandOutcome(value: unknown) {
   try {
-    return verifiedBrowserCommand(value);
+    return { kind: "accepted", command: verifiedBrowserCommand(value) };
   } catch (error) {
-    expect(error === undefined).toBe(true);
+    if (
+      !(error instanceof Error) ||
+      error.name !== "Error" ||
+      error.message !== "Browser security bypass is not allowed"
+    )
+      throw error;
+    return { kind: "security-denied" };
   }
 }
 
 test("browser command evidence accepts automation but rejects each security bypass", () => {
   const command = { arguments: ["chromium", "--enable-automation", "--headless=new"] };
-  expect(accepted(command)).toEqual(command);
-  expect(accepted({ arguments: [] })).toEqual({ arguments: [] });
+  expect(browserCommandOutcome(command)).toEqual({ kind: "accepted", command });
+  expect(browserCommandOutcome({ arguments: [] })).toEqual({
+    kind: "accepted",
+    command: { arguments: [] },
+  });
   for (const argument of [
     "--ignore-certificate-errors",
     "--ignore-ssl-errors",
