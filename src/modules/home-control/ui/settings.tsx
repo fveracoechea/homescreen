@@ -15,7 +15,7 @@ function ResponseStatus({ data }: { data: Awaited<ReturnType<StatusScope["read"]
 
 function ConfiguredStatus({ scope }: { scope: StatusScope }) {
   // Non-suspending reads keep the eager router and local navigation usable during failure.
-  const status = useQuery({ ...scope.options, enabled: false });
+  const status = useQuery(scope.options);
   return (
     <>
       <h2>Configured synthetic entity</h2>

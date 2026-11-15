@@ -28,6 +28,8 @@ A location subscription covers initial entry and synchronous or search-only omis
 Product routes remain eager and do not suspend.
 The existing test-only suspended router characterizes `onLoadStart`; eager product navigation does not prove that callback fires.
 Query deduplicates pending reads and retains successful data for 30 seconds before another route or visibility return can refresh it.
+Visible rendered observers also own reads, so a departing observer cannot leave an arriving screen with a cancelled stale prefetch.
+Hidden and failed observers stay disabled; ambient Query focus/reconnect refetches are disabled in favor of the explicit lifecycle owner.
 Leaving settings, hiding the document, or unmounting cancels pending Query reads.
 Returning while data is fresh sends no request.
 Returning while data is stale refreshes it.

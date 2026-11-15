@@ -1,5 +1,6 @@
 import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
-import { onlineManager, QueryClient } from "@tanstack/preact-query";
+import { focusManager, onlineManager, QueryClient, QueryObserver } from "@tanstack/preact-query";
+import { Window } from "happy-dom";
 import { HomeControl } from "./main";
 
 const client = new QueryClient();
@@ -209,5 +210,114 @@ test("offline reads reach the bounded wire instead of pausing indefinitely", asy
     scope.dispose();
   } finally {
     onlineManager.setOnline(true);
+  }
+});
+
+test("a rendered observer reconciles a stale prefetch cancelled by the departing observer", async () => {
+  const browser = new Window({ url: "file:///desktop/index.html?route=%2Fsettings" });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const scope = HomeControl.createScope(client, config);
+  const departing = new QueryObserver(client, scope.options);
+  const unsubscribe = departing.subscribe(() => {});
+  let cleanup = () => {};
+  try {
+    await scope.prefetch("/settings");
+    await client.invalidateQueries({ queryKey: scope.options.queryKey, refetchType: "none" });
+    let started: (() => void) | undefined;
+    const startedRead = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    wire.mockImplementationOnce(
+      Object.assign(
+        (input: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            started?.();
+            new Request(input, init).signal.addEventListener("abort", () =>
+              reject(new Error("departing observer cancelled the prefetch")),
+            );
+          }),
+        { preconnect: globalThis.fetch.preconnect },
+      ),
+    );
+    const prefetch = scope.prefetch("/settings");
+    await startedRead;
+    unsubscribe();
+    await prefetch;
+    const arriving = new QueryObserver(client, scope.options);
+    const result = new Promise<string>((resolve) => {
+      cleanup = arriving.subscribe((value) => {
+        if (value.isSuccess && value.fetchStatus === "idle") resolve("reconciled");
+      });
+    });
+    const outcome = await Promise.race([
+      result,
+      new Promise((resolve) => setTimeout(() => resolve("not reconciled"), 100)),
+    ]);
+    expect(outcome).toBe("reconciled");
+    expect(calls).toBe(2);
+  } catch (error) {
+    expect(error === undefined).toBe(true);
+  } finally {
+    cleanup();
+    unsubscribe();
+    scope.dispose();
+    client.clear();
+    await browser.happyDOM.close();
+  }
+});
+
+test("rendered reads stay silent while hidden, on ambient focus/reconnect, and after a failed read", async () => {
+  const browser = new Window({ url: "file:///desktop/index.html?route=%2Fsettings" });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+  const scope = HomeControl.createScope(client, config);
+  client.mount();
+  const observer = new QueryObserver(client, scope.options);
+  const unsubscribe = observer.subscribe(() => {});
+  let cleanup = () => {};
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls).toBe(0);
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    await scope.prefetch("/settings");
+    expect(calls).toBe(1);
+    await client.invalidateQueries({ queryKey: scope.options.queryKey, refetchType: "none" });
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls).toBe(1);
+    wire.mockImplementationOnce(
+      Object.assign(
+        async () => {
+          calls += 1;
+          return new Response("wire failure", { status: 500 });
+        },
+        { preconnect: globalThis.fetch.preconnect },
+      ),
+    );
+    await client.query(scope.options).catch(() => {});
+    expect(calls).toBe(2);
+    unsubscribe();
+    const next = new QueryObserver(client, scope.options);
+    cleanup = next.subscribe(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls).toBe(2);
+    await scope.prefetch("/settings");
+    expect(calls).toBe(2);
+    await client.query(scope.options);
+    expect(calls).toBe(3);
+  } catch (error) {
+    expect(error === undefined).toBe(true);
+  } finally {
+    cleanup();
+    unsubscribe();
+    scope.dispose();
+    client.unmount();
+    focusManager.setFocused(undefined);
+    onlineManager.setOnline(true);
+    client.clear();
+    await browser.happyDOM.close();
   }
 });

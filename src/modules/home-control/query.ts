@@ -25,6 +25,10 @@ export function createScope(client: QueryClient, configuration: unknown) {
     queryFn: ({ signal }) => read(signal),
     staleTime: 30000,
     retry: false,
+    // A visible arriving observer must reconcile a prefetch cancelled by the departing observer.
+    enabled: (query) => document.visibilityState !== "hidden" && query.state.status !== "error",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     // Stryker disable next-line StringLiteral: Query treats an invalid empty mode as non-online too; the offline wire test verifies the supported always policy.
     networkMode: "always",
   });
