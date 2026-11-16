@@ -1,4 +1,5 @@
 import { expect } from "bun:test";
+import { z } from "zod";
 
 export function desktopAssertions({
   view,
@@ -90,6 +91,61 @@ export function desktopAssertions({
     await view.evaluate("document.querySelector('#enabled').focus()");
     await view.press("Tab");
     expect(await view.evaluate("document.activeElement?.id")).toBe("secondary");
+    await view.press("Tab");
+    expect(await view.evaluate("document.activeElement?.id")).toBe("icon-enabled");
+    expect(await view.evaluate("document.activeElement.matches(':focus-visible')")).toBe(true);
+    expect(await view.evaluate("getComputedStyle(document.activeElement).outlineWidth")).toBe(
+      "2px",
+    );
+    expect(await view.evaluate("getComputedStyle(document.activeElement).outlineColor")).toBe(
+      "rgb(29, 78, 216)",
+    );
+    await view.press("Enter");
+    await view.press("Space");
+    await view.click("#icon-enabled svg");
+    expect(await view.evaluate("document.querySelector('#icon-events').textContent")).toBe(
+      "click:true:true;click:true:true;click:true:true;",
+    );
+    await view.click("#icon-disabled");
+    await view.click("#icon-busy");
+    expect(await view.evaluate("document.querySelector('#icon-events').textContent")).toBe(
+      "click:true:true;click:true:true;click:true:true;",
+    );
+    expect(await view.evaluate("document.querySelector('#icon-busy').disabled")).toBe(true);
+    expect(
+      await view.evaluate("document.querySelector('#icon-busy').getAttribute('aria-busy')"),
+    ).toBe("true");
+    expect(
+      await view.evaluate(
+        "document.querySelector('#icon-enabled [aria-hidden=true] svg').getAttribute('focusable')",
+      ),
+    ).toBe("false");
+    const tree = z
+      .object({
+        nodes: z.array(
+          z.object({
+            ignored: z.boolean(),
+            role: z.object({ value: z.string() }),
+            name: z.object({ value: z.string() }).optional(),
+          }),
+        ),
+      })
+      .parse(await view.cdp("Accessibility.getFullAXTree"));
+    for (const label of ["Refresh status", "Disabled refresh", "Busy refresh"]) {
+      expect(tree.nodes).toContainEqual({
+        ignored: false,
+        role: { value: "button" },
+        name: { value: label },
+      });
+    }
+    expect(
+      tree.nodes.some((node) => !node.ignored && node.name?.value === "Decorative refresh"),
+    ).toBe(false);
+    await view.evaluate("document.querySelector('#icon-enabled').focus()");
+    await view.press("Tab");
+    expect(await view.evaluate("document.activeElement?.id")).not.toBe("icon-disabled");
+    expect(await view.evaluate("document.activeElement?.id")).not.toBe("icon-busy");
+    await Bun.write(`${directory}/icon-button.png`, await view.screenshot());
   }
   async function compatibility() {
     await heading("Router compatibility");

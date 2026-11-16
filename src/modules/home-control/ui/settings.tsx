@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/preact-query";
-import { Button } from "../../../components/button";
+import { IconButton } from "../../../components/icon-button";
 import type { StatusScope } from "../query";
 
 function ResponseStatus({ data }: { data: Awaited<ReturnType<StatusScope["read"]>> }) {
@@ -36,14 +36,26 @@ function ConfiguredStatus({ scope }: { scope: StatusScope }) {
       <p>
         This is a synthetic entity response, not physical helper activity or action confirmation.
       </p>
-      <Button
+      <IconButton
+        label="Refresh status"
+        icon={
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            focusable="false"
+          >
+            <path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1" />
+          </svg>
+        }
         aria-busy={status.isFetching}
         onClick={() => {
           status.refetch().catch(() => {});
         }}
-      >
-        Refresh status
-      </Button>
+      />
     </>
   );
 }
