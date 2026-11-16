@@ -47,6 +47,9 @@ function ConfiguredStatus(props: ConfiguredStatusProps) {
         This is a synthetic entity response, not physical helper activity or action confirmation.
       </p>
       <IconButton
+        data-nav-id="status-refresh"
+        data-nav-row="status-refresh"
+        data-nav-fallback="content"
         label="Refresh status"
         icon={
           <svg

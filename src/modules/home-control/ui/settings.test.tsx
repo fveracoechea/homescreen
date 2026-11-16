@@ -69,6 +69,13 @@ test("real settings preserve response text during refresh and expose pending, un
     expect(root.querySelector<HTMLButtonElement>("section button")?.disabled).toBe(true);
     expect(root.querySelector("section button")?.getAttribute("aria-busy")).toBe("true");
     expect(root.querySelector("section button")?.getAttribute("aria-label")).toBe("Refresh status");
+    expect(root.querySelector("section button")?.getAttribute("data-nav-id")).toBe(
+      "status-refresh",
+    );
+    expect(root.querySelector("section button")?.getAttribute("data-nav-fallback")).toBe("content");
+    expect(root.querySelector("section button")?.getAttribute("data-nav-row")).toBe(
+      "status-refresh",
+    );
     expect(root.querySelector("section button")?.textContent).toBe("Refresh status");
     expect(root.querySelector('section button [aria-hidden="true"] svg') !== null).toBe(true);
     expect(root.querySelector("[role=alert]")).toBeNull();
