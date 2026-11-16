@@ -80,7 +80,7 @@ test.each([
         ),
       );
       await settle();
-      expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+      expect(root.querySelector('[role="alert"]')?.textContent ?? "").toContain(
         "Movie details are unavailable",
       );
       expect(root.textContent).not.toContain("secret-token");

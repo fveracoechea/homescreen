@@ -27,6 +27,7 @@ for (const file of [
   "tools/lint/stable-client.ts",
   "tools/lint/component-style.ts",
   "tools/lint/query-input-object.ts",
+  "tools/lint/feature-reads.ts",
   "tools/lint/boundaries.ts",
 ]) {
   await Bun.write(`${directory}/${file}`, Bun.file(`${root}/${file}`));
@@ -99,7 +100,7 @@ const rejections = [
   ],
   [
     "unsupported query alias",
-    'import { useQuery as useRead } from "@tanstack/preact-query"; export function useItem() { return useRead({ queryKey: ["item"], queryFn: () => Promise.resolve(1) }); }',
+    'import { useQuery as read } from "@tanstack/preact-query"; export function useItem() { return read({ queryKey: ["item"], queryFn: () => Promise.resolve(1) }); }',
     "native-imports",
   ],
   [

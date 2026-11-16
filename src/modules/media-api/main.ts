@@ -27,7 +27,7 @@ const configuration = z.strictObject({
 });
 
 function normalizeFailure(error: unknown, signal?: AbortSignal) {
-  if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError"))
+  if (signal?.aborted)
     return Object.assign(new Error("Movie request cancelled"), {
       name: "AbortError",
       kind: "cancelled",

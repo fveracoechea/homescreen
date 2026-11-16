@@ -41,6 +41,7 @@ test.each([401, 404, 429, 503])(
       expect(failure).toMatchObject({
         status,
         kind: "http",
+        message: `Movie request failed (HTTP ${status})`,
       });
       expect(diagnostics).toHaveLength(1);
       expect(JSON.stringify(diagnostics)).not.toContain("secret-token");
@@ -59,11 +60,13 @@ test.each([
     response: () =>
       new HttpResponse("secret-token {broken", { headers: { "content-type": "application/json" } }),
     kind: "invalid_response",
+    message: "Invalid movie response",
   },
   {
     name: "schema-invalid success",
     response: () => HttpResponse.json({ title: { unsafe: "secret-token" } }),
     kind: "invalid_response",
+    message: "Invalid movie response",
   },
   {
     name: "malformed JSON error",
@@ -73,30 +76,36 @@ test.each([
         headers: { "content-type": "application/json" },
       }),
     kind: "http",
+    message: "Movie request failed (HTTP 502)",
   },
   {
     name: "unknown error shape",
     response: () => HttpResponse.json(["secret-token"], { status: 500 }),
     kind: "http",
+    message: "Movie request failed (HTTP 500)",
   },
-])("$name rejects without unchecked error fields in diagnostics", async ({ response, kind }) => {
-  const source = Movie.create({
-    api: MediaApi.create({
-      fetch: movieFetch([http.get("https://api.themoviedb.org/3/movie/11", response)]),
-    }),
-  });
-  try {
-    const failure = await client
-      .query(source.$.details({ id: 11 }))
-      .catch((error: unknown) => error);
-    expect(failure).toBeInstanceOf(Error);
-    expect(failure).toMatchObject({ name: "MediaRequestError", kind });
-    expect(String(failure)).not.toContain("secret-token");
-    expect(JSON.stringify(failure)).not.toContain("secret-token");
-  } finally {
-    client.clear();
-  }
-});
+])(
+  "$name rejects without unchecked error fields in diagnostics",
+  async ({ response, kind, message }) => {
+    const source = Movie.create({
+      api: MediaApi.create({
+        fetch: movieFetch([http.get("https://api.themoviedb.org/3/movie/11", response)]),
+      }),
+    });
+    try {
+      const failure = await client
+        .query(source.$.details({ id: 11 }))
+        .catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(Error);
+      expect(failure).toMatchObject({ name: "MediaRequestError", kind });
+      expect(failure).toHaveProperty("message", message);
+      expect(String(failure)).not.toContain("secret-token");
+      expect(JSON.stringify(failure)).not.toContain("secret-token");
+    } finally {
+      client.clear();
+    }
+  },
+);
 
 test("observable deliberate cancellation rejects safely without waiting for the mock response", async () => {
   let entered = () => {};
@@ -152,7 +161,11 @@ test("an MSW network rejection remains a network failure, not HTTP status zero",
     const failure = await client
       .query(source.$.details({ id: 11 }))
       .catch((error: unknown) => error);
-    expect(failure).toMatchObject({ name: "MediaRequestError", kind: "network" });
+    expect(failure).toMatchObject({
+      name: "MediaRequestError",
+      kind: "network",
+      message: "Movie request could not be completed",
+    });
     expect(failure).not.toHaveProperty("status");
   } finally {
     client.clear();

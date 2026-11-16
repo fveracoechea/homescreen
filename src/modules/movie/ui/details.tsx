@@ -41,12 +41,9 @@ function RecoverableDetails(props: DetailsProps) {
   const errors = useErrorBoundary();
   const error: unknown = errors[0];
   if (error) {
-    const cancelled = error instanceof Error && error.name === "AbortError";
     return (
       <div>
-        <p role={cancelled ? "status" : "alert"}>
-          {cancelled ? "Movie request cancelled" : "Movie details are unavailable"}
-        </p>
+        <p role="alert">Movie details are unavailable</p>
         <Button
           onClick={() => {
             boundary.reset();
