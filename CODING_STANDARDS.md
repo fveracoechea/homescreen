@@ -14,6 +14,10 @@ Check installed versions in [package.json](package.json) before applying upstrea
 - Validate boundary data with Zod schemas and use schema-backed Better Fetch clients for HTTP.
   Infer request and response types from schemas instead of asserting unvalidated data.
   See [Zod](https://zod.dev/llms.txt), [Better Fetch](https://better-fetch.vercel.app/docs), and [ADR-0005](docs/adr/0005-share-strict-status-schemas-over-bounded-http.md).
+- Use [Orval](https://orval.dev/llms.txt) for TMDB schema generation.
+  Keep custom generation scripts under `tools/` and generated API code under `src/modules/movie-db/`.
+  Consult the [TMDB v3 docs](https://developer.themoviedb.org/llms.txt) and [TMDB v4 docs](https://developer.themoviedb.org/v4/llms.txt) for authentication and endpoint behavior.
+  Use the full [v3 OpenAPI document](https://developer.themoviedb.org/v3/openapi/tmdb-api.json) and [v4 OpenAPI document](https://developer.themoviedb.org/v4/openapi/tmdb-api.json) for generation coverage; the documentation indexes are incomplete.
 - Keep feature internals private and shared UI independent of features.
   Import across features through `main.ts` or `schemas.ts`, not generic barrels.
   Keep browser, companion, native, and tooling runtimes separate.
@@ -25,4 +29,3 @@ Check installed versions in [package.json](package.json) before applying upstrea
   Let Oxfmt and Oxlint enforce formatting and lint rules.
   Run `bun run quality` before delivery.
   See [Oxc](https://oxc.rs/llms.txt), [TypeScript settings](tsconfig.base.json), and [ADR-0002](docs/adr/0002-use-oxlint-with-a-narrow-eslint-fallback.md).
-
