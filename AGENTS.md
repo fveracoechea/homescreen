@@ -1,5 +1,5 @@
 ## Guidelines
-- Follow @CODING_STANDARDS.md when writing or changing code.
+- Follow CODING_STANDARDS.md when writing or changing code.
 - Comments: Minimal inline comments, prefer self-documenting code
 - Commit most changes and push them to main.
 - Do not write unsolicited markdown unless explicitly asked or required by a skill.

@@ -46,9 +46,9 @@ export const componentProps = {
     schema: [],
     messages: {
       declaration:
-        "Declare Preact components with function Component(props: ComponentProps), not arrows or function expressions. See docs/quality.md#component-style.",
+        "Declare Preact components with function Component(props: ComponentProps), not arrows or function expressions. See docs/agents/preact.md#component-style.",
       props:
-        "Accept one typed parameter named props and destructure it as the first body statement: function Component(props: ComponentProps) { const { ...otherProps } = props; }. Components without props may omit the parameter. See docs/quality.md#component-style.",
+        "Accept one typed parameter named props and destructure it as the first body statement: function Component(props: ComponentProps) { const { ...otherProps } = props; }. Components without props may omit the parameter. See docs/agents/preact.md#component-style.",
     },
   },
   create(context: Rule.RuleContext) {
@@ -79,7 +79,7 @@ export const objectInterface = {
     schema: [],
     messages: {
       interface:
-        "Declare object members with an interface, including intersection members: interface Props extends Base { ... }. If a union or conditional base cannot be extended, name the object members with a separate interface and keep the composition alias. See docs/quality.md#component-style.",
+        "Declare object members with an interface, including intersection members: interface Props extends Base { ... }. If a union or conditional base cannot be extended, name the object members with a separate interface and keep the composition alias. See docs/agents/preact.md#component-style.",
     },
   },
   create(context: Rule.RuleContext) {
@@ -111,7 +111,7 @@ export const classLength = {
     type: "suggestion" as const,
     schema: [],
     messages: {
-      long: "Keep each class string or template line within 80 characters. Move styles to a module-level tailwind-variants tv() recipe; split base/variant/slot classes into arrays of short groups, e.g. tv({ base: ['inline-flex items-center', 'rounded px-4 py-2'] }). Use variants for conditional styles and pass caller classes through recipe({ class: className }). See https://www.tailwind-variants.org/llms.txt and docs/quality.md#component-style.",
+      long: "Keep each class string or template line within 80 characters. Move styles to a module-level tailwind-variants tv() recipe; split base/variant/slot classes into arrays of short groups, e.g. tv({ base: ['inline-flex items-center', 'rounded px-4 py-2'] }). Use variants for conditional styles and pass caller classes through recipe({ class: className }). See https://www.tailwind-variants.org/llms.txt and docs/agents/preact.md#component-style.",
     },
   },
   create(context: Rule.RuleContext) {

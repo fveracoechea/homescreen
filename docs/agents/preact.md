@@ -11,6 +11,41 @@ Check its import and behavior against the installed version in `package.json` an
 Apply React-oriented skills only where their advice matches Preact's actual contracts.
 Do not assume React Compiler, concurrent rendering, or React-only hooks exist here.
 
+## Component style
+
+See [ADR-0004](../adr/0004-build-the-desktop-preview-for-fixed-file-loading.md) for the native Preact decision.
+Declare components as named functions with one typed `props` parameter, destructured in the first body statement.
+Components without props may omit the parameter; callbacks may remain arrows.
+Use interfaces for object shapes, including additional intersection members.
+For union or conditional bases, keep a composition alias with a separate interface for added members.
+
+Keep class strings and complete template lines within 80 characters, including interpolations.
+Use module-level `tv()` recipes for long or conditional styles, with short arrays and caller overrides through `class`.
+Use the installed Tailwind Variants API; the [current docs](https://www.tailwind-variants.org/llms.txt) describe a newer major.
+
+```tsx
+import { tv, type VariantProps } from "tailwind-variants";
+import type { ComponentProps } from "preact";
+
+const button = tv({
+  base: ["inline-flex items-center justify-center", "rounded border px-4 py-2"],
+  variants: {
+    variant: { primary: "bg-blue-800 text-white", secondary: "bg-white text-slate-900" },
+  },
+  defaultVariants: { variant: "primary" },
+});
+
+export interface ButtonProps
+  extends Omit<ComponentProps<"button">, "class" | "className">, VariantProps<typeof button> {
+  class?: string;
+}
+
+export function Button(props: ButtonProps) {
+  const { variant, ref, class: className, ...otherProps } = props;
+  return <button {...otherProps} ref={ref ?? null} class={button({ variant, class: className })} />;
+}
+```
+
 ## Choose the state owner
 
 - Derive values from current props, state, and Query results during render instead of storing synchronized copies.
@@ -18,6 +53,10 @@ Do not assume React Compiler, concurrent rendering, or React-only hooks exist he
 - Keep remote results, pending state, and errors in Query, not a parallel local store.
 - Use `useReducer` from `preact/hooks` for complex local state and state-machine transitions.
 - Prefer composed parts over additional component mode booleans.
+
+Create QueryClient at module scope or in a lazy `useState` initializer, never during rendering.
+Named QueryClient aliases and `use`-prefixed state/reducer aliases are supported.
+Keep canonical named imports for Query and effect/memo/callback hooks; namespace imports bypass upstream checks and fail lint.
 
 For a state machine, use explicit state and event unions with a pure transition function.
 Let the transition decide which events each state accepts.

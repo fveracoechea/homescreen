@@ -193,7 +193,7 @@ if (import.meta.main) {
   }
   const errors = check(files);
   if (errors.length) {
-    console.error(`${errors.join("\n")}\nSee docs/quality.md#module-and-runtime-boundaries.`);
+    console.error(`${errors.join("\n")}\nSee CODING_STANDARDS.md#module-and-runtime-boundaries.`);
     process.exit(1);
   }
 }

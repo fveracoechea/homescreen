@@ -7,7 +7,7 @@ export const stableClient: Rule.RuleModule = {
     schema: [],
     messages: {
       unstable:
-        "Create the Preact QueryClient at module scope or in a lazy useState initializer. See docs/quality.md#query-and-hooks.",
+        "Create the Preact QueryClient at module scope or in a lazy useState initializer. See docs/agents/preact.md#choose-the-state-owner.",
     },
   },
   create(context) {
@@ -56,7 +56,7 @@ export const nativeImports: Rule.RuleModule = {
     schema: [],
     messages: {
       unsupported:
-        "Use canonical native Query/effect hook imports; only QueryClient aliases and useState/useReducer aliases beginning with use are supported. See docs/quality.md#query-and-hooks.",
+        "Use canonical native Query/effect hook imports; only QueryClient aliases and useState/useReducer aliases beginning with use are supported. See docs/agents/preact.md#choose-the-state-owner.",
     },
   },
   create(context) {
