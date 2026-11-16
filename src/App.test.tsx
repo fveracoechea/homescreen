@@ -51,6 +51,7 @@ test("configured settings show the synthetic response and refresh without blocki
     expect(requests).toBe(2);
     await act(() => root.querySelector<HTMLAnchorElement>("nav a")?.click());
     expect(root.querySelector("h1")?.textContent).toBe("Overview");
+    expect(root.querySelector("h2")?.textContent).toBe("Favorites");
   } finally {
     render(null, root);
     scope.dispose();
@@ -87,7 +88,8 @@ test("the real shell navigates to honest unconfigured settings without a remote 
       );
     });
     expect(root.querySelector("h1")?.textContent).toBe("Overview");
-    await act(() => root.querySelector("button")?.click());
+    expect(root.querySelector("#favorites-heading")?.textContent).toBe("Favorites");
+    await act(() => root.querySelector<HTMLButtonElement>("main > button")?.click());
     expect(root.querySelector("h1")?.textContent).toBe("Companion settings");
     expect(root.textContent).toContain("Not configured");
     expect(root.textContent).toContain("No status has been requested");

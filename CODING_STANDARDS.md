@@ -25,4 +25,3 @@ Check installed versions in [package.json](package.json) before applying upstrea
   Let Oxfmt and Oxlint enforce formatting and lint rules.
   Run `bun run quality` before delivery.
   See [Oxc](https://oxc.rs/llms.txt), [TypeScript settings](tsconfig.base.json), and [ADR-0002](docs/adr/0002-use-oxlint-with-a-narrow-eslint-fallback.md).
-

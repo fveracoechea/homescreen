@@ -1,6 +1,7 @@
 import { Route, Router, useLocation } from "preact-iso";
 import { Button } from "./components/button";
 import { HomeControl } from "./modules/home-control/main";
+import { Launcher } from "./modules/launcher/main";
 import { routeHref } from "./lib/file-location";
 import { useLayoutEffect } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
@@ -13,6 +14,7 @@ function Overview() {
       <h1>Overview</h1>
       <p>Companion status is available only through an isolated synthetic fixture.</p>
       <Button onClick={() => route("/settings")}>Open companion settings</Button>
+      <Launcher.UI.Favorites />
     </>
   );
 }
