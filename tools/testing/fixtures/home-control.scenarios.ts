@@ -55,6 +55,33 @@ export async function assertStatus(
     ),
   ).toContain("script-src 'self'");
   expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
+  expect(
+    await view.evaluate("document.querySelector('section button').getAttribute('aria-label')"),
+  ).toBe("Refresh status");
+  expect(await view.evaluate("document.querySelector('section button').textContent")).toBe(
+    "Refresh status",
+  );
+  expect(
+    await view.evaluate(
+      "document.querySelector('section button [aria-hidden=true] svg').getAttribute('focusable')",
+    ),
+  ).toBe("false");
+  const refreshTree = z
+    .object({
+      nodes: z.array(
+        z.object({
+          ignored: z.boolean(),
+          role: z.object({ value: z.string() }),
+          name: z.object({ value: z.string() }).optional(),
+        }),
+      ),
+    })
+    .parse(await view.cdp("Accessibility.getFullAXTree"));
+  expect(refreshTree.nodes).toContainEqual({
+    ignored: false,
+    role: { value: "button" },
+    name: { value: "Refresh status" },
+  });
   await Bun.write(`${artifacts}/configured.png`, await view.screenshot());
   await view.click("#search-only");
   await view.click("nav a");
@@ -78,11 +105,18 @@ export async function assertStatus(
   await waitFor(view, "document.body.textContent.includes('Unavailable')");
   expect(calls()).toBe(2);
   fixture.state("pending");
-  await view.click("section button");
+  await view.evaluate("document.querySelector('section button').focus()");
+  await view.press("Enter");
   await waitFor(view, "document.querySelector('section button')?.disabled===true");
   expect(
     await view.evaluate("document.querySelector('section button').getAttribute('aria-busy')"),
   ).toBe("true");
+  expect(
+    await view.evaluate("document.querySelector('section button').getAttribute('aria-label')"),
+  ).toBe("Refresh status");
+  expect(await view.evaluate("document.body.textContent.includes('Refreshing status…')")).toBe(
+    true,
+  );
   await Bun.write(`${artifacts}/pending.png`, await view.screenshot());
   const resumePending = await hide(view);
   await waitFor(view, "document.querySelector('section button')?.disabled===false");
@@ -113,7 +147,16 @@ export async function assertStatus(
   );
   await waitFor(view, "document.body.textContent.includes('Status read failed')");
   expect(calls()).toBe(beforeDenial);
+  expect(await view.evaluate("document.querySelector('section button').disabled")).toBe(false);
+  expect(
+    await view.evaluate("document.querySelector('section button').getAttribute('aria-label')"),
+  ).toBe("Refresh status");
   await Bun.write(`${artifacts}/error.png`, await view.screenshot());
+  await view.click("nav a");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Overview'");
+  await view.click("nav a:nth-child(2)");
+  await waitFor(view, "document.body.textContent.includes('Status read failed')");
+  expect(calls()).toBe(beforeDenial);
   expect(
     await view.evaluate("JSON.stringify(window.homeControlFixture.keys()).includes('desktop')"),
   ).toBe(false);

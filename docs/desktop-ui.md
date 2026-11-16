@@ -113,7 +113,15 @@ Busy buttons retain their name and become natively disabled.
 
 `src/components/button.browser.tsx` is the small browser example page, not a component catalog.
 The browser checks native Enter, Space, pointer activation, DOM focus, forwarded references/events, and disabled/busy behavior.
-No icon control or dialog exists without a consumer.
+Import `IconButton` directly from `src/components/icon-button` for a labeled decorative icon control.
+Pass a required `label` string and an `icon` element, for example `<IconButton label="Refresh status" icon={<RefreshIcon />} />`.
+The label stays visible and supplies the accessible name; the icon wrapper is hidden from assistive technology.
+Caller icons must be decorative and non-interactive; local SVGs use `focusable="false"`.
+IconButton composes Button's variants, disabled/busy behavior, native events and direct DOM ref forwarding.
+Configured synthetic settings uses it for the existing read-only refresh; unconfigured settings still exposes no action control.
+The example page includes enabled, disabled and busy refresh controls.
+This is only the existing-settings subset of #7; full-story prerequisites #5/#6 and complete #7 acceptance remain open.
+No dialog exists without a consumer.
 Spatial focus remains future Navigation ownership.
 HomeControl owns its finished settings view behind `HomeControl.UI.Settings`.
 Shared components remain independent of Query and feature/runtime implementations.
