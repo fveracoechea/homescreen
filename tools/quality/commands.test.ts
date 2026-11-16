@@ -26,6 +26,7 @@ for (const file of [
   "tools/lint/fallback.ts",
   "tools/lint/stable-client.ts",
   "tools/lint/component-style.ts",
+  "tools/lint/query-input-object.ts",
   "tools/lint/boundaries.ts",
 ]) {
   await Bun.write(`${directory}/${file}`, Bun.file(`${root}/${file}`));
