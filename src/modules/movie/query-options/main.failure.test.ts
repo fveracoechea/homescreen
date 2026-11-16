@@ -7,6 +7,39 @@ import { movieFetch } from "../../../development/movie-http";
 
 const client = new QueryClient();
 
+test("mounting after an early failed refresh retains saved data until explicit retry", async () => {
+  let attempts = 0;
+  const source = Movie.create({
+    api: MediaApi.create({
+      fetch: movieFetch([
+        http.get("https://api.themoviedb.org/3/movie/11", () => {
+          attempts++;
+          return attempts === 2
+            ? HttpResponse.json({ status_message: "unsafe" }, { status: 503 })
+            : HttpResponse.json({ title: "Saved title" });
+        }),
+      ]),
+    }),
+  });
+  let unsubscribe = () => {};
+  try {
+    await client.query(source.$.details({ id: 11 }));
+    const observer = new QueryObserver(client, source.$.details({ id: 11 }));
+    await observer.refetch();
+    unsubscribe = observer.subscribe(() => {});
+    expect(observer.getCurrentResult().fetchStatus).toBe("idle");
+    expect(observer.getCurrentResult().isRefetchError).toBe(true);
+    expect(observer.getCurrentResult().data?.title).toBe("Saved title");
+    expect(attempts).toBe(2);
+    await observer.refetch();
+    expect(observer.getCurrentResult().isSuccess).toBe(true);
+    expect(attempts).toBe(3);
+  } finally {
+    unsubscribe();
+    client.clear();
+  }
+});
+
 test("a failed subscribed movie read does not retry or replay unrelated requests", async () => {
   const requests: string[] = [];
   const source = Movie.create({

@@ -19,6 +19,7 @@ function create(api?: Api) {
       queryFn: ({ signal }) => read(id, signal),
       staleTime: 60_000,
       retry: false,
+      refetchOnMount: false,
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
       ...(select ? { select } : {}),
