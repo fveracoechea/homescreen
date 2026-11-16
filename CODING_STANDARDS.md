@@ -10,6 +10,7 @@ Check installed versions in [package.json](package.json) before applying upstrea
   See [Tailwind CSS v3](https://v3.tailwindcss.com/docs/utility-first), [Tailwind Variants](https://www.tailwind-variants.org/llms.txt), and [component conventions](docs/quality.md#component-style).
   This project pins Tailwind Variants 0.3.1 with Tailwind CSS 3; the current Variants docs describe v4.
 - Keep remote data, loading states, and errors in `@tanstack/preact-query`, not mirrored local state or fetching effects.
+  Load package-shipped guidance through [Intent](AGENTS.md#intent-skills) when available.
   See the [Preact Query docs](https://tanstack.com/query/latest/docs/framework/preact/overview) and [project state guidance](docs/agents/preact.md#choose-the-state-owner).
 - Validate boundary data with Zod schemas and use schema-backed Better Fetch clients for HTTP.
   Infer request and response types from schemas instead of asserting unvalidated data.

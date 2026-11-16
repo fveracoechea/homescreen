@@ -48,12 +48,14 @@
     "typescript-eslint": "8.72.2",
     "typescript7": "npm:typescript@7.0.2"
   },
-  "intent": {
-    "skills": ["@tanstack/*"]
-  },
   "engines": {
     "bun": "1.4.4",
     "npm": "Use Bun"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.4.4",
+  "intent": {
+    "skills": [
+      "@tanstack/*"
+    ]
+  }
 }
