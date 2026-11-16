@@ -79,6 +79,8 @@ export const nativeImports: Rule.RuleModule = {
               "useInfiniteQuery",
               "useSuspenseQuery",
               "useSuspenseInfiniteQuery",
+              "useQueries",
+              "useSuspenseQueries",
             ].includes(name) &&
             /^use[A-Z0-9]/.test(specifier.local.name)
           )

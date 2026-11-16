@@ -102,6 +102,18 @@ export function Settings(props: Props) { const {scope} = props; return useQuery(
   );
 });
 
+test("actual lint accepts public parallel suspense reads and rejects an aliased non-suspending collection", async () => {
+  await lint(`import {useSuspenseQueries as useMovieReads} from "@tanstack/preact-query";
+${source}
+export function Reader(props: Props) { const {source} = props; const shared = [source.$.details({id:11})]; const options = {queries:shared}; return useMovieReads(options)[0]?.data; }`);
+  await lint(
+    `import {useQueries as useMovieReads} from "@tanstack/preact-query";
+${source}
+export function Reader(props: Props) { const {source} = props; return useMovieReads({queries:[source.$.details({id:11})]})[0]?.data; }`,
+    "suspense-read-default",
+  );
+}, 30000);
+
 test("actual lint retains hook naming and native namespace restrictions", async () => {
   await lint(
     `import {useSuspenseQuery as readMovie} from "@tanstack/preact-query";

@@ -7,6 +7,8 @@ const reads = new Set([
   "useInfiniteQuery",
   "useSuspenseQuery",
   "useSuspenseInfiniteQuery",
+  "useQueries",
+  "useSuspenseQueries",
 ]);
 
 function featureUi(filename: string) {
@@ -59,7 +61,46 @@ function bindings(source: Rule.RuleContext["sourceCode"]) {
       publicOptions(node.object, visited)
     );
   }
-  return { imported, publicOptions };
+  function queryCollection(node: Node, visited = new Set<Node>()): boolean {
+    if (visited.has(node)) return false;
+    visited.add(node);
+    if (node.type === "Identifier") {
+      const value = definition(node);
+      return (
+        value?.type === "Variable" &&
+        value.node.type === "VariableDeclarator" &&
+        !!value.node.init &&
+        queryCollection(value.node.init, visited)
+      );
+    }
+    return (
+      node.type === "ArrayExpression" &&
+      node.elements.every((element) => !!element && publicOptions(element))
+    );
+  }
+  function publicReads(name: string, node: Node, visited = new Set<Node>()): boolean {
+    if (name !== "useQueries" && name !== "useSuspenseQueries") return publicOptions(node);
+    if (visited.has(node)) return false;
+    visited.add(node);
+    if (node.type === "Identifier") {
+      const value = definition(node);
+      return (
+        value?.type === "Variable" &&
+        value.node.type === "VariableDeclarator" &&
+        !!value.node.init &&
+        publicReads(name, value.node.init, visited)
+      );
+    }
+    if (node.type !== "ObjectExpression") return false;
+    return node.properties.some(
+      (property) =>
+        property.type === "Property" &&
+        property.key.type === "Identifier" &&
+        property.key.name === "queries" &&
+        queryCollection(property.value),
+    );
+  }
+  return { imported, publicReads };
 }
 
 export const featureQueryOptions: Rule.RuleModule = {
@@ -73,7 +114,7 @@ export const featureQueryOptions: Rule.RuleModule = {
   },
   create(context) {
     if (!featureUi(context.filename) || homeControl(context.filename)) return {};
-    const { imported, publicOptions } = bindings(context.sourceCode);
+    const { imported, publicReads } = bindings(context.sourceCode);
     return {
       ObjectExpression(node) {
         if (
@@ -94,7 +135,7 @@ export const featureQueryOptions: Rule.RuleModule = {
         }
         if (!name || !reads.has(name)) return;
         const input = node.arguments[0];
-        if (!input || !publicOptions(input)) context.report({ node, messageId: "options" });
+        if (!input || !publicReads(name, input)) context.report({ node, messageId: "options" });
       },
     };
   },
@@ -115,7 +156,7 @@ export const suspenseReadDefault: Rule.RuleModule = {
     return {
       CallExpression(node) {
         const name = imported(node.callee);
-        if (name === "useQuery" || name === "useInfiniteQuery")
+        if (name === "useQuery" || name === "useInfiniteQuery" || name === "useQueries")
           context.report({ node, messageId: "suspense" });
       },
     };
