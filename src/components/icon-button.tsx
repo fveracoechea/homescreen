@@ -1,17 +1,18 @@
 import type { JSX } from "preact";
 import { Button, type ButtonProps } from "./button";
 
-export type IconButtonProps = Omit<
+export interface IconButtonProps extends Omit<
   ButtonProps,
   "children" | "aria-label" | "aria-labelledby" | "dangerouslySetInnerHTML"
-> & {
+> {
   label: string;
   icon: JSX.Element;
-};
+}
 
-export function IconButton({ label, icon, ...props }: IconButtonProps) {
+export function IconButton(props: IconButtonProps) {
+  const { label, icon, ...otherProps } = props;
   return (
-    <Button {...props} aria-label={label}>
+    <Button {...otherProps} aria-label={label}>
       <span aria-hidden="true" class="mr-2 inline-flex">
         {icon}
       </span>
