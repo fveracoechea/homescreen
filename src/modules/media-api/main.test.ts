@@ -72,5 +72,5 @@ test("MSW unmatched requests fail closed without a native fetch fallback", async
     await api
       .movieDetails({ params: { movie_id: 11 }, query: {} })
       .catch((error: unknown) => error),
-  ).toEqual(new Error("Unmatched movie mock request"));
+  ).toMatchObject({ name: "MediaRequestError", kind: "network" });
 });

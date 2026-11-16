@@ -20,6 +20,8 @@
   "settings": { "jest": { "globalPackage": "bun:test", "version": "29" } },
   "rules": {
     "media/query-input-object": "error",
+    "media/feature-query-options": "error",
+    "media/suspense-read-default": "error",
     "react/exhaustive-deps": "error",
     "react/error-boundaries": "off",
     "react/globals": "off",

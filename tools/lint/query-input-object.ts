@@ -1,5 +1,6 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { Rule } from "eslint";
+import { featureQueryOptions, suspenseReadDefault } from "./feature-reads";
 
 type Helper =
   | TSESTree.FunctionDeclaration
@@ -93,4 +94,10 @@ const queryInputObject = {
   },
 };
 
-export default { rules: { "query-input-object": queryInputObject } };
+export default {
+  rules: {
+    "query-input-object": queryInputObject,
+    "feature-query-options": featureQueryOptions,
+    "suspense-read-default": suspenseReadDefault,
+  },
+};
