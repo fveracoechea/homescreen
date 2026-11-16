@@ -2,20 +2,20 @@ import { expect } from "bun:test";
 import { z } from "zod";
 import { verifiedBrowserCommand } from "./browser-policy";
 
-type Prepared = {
+interface Prepared {
   url: string;
   run(view: Bun.WebView): Promise<void>;
   stop(): void | Promise<void>;
-};
+}
 
-export type BrowserSessionContext = {
+export interface BrowserSessionContext {
   view: Bun.WebView;
   url: string;
   directory: string;
   requests: string[];
   waitFor(expression: string): Promise<void>;
   recordStage(name: string): Promise<void>;
-};
+}
 
 export async function runBrowserSession(input: {
   kind: string;

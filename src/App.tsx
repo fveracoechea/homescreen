@@ -43,7 +43,12 @@ function prefetchStatus(
   scope?.prefetch(url, visible).catch(() => {});
 }
 
-export function App({ statusScope }: { statusScope?: StatusScope }) {
+interface AppProps {
+  statusScope?: StatusScope;
+}
+
+export function App(props: AppProps) {
+  const { statusScope } = props;
   const { url } = useLocation();
   const visible = useSyncExternalStore(subscribeToVisibility, documentIsVisible);
   const prefetch = prefetchStatus.bind(null, statusScope);

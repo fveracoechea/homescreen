@@ -57,7 +57,7 @@ Two described `@ts-expect-error` comments isolate upstream ESLint plugin metadat
 ## Query and hooks
 
 Oxlint runs Query's supported JS rules, including query-key dependencies and inference-sensitive property ordering.
-The narrow ESLint pass runs hook order, typed `no-void-query-fn`, and two native-import checks only.
+The narrow ESLint pass runs hook order, typed `no-void-query-fn`, native-import checks, and the local component-style rules.
 Native Oxlint checks effect dependencies; React Compiler-specific correctness rules are disabled for native Preact.
 It does not run a second general lint preset.
 The stable-client rule resolves named import bindings, including aliases and shadowed names.
@@ -73,6 +73,58 @@ Native Oxlint Jest rules did not recognize `bun:test` in real probes, even with 
 The tested JS Jest plugin instead maps `settings.jest.globalPackage` to `bun:test`.
 Its `valid-expect` permits Bun's second message argument and rejects unawaited async expectations.
 Normal tests have no broad unsafe-data or async exceptions.
+
+## Component style
+
+`homescreen/component-props` treats PascalCase functions in TSX files as components, including components that return `null`.
+Use a named function declaration with one typed `props` parameter and a first-body `const` destructuring statement.
+Components without props may omit the parameter; inline callbacks may remain arrows.
+Native Oxlint's `typescript/consistent-type-definitions` requires interfaces for object declarations throughout the project.
+Unions, mapped types, and inferred utility aliases remain type aliases.
+
+```tsx
+export interface ButtonProps
+  extends Omit<ComponentProps<"button">, "class" | "className">, VariantProps<typeof button> {
+  class?: string;
+}
+
+export function Button(props: ButtonProps) {
+  const { variant, ref, class: className, ...otherProps } = props;
+  return <button {...otherProps} ref={ref ?? null} class={button({ variant, class: className })} />;
+}
+```
+
+`homescreen/class-length` rejects class strings or template lines longer than 80 characters.
+It checks JSX `class`/`className`, class-valued object properties, and imported `tv()` recipe configurations, including named import aliases.
+It follows local initializer bindings and aliases used in those positions, but does not evaluate imported values or arbitrary function returns.
+Move long or conditional Tailwind styles into a module-level `tailwind-variants` recipe, not concatenated strings.
+Group related classes in short arrays within `base`, `variants`, or `slots`.
+Pass caller overrides through the recipe's `class` option.
+
+```tsx
+import { tv, type VariantProps } from "tailwind-variants";
+import type { ComponentProps } from "preact";
+
+const button = tv({
+  base: [
+    "inline-flex min-h-11 items-center justify-center",
+    "rounded border px-4 py-2 font-medium",
+    "focus-visible:outline focus-visible:outline-2",
+  ],
+  variants: {
+    variant: {
+      primary: "border-blue-800 bg-blue-800 text-white",
+      secondary: "border-slate-500 bg-white text-slate-900",
+    },
+  },
+  defaultVariants: { variant: "primary" },
+});
+```
+
+The [Tailwind Variants agent index](https://www.tailwind-variants.org/llms.txt) links to recipe, variants, slots, overrides, and TypeScript guidance.
+The current website documents v4; this project pins v0.3.1 with Tailwind CSS 3.
+Use the installed package's API, not newer entry points such as `/lite` or `/merge`.
+`tools/lint/component-style.test.ts` runs accepted and rejected examples through the real `bun run lint` command.
 
 ## Module and runtime boundaries
 

@@ -2,7 +2,12 @@ import { useQuery } from "@tanstack/preact-query";
 import { Button } from "../../../components/button";
 import type { StatusScope } from "../query";
 
-function ResponseStatus({ data }: { data: Awaited<ReturnType<StatusScope["read"]>> }) {
+interface ResponseStatusProps {
+  data: Awaited<ReturnType<StatusScope["read"]>>;
+}
+
+function ResponseStatus(props: ResponseStatusProps) {
+  const { data } = props;
   return data.availability === "available" ? (
     <>
       <p>Available</p>
@@ -13,7 +18,12 @@ function ResponseStatus({ data }: { data: Awaited<ReturnType<StatusScope["read"]
   );
 }
 
-function ConfiguredStatus({ scope }: { scope: StatusScope }) {
+interface ConfiguredStatusProps {
+  scope: StatusScope;
+}
+
+function ConfiguredStatus(props: ConfiguredStatusProps) {
+  const { scope } = props;
   // Non-suspending reads keep the eager router and local navigation usable during failure.
   const status = useQuery(scope.options);
   return (
@@ -48,7 +58,12 @@ function ConfiguredStatus({ scope }: { scope: StatusScope }) {
   );
 }
 
-export function Settings({ scope }: { scope?: StatusScope | undefined }) {
+interface SettingsProps {
+  scope?: StatusScope | undefined;
+}
+
+export function Settings(props: SettingsProps) {
+  const { scope } = props;
   return (
     <section aria-labelledby="settings-title">
       <h1 id="settings-title">Companion settings</h1>

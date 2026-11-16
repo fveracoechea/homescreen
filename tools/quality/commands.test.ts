@@ -25,6 +25,7 @@ for (const file of [
   "tools/typecheck.ts",
   "tools/lint/fallback.ts",
   "tools/lint/stable-client.ts",
+  "tools/lint/component-style.ts",
   "tools/lint/boundaries.ts",
 ]) {
   await Bun.write(`${directory}/${file}`, Bun.file(`${root}/${file}`));
@@ -64,7 +65,9 @@ test("real lint accepts native Preact and stable aliases", async () => {
   await lint(`import { useState as useValue, useEffect } from "preact/hooks";
 import { QueryClient as Client, useQuery } from "@tanstack/preact-query";
 const client = new Client();
-export function App({ id }: { id: string }) {
+interface AppProps { id: string }
+export function App(props: AppProps) {
+  const { id } = props;
   const [local] = useValue(() => new Client());
   const query = useQuery({ queryKey: ["item", id], queryFn: () => Promise.resolve(id) });
   useEffect(() => { console.log(id); }, [id]);

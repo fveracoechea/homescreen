@@ -3,6 +3,7 @@ import query from "@tanstack/eslint-plugin-query";
 import hooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 import { stableClient, nativeImports } from "./stable-client";
+import { componentProps, classLength } from "./component-style";
 
 const eslint = new ESLint({
   overrideConfigFile: true,
@@ -31,7 +32,14 @@ const eslint = new ESLint({
         "@tanstack/query": query,
         // @ts-expect-error Upstream legacy configs differ from ESLint 10 types; only hook order runs here.
         "react-hooks": hooks,
-        homescreen: { rules: { "stable-client": stableClient, "native-imports": nativeImports } },
+        homescreen: {
+          rules: {
+            "stable-client": stableClient,
+            "native-imports": nativeImports,
+            "component-props": componentProps,
+            "class-length": classLength,
+          },
+        },
       },
       settings: { jest: { version: "29" } },
       rules: {
@@ -39,6 +47,8 @@ const eslint = new ESLint({
         "@tanstack/query/no-void-query-fn": "error",
         "homescreen/stable-client": "error",
         "homescreen/native-imports": "error",
+        "homescreen/component-props": "error",
+        "homescreen/class-length": "error",
       },
     },
     ...[

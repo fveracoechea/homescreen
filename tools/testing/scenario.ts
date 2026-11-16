@@ -2,7 +2,7 @@ import { z } from "zod";
 // Bun has no canonical-path or file metadata API.
 import { realpath, lstat } from "node:fs/promises";
 
-export type BrowserScenario = {
+export interface BrowserScenario {
   name: string;
   source: string;
   setup(input: { fileUrl: string; directory: string; home: string; artifacts: string }): Promise<{
@@ -10,7 +10,7 @@ export type BrowserScenario = {
     run(view: Bun.WebView): Promise<void>;
     stop(): void | Promise<void>;
   }>;
-};
+}
 
 const sourcePath = z.string().regex(/^src\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.browser\.tsx$/);
 const fixturePath = z.string().regex(/^tools\/testing\/fixtures\/[a-z]+(?:-[a-z]+)*\.ts$/);
