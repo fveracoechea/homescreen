@@ -56,7 +56,7 @@ export function Button(props: ButtonProps) {
 
 Create QueryClient at module scope or in a lazy `useState` initializer, never during rendering.
 Named QueryClient aliases and `use`-prefixed state/reducer aliases are supported.
-Keep canonical named imports for Query and effect/memo/callback hooks; namespace imports bypass upstream checks and fail lint.
+Native Query read hooks may use explicitly imported, use-prefixed aliases; keep effect/memo/callback hooks canonical and reject namespace imports.
 
 For a state machine, use explicit state and event unions with a pure transition function.
 Let the transition decide which events each state accepts.

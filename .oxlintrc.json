@@ -2,6 +2,7 @@
   "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "react", "jsx-a11y"],
   "categories": { "correctness": "error" },
   "jsPlugins": [
+    { "name": "media", "specifier": "./tools/lint/query-input-object.ts" },
     { "name": "query", "specifier": "@tanstack/eslint-plugin-query" },
     { "name": "bun-test", "specifier": "eslint-plugin-jest" }
   ],
@@ -18,6 +19,9 @@
   ],
   "settings": { "jest": { "globalPackage": "bun:test", "version": "29" } },
   "rules": {
+    "media/query-input-object": "error",
+    "media/feature-query-options": "error",
+    "media/suspense-read-default": "error",
     "react/exhaustive-deps": "error",
     "react/error-boundaries": "off",
     "react/globals": "off",

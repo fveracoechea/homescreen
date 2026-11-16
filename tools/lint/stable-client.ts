@@ -56,7 +56,7 @@ export const nativeImports: Rule.RuleModule = {
     schema: [],
     messages: {
       unsupported:
-        "Use canonical native Query/effect hook imports; only QueryClient aliases and useState/useReducer aliases beginning with use are supported. See docs/agents/preact.md#choose-the-state-owner.",
+        "Use native named imports; Query read-hook aliases and state/reducer aliases must begin with use. See docs/agents/preact.md#choose-the-state-owner.",
     },
   },
   create(context) {
@@ -72,6 +72,19 @@ export const nativeImports: Rule.RuleModule = {
           if (specifier.imported.type !== "Identifier") continue;
           const name = specifier.imported.name;
           if (name === specifier.local.name || name === "QueryClient") continue;
+          if (
+            node.source.value === "@tanstack/preact-query" &&
+            [
+              "useQuery",
+              "useInfiniteQuery",
+              "useSuspenseQuery",
+              "useSuspenseInfiniteQuery",
+              "useQueries",
+              "useSuspenseQueries",
+            ].includes(name) &&
+            /^use[A-Z0-9]/.test(specifier.local.name)
+          )
+            continue;
           if (
             ["useState", "useReducer"].includes(name) &&
             /^use[A-Z0-9]/.test(specifier.local.name)

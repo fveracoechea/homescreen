@@ -31,6 +31,23 @@ function LocationReadout() {
   );
 }
 
+test("an immediate native anchor is intercepted before passive subscriptions install", () => {
+  window.history.replaceState(null, "", "file:///desktop/index.html");
+  render(
+    <FileLocationProvider>
+      <LocationReadout />
+    </FileLocationProvider>,
+    root,
+  );
+  const anchor = document.createElement("a");
+  anchor.href = routeHref("/settings");
+  root.append(anchor);
+  const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+  anchor.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+  expect(window.location.href).toBe("file:///desktop/index.html?route=%2Fsettings");
+});
+
 test("logical URLs canonicalize without changing the packaged filename", () => {
   for (const [input, expected] of [
     ["/settings/", "/settings"],
@@ -231,10 +248,10 @@ test("the public history operations call the browser and unsubscribe every liste
         root,
       );
     });
-    expect(add.mock.calls.map(([event]) => event)).toEqual([
-      "popstate",
-      "homescreen:route",
+    expect(add.mock.calls.map(([event]) => event).sort()).toEqual([
       "click",
+      "homescreen:route",
+      "popstate",
     ]);
     context?.back();
     context?.forward();

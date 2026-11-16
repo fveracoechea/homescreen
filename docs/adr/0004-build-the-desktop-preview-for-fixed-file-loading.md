@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Recorded 2026-11-15 from the existing desktop-preview documentation.
+Accepted. Recorded 2026-11-15 from the existing desktop-preview documentation. Amended 2026-11-16: permit named Suspense for section-level remote reads.
 
 ## Context
 
@@ -14,7 +14,8 @@ Competing suspended routes also produced blank or obsolete content in controlled
 
 Use Bun's classic-script bundle and Tailwind's CLI with native Preact, Preact Query, and preact-iso.
 Keep Tailwind on its older compatible major until the TV CSS target is verified.
-Allow only the public useSyncExternalStore hook from Preact compat for external subscriptions.
+Allow only named useSyncExternalStore for external subscriptions and named Suspense for section-level remote reads from Preact compat.
+Keep loading and failure containment within the remote-data section, not around independent launcher content.
 Transport logical URLs through the entry document's query parameter while preact-iso owns matching; keep product routes eager.
 Run browser checks in owned processes with disposable profiles, private session buses, and isolated certificate trust.
 Keep sandboxing and certificate verification enabled, with a pinned Nix tool environment as the local reference.
