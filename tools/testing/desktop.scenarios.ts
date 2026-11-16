@@ -42,7 +42,7 @@ export function desktopAssertions({
       await heading(initial === "/settings" ? "Companion settings" : "Screen not found");
       await view.click("nav a");
       await heading("Overview");
-      await view.click("main button");
+      await view.click("main > button");
       await heading("Companion settings");
     }
     await Bun.write(`${directory}/settings.png`, await view.screenshot());

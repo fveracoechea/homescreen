@@ -1,0 +1,291 @@
+import { expect, spyOn, test } from "bun:test";
+import { Window } from "happy-dom";
+import { favoritesFor } from "./store";
+
+test("explicit edits append, move and remove stable app IDs and reload their exact order", async () => {
+  const browser = new Window({ url: "https://desktop.invalid" });
+  Object.assign(globalThis, { window: browser });
+  try {
+    const store = favoritesFor(window);
+    expect(store).toHaveProperty("getSnapshot");
+    expect(store.getSnapshot()).toEqual({ favorites: [], warning: "" });
+    expect(store.getSnapshot()).toBe(store.getSnapshot());
+    expect(favoritesFor(window)).toBe(store);
+    expect(store.add({ name: " Alpha ", appId: " app.a " })).toBe("");
+    expect(store.add({ name: "Beta", appId: "app.b" })).toBe("");
+    expect(store.add({ name: "Gamma", appId: "app.c" })).toBe("");
+    store.move("app.c", -1);
+    expect(store.getSnapshot().favorites.map((item) => item.appId)).toEqual([
+      "app.a",
+      "app.c",
+      "app.b",
+    ]);
+    store.move("app.a", 1);
+    expect(store.getSnapshot().favorites.map((item) => item.appId)).toEqual([
+      "app.c",
+      "app.a",
+      "app.b",
+    ]);
+    store.remove("app.a");
+    expect(store.getSnapshot().favorites).toEqual([
+      { name: "Gamma", appId: "app.c" },
+      { name: "Beta", appId: "app.b" },
+    ]);
+    const saved = browser.localStorage.getItem("homescreen.launcher.favorites");
+    expect(saved).toBe(
+      '{"version":1,"favorites":[{"name":"Gamma","appId":"app.c"},{"name":"Beta","appId":"app.b"}]}',
+    );
+    const reloaded = new Window({ url: "https://desktop.invalid" });
+    try {
+      reloaded.localStorage.setItem("homescreen.launcher.favorites", saved ?? "");
+      Object.assign(globalThis, { window: reloaded });
+      expect(favoritesFor(window).getSnapshot()).toEqual(store.getSnapshot());
+    } finally {
+      await reloaded.happyDOM.close();
+    }
+  } finally {
+    await browser.happyDOM.close();
+  }
+});
+
+test("serialized input accepts exactly 65536 code units and rejects otherwise-valid oversized JSON", async () => {
+  for (const [length, accepted] of [
+    [65536, true],
+    [65537, false],
+  ] as const) {
+    const browser = new Window({ url: "https://desktop.invalid" });
+    Object.assign(globalThis, { window: browser });
+    const value = '{"version":1,"favorites":[{"name":"Padded","appId":"padded"}]}'.padEnd(length);
+    browser.localStorage.setItem("homescreen.launcher.favorites", value);
+    try {
+      const store = favoritesFor(window);
+      expect(store.getSnapshot().favorites).toEqual(
+        accepted ? [{ name: "Padded", appId: "padded" }] : [],
+      );
+      expect(store.getSnapshot().warning === "").toBe(accepted);
+      expect(browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(value);
+    } finally {
+      await browser.happyDOM.close();
+    }
+  }
+});
+
+test("subscription catches pre-subscribe changes and unsaved local edits take precedence over external events", async () => {
+  const browser = new Window({ url: "https://desktop.invalid" });
+  Object.assign(globalThis, { window: browser });
+  const storage = browser.localStorage;
+  let fail = false;
+  Object.defineProperty(browser, "localStorage", {
+    get() {
+      if (fail) throw new Error("denied");
+      return storage;
+    },
+  });
+  try {
+    const store = favoritesFor(window);
+    storage.setItem(
+      "homescreen.launcher.favorites",
+      '{"version":1,"favorites":[{"name":"External","appId":"external"}]}',
+    );
+    const stop = store.subscribe(() => {});
+    expect(store.getSnapshot().favorites).toEqual([{ name: "External", appId: "external" }]);
+    fail = true;
+    browser.dispatchEvent(
+      new browser.StorageEvent("storage", {
+        key: "homescreen.launcher.favorites",
+        storageArea: storage,
+      }),
+    );
+    expect(store.getSnapshot().favorites).toEqual([{ name: "External", appId: "external" }]);
+    store.add({ name: "Local", appId: "local" });
+    const unsaved = store.getSnapshot();
+    expect(unsaved.warning).toContain("not saved");
+    fail = false;
+    storage.removeItem("homescreen.launcher.favorites");
+    browser.dispatchEvent(
+      new browser.StorageEvent("storage", {
+        key: "homescreen.launcher.favorites",
+        storageArea: storage,
+      }),
+    );
+    expect(store.getSnapshot()).toBe(unsaved);
+    stop();
+    const resume = store.subscribe(() => {});
+    expect(store.getSnapshot()).toBe(unsaved);
+    store.remove("external");
+    expect(store.getSnapshot()).toEqual({
+      favorites: [{ name: "Local", appId: "local" }],
+      warning: "",
+    });
+    resume();
+  } finally {
+    await browser.happyDOM.close();
+  }
+});
+
+test("one owned-key listener reconciles stable snapshots, notifies edits and releases the last subscriber", async () => {
+  const browser = new Window({ url: "https://desktop.invalid" });
+  Object.assign(globalThis, { window: browser });
+  const added = spyOn(browser, "addEventListener");
+  const removed = spyOn(browser, "removeEventListener");
+  try {
+    const store = favoritesFor(window);
+    let calls = 0;
+    const stop = store.subscribe(() => {
+      calls += 1;
+    });
+    const stopSecond = store.subscribe(() => {
+      calls += 1;
+    });
+    expect(added.mock.calls.filter(([type]) => type === "storage")).toHaveLength(1);
+    store.add({ name: "Alpha", appId: "a" });
+    expect(calls).toBe(2);
+    const before = store.getSnapshot();
+    function event(key: string | null, storageArea = browser.localStorage) {
+      const changed = new browser.StorageEvent("storage", { storageArea });
+      Object.defineProperty(changed, "key", { value: key });
+      browser.dispatchEvent(changed);
+    }
+    event("unrelated");
+    event("homescreen.launcher.favorites", browser.sessionStorage);
+    event("homescreen.launcher.favorites");
+    expect(store.getSnapshot()).toBe(before);
+    expect(calls).toBe(2);
+    browser.localStorage.setItem(
+      "homescreen.launcher.favorites",
+      '{"version":1,"favorites":[{"name":"External","appId":"external"}]}',
+    );
+    event("unrelated");
+    event("homescreen.launcher.favorites", browser.sessionStorage);
+    expect(store.getSnapshot()).toBe(before);
+    expect(calls).toBe(2);
+    event("homescreen.launcher.favorites");
+    expect(store.getSnapshot().favorites).toEqual([{ name: "External", appId: "external" }]);
+    expect(calls).toBe(4);
+    stop();
+    expect(removed.mock.calls.filter(([type]) => type === "storage")).toHaveLength(0);
+    stopSecond();
+    expect(removed.mock.calls.filter(([type]) => type === "storage")).toHaveLength(1);
+    browser.localStorage.removeItem("homescreen.launcher.favorites");
+    event(null);
+    expect(calls).toBe(4);
+    const resume = store.subscribe(() => {
+      calls += 1;
+    });
+    expect(store.getSnapshot().favorites).toEqual([]);
+    expect(calls).toBe(5);
+    browser.localStorage.setItem("homescreen.launcher.favorites", "bad");
+    event(null);
+    expect(store.getSnapshot().warning).toContain("could not be read");
+    browser.localStorage.removeItem("homescreen.launcher.favorites");
+    event(null);
+    expect(store.getSnapshot().warning).toContain("could not be read");
+    store.add({ name: "Saved", appId: "saved" });
+    expect(store.getSnapshot().warning).toBe("");
+    resume();
+  } finally {
+    added.mockRestore();
+    removed.mockRestore();
+    await browser.happyDOM.close();
+  }
+});
+
+test("rejected inputs, duplicates, full lists and impossible moves leave storage and snapshots untouched", async () => {
+  const browser = new Window({ url: "https://desktop.invalid" });
+  Object.assign(globalThis, { window: browser });
+  try {
+    const store = favoritesFor(window);
+    store.add({ name: "Alpha", appId: "app.a" });
+    const before = store.getSnapshot();
+    const saved = browser.localStorage.getItem("homescreen.launcher.favorites");
+    expect(store.add({ name: "", appId: "bad" })).toContain("Display name");
+    expect(store.add({ name: "Other", appId: " app.a " })).toContain("already");
+    store.move("app.a", -1);
+    store.move("app.a", 1);
+    store.move("missing", 1);
+    store.remove("missing");
+    expect(store.getSnapshot()).toBe(before);
+    expect(browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(saved);
+    for (let index = 1; index < 32; index += 1) store.add({ name: "App", appId: `id.${index}` });
+    const full = store.getSnapshot();
+    expect(store.add({ name: "Extra", appId: "extra" })).toContain("32");
+    expect(store.getSnapshot()).toBe(full);
+  } finally {
+    await browser.happyDOM.close();
+  }
+});
+
+test("corrupt, oversized and unknown-version storage recovers without rewriting or reading unrelated keys", async () => {
+  for (const raw of [
+    "{",
+    "null",
+    '{"version":2,"favorites":[]}',
+    '{"version":1,"favorites":[{"name":"A","appId":"id"},{"name":"B","appId":"id"}]}',
+    " ".repeat(65537),
+  ]) {
+    const browser = new Window({ url: "https://desktop.invalid" });
+    Object.assign(globalThis, { window: browser });
+    browser.localStorage.setItem("homescreen.launcher.favorites", raw);
+    browser.localStorage.setItem("unrelated", "preserve");
+    const read = spyOn(browser.Storage.prototype, "getItem");
+    const write = spyOn(browser.Storage.prototype, "setItem");
+    try {
+      const store = favoritesFor(window);
+      expect(store.getSnapshot().favorites).toEqual([]);
+      expect(store.getSnapshot().warning).toContain("could not be read");
+      expect(read.mock.calls).toEqual([["homescreen.launcher.favorites"]]);
+      expect(write).not.toHaveBeenCalled();
+      expect(browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(raw);
+      expect(store.add({ name: "Recovery", appId: "recovery" })).toBe("");
+      expect(store.getSnapshot().warning).toBe("");
+      expect(browser.localStorage.getItem("unrelated")).toBe("preserve");
+    } finally {
+      read.mockRestore();
+      write.mockRestore();
+      await browser.happyDOM.close();
+    }
+  }
+});
+
+test("denied reads and quota writes keep accepted editing usable and warn until a real save", async () => {
+  const browser = new Window({ url: "https://desktop.invalid" });
+  Object.assign(globalThis, { window: browser });
+  let denyRead = true;
+  let denyWrite = true;
+  let saved: string | null = null;
+  Object.defineProperty(browser, "localStorage", {
+    value: {
+      getItem() {
+        if (denyRead) throw new Error("denied");
+        return saved;
+      },
+      setItem(_key: string, value: string) {
+        if (denyWrite) throw new Error("quota");
+        saved = value;
+      },
+    },
+  });
+  try {
+    const store = favoritesFor(window);
+    expect(store.getSnapshot().warning).toContain("could not be read");
+    expect(store.add({ name: "Alpha", appId: "a" })).toBe("");
+    expect(store.getSnapshot().favorites).toEqual([{ name: "Alpha", appId: "a" }]);
+    expect(store.getSnapshot().warning).toContain("not saved");
+    denyRead = false;
+    const before = store.getSnapshot();
+    expect(store.add({ name: "Duplicate", appId: "a" })).toContain("already");
+    expect(store.getSnapshot()).toBe(before);
+    store.add({ name: "Beta", appId: "b" });
+    store.move("b", -1);
+    expect(store.getSnapshot().favorites.map((item) => item.appId)).toEqual(["b", "a"]);
+    expect(store.getSnapshot().warning).toContain("not saved");
+    denyWrite = false;
+    store.remove("a");
+    expect(store.getSnapshot()).toEqual({ favorites: [{ name: "Beta", appId: "b" }], warning: "" });
+    expect(browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(
+      '{"version":1,"favorites":[{"name":"Beta","appId":"b"}]}',
+    );
+  } finally {
+    await browser.happyDOM.close();
+  }
+});
