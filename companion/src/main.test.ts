@@ -266,6 +266,22 @@ test("startup without explicit configuration fails with only a fixed diagnostic"
   );
 });
 
+test("TMDB-enabled app-server startup refuses missing credentials before opening a listener", async () => {
+  const child = Bun.spawn([process.execPath, "--no-env-file", "companion/src/main.ts", "--tmdb"], {
+    env: process.env.__STRYKER_ACTIVE_MUTANT__
+      ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
+      : {},
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 1000,
+  });
+  expect(await child.exited).toBe(1);
+  expect(await new Response(child.stdout).text()).toBe("");
+  expect(await new Response(child.stderr).text()).toBe(
+    "Invalid app-server environment: TMDB_API_ACCESS_TOKEN, TMDB_API_KEY\n",
+  );
+});
+
 async function rawIngress(
   service: Awaited<ReturnType<typeof Companion.start>>,
   ca: string,
@@ -464,12 +480,13 @@ test("invalid TLS key material fails startup before exposing a listener", async 
 });
 
 test.each([
-  { signal: "SIGINT", corrupt: false },
-  { signal: "SIGTERM", corrupt: false },
-  { signal: "SIGTERM", corrupt: true },
+  { signal: "SIGINT", corrupt: false, tmdb: false },
+  { signal: "SIGTERM", corrupt: false, tmdb: false },
+  { signal: "SIGTERM", corrupt: true, tmdb: false },
+  { signal: "SIGTERM", corrupt: false, tmdb: true },
 ] as const)(
   "the actual Bun entry cleans its sockets and reports shutdown errors %#",
-  async ({ signal, corrupt }) => {
+  async ({ signal, corrupt, tmdb }) => {
     const reserved = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
@@ -482,13 +499,27 @@ test.each([
     const tls = await certificate();
     const input = { ...configuration("http://127.0.0.1:1", tls), port };
     const before = new Set(await readdir("/tmp/opencode"));
-    const child = Bun.spawn([process.execPath, "companion/src/main.ts"], {
-      env: { ...Bun.env, COMPANION_CONFIG: JSON.stringify(input) },
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: 400,
-      killSignal: "SIGKILL",
-    });
+    const child = Bun.spawn(
+      [process.execPath, "--no-env-file", "companion/src/main.ts", ...(tmdb ? ["--tmdb"] : [])],
+      {
+        env: {
+          COMPANION_CONFIG: JSON.stringify(input),
+          ...(process.env.__STRYKER_ACTIVE_MUTANT__
+            ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
+            : {}),
+          ...(tmdb
+            ? {
+                TMDB_API_ACCESS_TOKEN: "synthetic-token-sentinel",
+                TMDB_API_KEY: "synthetic-key-sentinel",
+              }
+            : {}),
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: 400,
+        killSignal: "SIGKILL",
+      },
+    );
     try {
       let ready = false;
       for (let attempt = 0; attempt < 20 && !ready; attempt++) {
