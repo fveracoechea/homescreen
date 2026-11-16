@@ -33,4 +33,5 @@ Use [targeted mutation checks](docs/mutation.md) when delivering changed Bun-exe
 
 ## Contributing
 
+Read [coding standards](CODING_STANDARDS.md) for project patterns and tool documentation.
 Read [AGENTS.md](AGENTS.md) for the issue-tracker and domain-documentation conventions.
