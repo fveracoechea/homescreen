@@ -125,7 +125,7 @@ test("DOM history keeps content separate from shell targets and resolves survivi
         });
         content.append(button);
       }
-    } else {
+    } else if (path === "/settings") {
       content.innerHTML =
         '<button data-nav-id="refresh" data-nav-row="refresh" data-nav-fallback="content">Refresh</button>';
     }
@@ -166,8 +166,62 @@ test("DOM history keeps content separate from shell targets and resolves survivi
     expect(current()).toBe("overview");
     owner.route("/settings");
     expect(current()).toBe("overview");
+    history();
+    route("/unknown");
+    expect(current()).toBe("overview");
+    history();
+    route("/", ["a", "b", "c"]);
+    content.querySelectorAll("button")[2]?.focus();
+    route("/settings");
+    history();
+    route("/", ["a", "b"]);
+    expect(current()).toBe("b");
+    document.activeElement?.dispatchEvent(
+      new window.PointerEvent("pointerdown", { bubbles: true }),
+    );
+    route("/settings");
+    expect(document.activeElement === document.body).toBe(true);
   } finally {
     owner.dispose();
+    await browser.happyDOM.close();
+  }
+});
+
+test("the DOM owner traverses horizontal actions and up rows and prevents only owned edges", async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  root.innerHTML =
+    '<button data-nav-id="a" data-nav-row="first" data-nav-action="earlier">A</button><button data-nav-id="b" data-nav-row="first" data-nav-action="remove">B</button><button data-nav-id="c" data-nav-row="second" data-nav-action="remove">C</button>';
+  const [a, b, c] = root.querySelectorAll("button");
+  if (!a || !b || !c) throw new Error("Missing controls");
+  const focus = spyOn(b, "focus");
+  const owner = ownFocus(root);
+  function press(key: string) {
+    const event = new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+    document.activeElement?.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  try {
+    owner.route("/");
+    a.focus();
+    expect(press("ArrowLeft")).toBe(true);
+    expect(document.activeElement === a).toBe(true);
+    expect(press("ArrowRight")).toBe(true);
+    expect(document.activeElement === b).toBe(true);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(press("ArrowDown")).toBe(true);
+    expect(document.activeElement === c).toBe(true);
+    expect(press("ArrowUp")).toBe(true);
+    expect(document.activeElement === b).toBe(true);
+    expect(press("ArrowLeft")).toBe(true);
+    expect(document.activeElement === a).toBe(true);
+    expect(press("ArrowUp")).toBe(true);
+    expect(document.activeElement === a).toBe(true);
+  } finally {
+    owner.dispose();
+    focus.mockRestore();
     await browser.happyDOM.close();
   }
 });

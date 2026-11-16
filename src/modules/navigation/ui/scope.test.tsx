@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { render } from "preact";
 import { act } from "preact/test-utils";
@@ -175,6 +175,34 @@ test("route memory survives shell focus and restores missing items by next, prev
     expect(document.activeElement?.textContent).toBe("Overview");
   } finally {
     render(null, root);
+    await browser.happyDOM.close();
+  }
+});
+
+test("unmount releases the scope's DOM and history subscriptions", async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  await act(() =>
+    render(
+      <Navigation.UI.Scope path="/">
+        <button>Control</button>
+      </Navigation.UI.Scope>,
+      root,
+    ),
+  );
+  const scope = root.firstElementChild;
+  if (!scope) throw new Error("Missing scope root");
+  const scoped = spyOn(scope, "removeEventListener");
+  const history = spyOn(browser, "removeEventListener");
+  try {
+    await act(() => render(null, root));
+    expect(scoped.mock.calls.map(([name]) => name)).toEqual(["keydown", "focusin", "pointerdown"]);
+    expect(history.mock.calls.map(([name]) => name)).toEqual(["popstate"]);
+  } finally {
+    scoped.mockRestore();
+    history.mockRestore();
     await browser.happyDOM.close();
   }
 });

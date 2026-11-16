@@ -206,3 +206,24 @@ test("favorite navigation identities use the exact app ID and action across reor
     );
   });
 });
+
+test("external deletion chooses the nearest previous survivor among multiple earlier favorites", async () => {
+  await editor(async (root, browser) => {
+    for (const name of ["Alpha", "Beta", "Gamma"]) await add(root, browser, name, name);
+    root.querySelector<HTMLButtonElement>('[aria-label="Remove Gamma"]')?.focus();
+    await act(() => {
+      const key = "homescreen.launcher.favorites";
+      browser.localStorage.setItem(
+        key,
+        JSON.stringify({
+          version: 1,
+          favorites: ["Alpha", "Beta"].map((name) => ({ name, appId: name })),
+        }),
+      );
+      browser.dispatchEvent(
+        new browser.StorageEvent("storage", { key, storageArea: browser.localStorage }),
+      );
+    });
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Remove Beta");
+  });
+});

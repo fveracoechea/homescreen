@@ -266,6 +266,9 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('#favorite-name')!==null");
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
   expect(before).toContain("configured.1");
+  await click(view, "main > button");
+  await waitFor(view, "document.querySelector('h1').textContent==='Companion settings'");
+  expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
   await Bun.write(`${artifacts}/navigation-history.png`, await view.screenshot());
 }
 
