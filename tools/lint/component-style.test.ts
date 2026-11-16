@@ -173,7 +173,7 @@ test("lint does not mistake long conditional inputs for class values", async () 
 });
 
 test("component-style diagnostics link to instructions with the supported fixes", async () => {
-  const docs = await Bun.file(`${root}/docs/quality.md`).text();
+  const docs = await Bun.file(`${root}/docs/agents/preact.md`).text();
   expect(docs).toContain("## Component style");
   expect(docs).toContain("function Button(props: ButtonProps)");
   expect(docs).toContain("const { variant, ref, class: className, ...otherProps } = props;");
