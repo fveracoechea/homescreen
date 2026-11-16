@@ -1,0 +1,21 @@
+import { buildDesktop } from "../build/build";
+
+await buildDesktop();
+const output = "dist/movie";
+const result = await Bun.build({
+  entrypoints: ["src/development/movie.browser.tsx"],
+  outdir: output,
+  naming: "main.js",
+  target: "browser",
+  format: "iife",
+  splitting: false,
+  jsx: { runtime: "automatic", importSource: "preact" },
+  env: "disable",
+  define: { "process.env.NODE_ENV": '"production"' },
+});
+if (!result.success) throw new Error("Movie developer build failed");
+await Bun.write(`${output}/index.html`, Bun.file("index.html"));
+await Bun.write(`${output}/styles.css`, Bun.file("dist/styles.css"));
+console.log(
+  `Open ${Bun.pathToFileURL(`${process.cwd()}/${output}/index.html`)}. Deliver the mock response to finish the delayed read.`,
+);
