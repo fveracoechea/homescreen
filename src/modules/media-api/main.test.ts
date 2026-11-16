@@ -4,6 +4,45 @@ import { http, HttpResponse } from "msw/http";
 import { MediaApi } from "./main";
 import { movieFetch } from "../../development/movie-http";
 
+test("generated list bodies remain optional at HTTP and validate supplied known fields", async () => {
+  const bodies: unknown[] = [];
+  const api = MediaApi.create({
+    syntheticSession: {
+      scope: "alice",
+      accountObjectId: "mock-alice",
+      accessToken: "synthetic-alice",
+    },
+    fetch: movieFetch([
+      http.post("https://api.themoviedb.org/4/list/7/items", async ({ request }) => {
+        const text = await request.text();
+        bodies.push(text ? JSON.parse(text) : undefined);
+        expect(request.headers.get("authorization")).toBe("Bearer synthetic-alice");
+        return HttpResponse.json({ success: true });
+      }),
+    ]),
+  });
+  const scope = api.session.getSnapshot();
+  expect(await api.addListItems({ id: 7, body: undefined, scope })).toEqual({ success: true });
+  expect(
+    await api.addListItems({
+      id: 7,
+      body: { items: [{ media_type: "movie", media_id: 11 }] },
+      scope,
+    }),
+  ).toEqual({ success: true });
+  expect(bodies).toEqual([undefined, { items: [{ media_type: "movie", media_id: 11 }] }]);
+  const failure: unknown = await api
+    .addListItems({
+      id: 7,
+      scope,
+      // @ts-expect-error Generated integer input rejects string identifiers at runtime too.
+      body: { items: [{ media_id: "11" }] },
+    })
+    .catch((error: unknown) => error);
+  expect(failure).toBeInstanceOf(Error);
+  expect(bodies).toHaveLength(2);
+});
+
 test("a restricted movie request validates known response fields through MSW HTTP", async () => {
   const handlers = [
     http.get("https://api.themoviedb.org/3/movie/11", ({ request }) => {

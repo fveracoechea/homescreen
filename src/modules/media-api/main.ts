@@ -14,6 +14,17 @@ const schema = createSchema(MediaSchemas.movieDetails, { strict: true });
 const favoritesRoute = "@get/4/account/:account_object_id/movie/favorites";
 const favoritesOperation = MediaSchemas.accountFavoriteMovies[favoritesRoute];
 const favoritesSchema = createSchema(MediaSchemas.accountFavoriteMovies, { strict: true });
+const listRoute = "@get/4/list/:list_id";
+const listOperation = MediaSchemas.listDetails[listRoute];
+const listsSchema = createSchema(MediaSchemas.listDetails, { strict: true });
+export type ListDetails = z.output<typeof listOperation.output>;
+export type ListId = z.input<typeof listOperation.params>["list_id"];
+export type ListQuery = z.input<typeof listOperation.query>;
+const addRoute = "@post/4/list/:list_id/items";
+const addOperation = MediaSchemas.listAddItems[addRoute];
+const addSchema = createSchema(MediaSchemas.listAddItems, { strict: true });
+export type AddListItems = z.input<typeof addOperation.input>;
+export type AddedListItems = z.output<typeof addOperation.output>;
 export type FavoriteMovies = z.output<typeof favoritesOperation.output>;
 export type FavoritesQuery = z.input<typeof favoritesOperation.query>;
 const syntheticSession = z.strictObject({
@@ -70,6 +81,22 @@ function create(input: MediaConfiguration) {
   let revision = 0;
   let scope = `${identity}:${revision}:${session?.scope ?? "signed-out"}`;
   const listeners = new Set<() => void>();
+  const addClient = createFetch({
+    baseURL: "https://api.themoviedb.org",
+    schema: addSchema,
+    throw: true,
+    retry: 0,
+    jsonParser: (text): unknown => JSON.parse(text),
+    customFetchImpl: fetchImpl,
+  });
+  const listsClient = createFetch({
+    baseURL: "https://api.themoviedb.org",
+    schema: listsSchema,
+    throw: true,
+    retry: 0,
+    jsonParser: (text): unknown => JSON.parse(text),
+    customFetchImpl: fetchImpl,
+  });
   const favoritesClient = createFetch({
     baseURL: "https://api.themoviedb.org",
     schema: favoritesSchema,
@@ -104,6 +131,48 @@ function create(input: MediaConfiguration) {
     },
     normalizeFavorites(input: FavoritesQuery) {
       return favoritesOperation.query.parse(input);
+    },
+    normalizeList(input: ListQuery) {
+      return listOperation.query.parse(input);
+    },
+    async addListItems(input: { id: ListId; body: AddListItems; scope: string }) {
+      const { id, body, scope: expectedScope } = input;
+      if (!session || scope !== expectedScope)
+        throw new Error("Mock account session is unavailable");
+      try {
+        const result = await addClient(addRoute, {
+          params: { list_id: id },
+          ...(body === undefined ? {} : { body }),
+          headers: { authorization: `Bearer ${session.accessToken}` },
+        });
+        if (scope !== expectedScope) throw new DOMException("Session replaced", "AbortError");
+        return result;
+      } catch (error) {
+        throw normalizeFailure(error, undefined, scope !== expectedScope);
+      }
+    },
+    async listDetails(input: {
+      id: ListId;
+      query: ListQuery;
+      scope: string;
+      signal?: AbortSignal;
+    }) {
+      const { id, query, scope: expectedScope, signal } = input;
+      if (!session || scope !== expectedScope)
+        throw new Error("Mock account session is unavailable");
+      try {
+        signal?.throwIfAborted();
+        const result = await listsClient(listRoute, {
+          params: { list_id: id },
+          query,
+          headers: { authorization: `Bearer ${session.accessToken}` },
+          ...(signal ? { signal } : {}),
+        });
+        if (scope !== expectedScope) throw new DOMException("Session replaced", "AbortError");
+        return result;
+      } catch (error) {
+        throw normalizeFailure(error, signal, scope !== expectedScope);
+      }
     },
     async accountFavoriteMovies(input: {
       query: FavoritesQuery;

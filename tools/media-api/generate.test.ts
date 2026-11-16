@@ -4,13 +4,14 @@ import { mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { z } from "zod";
 
 test("the public generation command checks a reproducible movie operation", () => {
-  const result = Bun.spawnSync([process.execPath, "run", "media-api:check"], {
+  const result = Bun.spawnSync([process.execPath, "--no-env-file", "run", "media-api:check"], {
     stdout: "pipe",
     stderr: "pipe",
   });
   expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
   expect(result.stdout.toString()).toContain("v3/movie-details: verified");
   expect(result.stdout.toString()).toContain("v4/account-favorite-movies: verified");
+  expect(result.stdout.toString()).toContain("v4/list-details + list-add-items: verified");
 });
 
 test("the real command rejects generated drift, stale corrections and silently added operations", async () => {
@@ -27,7 +28,7 @@ test("the real command rejects generated drift, stale corrections and silently a
     ])
       await Bun.write(`${directory}/${path}`, Bun.file(path));
     function check(diagnostic?: string) {
-      const child = Bun.spawnSync([process.execPath, "run", "media-api:check"], {
+      const child = Bun.spawnSync([process.execPath, "--no-env-file", "run", "media-api:check"], {
         cwd: directory,
         stdout: "pipe",
         stderr: "pipe",
@@ -38,6 +39,15 @@ test("the real command rejects generated drift, stale corrections and silently a
       if (diagnostic) expect(output).toContain(diagnostic);
     }
     check();
+    const correctionsPath = "tools/media-api/pinned/lists-corrections.json";
+    const corrections = z
+      .object({ expectedBody: z.unknown() })
+      .passthrough()
+      .parse(await Bun.file(correctionsPath).json());
+    corrections.expectedBody = { stale: true };
+    await Bun.write(`${directory}/${correctionsPath}`, JSON.stringify(corrections));
+    check("Stale list body correction");
+    await Bun.write(`${directory}/${correctionsPath}`, Bun.file(correctionsPath));
     const generated = Bun.spawnSync(
       [process.execPath, "--no-env-file", "run", "media-api:generate"],
       { cwd: directory, stdout: "pipe", stderr: "pipe" },
