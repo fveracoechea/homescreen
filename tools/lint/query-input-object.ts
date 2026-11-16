@@ -1,6 +1,6 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { Rule } from "eslint";
-import { featureQueryOptions, suspenseReadDefault } from "./feature-reads";
+import { featureQueryOptions, suspenseReadDefault } from "./feature-reads.ts";
 
 type Helper =
   | TSESTree.FunctionDeclaration
