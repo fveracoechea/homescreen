@@ -1,4 +1,5 @@
 ## Guidelines
+- Follow @CODING_STANDARDS.md when writing or changing code.
 - Comments: Minimal inline comments, prefer self-documenting code
 - Commit most changes and push them to main.
 - Do not write unsolicited markdown unless explicitly asked or required by a skill.
@@ -12,10 +13,6 @@ Before editing files for a substantial task:
 - If a listed skill matches the task, run `bunx --no-install --package @tanstack/intent intent load <package>#<skill>` before changing files.
 - Use the loaded `SKILL.md` guidance while making the change.
 - Multiple matches: prefer the most specific local skill for the package or concern you are changing; load additional skills only when the task spans multiple packages or concerns.
-
-## Preact
-
-Before changing components, state, browser subscriptions, hooks, or routing, read `docs/agents/preact.md`.
 
 ## Issue tracker
 
