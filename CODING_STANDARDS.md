@@ -26,16 +26,3 @@ Check installed versions in [package.json](package.json) before applying upstrea
   Run `bun run quality` before delivery.
   See [Oxc](https://oxc.rs/llms.txt), [TypeScript settings](tsconfig.base.json), and [ADR-0002](docs/adr/0002-use-oxlint-with-a-narrow-eslint-fallback.md).
 
-## Module and runtime boundaries
-
-[ADR-0001](docs/adr/0001-isolate-runtime-checks-under-bun.md) records the isolation decision.
-A module entry exports its PascalCase interface object and necessary types, without additional value exports.
-Shared components cannot depend transitively on features, Query, webOS, or server/tooling runtimes.
-Only pure public wire schemas cross application runtime boundaries; schema entries import only Zod or other schema entries.
-Browser code cannot import Bun or Node; TV code cannot import Bun or the browser renderer.
-Computed dynamic imports require tooling ownership.
-Adding path aliases requires resolver and boundary-probe changes in the same commit.
-
-The executable lint policy lives in `.oxlintrc.json`, `tools/lint/fallback.ts`, and `tools/lint/boundaries.ts`.
-Inspect native rules with `bun node_modules/oxlint/bin/oxlint --print-config`.
-Source-graph checks do not replace resolved browser-bundle checks.
