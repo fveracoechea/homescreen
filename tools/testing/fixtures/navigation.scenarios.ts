@@ -246,7 +246,13 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
     "(()=>{history.pushState(null,'','?route=%2F%3Fsearch%3Donly');window.dispatchEvent(new PopStateEvent('popstate'))})()",
   );
   await focused(view, "favorite-name");
-  await click(view, "nav a:nth-child(2)");
+  await view.press("Tab", { modifiers: ["Shift"] });
+  await focused(view, "settings-opener");
+  await view.press("Tab", { modifiers: ["Shift"] });
+  await focused(view, "settings");
+  await view.press("Enter");
+  await waitFor(view, "document.querySelector('h1').textContent==='Companion settings'");
+  await focused(view, "settings");
   await click(view, "nav a");
   await focused(view, "overview");
   await view.press("ArrowRight");

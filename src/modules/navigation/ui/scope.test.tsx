@@ -179,6 +179,55 @@ test("route memory survives shell focus and restores missing items by next, prev
   }
 });
 
+test("a keyboard shell activation after search-only history keeps intentional shell focus", async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  async function show(path: string) {
+    await act(() =>
+      render(
+        <Navigation.UI.Scope path={path}>
+          <a href="/settings" data-nav-id="settings" data-nav-row="shell" data-nav-shell="">
+            Settings
+          </a>
+          {path === "/" ? (
+            <button key="favorite" data-nav-id="favorite" data-nav-row="favorite">
+              Favorite
+            </button>
+          ) : (
+            <button
+              key="refresh"
+              data-nav-id="refresh"
+              data-nav-row="refresh"
+              data-nav-fallback="content"
+            >
+              Refresh
+            </button>
+          )}
+        </Navigation.UI.Scope>,
+        root,
+      ),
+    );
+  }
+  try {
+    await show("/");
+    root.querySelector("button")?.focus();
+    browser.dispatchEvent(new browser.PopStateEvent("popstate"));
+    await show("/");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("favorite");
+    root.querySelector("a")?.focus();
+    root
+      .querySelector("a")
+      ?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await show("/settings");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
+  } finally {
+    render(null, root);
+    await browser.happyDOM.close();
+  }
+});
+
 test("unmount releases the scope's DOM and history subscriptions", async () => {
   const browser = new Window();
   Object.assign(globalThis, { document: browser.document, window: browser });

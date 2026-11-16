@@ -317,6 +317,14 @@ test("real eager routes preserve content memory across shell clicks and search-o
     expect(document.activeElement === remembered).toBe(true);
     const first = root.querySelector<HTMLButtonElement>('[data-action="remove"]');
     expect(first?.dataset.navId).toBe(JSON.stringify(['app.[a]"#b:c\\d', "remove"]));
+    await act(() => {
+      const settings = root.querySelectorAll<HTMLAnchorElement>("nav a")[1];
+      settings?.focus();
+      settings?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      settings?.click();
+    });
+    expect(root.querySelector("h1")?.textContent).toBe("Companion settings");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
   } finally {
     render(null, root);
     client.clear();

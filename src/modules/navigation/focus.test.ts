@@ -226,6 +226,29 @@ test("the DOM owner traverses horizontal actions and up rows and prevents only o
   }
 });
 
+test("new keyboard input supersedes pending search-only history restoration", async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  root.innerHTML =
+    '<a href="/settings" data-nav-id="settings" data-nav-row="shell" data-nav-shell="">Settings</a><button data-nav-id="refresh" data-nav-row="refresh" data-nav-fallback="content">Refresh</button>';
+  const shell = root.querySelector("a");
+  if (!shell) throw new Error("Missing shell link");
+  const owner = ownFocus(root);
+  try {
+    owner.route("/");
+    browser.dispatchEvent(new browser.PopStateEvent("popstate"));
+    shell.focus();
+    shell.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    owner.route("/settings");
+    expect(document.activeElement === shell).toBe(true);
+  } finally {
+    owner.dispose();
+    await browser.happyDOM.close();
+  }
+});
+
 test("DOM event ownership preserves native edits, handled keys and modifiers and skips changed availability", async () => {
   const browser = new Window();
   Object.assign(globalThis, { document: browser.document, window: browser });

@@ -116,6 +116,7 @@ export function ownFocus(root: HTMLElement) {
   }
   function keydown(event: KeyboardEvent) {
     pointer = false;
+    historyReturn = false;
     if (nativeKey(event, root)) return;
     const key = event.key;
     if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "ArrowUp" && key !== "ArrowDown")
