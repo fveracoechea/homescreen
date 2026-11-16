@@ -80,6 +80,9 @@ Normal tests have no broad unsafe-data or async exceptions.
 Use a named function declaration with one typed `props` parameter and a first-body `const` destructuring statement.
 Components without props may omit the parameter; inline callbacks may remain arrows.
 Native Oxlint's `typescript/consistent-type-definitions` requires interfaces for object declarations throughout the project.
+`homescreen/object-interface` also catches object members declared directly inside intersection aliases.
+Use `interface Props extends Base { ... }` for extendable bases.
+If the base is a union or unresolved conditional, keep the composition alias and declare its additional object members in a separate interface.
 Unions, mapped types, and inferred utility aliases remain type aliases.
 
 ```tsx
@@ -95,6 +98,7 @@ export function Button(props: ButtonProps) {
 ```
 
 `homescreen/class-length` rejects class strings or template lines longer than 80 characters.
+Template lines include their interpolation expressions; conditional inputs are not class values.
 It checks JSX `class`/`className`, class-valued object properties, and imported `tv()` recipe configurations, including named import aliases.
 It follows local initializer bindings and aliases used in those positions, but does not evaluate imported values or arbitrary function returns.
 Move long or conditional Tailwind styles into a module-level `tailwind-variants` recipe, not concatenated strings.

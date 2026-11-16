@@ -73,11 +73,36 @@ export const componentProps = {
   },
 };
 
+export const objectInterface = {
+  meta: {
+    type: "suggestion" as const,
+    schema: [],
+    messages: {
+      interface:
+        "Declare object members with an interface, including intersection members: interface Props extends Base { ... }. If a union or conditional base cannot be extended, name the object members with a separate interface and keep the composition alias. See docs/quality.md#component-style.",
+    },
+  },
+  create(context: Rule.RuleContext) {
+    return {
+      "TSTypeAliasDeclaration > TSIntersectionType > TSTypeLiteral"(node: TSESTree.TSTypeLiteral) {
+        context.report({ node, messageId: "interface" });
+      },
+    };
+  },
+};
+
 function classKey(node: TSESTree.Node) {
   return (
     ((node.type === "Identifier" || node.type === "JSXIdentifier") &&
       (node.name === "class" || node.name === "className")) ||
     (node.type === "Literal" && (node.value === "class" || node.value === "className"))
+  );
+}
+
+function isCondition(child: TSESTree.Node, parent: TSESTree.Node) {
+  return (
+    (parent.type === "ConditionalExpression" && parent.test === child) ||
+    (parent.type === "BinaryExpression" && parent.operator !== "+")
   );
 }
 
@@ -91,7 +116,7 @@ export const classLength = {
   },
   create(context: Rule.RuleContext) {
     const identifiers = new Map<number, TSESTree.Identifier>();
-    const strings: (TSESTree.StringLiteral | TSESTree.TemplateElement)[] = [];
+    const strings: (TSESTree.StringLiteral | TSESTree.TemplateLiteral)[] = [];
 
     function bindingFor(node: TSESTree.Identifier) {
       let scope: ReturnType<typeof context.sourceCode.getScope> | null =
@@ -142,6 +167,7 @@ export const classLength = {
       while (parent) {
         if (seen.has(child)) return false;
         seen.add(child);
+        if (isCondition(child, parent)) return false;
         if (classBinding(child, seen)) return true;
         if (parent.type === "JSXAttribute") {
           return parent.name.type === "JSXIdentifier" && classKey(parent.name);
@@ -157,8 +183,11 @@ export const classLength = {
       return false;
     }
 
-    function check(node: TSESTree.StringLiteral | TSESTree.TemplateElement) {
-      const value = node.type === "TemplateElement" ? node.value.raw : node.value;
+    function check(node: TSESTree.StringLiteral | TSESTree.TemplateLiteral) {
+      const value =
+        node.type === "TemplateLiteral"
+          ? context.sourceCode.text.slice(node.range[0] + 1, node.range[1] - 1)
+          : node.value;
       if (value.split(/\r?\n/).some((line) => line.trim().length > 80) && isClassValue(node)) {
         context.report({ node, messageId: "long" });
       }
@@ -171,7 +200,7 @@ export const classLength = {
       "Literal[value=/./]": (node: TSESTree.Literal) => {
         if (typeof node.value === "string") strings.push(node);
       },
-      TemplateElement(node: TSESTree.TemplateElement) {
+      TemplateLiteral(node: TSESTree.TemplateLiteral) {
         strings.push(node);
       },
       "Program:exit"() {

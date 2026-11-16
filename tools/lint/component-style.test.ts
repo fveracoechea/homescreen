@@ -102,6 +102,19 @@ test("lint prefers interfaces while retaining unions, mapped types and utility a
     export type Selected = Pick<State, 'ready'>;`);
 });
 
+test("lint requires object members inside intersections to use interfaces too", async () => {
+  await lint(
+    `interface Base { label: string }
+     export type Props = Base & { ready: boolean };`,
+    "homescreen/object-interface",
+  );
+  await lint(`interface Base { label: string }
+    export interface Props extends Base { ready: boolean }
+    interface Details { ready: boolean }
+    type Choice = { kind: 'a' } | { kind: 'b' };
+    export type Combined = Choice & Details;`);
+});
+
 test("lint directs long class strings to Tailwind Variants recipes with short groups", async () => {
   const classes =
     "inline-flex min-h-11 items-center justify-center rounded border px-4 py-2 font-medium";
@@ -139,6 +152,25 @@ test("lint enforces the 80-character boundary and follows local class bindings",
     "homescreen/class-length",
   );
 }, 60000);
+
+test("lint counts a complete interpolated template line, not its individual fragments", async () => {
+  await lint(
+    `const extra = 'rounded';
+     export function Component() { return <p class={\`${"x".repeat(60)} \${extra} ${"y".repeat(30)}\`}>Ready</p>; }`,
+    "homescreen/class-length",
+  );
+  await lint(`const extra = 'rounded';
+    export function Component() { return <p class={\`inline-flex items-center
+      justify-center \${extra}\`}>Ready</p>; }`);
+});
+
+test("lint does not mistake long conditional inputs for class values", async () => {
+  await lint(`interface ComponentProps { status: string }
+    export function Component(props: ComponentProps) {
+      const { status } = props;
+      return <p class={status === '${"x".repeat(81)}' ? 'block' : 'hidden'}>Ready</p>;
+    }`);
+});
 
 test("component-style diagnostics link to instructions with the supported fixes", async () => {
   const docs = await Bun.file(`${root}/docs/quality.md`).text();

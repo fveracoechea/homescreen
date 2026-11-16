@@ -3,7 +3,7 @@ import query from "@tanstack/eslint-plugin-query";
 import hooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 import { stableClient, nativeImports } from "./stable-client";
-import { componentProps, classLength } from "./component-style";
+import { componentProps, classLength, objectInterface } from "./component-style";
 
 const eslint = new ESLint({
   overrideConfigFile: true,
@@ -38,6 +38,7 @@ const eslint = new ESLint({
             "native-imports": nativeImports,
             "component-props": componentProps,
             "class-length": classLength,
+            "object-interface": objectInterface,
           },
         },
       },
@@ -49,6 +50,7 @@ const eslint = new ESLint({
         "homescreen/native-imports": "error",
         "homescreen/component-props": "error",
         "homescreen/class-length": "error",
+        "homescreen/object-interface": "error",
       },
     },
     ...[
