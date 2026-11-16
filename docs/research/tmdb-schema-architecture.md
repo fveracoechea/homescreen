@@ -7,11 +7,14 @@ The repository's installed Intent reported no intent-enabled packages.
 
 ## Confirmed planning inputs
 
-Custom generation scripts belong under `tools/`, and generated API code belongs under `src/modules/movie-db/`.
+Custom generation scripts belong under `tools/`, and generated API code belongs under `src/modules/media-api/`.
+The `MediaApi` capability name distinguishes shared transport and contracts from the `Movie` feature.
 Query-option helpers accept one required object with an optional `select` field.
 Use paginated results; the proposed `limit: 20` call was illustrative, not a pagination requirement.
 Account queries use the currently signed-in TMDB user and keep account IDs and tokens out of component inputs.
 Decide between direct browser requests and companion-held credentials after the schema-generation spike.
+MSW is required for the initial app-development scope, with real Better Fetch and Query behavior behind mocked HTTP responses.
+Focus TDD on app behavior and Better Fetch failure handling, not exhaustive third-party library or real-network tests.
 These inputs come from the user's clarifications during this research, not the upstream API contracts.
 
 ## Recommendation
@@ -19,7 +22,7 @@ These inputs come from the user's clarifications during this research, not the u
 Generate Zod contracts for all 173 real TMDB operations from pinned v3 and v4 documents.
 Apply explicit, tested upstream-contract overlays before generation.
 Keep Better Fetch transport policy and feature-level Preact Query options handwritten.
-Keep custom generation scripts under `tools/movie-db/`, not browser source directories.
+Keep custom generation scripts under `tools/media-api/`, not browser source directories.
 
 **Orval cannot directly combine its per-operation output modes with its Zod client or a custom client.**
 Its 8.48.0 writer rejects both combinations, despite supporting per-operation files for several HTTP clients.
@@ -329,7 +332,7 @@ Verify this configuration with the chosen Zod layout before adoption; do not ass
 In particular, Zod `schemas.mode: "single"` cannot combine with mocks. [Mock options][orval-output]
 
 The simpler candidate is handwritten scenario handlers using generated route metadata and schema-inferred fixture types.
-If full handler generation is required, emit handler factories through the same metadata-aware tool under `tools/movie-db/`.
+If full handler generation is required, emit handler factories through the same metadata-aware tool under `tools/media-api/`.
 Require a concrete scenario response, with no random fallback.
 Parse deterministic fixtures against the response schema, including fixtures for errors, missing fields, invalid nulls, pagination, and malformed payloads.
 Use explicit HTTP status and headers for failure scenarios rather than pretending one successful-payload override tests every response.
@@ -349,7 +352,7 @@ An MSW hosted-browser pass does not establish webOS service worker, Fetch, Stand
 ## Bundle and acceptance blockers
 
 One operation per source file does not guarantee one operation's cost in the shipped bundle.
-A single public `MovieDb` object that references every route schema can retain the entire registry.
+A single public `MediaApi` object that references every route schema can retain the entire registry.
 Mini's pure annotations improve elimination opportunities but cannot remove values the application still references.
 Compare production bytes and startup cost for direct operation imports, feature-scoped registrations, and a full registry.
 Preserve the existing classic IIFE delivery and eager routes unless a separate decision changes them. [Zod tree shaking][orval-zod] [ADR-0004](../adr/0004-build-the-desktop-preview-for-fixed-file-loading.md)
