@@ -72,26 +72,29 @@ function route(next: string, replace = false) {
   window.dispatchEvent(new window.Event("homescreen:route"));
 }
 
+function click(event: MouseEvent) {
+  const next = clickedRoute(event);
+  if (next === undefined) return;
+  event.preventDefault();
+  route(next);
+}
+
 function subscribeToHistory(notify: () => void) {
-  function click(event: MouseEvent) {
-    const next = clickedRoute(event);
-    if (next === undefined) return;
-    event.preventDefault();
-    route(next);
-  }
   window.addEventListener("popstate", notify);
   window.addEventListener("homescreen:route", notify);
-  window.addEventListener("click", click);
   return () => {
     window.removeEventListener("popstate", notify);
     window.removeEventListener("homescreen:route", notify);
-    window.removeEventListener("click", click);
   };
 }
 
 // Only URL transport changes. The unmodified preact-iso Router owns all matching.
 export function FileLocationProvider({ children }: { children?: ComponentChildren }) {
   const url = useSyncExternalStore(subscribeToHistory, readLocation);
+  useLayoutEffect(function interceptCommittedFileLinks() {
+    window.addEventListener("click", click);
+    return () => window.removeEventListener("click", click);
+  }, []);
   useLayoutEffect(function canonicalizeEntryUrl() {
     window.history.replaceState(
       window.history.state,
