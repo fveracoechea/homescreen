@@ -155,6 +155,10 @@ test("one owned-key listener reconciles stable snapshots, notifies edits and rel
       "homescreen.launcher.favorites",
       '{"version":1,"favorites":[{"name":"External","appId":"external"}]}',
     );
+    event("unrelated");
+    event("homescreen.launcher.favorites", browser.sessionStorage);
+    expect(store.getSnapshot()).toBe(before);
+    expect(calls).toBe(2);
     event("homescreen.launcher.favorites");
     expect(store.getSnapshot().favorites).toEqual([{ name: "External", appId: "external" }]);
     expect(calls).toBe(4);
