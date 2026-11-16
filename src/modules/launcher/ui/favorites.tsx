@@ -33,9 +33,26 @@ export function Favorites() {
   const section = useRef<HTMLElement>(null);
   const firstInput = useRef<HTMLInputElement>(null);
   const pendingFocus = useRef<FocusTarget | "form" | null>(null);
+  const focusedControl = useRef<HTMLButtonElement | null>(null);
+  const previousFavorites = useRef(favorites);
   useLayoutEffect(
     function restoreEditedFavoriteFocus() {
-      const target = pendingFocus.current;
+      let target = pendingFocus.current;
+      const previous = previousFavorites.current;
+      previousFavorites.current = favorites;
+      const focused = focusedControl.current;
+      if (
+        target === null &&
+        focused &&
+        !focused.isConnected &&
+        document.activeElement === document.body
+      ) {
+        const index = previous.findIndex((favorite) => favorite.appId === focused.dataset.appId);
+        const surviving = new Set(favorites.map((favorite) => favorite.appId));
+        const order = [...previous.slice(index + 1), ...previous.slice(0, index).reverse()];
+        const next = order.find((favorite) => surviving.has(favorite.appId));
+        target = next ? { appId: next.appId, action: "remove" } : "form";
+      }
       if (target === null) return;
       pendingFocus.current = null;
       if (target === "form") {
@@ -71,7 +88,15 @@ export function Favorites() {
     store.move(favorite.appId, direction);
   }
   return (
-    <section ref={section} class={classes.section()} aria-labelledby="favorites-heading">
+    <section
+      ref={section}
+      class={classes.section()}
+      aria-labelledby="favorites-heading"
+      onFocusCapture={() => {
+        focusedControl.current =
+          section.current?.querySelector<HTMLButtonElement>("button:focus") ?? null;
+      }}
+    >
       <h2 id="favorites-heading">Favorites</h2>
       <p>
         Launch is unavailable on desktop. Installation is not checked. App IDs are your
@@ -96,6 +121,9 @@ export function Favorites() {
       >
         <label htmlFor="favorite-name">Display name</label>
         <input
+          data-nav-id="favorite-name"
+          data-nav-row="favorite-name"
+          data-nav-fallback="content"
           ref={firstInput}
           class={classes.input()}
           id="favorite-name"
@@ -105,6 +133,8 @@ export function Favorites() {
         />
         <label htmlFor="favorite-app-id">App ID</label>
         <input
+          data-nav-id="favorite-app-id"
+          data-nav-row="favorite-app-id"
           class={classes.input()}
           id="favorite-app-id"
           maxLength={256}
@@ -116,7 +146,9 @@ export function Favorites() {
             {error}
           </p>
         )}
-        <Button type="submit">Add favorite</Button>
+        <Button type="submit" data-nav-id="favorite-add" data-nav-row="favorite-add">
+          Add favorite
+        </Button>
       </form>
       <ol class={classes.list()}>
         {favorites.map((favorite, index) => (
@@ -124,13 +156,24 @@ export function Favorites() {
             <h3>{favorite.name}</h3>
             <p>{favorite.appId}</p>
             <div class={classes.controls()}>
-              <Button disabled aria-label={`Launch ${favorite.name} (unavailable)`}>
+              <Button
+                disabled
+                aria-label={`Launch ${favorite.name} (unavailable)`}
+                data-nav-id={JSON.stringify([favorite.appId, "launch"])}
+                data-nav-row={JSON.stringify(["favorite", favorite.appId])}
+                data-nav-item={favorite.appId}
+                data-nav-action="launch"
+              >
                 Launch unavailable
               </Button>
               <Button
                 variant="secondary"
                 data-app-id={favorite.appId}
                 data-action="earlier"
+                data-nav-id={JSON.stringify([favorite.appId, "earlier"])}
+                data-nav-row={JSON.stringify(["favorite", favorite.appId])}
+                data-nav-item={favorite.appId}
+                data-nav-action="earlier"
                 disabled={index === 0}
                 aria-label={`Move ${favorite.name} earlier`}
                 onClick={() => move(index, -1)}
@@ -141,6 +184,10 @@ export function Favorites() {
                 variant="secondary"
                 data-app-id={favorite.appId}
                 data-action="later"
+                data-nav-id={JSON.stringify([favorite.appId, "later"])}
+                data-nav-row={JSON.stringify(["favorite", favorite.appId])}
+                data-nav-item={favorite.appId}
+                data-nav-action="later"
                 disabled={index === favorites.length - 1}
                 aria-label={`Move ${favorite.name} later`}
                 onClick={() => move(index, 1)}
@@ -151,6 +198,10 @@ export function Favorites() {
                 variant="secondary"
                 data-app-id={favorite.appId}
                 data-action="remove"
+                data-nav-id={JSON.stringify([favorite.appId, "remove"])}
+                data-nav-row={JSON.stringify(["favorite", favorite.appId])}
+                data-nav-item={favorite.appId}
+                data-nav-action="remove"
                 aria-label={`Remove ${favorite.name}`}
                 onClick={() => remove(index)}
               >

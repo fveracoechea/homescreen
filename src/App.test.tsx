@@ -256,3 +256,78 @@ test("unknown routes preserve local navigation and identify the missing screen",
     render(null, root);
   }
 });
+
+test("real eager routes preserve content memory across shell clicks and search-only history", async () => {
+  const browser = new Window({ url: "file:///desktop/index.html" });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  browser.localStorage.setItem(
+    "homescreen.launcher.favorites",
+    JSON.stringify({
+      version: 1,
+      favorites: [
+        { name: "Same", appId: 'app.[a]"#b:c\\d' },
+        { name: "Same", appId: "app.second" },
+      ],
+    }),
+  );
+  const root = document.createElement("div");
+  document.body.append(root);
+  try {
+    await act(() =>
+      render(
+        <QueryClientProvider client={client}>
+          <FileLocationProvider>
+            <App />
+          </FileLocationProvider>
+        </QueryClientProvider>,
+        root,
+      ),
+    );
+    root.querySelector<HTMLAnchorElement>("nav a")?.focus();
+    function arrow(key: string) {
+      document.activeElement?.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      );
+    }
+    arrow("ArrowRight");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
+    arrow("ArrowDown");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings-opener");
+    arrow("ArrowUp");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+    const remove = root.querySelectorAll<HTMLButtonElement>('[data-action="remove"]')[1];
+    remove?.focus();
+    expect(remove?.dataset.navId).toBe('["app.second","remove"]');
+    await act(() => {
+      root.querySelectorAll<HTMLAnchorElement>("nav a")[1]?.focus();
+      root.querySelectorAll<HTMLAnchorElement>("nav a")[1]?.click();
+    });
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
+    browser.history.pushState(null, "", "?route=%2F");
+    await act(() => {
+      browser.dispatchEvent(new browser.PopStateEvent("popstate"));
+    });
+    expect(root.querySelector("h1")?.textContent).toBe("Overview");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe('["app.second","remove"]');
+    const remembered = document.activeElement;
+    browser.history.pushState(null, "", "?route=%2F%3Fsearch%3Donly");
+    await act(() => {
+      browser.dispatchEvent(new browser.PopStateEvent("popstate"));
+    });
+    expect(document.activeElement === remembered).toBe(true);
+    const first = root.querySelector<HTMLButtonElement>('[data-action="remove"]');
+    expect(first?.dataset.navId).toBe(JSON.stringify(['app.[a]"#b:c\\d', "remove"]));
+    await act(() => {
+      const settings = root.querySelectorAll<HTMLAnchorElement>("nav a")[1];
+      settings?.focus();
+      settings?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      settings?.click();
+    });
+    expect(root.querySelector("h1")?.textContent).toBe("Companion settings");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
+  } finally {
+    render(null, root);
+    client.clear();
+    await browser.happyDOM.close();
+  }
+});

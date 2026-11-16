@@ -2,6 +2,7 @@ import { Route, Router, useLocation } from "preact-iso";
 import { Button } from "./components/button";
 import { HomeControl } from "./modules/home-control/main";
 import { Launcher } from "./modules/launcher/main";
+import { Navigation } from "./modules/navigation/main";
 import { routeHref } from "./lib/file-location";
 import { useLayoutEffect } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
@@ -13,7 +14,13 @@ function Overview() {
     <>
       <h1>Overview</h1>
       <p>Companion status is available only through an isolated synthetic fixture.</p>
-      <Button onClick={() => route("/settings")}>Open companion settings</Button>
+      <Button
+        data-nav-id="settings-opener"
+        data-nav-row="settings-opener"
+        onClick={() => route("/settings")}
+      >
+        Open companion settings
+      </Button>
       <Launcher.UI.Favorites />
     </>
   );
@@ -51,7 +58,7 @@ interface AppProps {
 
 export function App(props: AppProps) {
   const { statusScope } = props;
-  const { url } = useLocation();
+  const { url, path } = useLocation();
   const visible = useSyncExternalStore(subscribeToVisibility, documentIsVisible);
   const prefetch = prefetchStatus.bind(null, statusScope);
   // Imperative Query prefetch covers initial/eager/search-only omissions without fetching during render.
@@ -62,12 +69,29 @@ export function App(props: AppProps) {
     [statusScope, url, visible],
   );
   return (
-    <div class="shell">
+    <Navigation.UI.Scope path={path} class="shell">
       <header>
         <span class="app-name">Homescreen</span>
         <nav aria-label="Screens">
-          <a href={routeHref("/")}>Overview</a>
-          <a href={routeHref("/settings")}>Companion settings</a>
+          <a
+            href={routeHref("/")}
+            data-nav-id="overview"
+            data-nav-row="shell"
+            data-nav-shell=""
+            data-nav-action="overview"
+            data-nav-fallback="shell"
+          >
+            Overview
+          </a>
+          <a
+            href={routeHref("/settings")}
+            data-nav-id="settings"
+            data-nav-row="shell"
+            data-nav-shell=""
+            data-nav-action="settings"
+          >
+            Companion settings
+          </a>
         </nav>
       </header>
       <main id="main">
@@ -78,6 +102,6 @@ export function App(props: AppProps) {
         </Router>
       </main>
       <footer>Desktop preview. TV integration is not available.</footer>
-    </div>
+    </Navigation.UI.Scope>
   );
 }

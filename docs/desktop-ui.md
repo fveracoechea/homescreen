@@ -36,6 +36,20 @@ Moving an item restores its corresponding control, or the enabled opposite contr
 Removing an item focuses the next item's Remove control, then the previous item's, then the first form input.
 These are local editing rules, not spatial navigation or full remote focus restoration.
 
+## Desktop keyboard navigation
+
+`Navigation.UI.Scope` adds semantic arrows without changing native Tab order or list/form semantics.
+Left/right move within the shell strip or a favorite's action group, including when controls wrap at narrow desktop widths.
+Up/down visit logical rows and retain the same action when enabled, otherwise the row's first enabled control.
+Edges do not wrap or scroll the page; successful moves focus the actual control and scroll it into view with nearest alignment.
+Inputs keep all caret arrows; Tab exits them.
+Modified, composing and already-handled keys remain native, as do Enter/Space, browser history and pointer focus.
+Each repeated keydown moves once, without held-key timers or geometry selection.
+Route-content focus memory lasts only for the mounted session; history returns resolve missing favorites to next, previous, then first input.
+Intentional shell-link and pointer focus remain in place, and initial load does not move focus before the first Tab.
+Launcher alone restores focus after editing or external removal.
+This is desktop keyboard preparation, not arbitrary spatial navigation, physical Back/repeat/release or app-return/dialog acceptance.
+
 ## Verification and remaining gates
 
 Run the owned isolated tests and full bundled browser suite:

@@ -1,0 +1,171 @@
+import { destination, type Target } from "./direction";
+
+interface Control extends Target {
+  node: HTMLElement;
+  item: string | undefined;
+  shell: boolean;
+}
+
+interface Memory {
+  id: string;
+  item: string | undefined;
+  items: string[];
+}
+
+export function eligible(node: HTMLElement, root: HTMLElement) {
+  if (!node.isConnected || !root.contains(node) || node.matches(":disabled")) return false;
+  if (node.closest('[hidden], [inert], [aria-disabled="true"], [aria-busy="true"]')) return false;
+  const view = node.ownerDocument.defaultView;
+  for (let ancestor: HTMLElement | null = node; ancestor; ancestor = ancestor.parentElement) {
+    const style = view?.getComputedStyle(ancestor);
+    if (
+      style?.display === "none" ||
+      style?.visibility === "hidden" ||
+      style?.visibility === "collapse"
+    )
+      return false;
+  }
+  return true;
+}
+
+function controls(root: HTMLElement) {
+  return Array.from(root.querySelectorAll<HTMLElement>("[data-nav-id][data-nav-row]")).reduce<
+    Control[]
+  >((result, node) => {
+    if (eligible(node, root))
+      result.push({
+        node,
+        id: node.dataset.navId ?? "",
+        row: node.dataset.navRow ?? "",
+        action: node.dataset.navAction ?? "",
+        item: node.dataset.navItem,
+        shell: node.dataset.navShell !== undefined,
+      });
+    return result;
+  }, []);
+}
+
+function move(node: HTMLElement) {
+  node.focus({ preventScroll: true });
+  if (node.ownerDocument.activeElement === node) {
+    node.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }
+}
+
+function nativeKey(event: KeyboardEvent, root: HTMLElement) {
+  const node = event.target;
+  const view = root.ownerDocument.defaultView;
+  const element = view && node instanceof view.Element ? node : null;
+  return (
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    !!element?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+  );
+}
+
+function fallback(targets: readonly Control[], memory: Memory | undefined) {
+  const exact = targets.find((target) => target.id === memory?.id);
+  if (exact) return exact;
+  if (memory?.item !== undefined) {
+    const index = memory.items.indexOf(memory.item);
+    const byItem = new Map<string, Control>();
+    for (const target of targets) {
+      if (target.item !== undefined && !byItem.has(target.item)) byItem.set(target.item, target);
+    }
+    const order = [...memory.items.slice(index + 1), ...memory.items.slice(0, index).reverse()];
+    for (const item of order) {
+      const candidate = byItem.get(item);
+      if (candidate)
+        return (
+          targets.find((target) => target.item === item && target.action === "remove") ?? candidate
+        );
+    }
+  }
+  return (
+    targets.find((target) => target.node.dataset.navFallback === "content") ??
+    targets.find((target) => target.node.dataset.navFallback === "shell")
+  );
+}
+
+export function ownFocus(root: HTMLElement) {
+  const doc = root.ownerDocument;
+  const view = doc.defaultView;
+  if (!view) throw new Error("Navigation requires a document window");
+  const memory = new Map<string, Memory>();
+  let path: string | undefined;
+  let lastContent: HTMLElement | undefined;
+  let historyReturn = false;
+  let pointer = false;
+
+  function record() {
+    const targets = controls(root);
+    const active = targets.find((target) => target.node === doc.activeElement);
+    if (!active || active.shell || path === undefined) return;
+    lastContent = active.node;
+    memory.set(path, {
+      id: active.id,
+      item: active.item,
+      items: [
+        ...new Set(targets.flatMap((target) => (target.item === undefined ? [] : [target.item]))),
+      ],
+    });
+  }
+  function keydown(event: KeyboardEvent) {
+    pointer = false;
+    historyReturn = false;
+    if (nativeKey(event, root)) return;
+    const key = event.key;
+    if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "ArrowUp" && key !== "ArrowDown")
+      return;
+    const targets = controls(root);
+    const origin = targets.find((target) => target.node === doc.activeElement);
+    if (!origin) return;
+    event.preventDefault();
+    const next = destination(targets, origin, key);
+    if (next) move(next.node);
+  }
+  function pointerdown() {
+    pointer = true;
+  }
+  function popstate() {
+    historyReturn = true;
+    pointer = false;
+  }
+  root.addEventListener("keydown", keydown);
+  root.addEventListener("focusin", record);
+  root.addEventListener("pointerdown", pointerdown);
+  view.addEventListener("popstate", popstate);
+  return {
+    route(nextPath: string) {
+      if (path === nextPath) {
+        historyReturn = false;
+        return;
+      }
+      const initial = path === undefined;
+      const lost =
+        lastContent !== undefined && !lastContent.isConnected && doc.activeElement === doc.body;
+      path = nextPath;
+      const targets = controls(root);
+      const active = targets.find((target) => target.node === doc.activeElement);
+      const shouldRestore = historyReturn || (lost && !active?.shell);
+      if (!initial && !pointer && shouldRestore) {
+        const target = fallback(targets, memory.get(path));
+        if (target) move(target.node);
+      }
+      historyReturn = false;
+      pointer = false;
+      record();
+    },
+    dispose() {
+      root.removeEventListener("keydown", keydown);
+      root.removeEventListener("focusin", record);
+      root.removeEventListener("pointerdown", pointerdown);
+      view.removeEventListener("popstate", popstate);
+      memory.clear();
+    },
+  };
+}

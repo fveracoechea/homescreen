@@ -1,0 +1,320 @@
+import { expect } from "bun:test";
+import { z } from "zod";
+
+const key = "homescreen.launcher.favorites";
+const active = "document.activeElement?.getAttribute('data-nav-id')";
+const punctuation = 'configured.[a]"#b:c\\d';
+
+async function waitFor(view: Bun.WebView, expression: string) {
+  await view.evaluate(
+    `new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(${expression})resolve(true);else if(Date.now()>end)reject(new Error('Navigation condition timed out: '+${JSON.stringify(expression)}));else requestAnimationFrame(check)}check()})`,
+  );
+}
+
+async function focused(view: Bun.WebView, id: string) {
+  await waitFor(view, `${active}===${JSON.stringify(id)}`);
+  expect(await view.evaluate(active)).toBe(id);
+}
+
+async function click(view: Bun.WebView, selector: string) {
+  await view.scrollTo(selector);
+  await view.click(selector);
+}
+
+function favorite(index: number, action = "remove") {
+  return JSON.stringify([index === 0 ? punctuation : `configured.${index}`, action]);
+}
+
+async function seed(view: Bun.WebView, count: number) {
+  await view.evaluate(
+    `localStorage.setItem(${JSON.stringify(key)},${JSON.stringify(
+      JSON.stringify({
+        version: 1,
+        favorites: Array.from({ length: count }, (_, index) => ({
+          name: `Favorite ${index}`,
+          appId: index === 0 ? punctuation : `configured.${index}`,
+        })),
+      }),
+    )})`,
+  );
+  await view.reload();
+  await waitFor(view, `document.querySelectorAll('li').length===${count}`);
+}
+
+async function external(view: Bun.WebView, ids: readonly string[]) {
+  await view.evaluate(
+    `(()=>{const key=${JSON.stringify(key)};const data=JSON.parse(localStorage.getItem(key));data.favorites=data.favorites.filter(item=>!${JSON.stringify(ids)}.includes(item.appId));localStorage.setItem(key,JSON.stringify(data));window.dispatchEvent(new StorageEvent('storage',{key,storageArea:localStorage}))})()`,
+  );
+}
+
+export async function assertNavigation(view: Bun.WebView, artifacts: string) {
+  await waitFor(view, "document.querySelector('#favorite-name')!==null");
+  expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
+  await view.press("Tab");
+  await focused(view, "overview");
+  await view.press("ArrowLeft");
+  await focused(view, "overview");
+  await view.press("ArrowRight");
+  await focused(view, "settings");
+  await view.press("ArrowDown");
+  await focused(view, "settings-opener");
+  await view.press("ArrowDown");
+  await focused(view, "favorite-name");
+  await view.type("abcdef");
+  expect(await view.evaluate("window.navigationProbe.renders>0")).toBe(true);
+  await view.press("ArrowLeft");
+  expect(await view.evaluate("document.activeElement.selectionStart")).toBe(5);
+  await view.press("ArrowUp");
+  await focused(view, "favorite-name");
+  await view.press("Tab");
+  await focused(view, "favorite-app-id");
+  await view.press("Tab");
+  await focused(view, "favorite-add");
+  await view.press("ArrowDown");
+  await focused(view, "favorite-add");
+  await seed(view, 1);
+  const persisted = await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`);
+  await view.evaluate("document.querySelector('[data-nav-id=\"favorite-add\"]').focus()");
+  await view.press("ArrowDown");
+  await focused(view, favorite(0));
+  await view.press("ArrowLeft");
+  await focused(view, favorite(0));
+  await view.press("ArrowRight");
+  await focused(view, favorite(0));
+  expect(await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`)).toBe(persisted);
+  await view.evaluate(
+    "(()=>{const button=document.createElement('button');button.id='navigation-outside';button.textContent='Outside scope';document.body.append(button)})()",
+  );
+  await view.press("Tab");
+  expect(await view.evaluate("document.activeElement.id")).toBe("navigation-outside");
+  await view.press("Tab", { modifiers: ["Shift"] });
+  await focused(view, favorite(0));
+  await view.evaluate("document.querySelector('#navigation-outside').remove()");
+  await Bun.write(`${artifacts}/navigation-singleton.png`, await view.screenshot());
+}
+
+export async function assertLongList(view: Bun.WebView, artifacts: string) {
+  await seed(view, 32);
+  await view.resize(420, 600);
+  const requests: string[] = [];
+  function request(event: Event) {
+    const parsed = z
+      .object({ data: z.object({ request: z.object({ url: z.string() }) }) })
+      .parse(event);
+    if (/^https?:/.test(parsed.data.request.url)) requests.push(parsed.data.request.url);
+  }
+  view.addEventListener("Network.requestWillBeSent", request);
+  try {
+    await view.cdp("Network.emulateNetworkConditions", {
+      offline: true,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+    });
+    await view.evaluate(
+      "(()=>{window.launches=0;document.addEventListener('homescreen:launch',()=>window.launches++)})()",
+    );
+    const persisted = await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`);
+    await view.scrollTo('[aria-label="Remove Favorite 0"]');
+    expect(
+      await view.evaluate(
+        "new Set([...document.querySelector('li').querySelectorAll('button')].map(node=>node.getBoundingClientRect().top)).size>1",
+      ),
+    ).toBe(true);
+    await view.click('[aria-label="Remove Favorite 0"]');
+    await focused(view, favorite(1));
+    await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 30, y: 30 });
+    await focused(view, favorite(1));
+    await view.press("ArrowDown");
+    await focused(view, favorite(2));
+    await view.press("ArrowUp");
+    await focused(view, favorite(1));
+    await view.press("ArrowLeft");
+    await focused(view, favorite(1, "later"));
+    await view.press("ArrowLeft");
+    await focused(view, favorite(1, "later"));
+    await view.press("ArrowRight");
+    await focused(view, favorite(1));
+    await view.press("Tab");
+    await focused(view, favorite(2, "earlier"));
+    await view.press("Tab", { modifiers: ["Shift"] });
+    await focused(view, favorite(1));
+    await view.evaluate(
+      "(()=>{window.navigationProbe.renders=0;window.navigationProbe.rectangles=0;window.navigationRectangle=Element.prototype.getBoundingClientRect;Element.prototype.getBoundingClientRect=function(){window.navigationProbe.rectangles++;return window.navigationRectangle.call(this)}})()",
+    );
+    await view.cdp("Input.dispatchKeyEvent", {
+      type: "keyDown",
+      key: "ArrowDown",
+      code: "ArrowDown",
+      windowsVirtualKeyCode: 40,
+      autoRepeat: false,
+    });
+    await view.cdp("Input.dispatchKeyEvent", {
+      type: "keyDown",
+      key: "ArrowDown",
+      code: "ArrowDown",
+      windowsVirtualKeyCode: 40,
+      autoRepeat: true,
+    });
+    await view.cdp("Input.dispatchKeyEvent", {
+      type: "keyUp",
+      key: "ArrowDown",
+      code: "ArrowDown",
+      windowsVirtualKeyCode: 40,
+    });
+    await focused(view, favorite(3));
+    const probe = await view.evaluate("window.navigationProbe");
+    expect(probe).toEqual({ renders: 0, rectangles: 0 });
+    await view.evaluate("Element.prototype.getBoundingClientRect=window.navigationRectangle");
+    await view.evaluate(
+      `Array.from(document.querySelectorAll('[data-nav-id]')).find(node=>node.dataset.navId===${JSON.stringify(favorite(29))}).focus({preventScroll:true})`,
+    );
+    await view.press("ArrowDown");
+    await focused(view, favorite(30));
+    await view.press("ArrowDown");
+    await focused(view, favorite(31));
+    await view.press("ArrowDown");
+    await focused(view, favorite(31));
+    expect(
+      await view.evaluate(
+        "(()=>{const r=document.activeElement.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()",
+      ),
+    ).toBe(true);
+    expect(await view.evaluate("document.activeElement.matches(':focus-visible')")).toBe(true);
+    expect(await view.evaluate("getComputedStyle(document.activeElement).outlineWidth")).toBe(
+      "2px",
+    );
+    await Bun.write(`${artifacts}/navigation-narrow-scrolled.png`, await view.screenshot());
+    await external(view, ["configured.31"]);
+    await focused(view, favorite(30));
+    await view.press("Space");
+    await focused(view, favorite(29));
+    await view.press("ArrowLeft");
+    await focused(view, favorite(29, "earlier"));
+    await view.press("Enter");
+    await focused(view, favorite(29, "earlier"));
+    await view.press("ArrowRight");
+    await focused(view, favorite(29, "later"));
+    await view.press("ArrowRight");
+    await focused(view, favorite(29));
+    await view.press("ArrowRight", { modifiers: ["Shift"] });
+    await focused(view, favorite(29));
+    expect(await view.evaluate("window.launches")).toBe(0);
+    expect(requests).toEqual([]);
+    expect(await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`)).not.toBe(persisted);
+    await Bun.write(
+      `${artifacts}/navigation-probe.json`,
+      JSON.stringify({
+        probe,
+        requests,
+        physicalRemoteEvidence: false,
+      }),
+    );
+  } finally {
+    view.removeEventListener("Network.requestWillBeSent", request);
+  }
+}
+
+export async function assertHistory(view: Bun.WebView, artifacts: string) {
+  await seed(view, 3);
+  await view.evaluate(
+    `Array.from(document.querySelectorAll('[data-nav-id]')).find(node=>node.dataset.navId===${JSON.stringify(favorite(0))}).focus()`,
+  );
+  await view.press("ArrowDown");
+  await focused(view, favorite(1));
+  const before = await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`);
+  await click(view, "nav a:nth-child(2)");
+  await waitFor(view, "document.querySelector('h1').textContent==='Companion settings'");
+  await focused(view, "settings");
+  await view.evaluate("history.back()");
+  await waitFor(view, "document.querySelector('h1').textContent==='Overview'");
+  await focused(view, favorite(1));
+  expect(await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`)).toBe(before);
+  await click(view, "nav a:nth-child(2)");
+  await external(view, ["configured.1"]);
+  await view.evaluate("history.back()");
+  await focused(view, favorite(2));
+  await click(view, "nav a:nth-child(2)");
+  await external(view, ["configured.2"]);
+  await view.evaluate("history.back()");
+  await focused(view, favorite(0));
+  await click(view, "nav a:nth-child(2)");
+  await external(view, [punctuation]);
+  await view.evaluate("history.back()");
+  await focused(view, "favorite-name");
+  await view.evaluate(
+    "(()=>{history.pushState(null,'','?route=%2F%3Fsearch%3Donly');window.dispatchEvent(new PopStateEvent('popstate'))})()",
+  );
+  await focused(view, "favorite-name");
+  await view.press("Tab", { modifiers: ["Shift"] });
+  await focused(view, "settings-opener");
+  await view.press("Tab", { modifiers: ["Shift"] });
+  await focused(view, "settings");
+  await view.press("Enter");
+  await waitFor(view, "document.querySelector('h1').textContent==='Companion settings'");
+  await focused(view, "settings");
+  await click(view, "nav a");
+  await focused(view, "overview");
+  await view.press("ArrowRight");
+  await view.press("Enter");
+  await waitFor(view, "document.querySelector('h1').textContent==='Companion settings'");
+  await focused(view, "settings");
+  await view.evaluate(
+    "(()=>{history.pushState(null,'','?route=%2Fmissing');window.dispatchEvent(new PopStateEvent('popstate'))})()",
+  );
+  await waitFor(view, "document.querySelector('h1').textContent==='Screen not found'");
+  await view.press("ArrowLeft");
+  await focused(view, "overview");
+  await view.press("Enter");
+  await waitFor(view, "document.querySelector('h1').textContent==='Overview'");
+  await focused(view, "overview");
+  await view.reload();
+  await waitFor(view, "document.querySelector('#favorite-name')!==null");
+  expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
+  expect(before).toContain("configured.1");
+  await click(view, "main > button");
+  await waitFor(view, "document.querySelector('h1').textContent==='Companion settings'");
+  expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
+  await Bun.write(`${artifacts}/navigation-history.png`, await view.screenshot());
+}
+
+export async function assertSettingsNavigation(
+  view: Bun.WebView,
+  artifacts: string,
+  fixture: {
+    config(overrides?: object): object;
+    deniedOrigin: string;
+    state(value: string): void;
+    release(): void;
+  },
+) {
+  await waitFor(view, "typeof window.homeControlFixture==='object'");
+  await view.click("nav a:nth-child(2)");
+  await view.press("ArrowDown");
+  await focused(view, "settings");
+  fixture.state("pending");
+  await view.evaluate(`window.homeControlFixture.configure(${JSON.stringify(fixture.config())})`);
+  await waitFor(view, "document.querySelector('[aria-label=\"Refresh status\"]').disabled");
+  await view.press("ArrowDown");
+  await focused(view, "settings");
+  fixture.state("synthetic navigation");
+  fixture.release();
+  await waitFor(view, "document.body.textContent.includes('synthetic navigation')");
+  await view.press("ArrowDown");
+  await focused(view, "status-refresh");
+  await view.press("ArrowUp");
+  await focused(view, "overview");
+  await view.press("ArrowRight");
+  await focused(view, "settings");
+  await view.evaluate(
+    `window.homeControlFixture.configure(${JSON.stringify(fixture.config({ origin: fixture.deniedOrigin }))})`,
+  );
+  await waitFor(view, "document.querySelector('[role=alert]')!==null");
+  await view.press("ArrowDown");
+  await focused(view, "status-refresh");
+  await view.press("ArrowUp");
+  await focused(view, "overview");
+  await view.press("ArrowDown");
+  await focused(view, "status-refresh");
+  await Bun.write(`${artifacts}/navigation-settings-error.png`, await view.screenshot());
+}

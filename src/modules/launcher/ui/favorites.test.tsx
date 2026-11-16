@@ -132,3 +132,98 @@ test("failed storage stays editable with a live unsaved explanation through rout
     expect(root.querySelectorAll("li")).toHaveLength(2);
   });
 });
+
+test("external removal restores the next Remove, previous Remove, then first input without stealing other focus", async () => {
+  await editor(async (root, browser) => {
+    for (const name of ["Alpha", "Beta", "Gamma"]) await add(root, browser, name, name);
+    async function remove(appId: string) {
+      const key = "homescreen.launcher.favorites";
+      const names = [...root.querySelectorAll("li p")]
+        .map((node) => node.textContent)
+        .filter((name) => name !== appId);
+      await act(() => {
+        browser.localStorage.setItem(
+          key,
+          JSON.stringify({ version: 1, favorites: names.map((name) => ({ name, appId: name })) }),
+        );
+        browser.dispatchEvent(
+          new browser.StorageEvent("storage", { key, storageArea: browser.localStorage }),
+        );
+      });
+    }
+    root.querySelector<HTMLButtonElement>('[aria-label="Remove Beta"]')?.focus();
+    await remove("Beta");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Remove Gamma");
+    await remove("Gamma");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Remove Alpha");
+    await remove("Alpha");
+    expect(document.activeElement?.id).toBe("favorite-name");
+    await add(root, browser, "Other", "other");
+    root.querySelector<HTMLInputElement>("#favorite-app-id")?.focus();
+    await remove("other");
+    expect(document.activeElement?.id).toBe("favorite-app-id");
+  });
+});
+
+test("favorite navigation identities use the exact app ID and action across reorder", async () => {
+  await editor(async (root, browser) => {
+    const appId = 'app.[a]"#b:c\\d';
+    await add(root, browser, "Same", appId);
+    await add(root, browser, "Same", "other");
+    function markers() {
+      const buttons = [...root.querySelectorAll<HTMLButtonElement>("li button")].filter(
+        (button) => button.dataset.navItem === appId,
+      );
+      expect(buttons.map((button) => button.dataset.navId)).toEqual(
+        ["launch", "earlier", "later", "remove"].map((action) => JSON.stringify([appId, action])),
+      );
+      expect(buttons.map((button) => button.dataset.navRow)).toEqual(
+        Array.from({ length: 4 }, () => JSON.stringify(["favorite", appId])),
+      );
+      expect(buttons.map((button) => button.dataset.navAction)).toEqual([
+        "launch",
+        "earlier",
+        "later",
+        "remove",
+      ]);
+      return buttons;
+    }
+    const controls = markers();
+    await act(() => controls[2]?.click());
+    markers();
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe(
+      JSON.stringify([appId, "earlier"]),
+    );
+    expect(root.querySelector("#favorite-name")?.getAttribute("data-nav-fallback")).toBe("content");
+    expect(root.querySelector("#favorite-name")?.getAttribute("data-nav-row")).toBe(
+      "favorite-name",
+    );
+    expect(root.querySelector("#favorite-app-id")?.getAttribute("data-nav-row")).toBe(
+      "favorite-app-id",
+    );
+    expect(root.querySelector('button[type="submit"]')?.getAttribute("data-nav-row")).toBe(
+      "favorite-add",
+    );
+  });
+});
+
+test("external deletion chooses the nearest previous survivor among multiple earlier favorites", async () => {
+  await editor(async (root, browser) => {
+    for (const name of ["Alpha", "Beta", "Gamma"]) await add(root, browser, name, name);
+    root.querySelector<HTMLButtonElement>('[aria-label="Remove Gamma"]')?.focus();
+    await act(() => {
+      const key = "homescreen.launcher.favorites";
+      browser.localStorage.setItem(
+        key,
+        JSON.stringify({
+          version: 1,
+          favorites: ["Alpha", "Beta"].map((name) => ({ name, appId: name })),
+        }),
+      );
+      browser.dispatchEvent(
+        new browser.StorageEvent("storage", { key, storageArea: browser.localStorage }),
+      );
+    });
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Remove Beta");
+  });
+});
