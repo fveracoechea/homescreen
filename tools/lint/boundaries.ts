@@ -168,10 +168,33 @@ function mediaLiteralErrors(file: string, text: string) {
   function visit(node: ts.Node): void {
     if (ts.isStringLiteralLike(node) && /^https?:\/\/api\.themoviedb\.org(?:\/|$)/.test(node.text))
       errors.push(`${file}: restricted media transport owns raw TMDB URLs`);
+    if (restrictedFetchReference(file, node))
+      errors.push(`${file}: restricted media transport owns raw request references`);
     ts.forEachChild(node, visit);
   }
   visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true));
   return errors;
+}
+
+function restrictedFetchReference(file: string, node: ts.Node) {
+  if (file.startsWith("src/modules/home-control/")) return false;
+  if (ts.isPropertyAccessExpression(node))
+    return (
+      ["globalThis", "window", "self"].includes(node.expression.getText()) &&
+      node.name.text === "fetch"
+    );
+  if (ts.isElementAccessExpression(node))
+    return (
+      ["globalThis", "window", "self"].includes(node.expression.getText()) &&
+      ts.isStringLiteralLike(node.argumentExpression) &&
+      node.argumentExpression.text === "fetch"
+    );
+  return (
+    ts.isIdentifier(node) &&
+    node.text === "fetch" &&
+    !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) &&
+    !(ts.isPropertyAssignment(node.parent) && node.parent.name === node)
+  );
 }
 
 function generatedContract(file: string): boolean {
