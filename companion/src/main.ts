@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Access } from "./access/main";
 import { Config } from "./config";
 import { HomeStatus } from "./home-status/main";
+import { ServerEnv } from "./env.server";
 
 async function start(input: unknown) {
   const settings = Config.parse(input);
@@ -40,6 +41,7 @@ export const Companion = { start };
 
 if (import.meta.main) {
   try {
+    if (process.argv.slice(2).includes("--tmdb")) ServerEnv.parse();
     const companion = await Companion.start(Config.environment());
     const stop = () => {
       companion.server.stop().catch(() => {
@@ -49,8 +51,10 @@ if (import.meta.main) {
     };
     process.once("SIGINT", stop);
     process.once("SIGTERM", stop);
-  } catch {
-    console.error("Companion startup failed");
+  } catch (error) {
+    console.error(
+      error instanceof ServerEnv.ValidationError ? error.message : "Companion startup failed",
+    );
     process.exitCode = 1;
   }
 }
