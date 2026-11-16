@@ -9,6 +9,16 @@ const sharedClient = new QueryClient();
 const replacementClient = new QueryClient();
 const pagesClient = new QueryClient();
 
+test("unconfigured public favorites still identify effective inputs before any read", () => {
+  const defaults = Movie.$.favorites({});
+  expect(defaults.queryKey).toEqual(
+    Movie.$.favorites({ page: 1, language: "en-US", sort: "created_at.asc" }).queryKey,
+  );
+  expect(Movie.$.favorites({ page: 2 }).queryKey).not.toEqual(defaults.queryKey);
+  expect(Movie.$.favorites({ sort: "created_at.desc" }).queryKey).not.toEqual(defaults.queryKey);
+  expect(Movie.$.favorites({ language: "fr-FR" }).queryKey).not.toEqual(defaults.queryKey);
+});
+
 test("pages, sort and language distinguish effective requests while optional wire fields remain absent", async () => {
   const urls: string[] = [];
   const api = MediaApi.create({

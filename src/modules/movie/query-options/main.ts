@@ -44,9 +44,9 @@ function create(api?: Api) {
   function favorites<Selected = FavoriteMovies>(input: FavoritesInput<Selected>) {
     const { page, sort, language, select } = input;
     const query = api?.normalizeFavorites({ page, sort_by: sort, language }) ?? {
-      page: 1,
-      sort_by: "created_at.asc",
-      language: "en-US",
+      page: page ?? 1,
+      sort_by: sort ?? "created_at.asc",
+      language: language ?? "en-US",
     };
     const currentScope = scope;
     return queryOptions({
