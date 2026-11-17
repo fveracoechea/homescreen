@@ -253,15 +253,74 @@ function pureExpression(node: ts.Expression, names: ReadonlySet<string>): boolea
 }
 
 function schemaCall(node: ts.Expression, names: ReadonlySet<string>): boolean {
-  if (!ts.isPropertyAccessExpression(node) || !schemaMethods.has(node.name.text)) return false;
+  if (!ts.isPropertyAccessExpression(node)) return false;
   const base = node.expression;
+  if (node.name.text === "date" && ts.isPropertyAccessExpression(base))
+    return (
+      base.name.text === "iso" &&
+      ts.isIdentifier(base.expression) &&
+      names.has(`zod:${base.expression.text}`)
+    );
+  if (!schemaMethods.has(node.name.text)) return false;
   if (ts.isIdentifier(base))
     return (
-      base.text === "zod" ||
-      base.text === "z" ||
+      names.has(`zod:${base.text}`) ||
       (names.has(`schema:${base.text}`) && ["optional", "loose"].includes(node.name.text))
     );
-  return ts.isCallExpression(base) ? pureExpression(base, names) : schemaCall(base, names);
+  return ts.isCallExpression(base) && pureExpression(base, names);
+}
+
+function declarationBindings(name: ts.BindingName): string[] {
+  if (ts.isIdentifier(name)) return [name.text];
+  return name.elements.flatMap((element) =>
+    ts.isBindingElement(element) ? declarationBindings(element.name) : [],
+  );
+}
+
+function generatedBindings(source: ts.SourceFile) {
+  const bindings = new Map<string, number>();
+  for (const statement of source.statements) {
+    let names: string[] = [];
+    if (ts.isVariableStatement(statement))
+      names = statement.declarationList.declarations.flatMap((declaration) =>
+        declarationBindings(declaration.name),
+      );
+    if (ts.isImportDeclaration(statement)) {
+      const clause = statement.importClause;
+      const imported = clause?.namedBindings;
+      if (clause?.name) names.push(clause.name.text);
+      if (imported && ts.isNamespaceImport(imported)) names.push(imported.name.text);
+      if (imported && ts.isNamedImports(imported))
+        names.push(...imported.elements.map((element) => element.name.text));
+    }
+    for (const name of names) bindings.set(name, (bindings.get(name) ?? 0) + 1);
+  }
+  return bindings;
+}
+
+function zodRoots(source: ts.SourceFile, bindings: ReadonlyMap<string, number>) {
+  const roots: string[] = [];
+  for (const statement of source.statements) {
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier) ||
+      statement.moduleSpecifier.text !== "zod"
+    )
+      continue;
+    const clause = statement.importClause;
+    if (!clause || clause.isTypeOnly) continue;
+    const imported = clause.namedBindings;
+    if (imported && ts.isNamespaceImport(imported)) roots.push(imported.name.text);
+    if (imported && ts.isNamedImports(imported))
+      roots.push(
+        ...imported.elements
+          .filter(
+            (element) => !element.isTypeOnly && (element.propertyName ?? element.name).text === "z",
+          )
+          .map((element) => element.name.text),
+      );
+  }
+  return roots.filter((name) => bindings.get(name) === 1);
 }
 
 function generatedNames(source: ts.SourceFile) {
@@ -278,7 +337,30 @@ function generatedNames(source: ts.SourceFile) {
         for (const binding of bindings.elements) names.add(binding.name.text);
     }
   }
+  const bindings = generatedBindings(source);
+  for (const root of zodRoots(source, bindings)) names.add(`zod:${root}`);
   return names;
+}
+
+function localSchemaNames(source: ts.SourceFile, names: Set<string>) {
+  const bindings = generatedBindings(source);
+  for (const statement of source.statements) {
+    if (
+      !ts.isVariableStatement(statement) ||
+      !(statement.declarationList.flags & ts.NodeFlags.Const)
+    )
+      continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (
+        ts.isIdentifier(declaration.name) &&
+        bindings.get(declaration.name.text) === 1 &&
+        declaration.initializer &&
+        ts.isCallExpression(declaration.initializer) &&
+        pureExpression(declaration.initializer, names)
+      )
+        names.add(`schema:${declaration.name.text}`);
+    }
+  }
 }
 
 function exportedSchemas(contract: ts.SourceFile) {
@@ -334,7 +416,10 @@ function generatedErrors(
   if (!generatedContract(file) && file !== "src/modules/media-api/schemas.ts") return [];
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const names = generatedNames(source);
-  for (const name of schemaNames) names.add(name);
+  const bindings = generatedBindings(source);
+  for (const name of schemaNames)
+    if (bindings.get(name.slice("schema:".length)) === 1) names.add(name);
+  localSchemaNames(source, names);
   const pure = source.statements.every((statement) => {
     if (ts.isImportDeclaration(statement)) return true;
     return (

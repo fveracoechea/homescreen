@@ -3,7 +3,103 @@ import { expect, expectTypeOf, test } from "bun:test";
 import { mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { useSuspenseQuery, QueryClient } from "@tanstack/preact-query";
 import { Movie } from "../../src/modules/movie/main";
-import { MediaApi, type MovieDetails, type FavoriteMovies } from "../../src/modules/media-api/main";
+import {
+  MediaApi,
+  type MovieDetails,
+  type FavoriteMovies,
+  type TvDetails,
+} from "../../src/modules/media-api/main";
+import { Tv } from "../../src/modules/tv/main";
+
+export function useTvConsumer() {
+  const raw = useSuspenseQuery(Tv.$.details({ id: 1399 }));
+  const selected = useSuspenseQuery(Tv.$.details({ id: 1399, select: Tv.selectors.title }));
+  expectTypeOf(raw.data).toEqualTypeOf<TvDetails>();
+  expectTypeOf(selected.data).toEqualTypeOf<string>();
+  expectTypeOf(raw.data.id).toEqualTypeOf<number | undefined>();
+  expectTypeOf(raw.data.production_companies?.[0]?.logo_path).toEqualTypeOf<
+    string | null | undefined
+  >();
+  return selected.data;
+}
+
+test("the actual compiler and generated TV consumer preserve nested paths, optional bodies and inference", async () => {
+  const directory = await mkdtemp("/tmp/opencode/tv-consumer-");
+  try {
+    for (const name of ["src", "companion", "node_modules"])
+      await symlink(await realpath(name), `${directory}/${name}`, "dir");
+    for (const file of [
+      "package.json",
+      "tools/typecheck.ts",
+      ...Array.from(new Bun.Glob("tsconfig*.json").scanSync()),
+    ])
+      await Bun.write(`${directory}/${file}`, Bun.file(file));
+    const accepted = `import {Tv} from "../src/modules/tv/main";
+import {MediaApi} from "../src/modules/media-api/main";
+import {MediaSchemas} from "../src/modules/media-api/schemas";
+import {useSuspenseQuery} from "@tanstack/preact-query";
+import {createFetch,createSchema} from "@better-fetch/fetch";
+import {movieFetch} from "../src/development/movie-http";
+import {http,HttpResponse} from "msw/http";
+export function useConsumer(){const name:string=useSuspenseQuery(Tv.$.details({id:1399,select:Tv.selectors.title})).data;return name;}
+const api=MediaApi.create({fetch:movieFetch([http.get("https://api.themoviedb.org/3/tv/1399/season/1/episode/2",({request})=>{if(new URL(request.url).searchParams.get("language")!=="fr-FR")throw new Error("query");return HttpResponse.json({name:"The Kingsroad",crew:[{profile_path:null}]});})])});
+const episode=await api.tvEpisodeDetails({params:{series_id:1399,season_number:1,episode_number:2},query:{language:"fr-FR"}});
+const name:string|undefined=episode.name;
+if(name!=="The Kingsroad")throw new Error("episode output");
+const generated=createFetch({baseURL:"https://api.themoviedb.org",schema:createSchema(MediaSchemas.tvSeriesAddRating,{strict:true}),throw:true,retry:0,customFetchImpl:movieFetch([http.post("https://api.themoviedb.org/3/tv/1399/rating",async({request})=>{const body:unknown=await request.json();if(JSON.stringify(body)!==JSON.stringify({value:8.5}))throw new Error("body");return HttpResponse.json({status_code:1});})])});
+const rating=await generated("@post/3/tv/:series_id/rating",{params:{series_id:1399},query:{},body:{value:8.5},headers:{authorization:"Bearer synthetic-central"}});
+const code:number|undefined=rating.status_code;
+if(code!==1)throw new Error("rating output");
+const optional:Parameters<typeof api.tvSeriesAddRating>[0]={params:{series_id:1399},query:{}};
+const season:Parameters<typeof api.tvSeasonDetails>[0]={params:{series_id:1399,season_number:1},query:{language:"en-US"}};
+const episodeRating:Parameters<typeof api.tvEpisodeAddRating>[0]={params:{series_id:1399,season_number:1,episode_number:2},query:{},body:{value:9}};
+export const inputs={optional,season,episodeRating};
+console.log("generated TV consumer executed");`;
+    await Bun.write(`${directory}/tools/consumer.ts`, accepted);
+    function compile() {
+      return Bun.spawnSync([process.execPath, "--no-env-file", "run", "typecheck"], {
+        cwd: directory,
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: 15000,
+      });
+    }
+    const valid = compile();
+    expect(valid.exitCode, valid.stdout.toString() + valid.stderr.toString()).toBe(0);
+    const executed = Bun.spawnSync([process.execPath, "--no-env-file", "tools/consumer.ts"], {
+      cwd: directory,
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 10000,
+    });
+    expect(executed.exitCode, executed.stdout.toString() + executed.stderr.toString()).toBe(0);
+    expect(executed.stdout.toString()).toContain("generated TV consumer executed");
+    const rejected = [
+      "Tv.$.details();",
+      'Tv.$.details({id:"1399"});',
+      "Tv.$.details({id:1399,language:42});",
+      "Tv.$.details({id:1399,select:(data:string)=>data});",
+      'Tv.$.details({id:1399,append_to_response:"credits"});',
+      'api.tvEpisodeDetails({params:{series_id:1399,season_number:1,episode_number:"2"},query:{}});',
+      "api.tvSeasonDetails({params:{series_id:1399},query:{}});",
+      'api.tvSeriesAddRating({params:{series_id:1399},query:{},body:{RAW_BODY:"{}"}});',
+      'api.tvEpisodeAddRating({params:{series_id:1399,season_number:1,episode_number:2},query:{},body:{value:"9"}});',
+      "api.tvSeriesDetails({params:{series_id:1399},query:{},disableValidation:true});",
+      "const invented:string=episode.appended;",
+      "api.tvSeasonAccountStates({params:{series_id:1399,season_number:1},query:{}});",
+      "MediaSchemas.tvSeasonAccountStates;",
+    ];
+    await Bun.write(`${directory}/tools/consumer.ts`, accepted + "\n" + rejected.join("\n"));
+    const invalid = compile();
+    const output = invalid.stdout.toString() + invalid.stderr.toString();
+    expect(invalid.exitCode, output).toBe(1);
+    const first = accepted.split("\n").length + 1;
+    for (let line = first; line < first + rejected.length; line++)
+      expect(output).toContain(`consumer.ts(${line},`);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 40000);
 
 export function useMovieConsumer() {
   const raw = useSuspenseQuery(Movie.$.details({ id: 11 }));

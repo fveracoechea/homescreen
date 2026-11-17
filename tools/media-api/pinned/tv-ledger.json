@@ -1,0 +1,14 @@
+{
+  "family": "tv",
+  "version": "v3",
+  "prefixes": ["/3/tv/"],
+  "expectedOperations": 48,
+  "runnable": [
+    "tv-series-details",
+    "tv-season-details",
+    "tv-episode-details",
+    "tv-series-add-rating",
+    "tv-episode-add-rating"
+  ],
+  "policy": "All 48 operation schemas are emitted. Only these five verified consumers enter the runtime schema entry. Other non-quarantined operations defer runtime registration, not generation. Source-faithful quarantines remain unavailable through MediaApi. The generated ledger records every source identity, artifact, behavior and unresolved reason. Opaque schema fields remain unknown; optional fields remain optional. This does not claim all upstream payloads are valid."
+}

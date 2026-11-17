@@ -12,6 +12,8 @@ test("the public generation command checks a reproducible movie operation", () =
   expect(result.stdout.toString()).toContain("v3/movie-details: verified");
   expect(result.stdout.toString()).toContain("v4/account-favorite-movies: verified");
   expect(result.stdout.toString()).toContain("v4/list-details + list-add-items: verified");
+  expect(result.stdout.toString()).toContain("v3/tv: 48 emitted");
+  expect(result.stdout.toString()).toContain("5 runnable; 15 quarantined; 28 deferred-runtime");
 });
 
 test("the real command rejects generated drift, stale corrections and silently added operations", async () => {
@@ -39,6 +41,24 @@ test("the real command rejects generated drift, stale corrections and silently a
       if (diagnostic) expect(output).toContain(diagnostic);
     }
     check();
+    const tvCorrectionsPath = "tools/media-api/pinned/tv-corrections.json";
+    const tvCorrections = z
+      .object({ expectedBody: z.unknown() })
+      .passthrough()
+      .parse(await Bun.file(tvCorrectionsPath).json());
+    tvCorrections.expectedBody = { stale: true };
+    await Bun.write(`${directory}/${tvCorrectionsPath}`, JSON.stringify(tvCorrections));
+    check("Stale TV body correction");
+    await Bun.write(`${directory}/${tvCorrectionsPath}`, Bun.file(tvCorrectionsPath));
+    const tvLedgerPath = "tools/media-api/pinned/tv-ledger.json";
+    const tvLedger = z
+      .object({ runnable: z.array(z.string()) })
+      .passthrough()
+      .parse(await Bun.file(tvLedgerPath).json());
+    tvLedger.runnable.push("tv-season-account-states");
+    await Bun.write(`${directory}/${tvLedgerPath}`, JSON.stringify(tvLedger));
+    check("Quarantined runtime operation");
+    await Bun.write(`${directory}/${tvLedgerPath}`, Bun.file(tvLedgerPath));
     const correctionsPath = "tools/media-api/pinned/lists-corrections.json";
     const corrections = z
       .object({ expectedBody: z.unknown() })

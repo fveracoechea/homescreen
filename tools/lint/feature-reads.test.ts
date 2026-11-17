@@ -48,6 +48,29 @@ const source = `
 interface Props { source: { $: { details: (input: {id: number}) => {queryKey: string[]; queryFn: () => Promise<string>} } } }
 `;
 
+test("TV UI accepts public aliased suspense reads and rejects raw or non-suspending reads", async () => {
+  await lint(
+    `import {useSuspenseQuery as useTvRead} from "@tanstack/preact-query";
+${source}
+export function Reader(props:Props){const {source}=props;const shared=source.$.details({id:1399});return useTvRead(shared).data;}`,
+    undefined,
+    "tv",
+  );
+  await lint(
+    `import {useSuspenseQuery as useTvRead} from "@tanstack/preact-query";
+export function Reader(){const raw={queryKey:["tv"],queryFn:()=>Promise.resolve("name")};const alias=raw;return useTvRead(alias).data;}`,
+    "feature-query-options",
+    "tv",
+  );
+  await lint(
+    `import {useQuery as useTvRead} from "@tanstack/preact-query";
+${source}
+export function Reader(props:Props){const {source}=props;return useTvRead(source.$.details({id:1399})).data;}`,
+    "suspense-read-default",
+    "tv",
+  );
+}, 60000);
+
 test("actual lint rejects raw feature query options rather than public data sources", async () => {
   await lint(
     `import {useSuspenseQuery} from "@tanstack/preact-query";
