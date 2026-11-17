@@ -1,0 +1,10 @@
+{
+  "family": "v4",
+  "version": "v4",
+  "prefixes": ["/4/"],
+  "excluded": ["account-favorite-movies", "list-details", "list-add-items"],
+  "expectedOperations": 18,
+  "runnable": ["account-movie-recommendations", "list-clear", "list-update-items"],
+  "explicitOperations": ["list-clear"],
+  "policy": "#37 owns the remaining real v4 operations. POST / is a documentation placeholder, not an operation. Only independently tested public capability admissions are runnable. Authentication is contract-only. list-delete retains DELETE /4/{list_id} and is quarantined without a guessed route or runtime admission."
+}

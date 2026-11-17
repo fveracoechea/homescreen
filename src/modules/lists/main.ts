@@ -12,6 +12,8 @@ function create(input: ListsConfiguration) {
   return {
     $: { details: options.details },
     addItems: options.addItems,
+    clear: options.clear,
+    updateItems: options.updateItems,
     session: api.session,
     dispose: () => options.lifecycle.dispose(),
   };
@@ -22,6 +24,8 @@ export const Lists = {
   create,
   $: { details: unconfigured.details },
   addItems: unconfigured.addItems,
+  clear: unconfigured.clear,
+  updateItems: unconfigured.updateItems,
   selectors: { titles },
   UI: { Editor },
 };
