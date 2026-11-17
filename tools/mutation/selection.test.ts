@@ -26,6 +26,37 @@ async function rejects(targets: string[], since?: string, message = ""): Promise
   expect(String(failure)).toContain(message);
 }
 
+test("app-server source uses direct beside-tests without widening exclusions or accepting lookalike roots", async () => {
+  await Bun.write(`${directory}/app-server/src/main.ts`, "export const value = true;");
+  await Bun.write(`${directory}/app-server/src/main.test.ts`, "export {};");
+  await Bun.write(`${directory}/app-server/src/main.socket.test.ts`, "export {};");
+  expect(await selection.select(directory, ["app-server/src/main.ts"])).toEqual([
+    {
+      unit: "app-server/src/main.ts",
+      tests: ["app-server/src/main.socket.test.ts", "app-server/src/main.test.ts"],
+      mutate: ["app-server/src/main.ts"],
+    },
+  ]);
+  expect((await selection.select(directory, ["app-server/src/main.socket.test.ts"]))[0]?.unit).toBe(
+    "app-server/src/main.ts",
+  );
+  for (const file of [
+    "app-server-other/src/main.ts",
+    "app-servers/src/main.ts",
+    "app-server/src/../main.ts",
+    "app-server/src/main.generated.ts",
+    "app-server/src/main.d.ts",
+    "app-server/src/main.js",
+    "app-server/src/main.browser.tsx",
+    "app-server/src/generated/main.ts",
+    "app-server/src/node_modules/main.ts",
+    "app-server/src/fixtures/main.ts",
+    "app-server/src/dist/main.ts",
+    "app-server/src/coverage/main.ts",
+  ])
+    await rejects([file], undefined, "Unsupported");
+});
+
 test("runtime browser fixture units retain their direct test ownership", async () => {
   await Bun.write(`${directory}/tools/testing/fixtures/host.ts`, "export const value=true;");
   await Bun.write(`${directory}/tools/testing/fixtures/host.test.ts`, "export {};");

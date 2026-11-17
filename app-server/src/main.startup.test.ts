@@ -27,7 +27,12 @@ test.each([
     const child = Bun.spawn(
       [process.execPath, "--no-env-file", "app-server/src/main.ts", ...args],
       {
-        env,
+        env: {
+          ...env,
+          ...(process.env.__STRYKER_ACTIVE_MUTANT__
+            ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
+            : {}),
+        },
         stdout: "pipe",
         stderr: "pipe",
         timeout: 2000,

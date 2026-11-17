@@ -360,6 +360,9 @@ test.each([
         env: {
           PATH: process.env.PATH,
           APP_SERVER_CONFIG: JSON.stringify({ host: settings }),
+          ...(process.env.__STRYKER_ACTIVE_MUTANT__
+            ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
+            : {}),
           ...(tmdb
             ? {
                 TMDB_API_ACCESS_TOKEN: "synthetic-token-sentinel",

@@ -40,7 +40,8 @@ function eligible(file: string): boolean {
       file,
     );
   return (
-    /^(src|tools|companion|native)\/[A-Za-z0-9_./-]+\.tsx?$/.test(file) &&
+    /^(src|tools|companion|app-server|native)\/[A-Za-z0-9_./-]+\.tsx?$/.test(file) &&
+    !(file.startsWith("app-server/") && /\.browser\.tsx?$/.test(file)) &&
     (runtimeFixture ||
       !/(^|\/)(?:\.{1,2}|fixtures|__fixtures__|__tests__|generated|vendor|node_modules|dist|coverage)(\/|$)/.test(
         file,
