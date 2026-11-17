@@ -8,6 +8,8 @@
     "media-api:preview": "bun tools/media-api/develop.ts",
     "preinstall": "bun tools/runtime.ts",
     "dev": "bun tools/build/dev.ts",
+    "dev:favorites": "bun tools/media-api/develop.ts --favorites",
+    "dev:lists": "bun tools/media-api/develop.ts --lists",
     "build": "bun tools/build/build.ts",
     "intent": "bun --no-install node_modules/@tanstack/intent/dist/cli.mjs",
     "test:browser": "bun tools/testing/browser.ts",

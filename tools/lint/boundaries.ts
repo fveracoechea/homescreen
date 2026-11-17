@@ -168,10 +168,33 @@ function mediaLiteralErrors(file: string, text: string) {
   function visit(node: ts.Node): void {
     if (ts.isStringLiteralLike(node) && /^https?:\/\/api\.themoviedb\.org(?:\/|$)/.test(node.text))
       errors.push(`${file}: restricted media transport owns raw TMDB URLs`);
+    if (restrictedFetchReference(file, node))
+      errors.push(`${file}: restricted media transport owns raw request references`);
     ts.forEachChild(node, visit);
   }
   visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true));
   return errors;
+}
+
+function restrictedFetchReference(file: string, node: ts.Node) {
+  if (file.startsWith("src/modules/home-control/")) return false;
+  if (ts.isPropertyAccessExpression(node))
+    return (
+      ["globalThis", "window", "self"].includes(node.expression.getText()) &&
+      node.name.text === "fetch"
+    );
+  if (ts.isElementAccessExpression(node))
+    return (
+      ["globalThis", "window", "self"].includes(node.expression.getText()) &&
+      ts.isStringLiteralLike(node.argumentExpression) &&
+      node.argumentExpression.text === "fetch"
+    );
+  return (
+    ts.isIdentifier(node) &&
+    node.text === "fetch" &&
+    !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) &&
+    !(ts.isPropertyAssignment(node.parent) && node.parent.name === node)
+  );
 }
 
 function generatedContract(file: string): boolean {
@@ -194,6 +217,8 @@ const schemaMethods = new Set([
   "unknown",
   "never",
   "optional",
+  "looseObject",
+  "loose",
   "nullable",
   "nullish",
   "default",
@@ -230,7 +255,12 @@ function pureExpression(node: ts.Expression, names: ReadonlySet<string>): boolea
 function schemaCall(node: ts.Expression, names: ReadonlySet<string>): boolean {
   if (!ts.isPropertyAccessExpression(node) || !schemaMethods.has(node.name.text)) return false;
   const base = node.expression;
-  if (ts.isIdentifier(base)) return base.text === "zod" || base.text === "z";
+  if (ts.isIdentifier(base))
+    return (
+      base.text === "zod" ||
+      base.text === "z" ||
+      (names.has(`schema:${base.text}`) && ["optional", "loose"].includes(node.name.text))
+    );
   return ts.isCallExpression(base) ? pureExpression(base, names) : schemaCall(base, names);
 }
 
@@ -251,10 +281,60 @@ function generatedNames(source: ts.SourceFile) {
   return names;
 }
 
-function generatedErrors(file: string, text: string, dependencies: readonly string[]) {
+function exportedSchemas(contract: ts.SourceFile) {
+  const names = new Set<string>();
+  for (const declaration of contract.statements) {
+    if (
+      !ts.isVariableStatement(declaration) ||
+      !declaration.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+    )
+      continue;
+    for (const variable of declaration.declarationList.declarations)
+      if (
+        ts.isIdentifier(variable.name) &&
+        variable.initializer &&
+        ts.isCallExpression(variable.initializer)
+      )
+        names.add(variable.name.text);
+  }
+  return names;
+}
+
+function verifiedSchemaImports(
+  file: string,
+  source: ts.SourceFile,
+  files: ReadonlyMap<string, string>,
+) {
+  const names = new Set<string>();
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+      continue;
+    const dependency = target(file, statement.moduleSpecifier.text, files);
+    const text = files.get(dependency);
+    const bindings = statement.importClause?.namedBindings;
+    if (!generatedContract(dependency) || !text || !bindings || !ts.isNamedImports(bindings))
+      continue;
+    if (!imports(dependency, text).every((value) => value === "zod")) continue;
+    if (generatedErrors(dependency, text, ["zod"]).length) continue;
+    const contract = ts.createSourceFile(dependency, text, ts.ScriptTarget.Latest, true);
+    const schemas = exportedSchemas(contract);
+    for (const binding of bindings.elements)
+      if (schemas.has((binding.propertyName ?? binding.name).text))
+        names.add(`schema:${binding.name.text}`);
+  }
+  return names;
+}
+
+function generatedErrors(
+  file: string,
+  text: string,
+  dependencies: readonly string[],
+  schemaNames: ReadonlySet<string> = new Set(),
+) {
   if (!generatedContract(file) && file !== "src/modules/media-api/schemas.ts") return [];
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const names = generatedNames(source);
+  for (const name of schemaNames) names.add(name);
   const pure = source.statements.every((statement) => {
     if (ts.isImportDeclaration(statement)) return true;
     return (
@@ -324,7 +404,10 @@ function check(files: ReadonlyMap<string, string>): string[] {
     graph.set(file, dependencies);
     errors.push(...edgeErrors(file, dependencies));
     errors.push(...submoduleErrors(file, dependencies, files));
-    errors.push(...generatedErrors(file, text, dependencies));
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    errors.push(
+      ...generatedErrors(file, text, dependencies, verifiedSchemaImports(file, source, files)),
+    );
     errors.push(...mediaLiteralErrors(file, text));
     errors.push(...publicEntryErrors(file, text));
   }

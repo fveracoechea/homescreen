@@ -1,9 +1,17 @@
 import { buildDesktop } from "../build/build";
 
 await buildDesktop();
-const output = "dist/movie";
+const favorites = process.argv.includes("--favorites");
+const lists = process.argv.includes("--lists");
+const output = lists ? "dist/lists" : favorites ? "dist/favorites" : "dist/movie";
 const result = await Bun.build({
-  entrypoints: ["src/development/movie.browser.tsx"],
+  entrypoints: [
+    lists
+      ? "src/development/lists.browser.tsx"
+      : favorites
+        ? "src/development/favorites.browser.tsx"
+        : "src/development/movie.browser.tsx",
+  ],
   outdir: output,
   naming: "main.js",
   target: "browser",

@@ -4,12 +4,14 @@ import { mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { z } from "zod";
 
 test("the public generation command checks a reproducible movie operation", () => {
-  const result = Bun.spawnSync([process.execPath, "run", "media-api:check"], {
+  const result = Bun.spawnSync([process.execPath, "--no-env-file", "run", "media-api:check"], {
     stdout: "pipe",
     stderr: "pipe",
   });
   expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
   expect(result.stdout.toString()).toContain("v3/movie-details: verified");
+  expect(result.stdout.toString()).toContain("v4/account-favorite-movies: verified");
+  expect(result.stdout.toString()).toContain("v4/list-details + list-add-items: verified");
 });
 
 test("the real command rejects generated drift, stale corrections and silently added operations", async () => {
@@ -20,14 +22,13 @@ test("the real command rejects generated drift, stale corrections and silently a
       "package.json",
       ".oxfmtrc.json",
       "tools/media-api/generate.ts",
-      "tools/media-api/pinned/movie-details.json",
-      "tools/media-api/pinned/provenance.json",
-      "src/modules/media-api/generated/v3-movie-details.generated.ts",
-      "src/modules/media-api/generated/movie-details.registration.generated.ts",
+      ...Array.from(new Bun.Glob("tools/media-api/pinned/*.json").scanSync()),
+      ...Array.from(new Bun.Glob("tools/media-api/pinned/*.openapi").scanSync()),
+      ...Array.from(new Bun.Glob("src/modules/media-api/generated/*.ts").scanSync()),
     ])
       await Bun.write(`${directory}/${path}`, Bun.file(path));
     function check(diagnostic?: string) {
-      const child = Bun.spawnSync([process.execPath, "run", "media-api:check"], {
+      const child = Bun.spawnSync([process.execPath, "--no-env-file", "run", "media-api:check"], {
         cwd: directory,
         stdout: "pipe",
         stderr: "pipe",
@@ -38,7 +39,37 @@ test("the real command rejects generated drift, stale corrections and silently a
       if (diagnostic) expect(output).toContain(diagnostic);
     }
     check();
+    const correctionsPath = "tools/media-api/pinned/lists-corrections.json";
+    const corrections = z
+      .object({ expectedBody: z.unknown() })
+      .passthrough()
+      .parse(await Bun.file(correctionsPath).json());
+    corrections.expectedBody = { stale: true };
+    await Bun.write(`${directory}/${correctionsPath}`, JSON.stringify(corrections));
+    check("Stale list body correction");
+    await Bun.write(`${directory}/${correctionsPath}`, Bun.file(correctionsPath));
+    const generated = Bun.spawnSync(
+      [process.execPath, "--no-env-file", "run", "media-api:generate"],
+      { cwd: directory, stdout: "pipe", stderr: "pipe" },
+    );
+    expect(generated.exitCode, generated.stderr.toString()).toBe(0);
+    check();
     const schemaPath = "src/modules/media-api/generated/v3-movie-details.generated.ts";
+    const favoritesPath = "src/modules/media-api/generated/v4-account-favorite-movies.generated.ts";
+    await Bun.write(`${directory}/${favoritesPath}`, "// generated favorites drift\n");
+    check("Generated drift");
+    await Bun.write(`${directory}/${favoritesPath}`, Bun.file(favoritesPath));
+    const rawProvenancePath = "tools/media-api/pinned/raw-provenance.json";
+    const rawProvenance = z
+      .object({
+        responseDefaults: z.object({ expected: z.record(z.string(), z.unknown()) }).passthrough(),
+      })
+      .passthrough()
+      .parse(await Bun.file(rawProvenancePath).json());
+    rawProvenance.responseDefaults.expected["/page"] = "stale";
+    await Bun.write(`${directory}/${rawProvenancePath}`, JSON.stringify(rawProvenance));
+    check("Stale response-default projection");
+    await Bun.write(`${directory}/${rawProvenancePath}`, Bun.file(rawProvenancePath));
     await Bun.write(`${directory}/${schemaPath}`, "// uncommitted generated drift\n");
     check("Generated drift");
     await Bun.write(`${directory}/${schemaPath}`, Bun.file(schemaPath));

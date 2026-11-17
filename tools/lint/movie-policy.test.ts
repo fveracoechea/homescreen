@@ -25,7 +25,7 @@ afterAll(async () => {
 async function lint(files: ReadonlyMap<string, string>, diagnostic?: string) {
   await rm(`${directory}/src`, { recursive: true, force: true });
   for (const [path, content] of files) await Bun.write(`${directory}/${path}`, content);
-  const child = Bun.spawn([process.execPath, "run", "lint"], {
+  const child = Bun.spawn([process.execPath, "--no-env-file", "run", "lint"], {
     cwd: directory,
     stdout: "pipe",
     stderr: "pipe",
@@ -68,6 +68,60 @@ test("the configured lint command accepts inferred select and rejects non-object
   ])
     await lint(new Map([[file, types + code]]), "query-input-object");
 }, 120000);
+
+test("list generated schemas permit native loose objects and verified optional body composition only", async () => {
+  const wire = "src/modules/media-api/generated/list-probe.generated.ts";
+  const registration = "src/modules/media-api/generated/list-probe.registration.generated.ts";
+  const files = new Map([
+    ["src/modules/media-api/unverified.ts", "export const Body = {optional(){return 1;}};"],
+    [
+      wire,
+      'import {z} from "zod"; export const Body = z.strictObject({note:z.string()}); export const Header = z.object({"x-trace":z.string()}); export const Output = z.looseObject({});',
+    ],
+    [
+      registration,
+      'import {Body,Header} from "./list-probe.generated"; export const operation={input:Body.optional(),headers:Header.loose()};',
+    ],
+  ]);
+  await lint(files);
+  for (const code of [
+    "const Body = {optional(){return 1;}}; export const operation={input:Body.optional()};",
+    'import {Body} from "./list-probe.generated"; export const operation={input:Body.transform(value=>value)};',
+    'import {Body} from "./list-probe.generated"; export const operation={input:Body.refine(()=>true)};',
+    'import {Body} from "../unverified"; export const operation={input:Body.optional()};',
+  ])
+    await lint(new Map([...files, [registration, code]]), "pure generated");
+  await lint(
+    new Map([
+      ...files,
+      [
+        wire,
+        "export const Body = {optional(){return 1;}}; export const Header={loose(){return 1;}};",
+      ],
+    ]),
+    "pure generated",
+  );
+}, 120000);
+
+test("Lists uses the existing one-object generic select guard through the configured command", async () => {
+  const file = "src/modules/lists/query-options/probe.ts";
+  const types = "interface Input<T>{id:number;select?:(data:string)=>T}\n";
+  await lint(
+    new Map([
+      [
+        file,
+        types +
+          "export function details<T=string>(input:Input<T>){const {id,select}=input;return {id,select};}",
+      ],
+    ]),
+  );
+  await lint(
+    new Map([
+      [file, types + "export function details<T=string>(input?:Input<T>){return input;}\n"],
+    ]),
+    "query-input-object",
+  );
+});
 
 test("the configured command permits named Suspense aliases but still rejects mixed compat APIs", async () => {
   await lint(
