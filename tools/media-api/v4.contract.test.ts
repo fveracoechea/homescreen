@@ -83,9 +83,10 @@ test("the real command rejects each stale v4 body/path correction and quarantine
       "package.json",
       ".oxfmtrc.json",
       "tools/media-api/generate.ts",
+      "src/modules/media-api/schemas.ts",
       "src/modules/media-api/main.ts",
       ...Array.from(new Bun.Glob("tools/media-api/pinned/*.{json,openapi}").scanSync()),
-      ...Array.from(new Bun.Glob("src/modules/media-api/generated/*.ts").scanSync()),
+      ...Array.from(new Bun.Glob("src/modules/media-api/generated/*.{ts,json}").scanSync()),
     ];
     for (const path of paths) await Bun.write(`${directory}/${path}`, Bun.file(path));
     function command(check: boolean, probe = false) {

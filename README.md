@@ -47,6 +47,40 @@ Use `BUN_CHROME_PATH` to select the browser.
 Browser tests use disposable profiles and trust stores, with security checks enabled.
 Secret-free diagnostics remain outside Git in the printed `/tmp/opencode/homescreen-browser-*` directory.
 
+### Media contract verification
+
+Use the pinned shell and disable automatic environment-file loading.
+No real credentials, upstream calls, or device access are needed.
+
+```sh
+nix develop --no-update-lock-file --command bun --no-env-file run media-api:generate
+nix develop --no-update-lock-file --command bun --no-env-file run media-api:check
+git status --short
+nix develop --no-update-lock-file --command bun --no-env-file run media-api:retained-cost
+nix develop --no-update-lock-file --command bun --no-env-file run quality
+nix develop --no-update-lock-file --command bun --no-env-file run coverage
+```
+
+Start with a clean committed checkout; generation and checking must leave the full tracked status unchanged.
+The command requires all 152 v3 and 21 real v4 identities and separately records the excluded v4 `POST /` placeholder.
+Current totals are 173 emitted, 19 runnable through synthetic tested public registrations, 37 quarantined, 117 emitted-deferred, and zero ungenerated.
+Generated authentication schemas do not provide login or provisioning.
+`DELETE /4/{list_id}` remains source-faithful and quarantined; no destructive route is guessed.
+Raw snapshots and provenance remain immutable; current classification lives in generated ledgers and the complete inventory.
+
+`quality` runs the public `media-api:check` through `tools/media-api/generate.test.ts` within the isolated test suite.
+The same suite compiles and executes actual generated consumers and runs configured lint probes.
+CI invokes this same quality command; local success does not convert historical hosted failures into passes.
+Coverage measures Bun-executed code only, not Chromium execution, generated/dependency assurance, or physical-TV acceptance.
+
+The retained-cost command prints its external artifact directory; pass `--outdir /absolute/external/path` to retain it elsewhere.
+Its report includes source commit/tree/status, Bun identity, build settings, byte sizes, hashes, and complete input lists.
+Both production-mode IIFE variants expose the same observable schema consumer.
+The active variant retains 19 public registrations; the full variant retains all 173 contracts as schemas, including quarantines and deferred contracts.
+The full registry exists only in tooling-generated comparison inputs and grants no HTTP execution.
+The command also builds and inspects the ordinary unconfigured app separately, with environment injection disabled.
+Bundle bytes do not measure heap, CPU, network acceptance, or a C3 performance budget.
+
 ## Mutation checks
 
 Run explicit targets for changed Bun-executed logic or tests, as described in [ADR-0003](docs/adr/0003-run-targeted-mutations-in-isolated-bun-processes.md).

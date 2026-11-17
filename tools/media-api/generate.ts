@@ -5,6 +5,18 @@ import { z } from "zod";
 
 const operation = "movieDetails";
 const directory = "src/modules/media-api/generated";
+interface InventoryEntry {
+  identity: string;
+  operationId: string;
+  route: string;
+  method: string;
+  symbol: string;
+  artifact: string;
+  registrationArtifact: string;
+  status: string;
+  unresolved: string | null;
+  behavior: string;
+}
 const provenanceSchema = z.object({
   sliceSha256: z.string(),
   projection: z.object({
@@ -102,15 +114,24 @@ async function run(check: boolean) {
     aggregateArtifacts(artifacts, account.artifacts);
     const v4 = await familyArtifacts(temp, "v4");
     aggregateArtifacts(artifacts, v4.artifacts);
+    const inventory = await validatePinnedArtifacts(artifacts, [
+      ...tv.ledger,
+      ...movie.ledger,
+      ...account.ledger,
+      ...v4.ledger,
+    ]);
+    artifacts.set("inventory.generated.json", JSON.stringify(inventory, null, 2));
     await writeArtifacts(artifacts, check);
-    const emitted = tv.emitted + movie.emitted + account.emitted + v4.emitted + 4;
-    const runnable = tv.runnable + movie.runnable + account.runnable + v4.runnable + 4;
-    const quarantined = tv.quarantined + movie.quarantined + account.quarantined + v4.quarantined;
+    const runnable = await validateRuntimeRegistrations(inventory);
+    const emitted = inventory.length;
+    const quarantined = inventory.filter((entry) => entry.status === "quarantined").length;
+    const v3Emitted = inventory.filter((entry) => entry.identity.startsWith("v3-")).length;
+    const v4Emitted = emitted - v3Emitted;
     console.log(
       `catalog: ${emitted} emitted; ${runnable} runnable; ${quarantined} quarantined; ${emitted - runnable - quarantined} emitted-deferred; ${173 - emitted} ungenerated; v4 POST / excluded placeholder`,
     );
     console.log(
-      `v3: ${emitted - v4.emitted - 3} emitted; ${152 - (emitted - v4.emitted - 3)} ungenerated; v4: ${v4.emitted + 3} emitted; ${18 - v4.emitted} ungenerated`,
+      `v3: ${v3Emitted} emitted; ${152 - v3Emitted} ungenerated; v4: ${v4Emitted} emitted; ${21 - v4Emitted} ungenerated`,
     );
     console.log(
       "v3/movie-details: verified; 1 operation; 0 quarantines; catalog expansion deferred",
@@ -118,6 +139,111 @@ async function run(check: boolean) {
   } finally {
     await rm(temp, { recursive: true, force: true });
   }
+}
+
+async function validatePinnedArtifacts(
+  artifacts: ReadonlyMap<string, string>,
+  families: readonly InventoryEntry[],
+) {
+  const identities = new Set<string>();
+  const byIdentity = new Map(families.map((entry) => [entry.identity, entry]));
+  if (byIdentity.size !== families.length) throw new Error("Duplicate catalog identity");
+  const inventory: InventoryEntry[] = [];
+  for (const [version, expected] of [
+    ["v3", 152],
+    ["v4", 21],
+  ] as const) {
+    const operations = await pinnedOperations(version);
+    for (const { identity, operationId, route, method } of operations) {
+      if (identities.has(identity)) throw new Error(`Duplicate pinned identity: ${identity}`);
+      identities.add(identity);
+      if (!artifacts.has(`${identity}.generated.ts`))
+        throw new Error(`Incomplete pinned inventory: ${identity}`);
+      const entry =
+        byIdentity.get(identity) ?? initialRegistration(identity, operationId, route, method);
+      if (entry.route !== route || entry.method !== method)
+        throw new Error(`Pinned route mismatch: ${identity}`);
+      inventory.push(entry);
+    }
+    if (operations.length !== expected) throw new Error(`Unexpected pinned ${version} inventory`);
+  }
+  for (const name of artifacts.keys()) {
+    if (
+      /^v[34]-.*\.generated\.ts$/.test(name) &&
+      !name.endsWith("-ledger.generated.ts") &&
+      !identities.has(name.replace(/\.generated\.ts$/, ""))
+    )
+      throw new Error(`Unreported operation artifact: ${name}`);
+  }
+  return inventory;
+}
+
+async function pinnedOperations(version: string) {
+  const document = z
+    .object({ paths: z.record(z.string(), z.record(z.string(), z.unknown())) })
+    .parse(await Bun.file(`tools/media-api/pinned/${version}.openapi`).json());
+  const entries = [];
+  let placeholder = false;
+  for (const [route, methods] of Object.entries(document.paths)) {
+    for (const [method, raw] of Object.entries(methods)) {
+      if (!/^(get|post|put|patch|delete)$/.test(method)) continue;
+      if (version === "v4" && route === "/" && method === "post") {
+        placeholder = true;
+        continue;
+      }
+      const { operationId } = z.object({ operationId: z.string() }).parse(raw);
+      entries.push({ identity: `${version}-${operationId}`, operationId, route, method });
+    }
+  }
+  if (version === "v4" && !placeholder) throw new Error("Missing excluded v4 POST / placeholder");
+  return entries;
+}
+
+function initialRegistration(
+  identity: string,
+  operationId: string,
+  route: string,
+  method: string,
+): InventoryEntry {
+  const symbols: Record<string, string> = {
+    "v3-movie-details": "movieDetails",
+    "v4-account-favorite-movies": "accountFavoriteMovies",
+    "v4-list-details": "listDetails",
+    "v4-list-add-items": "listAddItems",
+  };
+  const symbol = symbols[identity];
+  if (!symbol) throw new Error(`Unallocated pinned identity: ${identity}`);
+  return {
+    identity,
+    operationId,
+    route,
+    method,
+    symbol,
+    artifact: `${identity}.generated.ts`,
+    registrationArtifact: `${operationId}.registration.generated.ts`,
+    status: "runnable",
+    unresolved: null,
+    behavior: method === "get" ? "read" : "mutation",
+  };
+}
+
+async function validateRuntimeRegistrations(inventory: readonly InventoryEntry[]) {
+  const { MediaSchemas } = z
+    .object({ MediaSchemas: z.record(z.string(), z.record(z.string(), z.unknown())) })
+    .parse(
+      await import(Bun.pathToFileURL(`${process.cwd()}/src/modules/media-api/schemas.ts`).href),
+    );
+  const registered = Object.values(MediaSchemas).flatMap(Object.keys);
+  const keys = new Set(registered);
+  if (keys.size !== registered.length) throw new Error("Duplicate public runtime registration");
+  for (const entry of inventory) {
+    const key = `@${entry.method}${entry.route.replace(/\{([^}]+)\}/g, ":$1")}`;
+    if (keys.has(key) !== (entry.status === "runnable"))
+      throw new Error(`Runtime registration mismatch: ${key}`);
+    keys.delete(key);
+  }
+  if (keys.size) throw new Error(`Unreported runtime registrations: ${[...keys].join(", ")}`);
+  return registered.length;
 }
 
 function aggregateArtifacts(artifacts: Map<string, string>, added: ReadonlyMap<string, string>) {
@@ -678,7 +804,10 @@ async function familyArtifacts(temp: string, family: string) {
   console.log(
     `${manifest.version}/${family}: ${ledger.length} emitted; ${runnable.size} runnable; ${quarantined} quarantined; ${ledger.length - runnable.size - quarantined} deferred-runtime`,
   );
-  return { artifacts, emitted: ledger.length, runnable: runnable.size, quarantined };
+  return {
+    artifacts,
+    ledger: ledger.map((entry) => ({ ...entry, registrationArtifact: entry.artifact })),
+  };
 }
 
 function familySource(family: string, version: string) {
@@ -723,7 +852,7 @@ async function writeArtifacts(artifacts: ReadonlyMap<string, string>, check: boo
         throw new Error(`Generated drift: ${name}`);
     } else await Bun.write(file, value);
   }
-  const existing = Array.from(new Bun.Glob("*.ts").scanSync(directory));
+  const existing = Array.from(new Bun.Glob("*.{ts,json}").scanSync(directory));
   if (existing.some((name) => !artifacts.has(name)))
     throw new Error("Unreported generated artifact");
 }
