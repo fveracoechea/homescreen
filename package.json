@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "app-server:start": "bun --no-env-file app-server/src/main.ts",
     "media-api:generate": "bun tools/media-api/generate.ts",
     "media-api:check": "bun tools/media-api/generate.ts --check",
     "media-api:retained-cost": "bun tools/media-api/retained-cost.ts",
@@ -31,6 +32,7 @@
   "dependencies": {
     "@better-fetch/fetch": "1.3.3",
     "@t3-oss/env-core": "0.13.11",
+    "hono": "4.13.19",
     "preact-iso": "2.12.2",
     "preact-render-to-string": "6.8.3",
     "tailwind-variants": "0.3.1",

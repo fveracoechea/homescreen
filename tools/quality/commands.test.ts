@@ -19,6 +19,7 @@ for (const file of [
   "tsconfig.browser-fixtures.json",
   "tsconfig.browser.json",
   "tsconfig.companion.json",
+  "tsconfig.app-server.json",
   "tsconfig.tv.json",
   "tsconfig.tests.json",
   "tools/runtime.ts",

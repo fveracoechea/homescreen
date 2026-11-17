@@ -22,6 +22,8 @@ test("the typecheck entry checks executable browser fixtures but not invalid dat
       "tsconfig.base.json",
       "tsconfig.tools.json",
       "tsconfig.browser-fixtures.json",
+      "tsconfig.app-server.json",
+      "tsconfig.tests.json",
     ])
       await Bun.write(`${directory}/${file}`, Bun.file(`${import.meta.dir}/../${file}`));
     await Bun.write(`${directory}/tools/probe.ts`, "export const value = 1;");
@@ -41,6 +43,27 @@ test("the typecheck entry checks executable browser fixtures but not invalid dat
       });
       expect(child.exitCode, child.stdout.toString() + child.stderr.toString()).toBe(exit);
       if (exit) expect(child.stdout.toString()).toContain("tools/testing/fixtures/valid.ts");
+    }
+    await Bun.write(fixture, "export const value = 'valid';");
+    for (const source of ["app-server/src/probe.ts", "app-server/src/probe.test.ts"]) {
+      for (const [value, exit] of [
+        ["'valid'", 0],
+        ["123", 1],
+      ] as const) {
+        await Bun.write(`${directory}/${source}`, `export const value: string = ${value};`);
+        const child = Bun.spawnSync(
+          [process.execPath, "--no-env-file", `${import.meta.dir}/typecheck.ts`],
+          {
+            cwd: directory,
+            stdout: "pipe",
+            stderr: "pipe",
+            timeout: 3000,
+          },
+        );
+        expect(child.exitCode, child.stdout.toString() + child.stderr.toString()).toBe(exit);
+        if (exit) expect(child.stdout.toString()).toContain(source);
+      }
+      await Bun.write(`${directory}/${source}`, "export const value = 'valid';");
     }
   } finally {
     await rm(directory, { recursive: true, force: true });

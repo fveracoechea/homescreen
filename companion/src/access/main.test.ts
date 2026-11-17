@@ -51,6 +51,25 @@ test("only an explicitly provisioned credential admits a read", () => {
   expect(access.admit(request(`fixture.${secret}`)).status).toBe(200);
 });
 
+test("explicit host read paths share admission and do not expand the historical default", () => {
+  const settings = { credentials, origins: ["null"] };
+  const access = Access.create(settings, ["/health", "/status/primary"]);
+  const legacy = Access.create(settings);
+  const headers = { authorization: `Bearer fixture.${secret}` };
+  expect(legacy.admit(new Request("https://127.0.0.1/health", { headers })).status).toBe(404);
+  for (const path of ["/health", "/status/primary"]) {
+    const url = `https://127.0.0.1${path}`;
+    expect(access.admit(new Request(url, { headers })).status).toBe(200);
+    expect(access.admit(new Request(url)).status).toBe(401);
+    expect(access.admit(new Request(`${url}?forward=canary`, { headers })).status).toBe(404);
+    expect(access.admit(new Request(url, { method: "POST", headers })).status).toBe(405);
+    expect(
+      access.admit(new Request(url, { headers: { ...headers, origin: "https://denied.invalid" } }))
+        .status,
+    ).toBe(403);
+  }
+});
+
 test("rotation accepts the new credential and revocation denies the old one atomically", () => {
   const access = Access.create({ credentials, origins: [] });
   const next = "synthetic-replacement-012345678901";

@@ -110,6 +110,125 @@ Report survivors, incomplete execution, and suppressions separately; only assert
 Mutation checks stay outside ordinary quality and CI.
 Run `bun run test:mutation` when changing the mutation tool.
 
+## Local authenticated app server
+
+`app-server/src/main.ts` runs the real Hono application on Bun.
+It reuses the reviewed companion ingress, authentication and synthetic status capabilities without renaming their historical paths.
+This implements local status and health, not all of #12 or production connectivity.
+Recommendations, actions, packaging, deployment and physical TV validation remain separate work.
+
+Start with `bun --no-env-file run app-server:start` in the pinned development environment.
+Supply private JSON through `APP_SERVER_CONFIG`, not a command argument, committed file or `.env`.
+The root object has exactly one `host` field.
+Its value follows the existing `companion/src/config.ts` contract:
+
+- `hostname` must be `127.0.0.1`; `port` is explicit, with zero reserved for ephemeral local tests.
+- `tls` contains explicit PEM `key` and `cert` strings; clients must verify the certificate against their approved trust.
+- `credentials` contains 1 to 16 unique device IDs and SHA-256 digests, never plaintext bearer secrets.
+- `origins` explicitly admits exact origins, including `"null"` only when configured.
+  A missing Origin is permitted but still requires authentication.
+- `entities.primary` names only an explicit `sensor.synthetic_*` entity.
+- `upstream` supplies the synthetic origin, token, optional CA and bounded `totalMs`/`bodyMs`.
+  HTTPS verifies trust; numeric loopback HTTP is for fixtures only.
+- `ingressMs` and `socketMs` bound ingress and connection lifetime.
+  The existing connection, encrypted-input, header and decompressed-upstream-body limits also remain active.
+
+Invalid configuration fails before listening with a fixed diagnostic.
+Ordinary status-only startup requires no TMDB secrets.
+The optional `--tmdb` flag validates **both** server-only TMDB keys through the existing T3 Env boundary.
+It does not activate a recommendation route or contact TMDB.
+The ordinary browser app remains unconfigured and independent of this process.
+
+The fixed read interface is:
+
+| Request               | Authenticated response                                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `GET /health`         | `{"availability":"available","version":1}`                                                                  |
+| `GET /status/primary` | The existing strict `statusOutput`, either an available synthetic state or `{"availability":"unavailable"}` |
+
+`version` is the health wire-protocol version, not a release identifier or upstream readiness claim.
+Health performs no upstream read and reveals no configuration.
+Both routes require `Authorization: Bearer <device-id>.<secret>` and return `Cache-Control: no-store`.
+Queries, bodies, unknown routes and methods are denied.
+Narrow CORS preflight is unauthenticated admission metadata, never permission to read.
+No wildcard credentialed CORS, discovery, mutation or credential-management route exists.
+
+The host API is `AppServer.start({ host })`, which returns `server.url`, `server.port`, `server.stop()` and `replaceCredentials(input)`.
+`AppServer.create({ host })` exposes the same Hono application for in-process Request/Response checks, without opening a listener.
+SIGINT and SIGTERM stop the command and remove only its owned private sockets.
+The implementation keeps private per-connection TLS endpoints behind the bounded ingress tunnel; it adds no unprotected Bun listener.
+Writable `/tmp/opencode` storage is required.
+
+Provisioning and approved service addressing/trust remain owner decisions for #15.
+No TV secret is generated, persisted or delivered by this command.
+The host must deliver a random per-device secret separately and retain only its digest in configuration.
+Host-owned `replaceCredentials` validates the complete replacement atomically; an invalid replacement preserves current credentials.
+Removed credentials fail future admissions, but revocation does not cancel already authenticated reads.
+The credential list must remain nonempty; stop the process to revoke every device.
+Configuration and private sockets exclude other OS accounts, not malicious code under the same account.
+Do not expose this loopback-only synthetic service to a LAN or deploy it as production.
+
+Run local deterministic startup and desktop TLS fixtures separately from in-process tests:
+
+```sh
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/main.test.ts
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/main.socket.test.ts app-server/src/main.startup.test.ts
+```
+
+These checks create disposable TLS material, ephemeral credentials and local synthetic upstreams.
+They never require real `.env`, TMDB, HA or device calls.
+The existing browser suite separately verifies fixed-file delivery, launcher independence and synthetic status lifecycle.
+See ADR-0001, ADR-0005 and ADR-0006 for runtime sharing and security decisions.
+
+### Cached synthetic recommendations
+
+The optional recommendation read extends the status-only configuration described above.
+The strict root now accepts `host` and an optional `recommendations` subsection.
+Without that subsection, `GET /recommendations/movies` returns `{"availability":"unavailable"}` without upstream work or TMDB secrets.
+This route uses the same authentication, origin admission, no-store headers and ingress limits as health/status.
+It accepts no query, body, account selection, upstream address or authorization override.
+
+The server-owned subsection contains:
+
+- `origin`: an exact numeric-loopback HTTP/HTTPS origin for deterministic local fixtures only.
+- `accountId`: a string beginning with `synthetic-`, never a numeric v3 account identity.
+- `credentials`: explicit `TMDB_API_ACCESS_TOKEN` and `TMDB_API_KEY` strings, validated through the preserved server-only T3 Env/Zod entry.
+- Optional `ttlMs` (default 1,000; maximum 60,000), `capacity` (default 2; maximum 8), `totalMs` (default 500; maximum 2,000), `bodyMs` (default 200; maximum 1,000), `maxBytes` (default 16,384; maximum 65,536), and verified-TLS `ca`.
+
+Only the fixed v4 account movie-recommendation operation executes, with page 1 and language `en-US`.
+The real Better Fetch 1.3.3 client validates the accepted public generated contract through Zod 4.6.7.
+It uses the existing bounded server transport, external cancellation, decompressed-byte limits, verified TLS, redirect/proxy denial and zero retries.
+Success is `{"availability":"available","data":...}`; optional generated fields remain optional, and unsupported nulls remain invalid.
+Failures return only `{"availability":"unavailable"}` and are never cached as success.
+The pure owned wire contracts live in `app-server/src/recommendations/schemas.ts`.
+
+Each configuration instance owns a bounded TTL cache partitioned by a digest of the admitted device bearer.
+Configuration replacement clears old data, aborts owned work and rejects obsolete completions.
+Successful host credential replacement also synchronously retires the recommendation generation, including when the same bearer is later restored.
+Invalid credential replacement preserves the current generation.
+This stronger recommendation rule does not change already-admitted health/status behavior.
+No credential, account, address, upstream payload or detailed exception appears in unavailable output.
+
+Start the same command with explicit synthetic `APP_SERVER_CONFIG` JSON containing that subsection.
+No real configuration, environment file or production upstream is needed.
+The existing optional `--tmdb` flag separately validates both environment keys; it does not provision them or enable real traffic.
+The deterministic CLI fixture supplies synthetic keys/configuration and disposable verified TLS automatically:
+
+```sh
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/recommendations/main.socket.test.ts
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/recommendations
+nix develop --no-update-lock-file --command bun --no-env-file run quality
+bun --no-env-file run mutate --since 6ae3292e1a2aa966c14bbd1292906f1610afdc2f app-server/src/recommendations/main.ts app-server/src/recommendations/config.ts app-server/src/recommendations/schemas.ts
+```
+
+The socket suite proves real authenticated server/cache behavior separately from Hono handler checks.
+The pure-contract consumer test invokes the actual compiler and executes Better Fetch against a local HTTP fixture.
+It rejects invalid route/input/output assumptions and validates malformed data at runtime.
+Existing full browser checks remain separate evidence for ordinary no-network startup, launcher/navigation independence and fixed-file behavior.
+This completes only the bounded recommendation-read subset of #12.
+Configured HA actions, remaining provisioning/refresh acceptance, #13/#14 UI integration and phase 4 packaging/deployment remain open.
+No real TMDB/HA requests, token persistence, device provisioning or writes are authorized here.
+
 ## Synthetic companion
 
 Run `bun companion/src/main.ts` with private JSON configuration in `COMPANION_CONFIG` and writable `/tmp/opencode` storage.

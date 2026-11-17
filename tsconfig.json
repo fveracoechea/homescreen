@@ -6,6 +6,7 @@
     { "path": "./tsconfig.browser-fixtures.json" },
     { "path": "./tsconfig.browser.json" },
     { "path": "./tsconfig.companion.json" },
+    { "path": "./tsconfig.app-server.json" },
     { "path": "./tsconfig.tv.json" },
     { "path": "./tsconfig.tests.json" }
   ]

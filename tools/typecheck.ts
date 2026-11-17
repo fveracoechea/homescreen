@@ -7,8 +7,9 @@ for (const [pattern, config] of [
   ["tools/testing/fixtures/*.{ts,tsx}", "tsconfig.browser-fixtures.json"],
   ["src/**/*.{ts,tsx}", "tsconfig.browser.json"],
   ["companion/**/*.ts", "tsconfig.companion.json"],
+  ["app-server/**/*.ts", "tsconfig.app-server.json"],
   ["native/**/*.ts", "tsconfig.tv.json"],
-  ["{src,companion,native}/**/*.test.{ts,tsx}", "tsconfig.tests.json"],
+  ["{src,companion,app-server,native}/**/*.test.{ts,tsx}", "tsconfig.tests.json"],
 ] as const) {
   const hasInputs = Array.from(new Bun.Glob(pattern).scanSync()).some(
     (file) =>

@@ -62,7 +62,7 @@ function target(file: string, specifier: string, files: ReadonlyMap<string, stri
 }
 
 function runtime(file: string): string | undefined {
-  return /^(src|tools|companion|native)\//.exec(file)?.[1];
+  return /^(src|tools|companion|app-server|native)\//.exec(file)?.[1];
 }
 
 function forbiddenRuntime(from: string, to: string): boolean {
@@ -75,17 +75,27 @@ function forbiddenRuntime(from: string, to: string): boolean {
   if (owner === "tools") return false;
   if (to === "<dynamic-import>") return true;
   if (forbiddenRuntimePackage(owner, to)) return true;
+  if (sameHostEntry(owner, to)) return false;
   return Boolean(destination && owner !== destination && !to.endsWith("/schemas.ts"));
 }
 
+function sameHostEntry(owner: string | undefined, file: string): boolean {
+  return (
+    owner === "app-server" &&
+    /^companion\/src\/(?:(?:access|home-status|http)\/main|config|env\.server)\.ts$/.test(file)
+  );
+}
+
 function forbiddenRuntimePackage(owner: string | undefined, specifier: string): boolean {
+  if (owner !== "app-server" && owner !== "companion" && /^hono(?:\/|$)/.test(specifier))
+    return true;
   if (owner === "src") return /^(bun(?:$|:)|node:)/.test(specifier) || nodeBuiltins.has(specifier);
   if (owner === "native") return /^(bun|preact|@tanstack\/preact-query)/.test(specifier);
   return false;
 }
 
 function primitiveForbidden(file: string): boolean {
-  return /^(src\/modules\/|companion\/|native\/|tools\/|@tanstack\/|bun(?:$|:)|node:|webos|@webos)/.test(
+  return /^(src\/modules\/|companion\/|app-server\/|native\/|tools\/|hono(?:\/|$)|@tanstack\/|bun(?:$|:)|node:|webos|@webos)/.test(
     file,
   );
 }
@@ -516,7 +526,9 @@ export const boundaries = { check };
 
 if (import.meta.main) {
   const files = new Map<string, string>();
-  for await (const file of new Bun.Glob("{src,tools,companion,native}/**/*.{ts,tsx}").scan()) {
+  for await (const file of new Bun.Glob(
+    "{src,tools,companion,app-server,native}/**/*.{ts,tsx}",
+  ).scan()) {
     if (
       file.includes("/fixtures/") &&
       (!/^tools\/testing\/fixtures\/[^/]+\.tsx?$/.test(file) || /\.data\.tsx?$/.test(file))
