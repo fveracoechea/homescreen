@@ -2,6 +2,32 @@ import { afterEach, expect, test } from "bun:test";
 import { Http } from "./main";
 
 const servers: Bun.Server<undefined>[] = [];
+
+test("POST requires the exact synthetic service opt-in and never broadens other paths or methods", async () => {
+  let calls = 0;
+  const origin = fixture((request) => {
+    calls++;
+    expect(request.method).toBe("POST");
+    return Response.json([]);
+  });
+  const path = "/api/services/input_button/press";
+  const enabled = Http.createTransport({ origin, postPath: path });
+  const disabled = Http.createTransport({ origin });
+  expect(
+    await disabled(`${origin}${path}`, { method: "POST" }).catch((error: unknown) => error),
+  ).toEqual(new Error("HTTP request failed"));
+  for (const [suffix, method] of [
+    ["/other", "POST"],
+    [path + "?entity=canary", "POST"],
+    [path, "PUT"],
+  ] as const)
+    expect(
+      await enabled(`${origin}${suffix}`, { method }).catch((error: unknown) => error),
+    ).toEqual(new Error("HTTP request failed"));
+  expect(calls).toBe(0);
+  expect(await (await enabled(`${origin}${path}`, { method: "POST" })).json()).toEqual([]);
+  expect(calls).toBe(1);
+});
 afterEach(async () => {
   for (const server of servers.splice(0)) await server.stop(true);
 });

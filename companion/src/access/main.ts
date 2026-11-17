@@ -6,6 +6,7 @@ import { listen } from "./listener";
 function create(
   settings: Pick<CompanionConfig, "credentials" | "origins">,
   readPaths: readonly string[] = ["/status/primary"],
+  actionPath?: "/actions/synthetic-press",
 ) {
   let credentials = Config.parseCredentials(settings.credentials);
   const origins = new Set(settings.origins);
@@ -37,9 +38,11 @@ function create(
     if (origin !== null && !origins.has(origin)) return 403;
     if (origin !== null) headers.set("access-control-allow-origin", origin);
     const url = new URL(request.url);
-    if (!paths.has(url.pathname) || url.search) return 404;
-    if (request.method === "OPTIONS") return preflight(request, headers, origin);
-    if (request.method !== "GET") return 405;
+    const action = actionPath !== undefined && url.pathname === actionPath;
+    if ((!paths.has(url.pathname) && !action) || url.search) return 404;
+    const method = action ? "POST" : "GET";
+    if (request.method === "OPTIONS") return preflight(request, headers, origin, method);
+    if (request.method !== method) return 405;
     return authenticated(request) ? 200 : 401;
   }
 
@@ -63,14 +66,14 @@ function ingressStatus(request: Request) {
   return 200;
 }
 
-function preflight(request: Request, headers: Headers, origin: string | null) {
+function preflight(request: Request, headers: Headers, origin: string | null, method: string) {
   if (
     origin === null ||
-    request.headers.get("access-control-request-method") !== "GET" ||
+    request.headers.get("access-control-request-method") !== method ||
     request.headers.get("access-control-request-headers")?.toLowerCase() !== "authorization"
   )
     return 403;
-  headers.set("access-control-allow-methods", "GET");
+  headers.set("access-control-allow-methods", method);
   headers.set("access-control-allow-headers", "Authorization");
   return 204;
 }
