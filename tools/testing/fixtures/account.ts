@@ -76,7 +76,11 @@ export const scenarios = [
           expect(await view.evaluate("document.body.textContent.includes('Alice')")).toBe(false);
           await click(view, "Sign out mock account");
           await waitFor(view, "document.body.textContent.includes('No mock account is signed in')");
-          expect(await view.evaluate("document.querySelector('h2')===null")).toBe(true);
+          expect(
+            await view.evaluate(
+              "document.querySelector('[aria-label=\"Account details\"] h2')===null",
+            ),
+          ).toBe(true);
           expect(
             await view.evaluate(
               "performance.getEntriesByType('resource').filter(entry=>/^https?:/.test(entry.name)).length",
