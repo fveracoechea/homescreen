@@ -62,11 +62,11 @@ interface ResultsProps {
 function Results(props: ResultsProps) {
   const { name, titles, refreshing, failed, refresh } = props;
   return (
-    <div aria-busy={refreshing} class="space-y-3">
-      <p>{titles.join(", ") || "No movies"}</p>
+    <div aria-busy={refreshing} class="space-y-3 leading-6">
+      <p class="mb-0">{titles.join(", ") || "No movies"}</p>
       {refreshing && <output>Refreshing {name.toLowerCase()}</output>}
       {failed && <output>{name} refresh failed. Showing saved results.</output>}
-      <Button disabled={refreshing} onClick={refresh}>
+      <Button class="flex" disabled={refreshing} onClick={refresh}>
         Refresh {name.toLowerCase()}
       </Button>
     </div>
@@ -106,6 +106,18 @@ interface SectionProps {
   name: string;
   children: ComponentChildren;
 }
+function Skeleton(props: Pick<SectionProps, "name">) {
+  const { name } = props;
+  return (
+    <output aria-busy="true" class="block">
+      <span class="sr-only">Loading {name.toLowerCase()}</span>
+      <div aria-hidden="true" class="space-y-3">
+        <div class="h-6 w-64 rounded bg-slate-700" />
+        <div class="h-11 w-40 rounded bg-slate-700" />
+      </div>
+    </output>
+  );
+}
 function Recoverable(props: SectionProps) {
   const { name, children } = props;
   const boundary = useQueryErrorResetBoundary();
@@ -124,11 +136,7 @@ function Recoverable(props: SectionProps) {
         </Button>
       </div>
     );
-  return (
-    <Suspense fallback={<output aria-busy="true">Loading {name.toLowerCase()}</output>}>
-      {children}
-    </Suspense>
-  );
+  return <Suspense fallback={<Skeleton name={name} />}>{children}</Suspense>;
 }
 function Section(props: SectionProps) {
   const { name, children } = props;

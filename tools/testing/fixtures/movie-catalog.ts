@@ -20,6 +20,9 @@ export const scenarios = [
         async run(view) {
           await view.resize(1280, 720);
           await waitFor(view, "document.querySelectorAll('[aria-busy=true]').length===2");
+          const loadingHeight: unknown = await view.evaluate(
+            "document.querySelector('[aria-label=Discovery]').getBoundingClientRect().height",
+          );
           await activate(view, '[data-nav-id="catalog-local"]');
           await waitFor(
             view,
@@ -37,6 +40,11 @@ export const scenarios = [
             view,
             "document.querySelector('[role=alert]') && document.querySelector('[aria-label=Discovery]').textContent.includes('Star Wars')",
           );
+          expect(
+            await view.evaluate(
+              "document.querySelector('[aria-label=Discovery]').getBoundingClientRect().height",
+            ),
+          ).toBe(loadingHeight);
           expect(await view.evaluate("document.querySelector('[role=alert]').textContent")).toBe(
             "Search is unavailable",
           );
