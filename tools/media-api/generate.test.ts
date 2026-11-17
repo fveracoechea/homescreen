@@ -32,18 +32,22 @@ test("the real command rejects generated drift, stale corrections and silently a
       "package.json",
       ".oxfmtrc.json",
       "tools/media-api/generate.ts",
+      "src/modules/media-api/schemas.ts",
       ...Array.from(new Bun.Glob("tools/media-api/pinned/*.json").scanSync()),
       ...Array.from(new Bun.Glob("tools/media-api/pinned/*.openapi").scanSync()),
-      ...Array.from(new Bun.Glob("src/modules/media-api/generated/*.ts").scanSync()),
+      ...Array.from(new Bun.Glob("src/modules/media-api/generated/*.{ts,json}").scanSync()),
     ])
       await Bun.write(`${directory}/${path}`, Bun.file(path));
-    function check(diagnostic?: string) {
-      const child = Bun.spawnSync([process.execPath, "--no-env-file", "run", "media-api:check"], {
-        cwd: directory,
-        stdout: "pipe",
-        stderr: "pipe",
-        timeout: 10000,
-      });
+    function check(diagnostic?: string, args: string[] = []) {
+      const child = Bun.spawnSync(
+        [process.execPath, "--no-env-file", "run", "media-api:check", ...args],
+        {
+          cwd: directory,
+          stdout: "pipe",
+          stderr: "pipe",
+          timeout: 10000,
+        },
+      );
       const output = child.stdout.toString() + child.stderr.toString();
       expect(child.exitCode, output).toBe(diagnostic ? 1 : 0);
       if (diagnostic) expect(output).toContain(diagnostic);

@@ -11,9 +11,10 @@ test("the real command completes v3 once, preserves inherited artifacts and chec
       "package.json",
       ".oxfmtrc.json",
       "tools/media-api/generate.ts",
+      "src/modules/media-api/schemas.ts",
       "src/modules/media-api/main.ts",
       ...Array.from(new Bun.Glob("tools/media-api/pinned/*.{json,openapi}").scanSync()),
-      ...Array.from(new Bun.Glob("src/modules/media-api/generated/*.ts").scanSync()),
+      ...Array.from(new Bun.Glob("src/modules/media-api/generated/*.{ts,json}").scanSync()),
     ];
     for (const path of paths) await Bun.write(`${directory}/${path}`, Bun.file(path));
     function command(check = true, probe = false) {
@@ -96,6 +97,7 @@ test("documented empty successes require a tracked quarantine and cannot gain ru
       "package.json",
       ".oxfmtrc.json",
       "tools/media-api/generate.ts",
+      "src/modules/media-api/schemas.ts",
       ...Array.from(new Bun.Glob("tools/media-api/pinned/*.{json,openapi}").scanSync()),
     ])
       await Bun.write(`${directory}/${path}`, Bun.file(path));
@@ -145,6 +147,13 @@ test("documented empty successes require a tracked quarantine and cannot gain ru
       .parse(await Bun.file(ledgerPath).json());
     ledger.runnable = ledger.runnable.filter((name) => name !== "keyword-details");
     await Bun.write(`${directory}/${ledgerPath}`, JSON.stringify(ledger));
+    await Bun.write(
+      `${directory}/src/modules/media-api/schemas.ts`,
+      (await Bun.file("src/modules/media-api/schemas.ts").text()).replace(
+        "  keywordDetails: v3KeywordDetails,\n",
+        "",
+      ),
+    );
     const quarantined = generate();
     expect(quarantined.exitCode, quarantined.stderr.toString()).toBe(0);
     const artifact = await Bun.file(

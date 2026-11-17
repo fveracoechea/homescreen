@@ -22,6 +22,8 @@ Do not require service workers, Node interception, or relaxed file-origin securi
 
 Mock evidence establishes application behavior, not sockets, TLS, CORS, upstream availability, or physical TV compatibility.
 Fixtures must model valid contracts deliberately; malformed scenarios remain explicitly malformed.
+Production checks must inspect the ordinary entry graph separately from intentional tooling-only schema-retention comparisons.
+Fail-closed mock scenarios and an unconfigured production bootstrap establish different properties; neither establishes upstream acceptance.
 
 ## Alternatives considered
 

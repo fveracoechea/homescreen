@@ -10,6 +10,7 @@ test("actual generated optional bodies and declared lowercase headers preserve c
       "package.json",
       ".oxfmtrc.json",
       "tools/media-api/generate.ts",
+      "src/modules/media-api/schemas.ts",
       ...Array.from(new Bun.Glob("tools/media-api/pinned/*").scanSync()),
     ])
       await Bun.write(`${directory}/${file}`, Bun.file(file));

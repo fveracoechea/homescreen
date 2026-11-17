@@ -25,6 +25,9 @@ This mock-first contract does not authorize direct-browser production credential
 Orval integration, naming, provenance, and generated drift require executable maintenance checks.
 Source-faithful optional fields remain optional until evidence supports a correction.
 Unsupported operations stay unavailable rather than becoming unchecked requests.
+Complete schema emission does not establish executable or live-verified support.
+Inventory checks must reconcile unique source identities, emitted artifacts, quarantine reasons, and actual public registrations.
+Retained-contract comparisons need equivalent observable consumers; an unconfigured bootstrap cannot measure active contract cost.
 
 ## Alternatives considered
 

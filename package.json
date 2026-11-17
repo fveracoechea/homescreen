@@ -5,6 +5,7 @@
   "scripts": {
     "media-api:generate": "bun tools/media-api/generate.ts",
     "media-api:check": "bun tools/media-api/generate.ts --check",
+    "media-api:retained-cost": "bun tools/media-api/retained-cost.ts",
     "media-api:preview": "bun tools/media-api/develop.ts",
     "preinstall": "bun tools/runtime.ts",
     "dev": "bun tools/build/dev.ts",
