@@ -17,9 +17,14 @@ const transportConfig = z.strictObject({
   maxSuccessBytes: z.int().min(1).max(1_048_576).default(16_384),
   maxErrorBytes: z.int().min(1).max(1_048_576).default(4_096),
   ca: z.string().min(1).optional(),
+  postPath: z.literal("/api/services/input_button/press").optional(),
 });
 
 export type TransportConfig = z.input<typeof transportConfig>;
+
+function methodAllowed(method: string, url: URL, postPath: string | undefined) {
+  return method === "GET" || (method === "POST" && postPath === url.pathname && !url.search);
+}
 
 async function readBody(response: Response, limit: number): Promise<Blob> {
   const body: ReadableStream<Uint8Array> | null = response.body;
@@ -50,7 +55,7 @@ function create(config: TransportConfig): FetchEsque {
         url.origin !== settings.origin ||
         url.username ||
         url.password ||
-        request.method !== "GET"
+        !methodAllowed(request.method, url, settings.postPath)
       )
         throw new Error();
       const signal = AbortSignal.any([request.signal, controller.signal]);

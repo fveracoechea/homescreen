@@ -23,11 +23,16 @@ afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-async function fixture(handler: (request: Request) => Response | Promise<Response>) {
+async function fixture(
+  handler: (request: Request) => Response | Promise<Response>,
+  action = false,
+  encrypted = false,
+) {
   let calls = 0;
   const upstream = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
+    ...(encrypted ? { tls } : {}),
     fetch(request) {
       calls++;
       return handler(request);
@@ -52,7 +57,22 @@ async function fixture(handler: (request: Request) => Response | Promise<Respons
       bodyMs: 200,
     },
   };
-  const service = await AppServer.start({ host: settings });
+  const config = {
+    host: settings,
+    ...(action
+      ? {
+          action: {
+            origin: upstream.url.origin,
+            token: "synthetic-action-upstream-secret",
+            entity: "input_button.synthetic_primary",
+            totalMs: 400,
+            bodyMs: 200,
+            ...(encrypted ? { ca } : {}),
+          },
+        }
+      : {}),
+  };
+  const service = await AppServer.start(config);
   servers.push(service.server);
   const request = (path: string, headers: HeadersInit = { authorization }, method = "GET") =>
     fetch(new URL(path, service.server.url), {
@@ -62,8 +82,185 @@ async function fixture(handler: (request: Request) => Response | Promise<Respons
       proxy: false,
       signal: AbortSignal.timeout(2000),
     });
-  return { service, settings, request, calls: () => calls };
+  return { service, settings, config, request, calls: () => calls };
 }
+
+test("verified TLS action sockets admit only bodyless authenticated fixed POST and rotate atomically", async () => {
+  const f = await fixture(
+    async (request) => {
+      expect(request.method).toBe("POST");
+      expect(new URL(request.url).pathname).toBe("/api/services/input_button/press");
+      expect(await request.json()).toEqual({ entity_id: "input_button.synthetic_primary" });
+      return Response.json([]);
+    },
+    true,
+    true,
+  );
+  const path = "/actions/synthetic-press";
+  for (const [headers, method, status] of [
+    [{}, "POST", 401],
+    [{ authorization }, "GET", 405],
+    [{ authorization, origin: "https://untrusted.invalid" }, "POST", 403],
+    [{ origin: "null" }, "POST", 401],
+  ] as const)
+    expect((await f.request(path, headers, method)).status).toBe(status);
+  for (const suffix of ["?entity=other", "?service=other", "/other"])
+    expect((await f.request(path + suffix, { authorization }, "POST")).status).toBe(404);
+  expect(
+    await rawRequest(
+      f.service.server.port,
+      `POST ${path} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: ${authorization}\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n`,
+    ),
+  ).toContain("413");
+  expect(
+    await rawRequest(
+      f.service.server.port,
+      `POST ${path} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: ${authorization}\r\nContent-Length: 1\r\n\r\n`,
+    ),
+  ).toContain("413");
+  expect(f.calls()).toBe(0);
+  const untrusted = AppServer.create({
+    ...f.config,
+    action: { ...f.config.action, ca: undefined },
+  });
+  expect(
+    await (
+      await untrusted.app.request(path, { method: "POST", headers: { authorization } })
+    ).json(),
+  ).toEqual({ outcome: "unknown" });
+  expect(f.calls()).toBe(0);
+  const preflight = await f.request(
+    path,
+    {
+      origin: "null",
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "authorization",
+    },
+    "OPTIONS",
+  );
+  expect(preflight.status).toBe(204);
+  expect(preflight.headers.get("access-control-allow-methods")).toBe("POST");
+  expect(
+    (
+      await f.request(
+        path,
+        {
+          origin: "null",
+          "access-control-request-method": "GET",
+          "access-control-request-headers": "authorization",
+        },
+        "OPTIONS",
+      )
+    ).status,
+  ).toBe(403);
+  expect(await (await f.request(path, { authorization, origin: "null" }, "POST")).json()).toEqual({
+    outcome: "accepted",
+  });
+  expect(f.calls()).toBe(1);
+  const next = "synthetic-rotated-secret-0123456789";
+  expect(() => f.service.replaceCredentials([])).toThrow();
+  expect(await (await f.request(path, { authorization }, "POST")).json()).toEqual({
+    outcome: "accepted",
+  });
+  f.service.replaceCredentials([
+    { id: "next", sha256: new Bun.CryptoHasher("sha256").update(next).digest("hex") },
+  ]);
+  expect((await f.request(path, { authorization }, "POST")).status).toBe(401);
+  expect(
+    await (await f.request(path, { authorization: `Bearer next.${next}` }, "POST")).json(),
+  ).toEqual({ outcome: "accepted" });
+  expect(f.calls()).toBe(3);
+});
+
+test.each([
+  () => Response.json({ state: "on", token: "secret-canary" }),
+  () => new Response("secret-canary", { status: 503 }),
+  async () => {
+    await Bun.sleep(500);
+    return Response.json([]);
+  },
+])("socket action failure returns unknown with exactly one attempt %#", async (handler) => {
+  const f = await fixture(handler, true);
+  const response = await f.request("/actions/synthetic-press", { authorization }, "POST");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ outcome: "unknown" });
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(f.calls()).toBe(1);
+});
+
+test("action socket disconnect cancels upstream work without replay or rollback", async () => {
+  const started = Promise.withResolvers<void>();
+  const cancelled = Promise.withResolvers<string>();
+  const f = await fixture((request) => {
+    request.signal.addEventListener("abort", () => cancelled.resolve("cancelled"), { once: true });
+    started.resolve();
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("["));
+        },
+      }),
+    );
+  }, true);
+  const controller = new AbortController();
+  const pending = fetch(new URL("/actions/synthetic-press", f.service.server.url), {
+    method: "POST",
+    headers: { authorization },
+    tls: { ca },
+    proxy: false,
+    signal: controller.signal,
+  }).catch(() => "cancelled");
+  await started.promise;
+  controller.abort();
+  expect(await pending).toBe("cancelled");
+  expect(await Promise.race([cancelled.promise, Bun.sleep(200).then(() => "not cancelled")])).toBe(
+    "cancelled",
+  );
+  expect(f.calls()).toBe(1);
+});
+
+test("actual CLI action startup works without TMDB keys and stops without secret diagnostics", async () => {
+  const f = await fixture(() => Response.json([]), true);
+  const port = f.service.server.port;
+  await f.service.server.stop();
+  const child = Bun.spawn([process.execPath, "--no-env-file", "run", "app-server:start"], {
+    env: {
+      PATH: process.env.PATH,
+      APP_SERVER_CONFIG: JSON.stringify({ ...f.config, host: { ...f.settings, port } }),
+      ...(process.env.__STRYKER_ACTIVE_MUTANT__
+        ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
+        : {}),
+    },
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 5000,
+  });
+  try {
+    let ready = false;
+    for (let attempt = 0; attempt < 100 && !ready; attempt++) {
+      ready = await f
+        .request("/health")
+        .then((response) => response.status === 200)
+        .catch(() => false);
+      if (!ready) await Bun.sleep(10);
+    }
+    expect(ready).toBe(true);
+    expect((await f.request("/actions/synthetic-press", {}, "POST")).status).toBe(401);
+    expect(
+      await (await f.request("/actions/synthetic-press", { authorization }, "POST")).json(),
+    ).toEqual({ outcome: "accepted" });
+    expect(f.calls()).toBe(1);
+    child.kill("SIGTERM");
+    expect(await child.exited).toBe(0);
+    expect(await new Response(child.stdout).text()).toBe("");
+    expect(await new Response(child.stderr).text()).toBe(
+      "$ bun --no-env-file app-server/src/main.ts\n",
+    );
+  } finally {
+    child.kill("SIGTERM");
+    await child.exited;
+  }
+});
 
 test("the running Hono app serves authenticated health and schema-backed status over verified TLS", async () => {
   const f = await fixture((request) => {

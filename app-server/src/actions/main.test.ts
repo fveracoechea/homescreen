@@ -1,0 +1,113 @@
+import { afterEach, expect, test } from "bun:test";
+import { Actions } from "./main";
+
+const servers: Bun.Server<undefined>[] = [];
+afterEach(async () => {
+  for (const server of servers.splice(0)) await server.stop(true);
+});
+function fixture(handler: (request: Request) => Response | Promise<Response>) {
+  let calls = 0;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      calls++;
+      return handler(request);
+    },
+  });
+  servers.push(server);
+  const action = Actions.create({
+    origin: server.url.origin,
+    token: "synthetic-action-upstream-secret",
+    entity: "input_button.synthetic_primary",
+    totalMs: 100,
+    bodyMs: 40,
+  });
+  return { action, calls: () => calls };
+}
+const request = (signal?: AbortSignal) =>
+  new Request("https://127.0.0.1/actions/synthetic-press", {
+    method: "POST",
+    ...(signal ? { signal } : {}),
+  });
+
+test("the capability rejects revoked, cancelled and invalid requests before submission", async () => {
+  const f = fixture(() => Response.json([]));
+  expect(await f.action.execute(request(), () => false)).toEqual({ outcome: "not_submitted" });
+  expect(await f.action.execute(request(AbortSignal.abort()), () => true)).toEqual({
+    outcome: "not_submitted",
+  });
+  for (const invalid of [
+    new Request("https://127.0.0.1/actions/synthetic-press"),
+    new Request("https://127.0.0.1/actions/synthetic-press?service=forbidden", { method: "POST" }),
+    new Request("https://127.0.0.1/actions/synthetic-press", { method: "POST", body: "{}" }),
+    new Request("https://127.0.0.1/actions/unknown", { method: "POST" }),
+  ])
+    expect(await f.action.execute(invalid, () => true)).toEqual({ outcome: "not_submitted" });
+  expect(await Actions.create(undefined).execute(request(), () => true)).toEqual({
+    outcome: "not_submitted",
+  });
+  expect(f.calls()).toBe(0);
+});
+
+test.each([
+  () => Response.json({ accepted: true }),
+  () => Response.json([{ entity_id: "input_button.other", state: "on" }]),
+  () => new Response("secret-canary", { status: 503 }),
+  () => new Response("{broken"),
+  () => Response.redirect("http://127.0.0.1:1/forbidden"),
+  () => new Response("x".repeat(513)),
+  () => new Response(Bun.gzipSync("x".repeat(1024)), { headers: { "content-encoding": "gzip" } }),
+  async () => {
+    await Bun.sleep(150);
+    return Response.json([]);
+  },
+  () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("["));
+        },
+      }),
+    ),
+])("failures after submission report only unknown without retry %#", async (handler) => {
+  const f = fixture(handler);
+  expect(await f.action.execute(request(), () => true)).toEqual({ outcome: "unknown" });
+  expect(f.calls()).toBe(1);
+});
+
+test("revocation after submission cannot undo accepted work or cause replay", async () => {
+  let current = true;
+  const f = fixture(() => {
+    current = false;
+    return Response.json([]);
+  });
+  expect(await f.action.execute(request(), () => current)).toEqual({ outcome: "accepted" });
+  expect(await f.action.execute(request(), () => current)).toEqual({ outcome: "not_submitted" });
+  expect(f.calls()).toBe(1);
+});
+
+test("cancellation after submission aborts the upstream and leaves an unknown outcome", async () => {
+  const started = Promise.withResolvers<void>();
+  const cancelled = Promise.withResolvers<string>();
+  const f = fixture((incoming) => {
+    incoming.signal.addEventListener("abort", () => cancelled.resolve("cancelled"), { once: true });
+    started.resolve();
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("["));
+        },
+      }),
+    );
+  });
+  const controller = new AbortController();
+  const pending = f.action.execute(request(controller.signal), () => true);
+  await started.promise;
+  controller.abort();
+  expect(await pending).toEqual({ outcome: "unknown" });
+  expect(await Promise.race([cancelled.promise, Bun.sleep(200).then(() => "not cancelled")])).toBe(
+    "cancelled",
+  );
+  expect(f.calls()).toBe(1);
+});

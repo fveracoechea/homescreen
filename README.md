@@ -114,12 +114,12 @@ Run `bun run test:mutation` when changing the mutation tool.
 
 `app-server/src/main.ts` runs the real Hono application on Bun.
 It reuses the reviewed companion ingress, authentication and synthetic status capabilities without renaming their historical paths.
-This implements local status and health, not all of #12 or production connectivity.
-Recommendations, actions, packaging, deployment and physical TV validation remain separate work.
+This implements local health, status, cached synthetic recommendations and one configured synthetic action, not all of #12 or production connectivity.
+Packaging, deployment and physical TV validation remain separate work.
 
 Start with `bun --no-env-file run app-server:start` in the pinned development environment.
 Supply private JSON through `APP_SERVER_CONFIG`, not a command argument, committed file or `.env`.
-The root object has exactly one `host` field.
+The strict root object requires `host` and permits only optional `recommendations` and `action` subsections.
 Its value follows the existing `companion/src/config.ts` contract:
 
 - `hostname` must be `127.0.0.1`; `port` is explicit, with zero reserved for ephemeral local tests.
@@ -151,7 +151,7 @@ Health performs no upstream read and reveals no configuration.
 Both routes require `Authorization: Bearer <device-id>.<secret>` and return `Cache-Control: no-store`.
 Queries, bodies, unknown routes and methods are denied.
 Narrow CORS preflight is unauthenticated admission metadata, never permission to read.
-No wildcard credentialed CORS, discovery, mutation or credential-management route exists.
+No wildcard credentialed CORS, discovery, generic mutation or credential-management route exists.
 
 The host API is `AppServer.start({ host })`, which returns `server.url`, `server.port`, `server.stop()` and `replaceCredentials(input)`.
 `AppServer.create({ host })` exposes the same Hono application for in-process Request/Response checks, without opening a listener.
@@ -183,7 +183,7 @@ See ADR-0001, ADR-0005 and ADR-0006 for runtime sharing and security decisions.
 ### Cached synthetic recommendations
 
 The optional recommendation read extends the status-only configuration described above.
-The strict root now accepts `host` and an optional `recommendations` subsection.
+The strict root accepts the optional `recommendations` subsection alongside `host` and optional `action`.
 Without that subsection, `GET /recommendations/movies` returns `{"availability":"unavailable"}` without upstream work or TMDB secrets.
 This route uses the same authentication, origin admission, no-store headers and ingress limits as health/status.
 It accepts no query, body, account selection, upstream address or authorization override.
@@ -226,8 +226,82 @@ The pure-contract consumer test invokes the actual compiler and executes Better 
 It rejects invalid route/input/output assumptions and validates malformed data at runtime.
 Existing full browser checks remain separate evidence for ordinary no-network startup, launcher/navigation independence and fixed-file behavior.
 This completes only the bounded recommendation-read subset of #12.
-Configured HA actions, remaining provisioning/refresh acceptance, #13/#14 UI integration and phase 4 packaging/deployment remain open.
+The bounded synthetic action below is separate; remaining provisioning/refresh acceptance, #13/#14 UI integration and phase 4 packaging/deployment remain open.
 No real TMDB/HA requests, token persistence, device provisioning or writes are authorized here.
+
+### One configured synthetic action
+
+ADR-0006 explicitly amends the former read-only preparation policy for one local synthetic action.
+It grants no household entity, action or parameter authority.
+The ordinary browser remains unconfigured; this adds no HomeControl UI or automatic action execution.
+
+`POST /actions/synthetic-press` accepts no body or query.
+It requires the same per-device bearer authentication and separate origin admission as reads, including missing or explicitly allowed `null` origins.
+Only this path opts into POST; reads and the historical companion retain GET-only defaults.
+Preflight requires an admitted Origin, exactly `POST`, and exactly the `Authorization` requested header.
+Unknown paths return 404, wrong methods 405, forbidden origins 403, invalid credentials 401, and bodies 413, before upstream execution.
+These denials return fixed diagnostics with no-store headers.
+
+The optional server-owned `action` configuration has this synthetic shape:
+
+```json
+{
+  "origin": "http://127.0.0.1:12345",
+  "token": "synthetic-action-upstream-secret",
+  "entity": "input_button.synthetic_primary"
+}
+```
+
+This example authorizes no household action and must point only to an owned deterministic local fixture.
+There is no default destination or token; omitting the subsection performs no upstream action.
+The origin must be exact numeric-loopback HTTP/HTTPS, without a path, credentials or query.
+The entity is a fixed literal, not a selector; tokens must be synthetic, 32 to 128 characters.
+Optional `totalMs` defaults to 500 (maximum 2,000), `bodyMs` to 200 (maximum 1,000), and `ca` supplies verified local TLS trust.
+Invalid configuration stops startup before listening, without disclosing its values.
+No TMDB keys are required for action/status-only startup.
+
+The sole upstream operation is `POST /api/services/input_button/press` with exactly `{"entity_id":"input_button.synthetic_primary"}`.
+The strict synthetic upstream acceptance receipt is an empty JSON array, not an entity-state observation.
+Server-owned Better Fetch 1.3.3/Zod 4.6.7 contracts validate the request and receipt; only pure wire schemas are shared.
+Caller entity, parameter, URL, command and service expansion is rejected, not forwarded.
+The transport retains verified TLS, total/body deadlines, cancellation and a 512-byte decompressed success/error limit.
+It disables automatic retries, redirect following and environment-proxy forwarding.
+
+Authenticated execution returns a strict outcome with no upstream payload or diagnostic:
+
+| Response                      | Meaning                                                                                              |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `{"outcome":"accepted"}`      | A valid upstream acceptance receipt arrived; no physical state is confirmed.                         |
+| `{"outcome":"not_submitted"}` | Configuration is absent, or validation, revocation or cancellation prevented the submission attempt. |
+| `{"outcome":"unknown"}`       | A submission attempt began, but failed, timed out, disconnected or returned an invalid receipt.      |
+
+The submission boundary is the guarded handoff to the bounded transport, immediately before its synchronous request construction and fetch call.
+An unknown result may include work the upstream already accepted, or an attempt that never reached it.
+Cancellation and disconnect stop waiting and cancel network work; they do not undo submitted work.
+Do not retry an unknown result automatically or describe it as rollback or success.
+Each admitted request has at most one upstream submission attempt; separate client requests can each submit once.
+There is no distributed exactly-once guarantee or duplicate-submit UI here; #14 still owns that UI.
+
+Atomic host credential rotation preserves the existing invalid-replacement behavior and recommendation-generation retirement.
+The action rechecks current authentication and cancellation at the submission boundary.
+Revocation prevents future submissions, but cannot undo submitted work or invalidate a genuine acceptance receipt for that work.
+Already-admitted status reads retain their historical behavior.
+Stop the process to revoke all devices and cancel connections; restart requires explicit configuration again.
+Address selection, trust delivery and credential provisioning remain owner-controlled, with no persistence or discovery added.
+Private sockets do not isolate hostile code under the same OS account, and loopback support is not LAN deployment readiness.
+
+Start with explicit synthetic JSON in `APP_SERVER_CONFIG` using `bun --no-env-file run app-server:start`.
+Use SIGINT or SIGTERM to stop and remove owned private sockets.
+The following owned fixtures perform the complete start/action/stop cycle with ephemeral credentials and TLS, without environment files or real upstreams:
+
+```sh
+nix develop --no-update-lock-file --command bun --no-env-file run test app-server/src/main.actions.test.ts app-server/src/main.socket.test.ts app-server/src/actions
+```
+
+The socket suite separately proves the actual CLI and verified TLS action path, denied requests with zero writes, rotation and disconnect cancellation.
+The pure-contract consumer compiles and executes real strict-route clients, rejects invalid ingress/output, and rejects extra upstream parameters at runtime before HTTP.
+Better Fetch's generic upstream options can accept extra object properties at compile time; strict Zod validation remains the runtime authority.
+This slice does not complete #1/#12/#13/#14, physical action approval, native Preact Query integration, refresh/reconnect acceptance or phase 4.
 
 ## Synthetic companion
 

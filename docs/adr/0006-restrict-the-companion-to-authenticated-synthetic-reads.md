@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Recorded 2026-11-15 from the existing companion-security documentation.
+Accepted. Recorded 2026-11-15 from the existing companion-security documentation. Amended 2026-11-17: allow one explicitly configured synthetic local action.
 
 ## Context
 
@@ -16,13 +16,19 @@ Keep preparation loopback-only and synthetic, with explicit configuration and no
 Use per-device bearer secrets over verified TLS, stored as digests with constant-time comparison and atomic host-owned rotation.
 Treat origin admission separately from authentication, including missing and opaque origins.
 Enforce ingress bounds through a byte-preserving TCP tunnel with private per-connection Unix endpoints.
-Bound connections, input, request lifetime, and the single upstream read; reject bodies and cancel work on disconnect.
+Bound connections, input, request lifetime, and the single upstream submission; reject caller bodies and cancel work on disconnect.
+Keep reads read-only by default; permit one explicitly configured synthetic loopback action through a fixed authenticated bodyless POST.
+The server alone selects its synthetic entity, service, and parameters because caller-selected operations would expand authority.
+Submit at most once per admitted request, without retries, redirects, or proxy forwarding.
+An accepted upstream reply confirms request acceptance, not physical state; failure after submission leaves an unknown outcome without rollback.
 Return fixed diagnostics or unavailable status without upstream details, per-request logs, or queued actions.
 
 ## Consequences
 
 Deployment still requires owner-approved addressing, trust, key storage, credential storage, and delivery.
 Revocation blocks future admissions, not authenticated in-flight reads.
+For actions, revocation also blocks submissions that have not crossed the upstream submission boundary; it cannot undo an existing submission.
+Synthetic action configuration grants no household action authority and does not establish physical readiness.
 Private socket permissions exclude other OS accounts, not malicious code under the same account.
 
 ## Alternatives considered

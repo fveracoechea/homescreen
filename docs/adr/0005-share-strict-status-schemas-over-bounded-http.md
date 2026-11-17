@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Recorded 2026-11-15 from the existing HTTP-contract documentation.
+Accepted. Recorded 2026-11-15 from the existing HTTP-contract documentation. Amended 2026-11-17: retain GET defaults with the synthetic action exception in ADR-0006.
 
 ## Context
 
@@ -16,7 +16,8 @@ Expose one read-only public slot mapped to an explicitly allowed upstream entity
 Separate availability from state so unavailable output never claims a successful physical observation.
 Share strict pure Zod schemas and infer Better Fetch types from them, rejecting unknown fields and caller overrides.
 Keep feature contracts separate from transport and return sanitized failures.
-Permit only GET at the configured HTTPS origin, with numeric loopback HTTP reserved for fixtures.
+Permit only GET by default at the configured HTTPS origin, with numeric loopback HTTP reserved for fixtures.
+ADR-0006 permits an explicit fixed synthetic action exception without expanding read consumers' transport authority.
 Preserve TLS verification, bound total time and body time, count decompressed bytes, and compose external cancellation.
 Disable automatic retries, redirects, and environment-proxy forwarding.
 

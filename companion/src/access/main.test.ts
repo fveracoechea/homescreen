@@ -5,6 +5,42 @@ const secret = "synthetic-client-secret-0123456789";
 const credentials = [
   { id: "fixture", sha256: new Bun.CryptoHasher("sha256").update(secret).digest("hex") },
 ];
+
+test("only the explicit synthetic action opt-in admits bodyless POST with exact preflight", () => {
+  const settings = { credentials, origins: ["null"] };
+  const access = Access.create(settings, ["/health"], "/actions/synthetic-press");
+  const headers = { authorization: `Bearer fixture.${secret}` };
+  const url = "https://127.0.0.1/actions/synthetic-press";
+  expect(Access.create(settings).admit(new Request(url, { method: "POST", headers })).status).toBe(
+    404,
+  );
+  expect(access.admit(new Request(url, { method: "POST", headers })).status).toBe(200);
+  expect(access.admit(new Request(url, { method: "POST" })).status).toBe(401);
+  expect(access.admit(new Request(url, { headers })).status).toBe(405);
+  expect(
+    access.admit(new Request("https://127.0.0.1/health", { method: "POST", headers })).status,
+  ).toBe(405);
+  expect(
+    access.admit(new Request(`${url}?entity=canary`, { method: "POST", headers })).status,
+  ).toBe(404);
+  expect(access.admit(new Request(url, { method: "POST", headers, body: "{}" })).status).toBe(413);
+  for (const method of ["POST", "GET"]) {
+    const result = access.admit(
+      new Request(url, {
+        method: "OPTIONS",
+        headers: {
+          origin: "null",
+          "access-control-request-method": method,
+          "access-control-request-headers": "authorization",
+        },
+      }),
+    );
+    expect(result.status).toBe(method === "POST" ? 204 : 403);
+    expect(result.headers.get("access-control-allow-methods")).toBe(
+      method === "POST" ? "POST" : null,
+    );
+  }
+});
 const request = (token?: string) =>
   new Request("https://127.0.0.1/status/primary", {
     headers: token ? { authorization: `Bearer ${token}` } : {},
