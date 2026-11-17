@@ -175,3 +175,59 @@ test("optional or contradictory clear outcomes cannot claim success or discard s
     client.clear();
   }
 });
+
+test("every requested item needs its own affirmative matching update outcome", async () => {
+  let second = 13;
+  let confirmed = true;
+  const api = MediaApi.create({
+    syntheticSession: {
+      scope: "alice",
+      accountObjectId: "v4-alice",
+      accessToken: "synthetic-alice",
+    },
+    fetch: movieFetch([
+      http.put("https://api.themoviedb.org/4/list/7/items", () =>
+        HttpResponse.json({
+          success: true,
+          results: [
+            { media_type: "movie", media_id: 11, success: true },
+            { media_type: "tv", media_id: second, success: confirmed },
+          ],
+        }),
+      ),
+    ]),
+  });
+  const source = Lists.create({ api });
+  const body = {
+    items: [
+      { media_type: "movie", media_id: 11, comment: "Film" },
+      { media_type: "tv", media_id: 12, comment: "Series" },
+    ],
+  };
+  try {
+    const options = source.updateItems({ id: 7 });
+    expect(
+      await client
+        .getMutationCache()
+        .build(client, options)
+        .execute(body)
+        .catch((error: unknown) => error),
+    ).toMatchObject({ message: "List update was not confirmed" });
+    second = 12;
+    confirmed = false;
+    expect(
+      await client
+        .getMutationCache()
+        .build(client, options)
+        .execute(body)
+        .catch((error: unknown) => error),
+    ).toMatchObject({ message: "List update was not confirmed" });
+    confirmed = true;
+    expect((await client.getMutationCache().build(client, options).execute(body)).success).toBe(
+      true,
+    );
+  } finally {
+    source.dispose();
+    client.clear();
+  }
+});

@@ -51,15 +51,15 @@ function create(api: Api | undefined, getScope: () => string) {
         )
           throw new Error("Choose an identifier, media type and comment for each item");
         const result = await api.updateListItems({ id, body, scope });
+        const confirmed = new Set(
+          (result.results ?? [])
+            .filter((item) => item.success === true)
+            .map((item) => JSON.stringify([item.media_type, item.media_id])),
+        );
         if (
           result.success !== true ||
           !body.items.every((item) =>
-            result.results?.some(
-              (updated) =>
-                updated.media_id === item.media_id &&
-                updated.media_type === item.media_type &&
-                updated.success === true,
-            ),
+            confirmed.has(JSON.stringify([item.media_type, item.media_id])),
           )
         )
           throw new Error("List update was not confirmed");

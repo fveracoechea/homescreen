@@ -22,6 +22,9 @@ export const scenarios = [
         async run(view) {
           await view.resize(1280, 720);
           await waitFor(view, "document.body.textContent.includes('Loading personalized data')");
+          const loadingHeight: unknown = await view.evaluate(
+            "document.querySelector('[aria-label=\"Mock personalized data\"]').getBoundingClientRect().height",
+          );
           await Bun.write(`${artifacts}/v4-skeleton.png`, await view.screenshot());
           await view.evaluate("document.querySelector('[data-nav-id=v4-home]').focus()");
           await view.press("ArrowRight");
@@ -48,6 +51,11 @@ export const scenarios = [
           );
           await click(view, "Retry personalized data");
           await waitFor(view, "document.body.textContent.includes('Alice recommendation')");
+          expect(
+            await view.evaluate(
+              "document.querySelector('[aria-label=\"Mock personalized data\"]').getBoundingClientRect().height",
+            ),
+          ).toBe(loadingHeight);
           await click(view, "Refresh recommendations");
           await waitFor(
             view,
