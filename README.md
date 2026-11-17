@@ -180,6 +180,55 @@ They never require real `.env`, TMDB, HA or device calls.
 The existing browser suite separately verifies fixed-file delivery, launcher independence and synthetic status lifecycle.
 See ADR-0001, ADR-0005 and ADR-0006 for runtime sharing and security decisions.
 
+### Cached synthetic recommendations
+
+The optional recommendation read extends the status-only configuration described above.
+The strict root now accepts `host` and an optional `recommendations` subsection.
+Without that subsection, `GET /recommendations/movies` returns `{"availability":"unavailable"}` without upstream work or TMDB secrets.
+This route uses the same authentication, origin admission, no-store headers and ingress limits as health/status.
+It accepts no query, body, account selection, upstream address or authorization override.
+
+The server-owned subsection contains:
+
+- `origin`: an exact numeric-loopback HTTP/HTTPS origin for deterministic local fixtures only.
+- `accountId`: a string beginning with `synthetic-`, never a numeric v3 account identity.
+- `credentials`: explicit `TMDB_API_ACCESS_TOKEN` and `TMDB_API_KEY` strings, validated through the preserved server-only T3 Env/Zod entry.
+- Optional `ttlMs` (default 1,000; maximum 60,000), `capacity` (default 2; maximum 8), `totalMs` (default 500; maximum 2,000), `bodyMs` (default 200; maximum 1,000), `maxBytes` (default 16,384; maximum 65,536), and verified-TLS `ca`.
+
+Only the fixed v4 account movie-recommendation operation executes, with page 1 and language `en-US`.
+The real Better Fetch 1.3.3 client validates the accepted public generated contract through Zod 4.6.7.
+It uses the existing bounded server transport, external cancellation, decompressed-byte limits, verified TLS, redirect/proxy denial and zero retries.
+Success is `{"availability":"available","data":...}`; optional generated fields remain optional, and unsupported nulls remain invalid.
+Failures return only `{"availability":"unavailable"}` and are never cached as success.
+The pure owned wire contracts live in `app-server/src/recommendations/schemas.ts`.
+
+Each configuration instance owns a bounded TTL cache partitioned by a digest of the admitted device bearer.
+Configuration replacement clears old data, aborts owned work and rejects obsolete completions.
+Successful host credential replacement also synchronously retires the recommendation generation, including when the same bearer is later restored.
+Invalid credential replacement preserves the current generation.
+This stronger recommendation rule does not change already-admitted health/status behavior.
+No credential, account, address, upstream payload or detailed exception appears in unavailable output.
+
+Start the same command with explicit synthetic `APP_SERVER_CONFIG` JSON containing that subsection.
+No real configuration, environment file or production upstream is needed.
+The existing optional `--tmdb` flag separately validates both environment keys; it does not provision them or enable real traffic.
+The deterministic CLI fixture supplies synthetic keys/configuration and disposable verified TLS automatically:
+
+```sh
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/recommendations/main.socket.test.ts
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/recommendations
+nix develop --no-update-lock-file --command bun --no-env-file run quality
+bun --no-env-file run mutate --since 6ae3292e1a2aa966c14bbd1292906f1610afdc2f app-server/src/recommendations/main.ts app-server/src/recommendations/config.ts app-server/src/recommendations/schemas.ts
+```
+
+The socket suite proves real authenticated server/cache behavior separately from Hono handler checks.
+The pure-contract consumer test invokes the actual compiler and executes Better Fetch against a local HTTP fixture.
+It rejects invalid route/input/output assumptions and validates malformed data at runtime.
+Existing full browser checks remain separate evidence for ordinary no-network startup, launcher/navigation independence and fixed-file behavior.
+This completes only the bounded recommendation-read subset of #12.
+Configured HA actions, remaining provisioning/refresh acceptance, #13/#14 UI integration and phase 4 packaging/deployment remain open.
+No real TMDB/HA requests, token persistence, device provisioning or writes are authorized here.
+
 ## Synthetic companion
 
 Run `bun companion/src/main.ts` with private JSON configuration in `COMPANION_CONFIG` and writable `/tmp/opencode` storage.

@@ -7,10 +7,12 @@ import { healthOutput } from "./health/schemas";
 import { dispatch } from "./dispatch";
 import { AppServerEnv } from "./env.server";
 import { ServerEnv } from "../../companion/src/env.server";
+import { Recommendations } from "./recommendations/main";
 
 function create(input: unknown) {
   const settings = AppConfig.parse(input);
   const status = HomeStatus.create(settings.host);
+  const recommendations = Recommendations.create(settings.recommendations);
   const app = new Hono();
   app.use("*", async (context, next) => {
     const admission = access.admit(context.req.raw);
@@ -32,11 +34,25 @@ function create(input: unknown) {
   app.get("/status/primary", async (context) =>
     context.json(statusOutput.parse(await status.read("primary", context.req.raw.signal))),
   );
+  app.get("/recommendations/movies", async (context) =>
+    context.json(
+      await recommendations.read(
+        context.req.raw,
+        () => access.admit(context.req.raw).status === 200,
+      ),
+    ),
+  );
   const access = Access.create(
     settings.host,
     app.routes.filter((route) => route.method === "GET").map((route) => route.path),
   );
-  return { app, replaceCredentials: access.replaceCredentials };
+  return {
+    app,
+    replaceCredentials: (input: unknown) => {
+      access.replaceCredentials(input);
+      recommendations.retire();
+    },
+  };
 }
 
 async function start(input: unknown) {
