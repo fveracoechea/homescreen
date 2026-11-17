@@ -7,8 +7,14 @@ import { v3TvSeasonDetails } from "./generated/v3-tv-season-details.generated";
 import { v3TvEpisodeDetails } from "./generated/v3-tv-episode-details.generated";
 import { v3TvSeriesAddRating } from "./generated/v3-tv-series-add-rating.generated";
 import { v3TvEpisodeAddRating } from "./generated/v3-tv-episode-add-rating.generated";
+import { v3DiscoverMovie } from "./generated/v3-discover-movie.generated";
+import { v3SearchMovie } from "./generated/v3-search-movie.generated";
+import { v3MovieAddRating } from "./generated/v3-movie-add-rating.generated";
 
 export const MediaSchemas = {
+  discoverMovie: v3DiscoverMovie,
+  searchMovie: v3SearchMovie,
+  movieAddRating: v3MovieAddRating,
   movieDetails,
   accountFavoriteMovies,
   listDetails,

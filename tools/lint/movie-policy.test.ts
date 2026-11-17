@@ -69,6 +69,46 @@ test("the configured lint command accepts inferred select and rejects non-object
     await lint(new Map([[file, types + code]]), "query-input-object");
 }, 120000);
 
+test("catalog discovery and search retain one-object helpers and private query policy through the configured command", async () => {
+  const entry = "src/modules/movie/query-options/main.ts";
+  const privateFile = "src/modules/movie/query-options/catalog.ts";
+  const types = "interface Input<T>{query:string;select?:(data:string[])=>T} ";
+  const files = new Map([
+    [entry, 'import {Catalog} from "./catalog"; export const QueryOptions=Catalog;'],
+    [
+      privateFile,
+      types +
+        "function search<T=string[]>(input:Input<T>){const {query,select}=input;return {query,select};} export const Catalog={search};",
+    ],
+    [
+      "src/modules/movie/main.ts",
+      'import {QueryOptions} from "./query-options/main";export const Movie={$:QueryOptions};',
+    ],
+    [
+      "src/modules/movie/ui/probe.ts",
+      'import {Movie} from "../main"; export const options=Movie.$.search({query:"fight",select:data=>data.length});',
+    ],
+  ]);
+  await lint(files);
+  await lint(
+    new Map([
+      ...files,
+      [privateFile, types + "export function search<T=string[]>(input?:Input<T>){return input;}"],
+    ]),
+    "query-input-object",
+  );
+  await lint(
+    new Map([
+      ...files,
+      [
+        "src/modules/movie/ui/probe.ts",
+        'import {Catalog} from "../query-options/catalog";export const bad=Catalog;',
+      ],
+    ]),
+    "private sub-module",
+  );
+}, 60000);
+
 test("list generated schemas permit native loose objects and verified optional body composition only", async () => {
   const wire = "src/modules/media-api/generated/list-probe.generated.ts";
   const registration = "src/modules/media-api/generated/list-probe.registration.generated.ts";

@@ -10,6 +10,130 @@ import {
   type TvDetails,
 } from "../../src/modules/media-api/main";
 import { Tv } from "../../src/modules/tv/main";
+import { http, HttpResponse } from "msw/http";
+import { z } from "zod";
+import { movieFetch } from "../../src/development/movie-http";
+
+test("public catalog execution accepts the complete pinned discovery and corrected search examples", async () => {
+  const operation = z
+    .object({
+      get: z.object({
+        responses: z.object({
+          "200": z.object({
+            content: z.object({
+              "application/json": z.object({
+                examples: z.object({ Result: z.object({ value: z.string() }) }),
+              }),
+            }),
+          }),
+        }),
+      }),
+    })
+    .passthrough();
+  const document = z
+    .object({ paths: z.record(z.string(), z.unknown()) })
+    .parse(await Bun.file("tools/media-api/pinned/v3.openapi").json());
+  const discovery = operation.parse(document.paths["/3/discover/movie"]).get.responses["200"]
+    .content["application/json"].examples.Result.value;
+  const search = operation.parse(document.paths["/3/search/movie"]).get.responses["200"].content[
+    "application/json"
+  ].examples.Result.value;
+  if (!discovery || !search) throw new Error("Missing pinned catalog examples");
+  const api = MediaApi.create({
+    fetch: movieFetch([
+      http.get(
+        "https://api.themoviedb.org/3/discover/movie",
+        () => new HttpResponse(discovery, { headers: { "content-type": "application/json" } }),
+      ),
+      http.get(
+        "https://api.themoviedb.org/3/search/movie",
+        () => new HttpResponse(search, { headers: { "content-type": "application/json" } }),
+      ),
+    ]),
+  });
+  expect((await api.discoverMovies({ query: {} })).results?.[0]?.title).toBe(
+    "Ant-Man and the Wasp: Quantumania",
+  );
+  expect((await api.searchMovies({ query: { query: "fight club" } })).results?.[0]?.title).toBe(
+    "Fight Club",
+  );
+});
+
+test("the actual compiler executes generated movie discovery, search and write consumers and rejects invalid contracts", async () => {
+  const directory = await mkdtemp("/tmp/opencode/movie-catalog-consumer-");
+  try {
+    for (const name of ["src", "companion", "node_modules"])
+      await symlink(await realpath(name), `${directory}/${name}`, "dir");
+    for (const file of [
+      "package.json",
+      "tools/typecheck.ts",
+      ...Array.from(new Bun.Glob("tsconfig*.json").scanSync()),
+    ])
+      await Bun.write(`${directory}/${file}`, Bun.file(file));
+    const source = `import {Movie} from "../src/modules/movie/main";
+import {MediaApi} from "../src/modules/media-api/main";
+import {MediaSchemas} from "../src/modules/media-api/schemas";
+import {useSuspenseQuery} from "@tanstack/preact-query";
+import {createFetch,createSchema} from "@better-fetch/fetch";
+import {movieFetch} from "../src/development/movie-http";
+import {http,HttpResponse} from "msw/http";
+export function useConsumer(){const titles:string[]=useSuspenseQuery(Movie.$.discover({sort_by:"vote_average.desc",with_genres:"12|18",with_release_type:"2|3",select:Movie.selectors.catalogTitles})).data;const ids:number[]|undefined=useSuspenseQuery(Movie.$.search({query:"fight club"})).data.results?.[0]?.genre_ids;return {titles,ids};}
+const api=MediaApi.create({fetch:movieFetch([http.get("https://api.themoviedb.org/3/search/movie",()=>HttpResponse.json({results:[{title:"Fight Club",poster_path:null}]}))])});
+const found=await api.searchMovies({query:{query:"fight club",page:2}});
+const poster:string|null|undefined=found.results?.[0]?.poster_path;
+if(poster!==null)throw new Error("search output");
+const generated=createFetch({baseURL:"https://api.themoviedb.org",schema:createSchema(MediaSchemas.movieAddRating,{strict:true}),throw:true,retry:0,customFetchImpl:movieFetch([http.post("https://api.themoviedb.org/3/movie/11/rating",async({request})=>{const body:unknown=await request.json();if(JSON.stringify(body)!==JSON.stringify({value:8.5}))throw new Error("body");return HttpResponse.json({status_code:1});})])});
+const rating=await generated("@post/3/movie/:movie_id/rating",{params:{movie_id:11},query:{},body:{value:8.5},headers:{authorization:"Bearer synthetic-central"}});
+if(rating.status_code!==1)throw new Error("rating output");
+export const optional:Parameters<typeof api.addMovieRating>[0]={id:11,body:undefined,scope:"synthetic"};
+console.log("generated movie consumer executed");`;
+    await Bun.write(`${directory}/tools/consumer.ts`, source);
+    function compile() {
+      return Bun.spawnSync([process.execPath, "--no-env-file", "run", "typecheck"], {
+        cwd: directory,
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: 15000,
+      });
+    }
+    const valid = compile();
+    expect(valid.exitCode, valid.stdout.toString() + valid.stderr.toString()).toBe(0);
+    const executed = Bun.spawnSync([process.execPath, "--no-env-file", "tools/consumer.ts"], {
+      cwd: directory,
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 10000,
+    });
+    expect(executed.exitCode, executed.stdout.toString() + executed.stderr.toString()).toBe(0);
+    expect(executed.stdout.toString()).toContain("generated movie consumer executed");
+    const rejected = [
+      "Movie.$.discover();",
+      'Movie.$.discover({sort_by:"title.random"});',
+      "Movie.$.discover({with_genres:[12,18]});",
+      'Movie.$.discover({page:"2"});',
+      "Movie.$.discover({with_release_type:2});",
+      "Movie.$.search({});",
+      "Movie.$.search({query:42});",
+      'Movie.$.search({query:"fight",select:(data:string)=>data});',
+      'Movie.$.search({query:"fight",append_to_response:"credits"});',
+      'api.searchMovies({query:{query:"fight"},disableValidation:true});',
+      'api.addMovieRating({id:11,scope:"synthetic",body:{RAW_BODY:"{}"}});',
+      'api.addMovieRating({id:11,scope:"synthetic",body:{value:"8.5"}});',
+      "Movie.$.addRating({id:11});",
+      "MediaSchemas.searchMulti;",
+      "const appended:string=found.appended;",
+    ];
+    await Bun.write(`${directory}/tools/consumer.ts`, source + "\n" + rejected.join("\n"));
+    const invalid = compile();
+    const output = invalid.stdout.toString() + invalid.stderr.toString();
+    expect(invalid.exitCode, output).toBe(1);
+    const first = source.split("\n").length + 1;
+    for (let line = first; line < first + rejected.length; line++)
+      expect(output).toContain(`consumer.ts(${line},`);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 40000);
 
 export function useTvConsumer() {
   const raw = useSuspenseQuery(Tv.$.details({ id: 1399 }));

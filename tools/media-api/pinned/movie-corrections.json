@@ -1,0 +1,62 @@
+{
+  "evidence": {
+    "urls": ["https://developer.themoviedb.org/reference/movie-add-rating"],
+    "reason": "The pinned movie-add-rating Request Example contains a numeric value property. Remove RAW_BODY without strengthening unspecified body/property requiredness, bounds, or nullability. Search response nullability follows its pinned Result example. Response defaults are removed only after raw-document hash validation."
+  },
+  "operations": ["movie-add-rating"],
+  "parameterCorrections": [
+    {
+      "operationId": "discover-movie",
+      "name": "with_release_type",
+      "expected": { "type": "integer", "format": "int32" },
+      "replacement": { "type": "string" },
+      "evidence": "https://developer.themoviedb.org/reference/discover-movie explicitly documents 2|3 versus 3|2 ordering. Pinned parameter description also allows comma/pipe strings; integer cannot encode these. Preserve optionality."
+    }
+  ],
+  "expectedBody": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "type": "object",
+          "required": ["RAW_BODY"],
+          "properties": { "RAW_BODY": { "type": "string", "format": "json" } }
+        },
+        "examples": { "Request Example": { "value": { "value": 8.5 } } }
+      }
+    }
+  },
+  "body": {
+    "content": {
+      "application/json": {
+        "schema": { "type": "object", "properties": { "value": { "type": "number" } } }
+      }
+    }
+  },
+  "responseCorrections": [
+    {
+      "operationId": "search-movie",
+      "pointer": "/responses/200/content/application~1json/schema/properties/results/items/properties/backdrop_path",
+      "expected": { "type": "string", "example": "/hZkgoQYus5vegHoetLkCJzb17zJ.jpg" },
+      "replacement": { "type": "string", "nullable": true },
+      "evidence": "Pinned Result results[2].backdrop_path is null."
+    },
+    {
+      "operationId": "search-movie",
+      "pointer": "/responses/200/content/application~1json/schema/properties/results/items/properties/poster_path",
+      "expected": { "type": "string", "example": "/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg" },
+      "replacement": { "type": "string", "nullable": true },
+      "evidence": "Pinned Result includes null poster_path values."
+    }
+  ],
+  "quarantines": {
+    "changes-movie-list": "Pinned Result adult null contradicts boolean schema.",
+    "discover-tv": "Pinned Result decimal vote_average and null backdrop_path contradict integer/string schemas.",
+    "movie-upcoming-list": "Pinned Result decimal vote_average contradicts integer schema.",
+    "movie-credits": "Pinned Result cast/crew profile_path null contradicts string schemas.",
+    "movie-images": "Pinned Result poster iso_639_1 null contradicts string schema.",
+    "movie-reviews": "Pinned Result author avatar_path null contradicts string schema.",
+    "movie-similar": "Pinned Result image paths null contradict string schemas.",
+    "search-company": "Pinned Result logo_path null contradicts string schema.",
+    "search-multi": "Pinned Result backdrop_path null contradicts string schema."
+  }
+}

@@ -1,4 +1,5 @@
 import { queryOptions, type QueryClient } from "@tanstack/preact-query";
+import { Catalog } from "./catalog";
 import type {
   MediaApi,
   MovieDetails,
@@ -78,6 +79,7 @@ function create(api?: Api) {
     });
   }
   return {
+    ...Catalog.create(api),
     details,
     favorites,
     lifecycle: {

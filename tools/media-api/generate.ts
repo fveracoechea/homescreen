@@ -96,9 +96,11 @@ async function run(check: boolean) {
     for (const [name, text] of await listsArtifacts(temp)) artifacts.set(name, text);
     const tv = await familyArtifacts(temp, "tv");
     for (const [name, text] of tv.artifacts) artifacts.set(name, text);
+    const movie = await familyArtifacts(temp, "movie");
+    for (const [name, text] of movie.artifacts) artifacts.set(name, text);
     await writeArtifacts(artifacts, check);
     console.log(
-      `catalog: ${tv.emitted + 4} emitted; ${tv.runnable + 4} runnable; ${tv.quarantined} quarantined; ${173 - tv.runnable - 4 - tv.quarantined} deferred-runtime; v4 POST / excluded placeholder`,
+      `catalog: ${tv.emitted + movie.emitted + 4} emitted; ${tv.runnable + movie.runnable + 4} runnable; ${tv.quarantined + movie.quarantined} quarantined; ${173 - tv.runnable - movie.runnable - 4 - tv.quarantined - movie.quarantined} deferred-runtime; v4 POST / excluded placeholder`,
     );
     console.log(
       "v3/movie-details: verified; 1 operation; 0 quarantines; catalog expansion deferred",
@@ -332,6 +334,17 @@ const familyCorrectionSchema = z.object({
     }),
   ),
   quarantines: z.record(z.string(), z.string()),
+  parameterCorrections: z
+    .array(
+      z.object({
+        operationId: z.string(),
+        name: z.string(),
+        expected: z.unknown(),
+        replacement: z.record(z.string(), z.unknown()),
+        evidence: z.string(),
+      }),
+    )
+    .default([]),
 });
 
 function replaceExpected(
@@ -341,10 +354,10 @@ function replaceExpected(
   replacement: unknown,
 ): void {
   const [key, ...remaining] = parts;
-  if (!key) throw new Error("Invalid TV correction pointer");
+  if (!key) throw new Error("Invalid family correction pointer");
   if (remaining.length === 0) {
     if (JSON.stringify(document[key]) !== JSON.stringify(expected))
-      throw new Error(`Stale TV response correction: ${key}`);
+      throw new Error(`Stale family response correction: ${key}`);
     document[key] = replacement;
     return;
   }
@@ -369,9 +382,18 @@ function correctFamilyOperation(
   original: string,
   corrections: z.output<typeof familyCorrectionSchema>,
 ) {
+  for (const correction of corrections.parameterCorrections) {
+    if (correction.operationId !== original) continue;
+    const parameters = z.array(z.record(z.string(), z.unknown())).parse(operation.parameters);
+    const parameter = parameters.find((entry) => entry.name === correction.name);
+    if (!parameter || JSON.stringify(parameter.schema) !== JSON.stringify(correction.expected))
+      throw new Error(`Stale family parameter correction: ${original}/${correction.name}`);
+    parameter.schema = correction.replacement;
+    operation.parameters = parameters;
+  }
   if (corrections.operations.includes(original)) {
     if (JSON.stringify(operation.requestBody) !== JSON.stringify(corrections.expectedBody))
-      throw new Error(`Stale TV body correction: ${original}`);
+      throw new Error(`Stale family body correction: ${original}`);
     operation.requestBody = corrections.body;
   }
   for (const correction of corrections.responseCorrections) {
@@ -429,6 +451,7 @@ function validateFamilyLedger(
     ...corrections.operations,
     ...Object.keys(corrections.quarantines),
     ...corrections.responseCorrections.map((correction) => correction.operationId),
+    ...corrections.parameterCorrections.map((correction) => correction.operationId),
   ]) {
     if (!operationIds.has(name)) throw new Error(`Stale family ledger identity: ${name}`);
     if (runnable.has(name) && corrections.quarantines[name])
@@ -442,6 +465,7 @@ async function familyArtifacts(temp: string, family: string) {
       family: z.string(),
       version: z.string(),
       prefixes: z.array(z.string()),
+      excluded: z.array(z.string()).default([]),
       expectedOperations: z.number(),
       runnable: z.array(z.string()),
     })
@@ -461,6 +485,8 @@ async function familyArtifacts(temp: string, family: string) {
     if (!manifest.prefixes.some((prefix) => route.startsWith(prefix))) continue;
     for (const [method, raw] of Object.entries(methods)) {
       if (!/^(get|post|put|patch|delete)$/.test(method)) continue;
+      const source = z.object({ operationId: z.string() }).parse(raw);
+      if (manifest.excluded.includes(source.operationId)) continue;
       const { operation, original, file, name } = familyIdentity(
         raw,
         manifest.version,
@@ -485,12 +511,15 @@ async function familyArtifacts(temp: string, family: string) {
           ...corrections.responseCorrections
             .filter((correction) => correction.operationId === original)
             .map((correction) => correction.pointer),
+          ...corrections.parameterCorrections
+            .filter((correction) => correction.operationId === original)
+            .map((correction) => `query:${correction.name}`),
         ],
       });
     }
   }
   if (ledger.length !== manifest.expectedOperations)
-    throw new Error("Unreported TV operation inventory");
+    throw new Error(`Unreported ${family} operation inventory`);
   const operationIds = new Set(ledger.map((entry) => entry.operationId));
   validateFamilyLedger(operationIds, runnable, corrections);
   await generate({

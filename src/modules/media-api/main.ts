@@ -10,6 +10,20 @@ import { z } from "zod";
 import { MediaSchemas } from "./schemas";
 
 const route = "@get/3/movie/:movie_id";
+const discoverRoute = "@get/3/discover/movie";
+const discoverOperation = MediaSchemas.discoverMovie[discoverRoute];
+const discoverSchema = createSchema(MediaSchemas.discoverMovie, { strict: true });
+export type MovieDiscovery = z.output<typeof discoverOperation.output>;
+export type DiscoveryQuery = z.input<typeof discoverOperation.query>;
+const searchRoute = "@get/3/search/movie";
+const searchOperation = MediaSchemas.searchMovie[searchRoute];
+const searchSchema = createSchema(MediaSchemas.searchMovie, { strict: true });
+export type MovieSearch = z.output<typeof searchOperation.output>;
+export type SearchQuery = z.input<typeof searchOperation.query>;
+const ratingRoute = "@post/3/movie/:movie_id/rating";
+const ratingOperation = MediaSchemas.movieAddRating[ratingRoute];
+const ratingSchema = createSchema(MediaSchemas.movieAddRating, { strict: true });
+export type MovieRating = z.input<typeof ratingOperation.input>;
 const operation = MediaSchemas.movieDetails[route];
 const schema = createSchema(MediaSchemas.movieDetails, { strict: true });
 const tvRoute = "@get/3/tv/:series_id";
@@ -137,6 +151,9 @@ function create(input: MediaConfiguration) {
     });
   }
   const seriesClient = tvClient(tvSchema);
+  const discoverClient = tvClient(discoverSchema);
+  const searchClient = tvClient(searchSchema);
+  const ratingClient = tvClient(ratingSchema);
   const seasonClient = tvClient(seasonSchema);
   const episodeClient = tvClient(episodeSchema);
   const seriesRatingClient = tvClient(tvRatingSchema);
@@ -174,6 +191,41 @@ function create(input: MediaConfiguration) {
     customFetchImpl: fetchImpl,
   });
   return {
+    async addMovieRating(input: { id: MovieId; body: MovieRating; scope: string }) {
+      const { id, body, scope: expectedScope } = input;
+      if (!session || scope !== expectedScope)
+        throw new Error("Mock account session is unavailable");
+      try {
+        const result = await ratingClient(ratingRoute, {
+          params: { movie_id: id },
+          query: {},
+          ...(body === undefined ? {} : { body }),
+          headers: { authorization: `Bearer ${session.accessToken}` },
+        });
+        if (scope !== expectedScope) throw new DOMException("Session replaced", "AbortError");
+        return result;
+      } catch (error) {
+        throw normalizeFailure(error, undefined, scope !== expectedScope);
+      }
+    },
+    async searchMovies(input: { query: SearchQuery; signal?: AbortSignal }) {
+      const { query, signal } = input;
+      try {
+        signal?.throwIfAborted();
+        return await searchClient(searchRoute, { query, ...(signal ? { signal } : {}) });
+      } catch (error) {
+        throw normalizeFailure(error, signal);
+      }
+    },
+    async discoverMovies(input: { query: DiscoveryQuery; signal?: AbortSignal }) {
+      const { query, signal } = input;
+      try {
+        signal?.throwIfAborted();
+        return await discoverClient(discoverRoute, { query, ...(signal ? { signal } : {}) });
+      } catch (error) {
+        throw normalizeFailure(error, signal);
+      }
+    },
     normalizeTv(input: TvQuery) {
       return tvOperation.query.parse(input);
     },

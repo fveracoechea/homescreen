@@ -14,6 +14,11 @@ test("the public generation command checks a reproducible movie operation", () =
   expect(result.stdout.toString()).toContain("v4/list-details + list-add-items: verified");
   expect(result.stdout.toString()).toContain("v3/tv: 48 emitted");
   expect(result.stdout.toString()).toContain("5 runnable; 15 quarantined; 28 deferred-runtime");
+  expect(result.stdout.toString()).toContain("v3/movie: 32 emitted");
+  expect(result.stdout.toString()).toContain("3 runnable; 9 quarantined; 20 deferred-runtime");
+  expect(result.stdout.toString()).toContain(
+    "catalog: 84 emitted; 12 runnable; 24 quarantined; 137 deferred-runtime",
+  );
 });
 
 test("the real command rejects generated drift, stale corrections and silently added operations", async () => {
@@ -41,6 +46,26 @@ test("the real command rejects generated drift, stale corrections and silently a
       if (diagnostic) expect(output).toContain(diagnostic);
     }
     check();
+    const movieCorrectionsPath = "tools/media-api/pinned/movie-corrections.json";
+    const movieCorrections = z
+      .object({ parameterCorrections: z.array(z.object({ expected: z.unknown() }).passthrough()) })
+      .passthrough()
+      .parse(await Bun.file(movieCorrectionsPath).json());
+    const firstParameter = movieCorrections.parameterCorrections[0];
+    if (!firstParameter) throw new Error("Missing movie parameter correction");
+    firstParameter.expected = { type: "stale" };
+    await Bun.write(`${directory}/${movieCorrectionsPath}`, JSON.stringify(movieCorrections));
+    check("Stale family parameter correction");
+    await Bun.write(`${directory}/${movieCorrectionsPath}`, Bun.file(movieCorrectionsPath));
+    const movieLedgerPath = "tools/media-api/pinned/movie-ledger.json";
+    const movieLedger = z
+      .object({ runnable: z.array(z.string()) })
+      .passthrough()
+      .parse(await Bun.file(movieLedgerPath).json());
+    movieLedger.runnable.push("search-multi");
+    await Bun.write(`${directory}/${movieLedgerPath}`, JSON.stringify(movieLedger));
+    check("Quarantined runtime operation");
+    await Bun.write(`${directory}/${movieLedgerPath}`, Bun.file(movieLedgerPath));
     const tvCorrectionsPath = "tools/media-api/pinned/tv-corrections.json";
     const tvCorrections = z
       .object({ expectedBody: z.unknown() })
@@ -48,7 +73,7 @@ test("the real command rejects generated drift, stale corrections and silently a
       .parse(await Bun.file(tvCorrectionsPath).json());
     tvCorrections.expectedBody = { stale: true };
     await Bun.write(`${directory}/${tvCorrectionsPath}`, JSON.stringify(tvCorrections));
-    check("Stale TV body correction");
+    check("Stale family body correction");
     await Bun.write(`${directory}/${tvCorrectionsPath}`, Bun.file(tvCorrectionsPath));
     const tvLedgerPath = "tools/media-api/pinned/tv-ledger.json";
     const tvLedger = z
@@ -123,4 +148,4 @@ test("the real command rejects generated drift, stale corrections and silently a
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
-}, 20000);
+}, 40000);
