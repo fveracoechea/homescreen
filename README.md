@@ -32,7 +32,7 @@ bun run build
 nix develop --no-update-lock-file --command bun run quality
 ```
 
-The development server listens on `127.0.0.1:3000`; set `PORT` to select another port.
+The development server listens on `127.0.0.1:3001`; set `PORT` to select another port.
 Reload to rebuild changes; there is no HMR.
 Open `dist/index.html` directly after building, or use `index.html?route=%2Fsettings` for settings.
 

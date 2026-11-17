@@ -1,6 +1,6 @@
 import { buildDesktop } from "./build";
 
-export function startDev(port = 3000) {
+export function startDev(port = 3001) {
   return Bun.serve({
     hostname: "127.0.0.1",
     port,
@@ -20,6 +20,6 @@ export function startDev(port = 3000) {
 }
 
 if (import.meta.main) {
-  const server = startDev(Number(process.env.PORT ?? "3000"));
+  const server = startDev(Number(process.env.PORT ?? "3001"));
   console.log(`Desktop preview: ${server.url.href}. Reload the page to rebuild source changes.`);
 }
