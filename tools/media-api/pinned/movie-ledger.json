@@ -1,0 +1,9 @@
+{
+  "family": "movie",
+  "version": "v3",
+  "prefixes": ["/3/movie/", "/3/discover/", "/3/search/"],
+  "excluded": ["movie-details"],
+  "expectedOperations": 32,
+  "runnable": ["discover-movie", "search-movie", "movie-add-rating"],
+  "policy": "Movie details remains owned by its existing artifact. All remaining movie, discovery (including TV), and search schemas are emitted once. Only three verified consumers enter the runtime schema entry. Other non-quarantined contracts defer runtime exposure. Quarantines record observed contradictions, not an exhaustive upstream audit. No appended response inference or response defaults. Arrays in these pinned contracts are response values, not query inputs. Discovery list filters are strings with documented comma/pipe semantics; callers supply those strings without inventing array serialization."
+}

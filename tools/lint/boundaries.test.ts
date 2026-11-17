@@ -5,6 +5,29 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 
 await mkdir("/tmp/opencode", { recursive: true });
 
+test("generated TV schemas prove Zod root bindings and local declarations before composition", () => {
+  const file = "src/modules/media-api/generated/tv-probe.generated.ts";
+  const valid =
+    'import * as Wire from "zod"; export const Body=Wire.strictObject({date:Wire.iso.date().optional()}); export const Header=Wire.object({}); export const operation={input:Body.optional(),headers:Header.loose()};';
+  expect(boundaries.check(new Map([[file, valid]]))).toEqual([]);
+  for (const invalid of [
+    valid.replace(
+      'import * as Wire from "zod";',
+      "const Wire={iso:{date:1},strictObject:1,object:1};",
+    ),
+    valid.replace('import * as Wire from "zod";', 'import {string as Wire} from "zod";'),
+    valid.replace("Wire.iso.date()", "Wire.string.date()"),
+    valid.replace("Wire.iso.date()", "Wire.iso.time()"),
+    valid.replace("Body.optional()", "Body.shape.optional()"),
+    valid.replace("Body.optional()", "Body.transform(value=>value)"),
+    valid + " const Wire={};",
+    valid + " const {Wire}={Wire:1};",
+    'import {z} from "zod"; export const Body=fetch("https://example.invalid");export const operation={input:Body.optional()};',
+    'import {z} from "zod"; export const Body=z.custom(()=>true);export const operation={input:Body.optional()};',
+  ])
+    expect(boundaries.check(new Map([[file, invalid]])).join()).toContain("pure generated");
+});
+
 test("only the named public compat external-store hook is authorized", () => {
   for (const statement of [
     'import {useSyncExternalStore} from "preact/compat";',

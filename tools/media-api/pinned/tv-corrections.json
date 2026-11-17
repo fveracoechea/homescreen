@@ -1,0 +1,84 @@
+{
+  "evidence": {
+    "retrieved": "2026-11-17",
+    "urls": [
+      "https://developer.themoviedb.org/reference/tv-series-add-rating",
+      "https://developer.themoviedb.org/reference/tv-episode-add-rating"
+    ],
+    "reason": "Documented JSON requests carry a numeric value, not a RAW_BODY wrapper. Preserve unspecified body/property requiredness, bounds and nullability. Response defaults are removed under ADR-0008 after checking the immutable raw document hash. Other schemas remain source-faithful, including opaque fields. No appended-response guarantees are inferred."
+  },
+  "operations": ["tv-series-add-rating", "tv-episode-add-rating"],
+  "responseCorrections": [
+    {
+      "operationId": "tv-series-details",
+      "pointer": "/responses/200/content/application~1json/schema/properties/production_companies/items/properties/logo_path",
+      "expected": { "type": "string", "example": "/9RO2vbQ67otPrBLXCaC8UMp3Qat.png" },
+      "replacement": { "type": "string", "nullable": true },
+      "evidence": "Pinned Result production_companies[1].logo_path is null."
+    },
+    {
+      "operationId": "tv-series-details",
+      "pointer": "/responses/200/content/application~1json/schema/properties/seasons/items/properties/vote_average",
+      "expected": { "type": "integer", "example": 0, "default": 0 },
+      "replacement": { "type": "number" },
+      "evidence": "Pinned Result seasons[1].vote_average is 8.3."
+    },
+    {
+      "operationId": "tv-season-details",
+      "pointer": "/responses/200/content/application~1json/schema/properties/episodes/items/properties/crew/items/properties/profile_path",
+      "expected": { "type": "string", "example": "/vwcARZBg4PEzOwnPsXdjRWeUVrZ.jpg" },
+      "replacement": { "type": "string", "nullable": true },
+      "evidence": "Pinned Result episodes[0].crew[1].profile_path is null."
+    },
+    {
+      "operationId": "tv-season-details",
+      "pointer": "/responses/200/content/application~1json/schema/properties/episodes/items/properties/guest_stars/items/properties/profile_path",
+      "expected": { "type": "string", "example": "/1Ocb9v3h54beGVoJMm4w50UQhLf.jpg" },
+      "replacement": { "type": "string", "nullable": true },
+      "evidence": "Pinned Result episodes[0].guest_stars[21].profile_path is null."
+    },
+    {
+      "operationId": "tv-episode-details",
+      "pointer": "/responses/200/content/application~1json/schema/properties/crew/items/properties/profile_path",
+      "expected": { "type": "string", "example": "/MzSOFrd99HRdr6pkSRSctk3kBR.jpg" },
+      "replacement": { "type": "string", "nullable": true },
+      "evidence": "Pinned Result crew[1].profile_path is null."
+    }
+  ],
+  "quarantines": {
+    "changes-tv-list": "Pinned Result results[47].adult is null, schema boolean. Nullability unresolved.",
+    "tv-series-airing-today-list": "Pinned Result has decimal vote_average and null backdrop_path; schema integer/string.",
+    "tv-series-on-the-air-list": "Pinned Result has decimal vote_average and null backdrop_path; schema integer/string.",
+    "tv-series-popular-list": "Pinned Result has decimal vote_average and null backdrop_path; schema integer/string.",
+    "tv-series-aggregate-credits": "Pinned Result cast and crew profile_path null contradicts string schemas.",
+    "tv-series-changes": "Pinned Result changes[0].items[3].original_value.poster.iso_639_1 null contradicts string schema.",
+    "tv-series-credits": "Pinned Result crew profile_path null contradicts string schema.",
+    "tv-series-images": "Pinned Result posters iso_639_1 null contradicts string schema.",
+    "tv-series-reviews": "Pinned Result author_details.avatar_path null contradicts string schema.",
+    "tv-series-similar": "Pinned Result has decimal vote_average and null image paths; schema integer/string.",
+    "tv-season-account-states": "Pinned Result results[1].rated is false, schema object. Union unresolved.",
+    "tv-season-aggregate-credits": "Pinned Result cast profile_path null contradicts string schema.",
+    "tv-season-changes-by-id": "Pinned Result changes[1].items[0].value is scalar, schema object. Union unresolved.",
+    "tv-season-images": "Pinned Result posters iso_639_1 null contradicts string schema.",
+    "tv-episode-credits": "Pinned Result crew profile_path null contradicts string schema."
+  },
+  "expectedBody": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "type": "object",
+          "required": ["RAW_BODY"],
+          "properties": { "RAW_BODY": { "type": "string", "format": "json" } }
+        },
+        "examples": { "Request Example": { "value": { "value": 8.5 } } }
+      }
+    }
+  },
+  "body": {
+    "content": {
+      "application/json": {
+        "schema": { "type": "object", "properties": { "value": { "type": "number" } } }
+      }
+    }
+  }
+}

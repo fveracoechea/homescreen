@@ -1,0 +1,16 @@
+import type { MediaApi } from "../media-api/main";
+import { QueryOptions } from "./query-options/main";
+import { title } from "./title";
+import { Details } from "./ui/details";
+
+interface TvConfiguration {
+  api: ReturnType<typeof MediaApi.create>;
+}
+
+function create(input: TvConfiguration) {
+  const { api } = input;
+  return { $: QueryOptions.create(api) };
+}
+
+export type TvSource = ReturnType<typeof create>;
+export const Tv = { create, $: QueryOptions.create(), selectors: { title }, UI: { Details } };

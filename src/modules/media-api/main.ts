@@ -4,13 +4,67 @@ import {
   createFetch,
   createSchema,
   type InferOptions,
+  type Schema,
 } from "@better-fetch/fetch";
 import { z } from "zod";
 import { MediaSchemas } from "./schemas";
 
 const route = "@get/3/movie/:movie_id";
+const discoverRoute = "@get/3/discover/movie";
+const discoverOperation = MediaSchemas.discoverMovie[discoverRoute];
+const discoverSchema = createSchema(MediaSchemas.discoverMovie, { strict: true });
+export type MovieDiscovery = z.output<typeof discoverOperation.output>;
+export type DiscoveryQuery = z.input<typeof discoverOperation.query>;
+const searchRoute = "@get/3/search/movie";
+const searchOperation = MediaSchemas.searchMovie[searchRoute];
+const searchSchema = createSchema(MediaSchemas.searchMovie, { strict: true });
+export type MovieSearch = z.output<typeof searchOperation.output>;
+export type SearchQuery = z.input<typeof searchOperation.query>;
+const ratingRoute = "@post/3/movie/:movie_id/rating";
+const ratingOperation = MediaSchemas.movieAddRating[ratingRoute];
+const ratingSchema = createSchema(MediaSchemas.movieAddRating, { strict: true });
+export type MovieRating = z.input<typeof ratingOperation.input>;
 const operation = MediaSchemas.movieDetails[route];
 const schema = createSchema(MediaSchemas.movieDetails, { strict: true });
+const tvRoute = "@get/3/tv/:series_id";
+const tvOperation = MediaSchemas.tvSeriesDetails[tvRoute];
+const tvSchema = createSchema(MediaSchemas.tvSeriesDetails, { strict: true });
+const seasonRoute = "@get/3/tv/:series_id/season/:season_number";
+const seasonOperation = MediaSchemas.tvSeasonDetails[seasonRoute];
+const seasonSchema = createSchema(MediaSchemas.tvSeasonDetails, { strict: true });
+const episodeRoute = "@get/3/tv/:series_id/season/:season_number/episode/:episode_number";
+const episodeOperation = MediaSchemas.tvEpisodeDetails[episodeRoute];
+const episodeSchema = createSchema(MediaSchemas.tvEpisodeDetails, { strict: true });
+const tvRatingRoute = "@post/3/tv/:series_id/rating";
+const tvRatingOperation = MediaSchemas.tvSeriesAddRating[tvRatingRoute];
+const tvRatingSchema = createSchema(MediaSchemas.tvSeriesAddRating, { strict: true });
+const episodeRatingRoute =
+  "@post/3/tv/:series_id/season/:season_number/episode/:episode_number/rating";
+const episodeRatingOperation = MediaSchemas.tvEpisodeAddRating[episodeRatingRoute];
+const episodeRatingSchema = createSchema(MediaSchemas.tvEpisodeAddRating, { strict: true });
+export type TvDetails = z.output<typeof tvOperation.output>;
+export type TvId = z.input<typeof tvOperation.params>["series_id"];
+export type TvQuery = z.input<typeof tvOperation.query>;
+type TvOptions = Pick<
+  InferOptions<typeof tvOperation, typeof tvRoute>,
+  "params" | "query" | "signal"
+>;
+type SeasonOptions = Pick<
+  InferOptions<typeof seasonOperation, typeof seasonRoute>,
+  "params" | "query" | "signal"
+>;
+type EpisodeOptions = Pick<
+  InferOptions<typeof episodeOperation, typeof episodeRoute>,
+  "params" | "query" | "signal"
+>;
+type TvRatingOptions = Pick<
+  InferOptions<typeof tvRatingOperation, typeof tvRatingRoute>,
+  "params" | "query" | "body"
+>;
+type EpisodeRatingOptions = Pick<
+  InferOptions<typeof episodeRatingOperation, typeof episodeRatingRoute>,
+  "params" | "query" | "body"
+>;
 const favoritesRoute = "@get/4/account/:account_object_id/movie/favorites";
 const favoritesOperation = MediaSchemas.accountFavoriteMovies[favoritesRoute];
 const favoritesSchema = createSchema(MediaSchemas.accountFavoriteMovies, { strict: true });
@@ -50,25 +104,30 @@ const configuration = z.strictObject({
   syntheticSession: syntheticSession.optional(),
 });
 
-function normalizeFailure(error: unknown, signal?: AbortSignal, obsolete = false) {
+function normalizeFailure(
+  error: unknown,
+  signal?: AbortSignal,
+  obsolete = false,
+  subject = "Movie",
+) {
   if (signal?.aborted || obsolete)
-    return Object.assign(new Error("Movie request cancelled"), {
+    return Object.assign(new Error(`${subject} request cancelled`), {
       name: "AbortError",
       kind: "cancelled",
     });
   // Better Fetch's error payload is untrusted; only its transport-owned status survives.
   if (error instanceof BetterFetchError)
-    return Object.assign(new Error(`Movie request failed (HTTP ${error.status})`), {
+    return Object.assign(new Error(`${subject} request failed (HTTP ${error.status})`), {
       name: "MediaRequestError",
       kind: "http",
       status: error.status,
     });
   if (error instanceof ValidationError || error instanceof SyntaxError)
-    return Object.assign(new Error("Invalid movie response"), {
+    return Object.assign(new Error(`Invalid ${subject.toLowerCase()} response`), {
       name: "MediaRequestError",
       kind: "invalid_response",
     });
-  return Object.assign(new Error("Movie request could not be completed"), {
+  return Object.assign(new Error(`${subject} request could not be completed`), {
     name: "MediaRequestError",
     kind: "network",
   });
@@ -81,6 +140,24 @@ function create(input: MediaConfiguration) {
   let revision = 0;
   let scope = `${identity}:${revision}:${session?.scope ?? "signed-out"}`;
   const listeners = new Set<() => void>();
+  function tvClient<S extends Schema>(schema: S) {
+    return createFetch({
+      baseURL: "https://api.themoviedb.org",
+      schema,
+      throw: true,
+      retry: 0,
+      jsonParser: (text): unknown => JSON.parse(text),
+      customFetchImpl: fetchImpl,
+    });
+  }
+  const seriesClient = tvClient(tvSchema);
+  const discoverClient = tvClient(discoverSchema);
+  const searchClient = tvClient(searchSchema);
+  const ratingClient = tvClient(ratingSchema);
+  const seasonClient = tvClient(seasonSchema);
+  const episodeClient = tvClient(episodeSchema);
+  const seriesRatingClient = tvClient(tvRatingSchema);
+  const episodeRatingClient = tvClient(episodeRatingSchema);
   const addClient = createFetch({
     baseURL: "https://api.themoviedb.org",
     schema: addSchema,
@@ -114,6 +191,105 @@ function create(input: MediaConfiguration) {
     customFetchImpl: fetchImpl,
   });
   return {
+    async addMovieRating(input: { id: MovieId; body: MovieRating; scope: string }) {
+      const { id, body, scope: expectedScope } = input;
+      if (!session || scope !== expectedScope)
+        throw new Error("Mock account session is unavailable");
+      try {
+        const result = await ratingClient(ratingRoute, {
+          params: { movie_id: id },
+          query: {},
+          ...(body === undefined ? {} : { body }),
+          headers: { authorization: `Bearer ${session.accessToken}` },
+        });
+        if (scope !== expectedScope) throw new DOMException("Session replaced", "AbortError");
+        return result;
+      } catch (error) {
+        throw normalizeFailure(error, undefined, scope !== expectedScope);
+      }
+    },
+    async searchMovies(input: { query: SearchQuery; signal?: AbortSignal }) {
+      const { query, signal } = input;
+      try {
+        signal?.throwIfAborted();
+        return await searchClient(searchRoute, { query, ...(signal ? { signal } : {}) });
+      } catch (error) {
+        throw normalizeFailure(error, signal);
+      }
+    },
+    async discoverMovies(input: { query: DiscoveryQuery; signal?: AbortSignal }) {
+      const { query, signal } = input;
+      try {
+        signal?.throwIfAborted();
+        return await discoverClient(discoverRoute, { query, ...(signal ? { signal } : {}) });
+      } catch (error) {
+        throw normalizeFailure(error, signal);
+      }
+    },
+    normalizeTv(input: TvQuery) {
+      return tvOperation.query.parse(input);
+    },
+    async tvSeriesDetails(input: TvOptions) {
+      const { params, query, signal } = input;
+      try {
+        signal?.throwIfAborted();
+        return await seriesClient(tvRoute, { params, query, ...(signal ? { signal } : {}) });
+      } catch (error) {
+        throw normalizeFailure(error, signal ?? undefined, false, "TV");
+      }
+    },
+    async tvSeasonDetails(input: SeasonOptions) {
+      const { params, query, signal } = input;
+      try {
+        signal?.throwIfAborted();
+        return await seasonClient(seasonRoute, { params, query, ...(signal ? { signal } : {}) });
+      } catch (error) {
+        throw normalizeFailure(error, signal ?? undefined, false, "TV");
+      }
+    },
+    async tvEpisodeDetails(input: EpisodeOptions) {
+      const { params, query, signal } = input;
+      try {
+        signal?.throwIfAborted();
+        return await episodeClient(episodeRoute, { params, query, ...(signal ? { signal } : {}) });
+      } catch (error) {
+        throw normalizeFailure(error, signal ?? undefined, false, "TV");
+      }
+    },
+    async tvSeriesAddRating(input: TvRatingOptions) {
+      const { params, query, body } = input;
+      const expectedScope = scope;
+      if (!session) throw new Error("Mock account session is unavailable");
+      try {
+        const result = await seriesRatingClient(tvRatingRoute, {
+          params,
+          query,
+          ...(body === undefined ? {} : { body }),
+          headers: { authorization: `Bearer ${session.accessToken}` },
+        });
+        if (scope !== expectedScope) throw new DOMException("Session replaced", "AbortError");
+        return result;
+      } catch (error) {
+        throw normalizeFailure(error, undefined, scope !== expectedScope, "TV");
+      }
+    },
+    async tvEpisodeAddRating(input: EpisodeRatingOptions) {
+      const { params, query, body } = input;
+      const expectedScope = scope;
+      if (!session) throw new Error("Mock account session is unavailable");
+      try {
+        const result = await episodeRatingClient(episodeRatingRoute, {
+          params,
+          query,
+          ...(body === undefined ? {} : { body }),
+          headers: { authorization: `Bearer ${session.accessToken}` },
+        });
+        if (scope !== expectedScope) throw new DOMException("Session replaced", "AbortError");
+        return result;
+      } catch (error) {
+        throw normalizeFailure(error, undefined, scope !== expectedScope, "TV");
+      }
+    },
     session: {
       getSnapshot: () => scope,
       isSignedIn: () => session !== undefined,

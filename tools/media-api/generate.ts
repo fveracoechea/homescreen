@@ -94,7 +94,14 @@ async function run(check: boolean) {
     ]);
     for (const [name, text] of await favoritesArtifacts(temp)) artifacts.set(name, text);
     for (const [name, text] of await listsArtifacts(temp)) artifacts.set(name, text);
+    const tv = await familyArtifacts(temp, "tv");
+    for (const [name, text] of tv.artifacts) artifacts.set(name, text);
+    const movie = await familyArtifacts(temp, "movie");
+    for (const [name, text] of movie.artifacts) artifacts.set(name, text);
     await writeArtifacts(artifacts, check);
+    console.log(
+      `catalog: ${tv.emitted + movie.emitted + 4} emitted; ${tv.runnable + movie.runnable + 4} runnable; ${tv.quarantined + movie.quarantined} quarantined; ${173 - tv.runnable - movie.runnable - 4 - tv.quarantined - movie.quarantined} deferred-runtime; v4 POST / excluded placeholder`,
+    );
     console.log(
       "v3/movie-details: verified; 1 operation; 0 quarantines; catalog expansion deferred",
     );
@@ -309,10 +316,253 @@ async function listsArtifacts(temp: string) {
       listRegistration(operation, name, file, method, route),
     );
   }
-  console.log(
-    "v4/list-details + list-add-items: verified; 4 runnable operations; 169 deferred; v4 POST / excluded placeholder",
-  );
+  console.log("v4/list-details + list-add-items: verified");
   return artifacts;
+}
+
+const familyCorrectionSchema = z.object({
+  operations: z.array(z.string()),
+  expectedBody: z.unknown(),
+  body: z.record(z.string(), z.unknown()),
+  responseCorrections: z.array(
+    z.object({
+      operationId: z.string(),
+      pointer: z.string(),
+      expected: z.unknown(),
+      replacement: z.unknown(),
+      evidence: z.string(),
+    }),
+  ),
+  quarantines: z.record(z.string(), z.string()),
+  parameterCorrections: z
+    .array(
+      z.object({
+        operationId: z.string(),
+        name: z.string(),
+        expected: z.unknown(),
+        replacement: z.record(z.string(), z.unknown()),
+        evidence: z.string(),
+      }),
+    )
+    .default([]),
+});
+
+function replaceExpected(
+  document: Record<string, unknown>,
+  parts: string[],
+  expected: unknown,
+  replacement: unknown,
+): void {
+  const [key, ...remaining] = parts;
+  if (!key) throw new Error("Invalid family correction pointer");
+  if (remaining.length === 0) {
+    if (JSON.stringify(document[key]) !== JSON.stringify(expected))
+      throw new Error(`Stale family response correction: ${key}`);
+    document[key] = replacement;
+    return;
+  }
+  const child = z.record(z.string(), z.unknown()).parse(document[key]);
+  replaceExpected(child, remaining, expected, replacement);
+  document[key] = child;
+}
+
+function removeResponseDefaults(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(removeResponseDefaults);
+  if (value === null || typeof value !== "object") return value;
+  const object = z.record(z.string(), z.unknown()).parse(value);
+  return Object.fromEntries(
+    Object.entries(object)
+      .filter(([key]) => key !== "default")
+      .map(([key, child]) => [key, removeResponseDefaults(child)]),
+  );
+}
+
+function correctFamilyOperation(
+  operation: Record<string, unknown>,
+  original: string,
+  corrections: z.output<typeof familyCorrectionSchema>,
+) {
+  for (const correction of corrections.parameterCorrections) {
+    if (correction.operationId !== original) continue;
+    const parameters = z.array(z.record(z.string(), z.unknown())).parse(operation.parameters);
+    const parameter = parameters.find((entry) => entry.name === correction.name);
+    if (!parameter || JSON.stringify(parameter.schema) !== JSON.stringify(correction.expected))
+      throw new Error(`Stale family parameter correction: ${original}/${correction.name}`);
+    parameter.schema = correction.replacement;
+    operation.parameters = parameters;
+  }
+  if (corrections.operations.includes(original)) {
+    if (JSON.stringify(operation.requestBody) !== JSON.stringify(corrections.expectedBody))
+      throw new Error(`Stale family body correction: ${original}`);
+    operation.requestBody = corrections.body;
+  }
+  for (const correction of corrections.responseCorrections) {
+    if (correction.operationId !== original) continue;
+    replaceExpected(
+      operation,
+      correction.pointer
+        .slice(1)
+        .split("/")
+        .map((part) => part.replaceAll("~1", "/").replaceAll("~0", "~")),
+      correction.expected,
+      correction.replacement,
+    );
+  }
+  operation.responses = removeResponseDefaults(operation.responses);
+}
+
+function familyIdentity(
+  raw: unknown,
+  version: string,
+  corrections: z.output<typeof familyCorrectionSchema>,
+) {
+  const operation = z.record(z.string(), z.unknown()).parse(raw);
+  const original = z.string().parse(operation.operationId);
+  const file = `${version}-${original}`;
+  const name = file.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  correctFamilyOperation(operation, original, corrections);
+  operation.operationId = name;
+  operation.tags = [file];
+  const parameters = z
+    .array(z.object({ in: z.string(), name: z.string() }).passthrough())
+    .parse(operation.parameters ?? []);
+  for (const parameter of parameters)
+    if (parameter.in === "header") parameter.name = parameter.name.toLowerCase();
+  operation.parameters = parameters;
+  return { operation, original, file, name };
+}
+
+function familyStatus(
+  original: string,
+  corrections: z.output<typeof familyCorrectionSchema>,
+  runnable: ReadonlySet<string>,
+) {
+  if (corrections.quarantines[original]) return "quarantined";
+  return runnable.has(original) ? "runnable" : "deferred-runtime";
+}
+
+function validateFamilyLedger(
+  operationIds: ReadonlySet<string>,
+  runnable: ReadonlySet<string>,
+  corrections: z.output<typeof familyCorrectionSchema>,
+) {
+  for (const name of [
+    ...runnable,
+    ...corrections.operations,
+    ...Object.keys(corrections.quarantines),
+    ...corrections.responseCorrections.map((correction) => correction.operationId),
+    ...corrections.parameterCorrections.map((correction) => correction.operationId),
+  ]) {
+    if (!operationIds.has(name)) throw new Error(`Stale family ledger identity: ${name}`);
+    if (runnable.has(name) && corrections.quarantines[name])
+      throw new Error(`Quarantined runtime operation: ${name}`);
+  }
+}
+
+async function familyArtifacts(temp: string, family: string) {
+  const manifest = z
+    .object({
+      family: z.string(),
+      version: z.string(),
+      prefixes: z.array(z.string()),
+      excluded: z.array(z.string()).default([]),
+      expectedOperations: z.number(),
+      runnable: z.array(z.string()),
+    })
+    .parse(await Bun.file(`tools/media-api/pinned/${family}-ledger.json`).json());
+  const document = z
+    .object({ paths: z.record(z.string(), z.record(z.string(), z.unknown())) })
+    .passthrough()
+    .parse(await Bun.file(`tools/media-api/pinned/${manifest.version}.openapi`).json());
+  const corrections = familyCorrectionSchema.parse(
+    await Bun.file(`tools/media-api/pinned/${family}-corrections.json`).json(),
+  );
+  const paths: Record<string, Record<string, unknown>> = {};
+  const identities = new Set<string>();
+  const ledger = [];
+  const runnable = new Set(manifest.runnable);
+  for (const [route, methods] of Object.entries(document.paths)) {
+    if (!manifest.prefixes.some((prefix) => route.startsWith(prefix))) continue;
+    for (const [method, raw] of Object.entries(methods)) {
+      if (!/^(get|post|put|patch|delete)$/.test(method)) continue;
+      const source = z.object({ operationId: z.string() }).parse(raw);
+      if (manifest.excluded.includes(source.operationId)) continue;
+      const { operation, original, file, name } = familyIdentity(
+        raw,
+        manifest.version,
+        corrections,
+      );
+      if (identities.has(file)) throw new Error(`Duplicate family identity: ${file}`);
+      identities.add(file);
+      paths[route] = { ...paths[route], [method]: operation };
+      ledger.push({
+        identity: file,
+        operationId: original,
+        route,
+        method,
+        symbol: name,
+        artifact: `${file}.generated.ts`,
+        behavior: method === "get" ? "read" : "mutation",
+        status: familyStatus(original, corrections, runnable),
+        unresolved: corrections.quarantines[original] ?? null,
+        corrections: [
+          "response-defaults",
+          ...corrections.operations.filter((id) => id === original).map(() => "rating-body"),
+          ...corrections.responseCorrections
+            .filter((correction) => correction.operationId === original)
+            .map((correction) => correction.pointer),
+          ...corrections.parameterCorrections
+            .filter((correction) => correction.operationId === original)
+            .map((correction) => `query:${correction.name}`),
+        ],
+      });
+    }
+  }
+  if (ledger.length !== manifest.expectedOperations)
+    throw new Error(`Unreported ${family} operation inventory`);
+  const operationIds = new Set(ledger.map((entry) => entry.operationId));
+  validateFamilyLedger(operationIds, runnable, corrections);
+  await generate({
+    input: { target: { ...document, paths } },
+    output: {
+      target: `${temp}/${family}/contracts.ts`,
+      client: "zod",
+      mode: "tags",
+      fileExtension: ".generated.ts",
+      override: {
+        header: false,
+        zod: {
+          version: 4,
+          strict: { param: true, query: true, header: false, body: true, response: false },
+          generate: { param: true, query: true, header: true, body: true, response: true },
+        },
+      },
+    },
+  });
+  const artifacts = new Map<string, string>();
+  for (const entry of ledger) {
+    const operation = z.record(z.string(), z.unknown()).parse(paths[entry.route]?.[entry.method]);
+    const registration = listRegistration(
+      operation,
+      entry.symbol,
+      entry.identity,
+      entry.method,
+      entry.route,
+    ).replace(/^import .*?;\n/m, "");
+    artifacts.set(
+      entry.artifact,
+      (await Bun.file(`${temp}/${family}/${entry.artifact}`).text()) + "\n" + registration,
+    );
+  }
+  artifacts.set(
+    `${family}-ledger.generated.ts`,
+    `// Generated by tools/media-api/generate.ts. Tooling metadata, not a runtime registry.\nexport const ${family}Ledger = ${JSON.stringify(ledger, null, 2)};\n`,
+  );
+  const quarantined = ledger.filter((entry) => entry.status === "quarantined").length;
+  console.log(
+    `${manifest.version}/${family}: ${ledger.length} emitted; ${runnable.size} runnable; ${quarantined} quarantined; ${ledger.length - runnable.size - quarantined} deferred-runtime`,
+  );
+  return { artifacts, emitted: ledger.length, runnable: runnable.size, quarantined };
 }
 
 async function writeArtifacts(artifacts: ReadonlyMap<string, string>, check: boolean) {

@@ -69,6 +69,46 @@ test("the configured lint command accepts inferred select and rejects non-object
     await lint(new Map([[file, types + code]]), "query-input-object");
 }, 120000);
 
+test("catalog discovery and search retain one-object helpers and private query policy through the configured command", async () => {
+  const entry = "src/modules/movie/query-options/main.ts";
+  const privateFile = "src/modules/movie/query-options/catalog.ts";
+  const types = "interface Input<T>{query:string;select?:(data:string[])=>T} ";
+  const files = new Map([
+    [entry, 'import {Catalog} from "./catalog"; export const QueryOptions=Catalog;'],
+    [
+      privateFile,
+      types +
+        "function search<T=string[]>(input:Input<T>){const {query,select}=input;return {query,select};} export const Catalog={search};",
+    ],
+    [
+      "src/modules/movie/main.ts",
+      'import {QueryOptions} from "./query-options/main";export const Movie={$:QueryOptions};',
+    ],
+    [
+      "src/modules/movie/ui/probe.ts",
+      'import {Movie} from "../main"; export const options=Movie.$.search({query:"fight",select:data=>data.length});',
+    ],
+  ]);
+  await lint(files);
+  await lint(
+    new Map([
+      ...files,
+      [privateFile, types + "export function search<T=string[]>(input?:Input<T>){return input;}"],
+    ]),
+    "query-input-object",
+  );
+  await lint(
+    new Map([
+      ...files,
+      [
+        "src/modules/movie/ui/probe.ts",
+        'import {Catalog} from "../query-options/catalog";export const bad=Catalog;',
+      ],
+    ]),
+    "private sub-module",
+  );
+}, 60000);
+
 test("list generated schemas permit native loose objects and verified optional body composition only", async () => {
   const wire = "src/modules/media-api/generated/list-probe.generated.ts";
   const registration = "src/modules/media-api/generated/list-probe.registration.generated.ts";
@@ -122,6 +162,72 @@ test("Lists uses the existing one-object generic select guard through the config
     "query-input-object",
   );
 });
+
+test("TV uses generic query and privacy guards without feature-name exceptions", async () => {
+  const entry = "src/modules/tv/query-options/main.ts";
+  const privateFile = "src/modules/tv/query-options/private.ts";
+  const publicFile = "src/modules/tv/main.ts";
+  const ui = "src/modules/tv/ui/probe.ts";
+  const files = new Map([
+    [
+      entry,
+      "interface Input<T>{id:number;select?:(data:string)=>T} export function details<T=string>(input:Input<T>){const {id,select}=input;return {id,select};}",
+    ],
+    [privateFile, "export const privateValue=1;"],
+    [publicFile, "export const Tv={};"],
+    [ui, 'import {details} from "../query-options/main"; export const options=details({id:1399});'],
+  ]);
+  await lint(files);
+  await lint(
+    new Map([...files, [entry, "export function details(input?:{id:number}){return input;}"]]),
+    "query-input-object",
+  );
+  await lint(
+    new Map([
+      ...files,
+      [ui, 'import {privateValue} from "../query-options/private";export const bad=privateValue;'],
+    ]),
+    "private sub-module",
+  );
+  await lint(
+    new Map([
+      ...files,
+      [
+        "src/modules/movie/probe.ts",
+        'import {privateValue} from "../tv/query-options/private";export const bad=privateValue;',
+      ],
+    ]),
+    "private module",
+  );
+}, 60000);
+
+test("TV generated contracts allow ISO dates and verified local schema composition, not arbitrary calls", async () => {
+  const file = "src/modules/media-api/generated/tv-probe.generated.ts";
+  const valid =
+    'import * as zod from "zod"; export const Query=zod.strictObject({date:zod.iso.date().optional()}); export const Body=zod.strictObject({value:zod.number().optional()}); export const Header=zod.object({"content-type":zod.string()}); export const operation={query:Query,input:Body.optional(),headers:Header.loose()};';
+  await lint(new Map([[file, valid]]));
+  await lint(
+    new Map([
+      [
+        file,
+        valid
+          .replace('import * as zod from "zod";', 'import {z as Wire} from "zod";')
+          .replaceAll("zod.", "Wire."),
+      ],
+    ]),
+  );
+  for (const invalid of [
+    valid.replace("Body.optional()", "Body.transform(value=>value)"),
+    valid.replace("Body.optional()", "Body.refine(()=>true)"),
+    valid.replace("zod.iso.date()", "zod.iso.time()"),
+    valid.replace("zod.strictObject({value:zod.number().optional()})", "{optional(){return 1;}}"),
+    'const zod={iso:{date(){return "";}}}; export const Query=zod.iso.date();',
+    valid.replace("zod.iso.date()", "zod.iso.date().transform(value=>value)"),
+    'import {z} from "zod"; const factory=()=>z.string(); export const Body=factory(); export const operation={input:Body.optional()};',
+    'import {z} from "zod"; export const Body=z.strictObject({}); const alias=Body; export const operation={input:alias.optional()};',
+  ])
+    await lint(new Map([[file, invalid]]), "pure generated");
+}, 60000);
 
 test("the configured command permits named Suspense aliases but still rejects mixed compat APIs", async () => {
   await lint(
