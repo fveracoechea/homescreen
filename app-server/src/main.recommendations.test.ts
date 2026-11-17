@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { AppServer } from "../main";
+import { AppServer } from "./main";
 
 const secret = "synthetic-client-secret-0123456789";
 const authorization = `Bearer fixture.${secret}`;

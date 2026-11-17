@@ -263,6 +263,8 @@ test("the actual CLI starts with explicit synthetic recommendation configuration
       timeout: 4000,
     },
   );
+  const output = new Response(child.stdout).text();
+  const diagnostic = new Response(child.stderr).text();
   try {
     let ready = false;
     for (let attempt = 0; attempt < 50 && !ready; attempt++) {
@@ -275,7 +277,13 @@ test("the actual CLI starts with explicit synthetic recommendation configuration
         .catch(() => false);
       if (!ready) await Bun.sleep(10);
     }
-    expect(ready).toBe(true);
+    let startupFailure = "";
+    if (!ready) {
+      child.kill("SIGTERM");
+      await child.exited;
+      startupFailure = `CLI exit ${child.exitCode}: ${await diagnostic}`;
+    }
+    expect(ready, startupFailure).toBe(true);
     for (let i = 0; i < 2; i++)
       expect(await (await f.request()).json()).toEqual({
         availability: "available",
@@ -284,10 +292,8 @@ test("the actual CLI starts with explicit synthetic recommendation configuration
     expect(f.calls()).toBe(1);
     child.kill("SIGTERM");
     expect(await child.exited).toBe(0);
-    expect(await new Response(child.stdout).text()).toBe("");
-    expect(await new Response(child.stderr).text()).toBe(
-      "$ bun --no-env-file app-server/src/main.ts --tmdb\n",
-    );
+    expect(await output).toBe("");
+    expect(await diagnostic).toBe("$ bun --no-env-file app-server/src/main.ts --tmdb\n");
   } finally {
     child.kill("SIGTERM");
     await child.exited;
