@@ -81,6 +81,20 @@ The full registry exists only in tooling-generated comparison inputs and grants 
 The command also builds and inspects the ordinary unconfigured app separately, with environment injection disabled.
 Bundle bytes do not measure heap, CPU, network acceptance, or a C3 performance budget.
 
+Measured source `6b40b7622f1d601b2183379eb14ffda684a43cff`, tree `56bee21f45a987ce24e3c6dc47c7fa2ff93b7317`, used Bun `1.4.4+38afee6c8`.
+The command above produced these minified JavaScript results:
+
+| Variant                          |   Bytes | Retained media-generated inputs | SHA-256                                                            |
+| -------------------------------- | ------: | ------------------------------: | ------------------------------------------------------------------ |
+| Active 19-contract consumer      | 104,597 |                              23 | `ba9fa04942602186bd1803adfc804889bbde2366418fc72a30264681facd47dd` |
+| Full 173-contract consumer       | 262,922 |                             177 | `9c1be6d68bff0fb9738ede4090a24240d2ed1f75fec3380de13c8a50d7b3114b` |
+| Ordinary app, separate reference | 205,610 |                               0 | `8d56764f35b58b123dc313b52ee3164ac229506da82e7ef6abb394b17cff0424` |
+
+Full retention adds 158,325 bytes over the equivalent active consumer.
+The input counts include four separate registration files, not additional operations.
+The ordinary app has 79 total inputs, no media registry or MSW/tooling/server configuration, and only the authorized pure companion status schemas.
+External `report.json` and metafiles contain complete input lists and hashes; reruns record their own source identity.
+
 ## Mutation checks
 
 Run explicit targets for changed Bun-executed logic or tests, as described in [ADR-0003](docs/adr/0003-run-targeted-mutations-in-isolated-bun-processes.md).
