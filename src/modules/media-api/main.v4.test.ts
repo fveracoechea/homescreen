@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { http, HttpResponse } from "msw/http";
-import { MediaApi } from "./main";
+import { MediaApi, type UpdateListItems } from "./main";
 import { movieFetch } from "../../development/movie-http";
 
 test("v4 paths and bodies validate before HTTP, preserve optional fields and resolve current authorization", async () => {
@@ -33,10 +33,9 @@ test("v4 paths and bodies validate before HTTP, preserve optional fields and res
     name: "MediaRequestError",
   });
   // @ts-expect-error Generated body validation rejects a malformed comment before HTTP.
+  const malformed: UpdateListItems = { items: [{ comment: 7 }] };
   expect(
-    await api
-      .updateListItems({ id: 7, scope, body: { items: [{ comment: 7 }] } })
-      .catch((error: unknown) => error),
+    await api.updateListItems({ id: 7, scope, body: malformed }).catch((error: unknown) => error),
   ).toMatchObject({ name: "MediaRequestError" });
   expect(updates).toBe(0);
   expect(
