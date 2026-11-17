@@ -3,9 +3,13 @@ import { Config } from "../config";
 import type { CompanionConfig } from "../config";
 import { listen } from "./listener";
 
-function create(settings: Pick<CompanionConfig, "credentials" | "origins">) {
+function create(
+  settings: Pick<CompanionConfig, "credentials" | "origins">,
+  readPaths: readonly string[] = ["/status/primary"],
+) {
   let credentials = Config.parseCredentials(settings.credentials);
   const origins = new Set(settings.origins);
+  const paths = new Set(readPaths);
 
   function authenticated(request: Request) {
     const authorization = request.headers.get("authorization");
@@ -33,7 +37,7 @@ function create(settings: Pick<CompanionConfig, "credentials" | "origins">) {
     if (origin !== null && !origins.has(origin)) return 403;
     if (origin !== null) headers.set("access-control-allow-origin", origin);
     const url = new URL(request.url);
-    if (url.pathname !== "/status/primary" || url.search) return 404;
+    if (!paths.has(url.pathname) || url.search) return 404;
     if (request.method === "OPTIONS") return preflight(request, headers, origin);
     if (request.method !== "GET") return 405;
     return authenticated(request) ? 200 : 401;
