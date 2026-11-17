@@ -172,7 +172,7 @@ Run local deterministic startup and desktop TLS fixtures separately from in-proc
 
 ```sh
 nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/main.test.ts
-nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/main.socket.test.ts app-server/src/startup.test.ts
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/main.socket.test.ts app-server/src/main.startup.test.ts
 ```
 
 These checks create disposable TLS material, ephemeral credentials and local synthetic upstreams.
