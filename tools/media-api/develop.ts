@@ -5,26 +5,31 @@ const favorites = process.argv.includes("--favorites");
 const lists = process.argv.includes("--lists");
 const tv = process.argv.includes("--tv");
 const catalog = process.argv.includes("--catalog");
-const output = catalog
-  ? "dist/movie-catalog"
-  : tv
-    ? "dist/tv"
-    : lists
-      ? "dist/lists"
-      : favorites
-        ? "dist/favorites"
-        : "dist/movie";
+const account = process.argv.includes("--account");
+const output = account
+  ? "dist/account"
+  : catalog
+    ? "dist/movie-catalog"
+    : tv
+      ? "dist/tv"
+      : lists
+        ? "dist/lists"
+        : favorites
+          ? "dist/favorites"
+          : "dist/movie";
 const result = await Bun.build({
   entrypoints: [
-    catalog
-      ? "src/development/movie-catalog.browser.tsx"
-      : tv
-        ? "src/development/tv.browser.tsx"
-        : lists
-          ? "src/development/lists.browser.tsx"
-          : favorites
-            ? "src/development/favorites.browser.tsx"
-            : "src/development/movie.browser.tsx",
+    account
+      ? "src/development/account.browser.tsx"
+      : catalog
+        ? "src/development/movie-catalog.browser.tsx"
+        : tv
+          ? "src/development/tv.browser.tsx"
+          : lists
+            ? "src/development/lists.browser.tsx"
+            : favorites
+              ? "src/development/favorites.browser.tsx"
+              : "src/development/movie.browser.tsx",
   ],
   outdir: output,
   naming: "main.js",

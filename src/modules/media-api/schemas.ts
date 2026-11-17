@@ -10,8 +10,16 @@ import { v3TvEpisodeAddRating } from "./generated/v3-tv-episode-add-rating.gener
 import { v3DiscoverMovie } from "./generated/v3-discover-movie.generated";
 import { v3SearchMovie } from "./generated/v3-search-movie.generated";
 import { v3MovieAddRating } from "./generated/v3-movie-add-rating.generated";
+import { v3AccountDetails } from "./generated/v3-account-details.generated";
+import { v3AccountAddFavorite } from "./generated/v3-account-add-favorite.generated";
+import { v3ConfigurationLanguages } from "./generated/v3-configuration-languages.generated";
+import { v3KeywordDetails } from "./generated/v3-keyword-details.generated";
 
 export const MediaSchemas = {
+  accountDetails: v3AccountDetails,
+  accountAddFavorite: v3AccountAddFavorite,
+  configurationLanguages: v3ConfigurationLanguages,
+  keywordDetails: v3KeywordDetails,
   discoverMovie: v3DiscoverMovie,
   searchMovie: v3SearchMovie,
   movieAddRating: v3MovieAddRating,

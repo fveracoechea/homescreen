@@ -1,0 +1,19 @@
+{
+  "family": "account",
+  "version": "v3",
+  "prefixes": ["/3/"],
+  "remainderOf": ["tv", "movie"],
+  "excluded": ["movie-details"],
+  "expectedOperations": 71,
+  "runnable": [
+    "account-details",
+    "account-add-favorite",
+    "configuration-languages",
+    "keyword-details"
+  ],
+  "explicitOperations": [
+    "authentication-create-guest-session",
+    "authentication-create-request-token"
+  ],
+  "policy": "Own exactly the v3 remainder after movie-details, tv and movie family subtraction. Auth state-creating GETs are explicit mutations, never reads. Only tested public MediaApi methods admit runtime execution. Contracts without admission defer runtime; quarantines retain source contracts and tracked reasons in #36. No production login or identity conversion."
+}

@@ -9,6 +9,25 @@ import {
 import { z } from "zod";
 import { MediaSchemas } from "./schemas";
 
+const accountRoute = "@get/3/account/:account_id";
+const accountOperation = MediaSchemas.accountDetails[accountRoute];
+const accountSchema = createSchema(MediaSchemas.accountDetails, { strict: true });
+export type AccountDetails = z.output<typeof accountOperation.output>;
+export type AccountId = z.input<typeof accountOperation.params>["account_id"];
+const favoriteRoute = "@post/3/account/:account_id/favorite";
+const favoriteOperation = MediaSchemas.accountAddFavorite[favoriteRoute];
+const favoriteSchema = createSchema(MediaSchemas.accountAddFavorite, { strict: true });
+export type AddFavorite = z.input<typeof favoriteOperation.input>;
+const languagesRoute = "@get/3/configuration/languages";
+const languagesSchema = createSchema(MediaSchemas.configurationLanguages, { strict: true });
+const keywordRoute = "@get/3/keyword/:keyword_id";
+const keywordOperation = MediaSchemas.keywordDetails[keywordRoute];
+const keywordSchema = createSchema(MediaSchemas.keywordDetails, { strict: true });
+type KeywordOptions = Pick<
+  InferOptions<typeof keywordOperation, typeof keywordRoute>,
+  "params" | "signal"
+>;
+
 const route = "@get/3/movie/:movie_id";
 const discoverRoute = "@get/3/discover/movie";
 const discoverOperation = MediaSchemas.discoverMovie[discoverRoute];
@@ -84,6 +103,7 @@ export type FavoritesQuery = z.input<typeof favoritesOperation.query>;
 const syntheticSession = z.strictObject({
   scope: z.string().min(1),
   accountObjectId: z.string().min(1),
+  accountId: accountOperation.params.shape.account_id.optional(),
   accessToken: z.string().startsWith("synthetic-"),
 });
 export type SyntheticSession = z.input<typeof syntheticSession>;
@@ -151,6 +171,10 @@ function create(input: MediaConfiguration) {
     });
   }
   const seriesClient = tvClient(tvSchema);
+  const accountClient = tvClient(accountSchema);
+  const favoriteClient = tvClient(favoriteSchema);
+  const languagesClient = tvClient(languagesSchema);
+  const keywordClient = tvClient(keywordSchema);
   const discoverClient = tvClient(discoverSchema);
   const searchClient = tvClient(searchSchema);
   const ratingClient = tvClient(ratingSchema);
@@ -191,6 +215,57 @@ function create(input: MediaConfiguration) {
     customFetchImpl: fetchImpl,
   });
   return {
+    async accountDetails(input: { scope: string; signal?: AbortSignal }) {
+      const { scope: expectedScope, signal } = input;
+      if (!session || session.accountId === undefined || scope !== expectedScope)
+        throw new Error("Mock v3 account session is unavailable");
+      try {
+        signal?.throwIfAborted();
+        const result = await accountClient(accountRoute, {
+          params: { account_id: session.accountId },
+          headers: { authorization: `Bearer ${session.accessToken}` },
+          ...(signal ? { signal } : {}),
+        });
+        if (scope !== expectedScope) throw new DOMException("Session replaced", "AbortError");
+        return result;
+      } catch (error) {
+        throw normalizeFailure(error, signal, scope !== expectedScope, "Account");
+      }
+    },
+    async addAccountFavorite(input: { body: AddFavorite; scope: string }) {
+      const { body, scope: expectedScope } = input;
+      if (!session || session.accountId === undefined || scope !== expectedScope)
+        throw new Error("Mock v3 account session is unavailable");
+      try {
+        const result = await favoriteClient(favoriteRoute, {
+          params: { account_id: session.accountId },
+          ...(body === undefined ? {} : { body }),
+          headers: { authorization: `Bearer ${session.accessToken}` },
+        });
+        if (scope !== expectedScope) throw new DOMException("Session replaced", "AbortError");
+        return result;
+      } catch (error) {
+        throw normalizeFailure(error, undefined, scope !== expectedScope, "Account");
+      }
+    },
+    async configurationLanguages(input: { signal?: AbortSignal }) {
+      const { signal } = input;
+      try {
+        signal?.throwIfAborted();
+        return await languagesClient(languagesRoute, { signal: signal ?? null });
+      } catch (error) {
+        throw normalizeFailure(error, signal, false, "Metadata");
+      }
+    },
+    async keywordDetails(input: KeywordOptions) {
+      const { params, signal } = input;
+      try {
+        signal?.throwIfAborted();
+        return await keywordClient(keywordRoute, { params, ...(signal ? { signal } : {}) });
+      } catch (error) {
+        throw normalizeFailure(error, signal ?? undefined, false, "Metadata");
+      }
+    },
     async addMovieRating(input: { id: MovieId; body: MovieRating; scope: string }) {
       const { id, body, scope: expectedScope } = input;
       if (!session || scope !== expectedScope)

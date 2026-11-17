@@ -12,6 +12,7 @@
     "dev:lists": "bun tools/media-api/develop.ts --lists",
     "dev:tv": "bun tools/media-api/develop.ts --tv",
     "dev:catalog": "bun tools/media-api/develop.ts --catalog",
+    "dev:account": "bun tools/media-api/develop.ts --account",
     "build": "bun tools/build/build.ts",
     "intent": "bun --no-install node_modules/@tanstack/intent/dist/cli.mjs",
     "test:browser": "bun tools/testing/browser.ts",

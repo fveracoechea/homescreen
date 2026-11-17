@@ -16,8 +16,10 @@ test("the public generation command checks a reproducible movie operation", () =
   expect(result.stdout.toString()).toContain("5 runnable; 15 quarantined; 28 deferred-runtime");
   expect(result.stdout.toString()).toContain("v3/movie: 32 emitted");
   expect(result.stdout.toString()).toContain("3 runnable; 9 quarantined; 20 deferred-runtime");
+  expect(result.stdout.toString()).toContain("catalog: 155 emitted;");
+  expect(result.stdout.toString()).toContain("v3/account: 71 emitted;");
   expect(result.stdout.toString()).toContain(
-    "catalog: 84 emitted; 12 runnable; 24 quarantined; 137 deferred-runtime",
+    "v3: 152 emitted; 0 ungenerated; v4: 3 emitted; 18 ungenerated",
   );
 });
 
