@@ -1,5 +1,6 @@
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/preact-query";
 import type { MediaApi, ListDetails, ListId, ListQuery, AddListItems } from "../../media-api/main";
+import { Actions } from "./actions";
 
 type Api = ReturnType<typeof MediaApi.create>;
 interface DetailsInput<Selected> {
@@ -24,6 +25,7 @@ function create(api?: Api) {
     scope = api?.session.getSnapshot() ?? "unconfigured";
   }
   const unsubscribe = api?.session.subscribe(clearScope);
+  const actions = Actions.create(api, () => scope);
   function read(
     id: ListId,
     query: ListQuery,
@@ -92,6 +94,8 @@ function create(api?: Api) {
   return {
     details,
     addItems,
+    clear: actions.clear,
+    updateItems: actions.updateItems,
     lifecycle: {
       dispose() {
         clearScope();

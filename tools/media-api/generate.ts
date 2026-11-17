@@ -100,15 +100,17 @@ async function run(check: boolean) {
     aggregateArtifacts(artifacts, movie.artifacts);
     const account = await familyArtifacts(temp, "account");
     aggregateArtifacts(artifacts, account.artifacts);
+    const v4 = await familyArtifacts(temp, "v4");
+    aggregateArtifacts(artifacts, v4.artifacts);
     await writeArtifacts(artifacts, check);
-    const emitted = tv.emitted + movie.emitted + account.emitted + 4;
-    const runnable = tv.runnable + movie.runnable + account.runnable + 4;
-    const quarantined = tv.quarantined + movie.quarantined + account.quarantined;
+    const emitted = tv.emitted + movie.emitted + account.emitted + v4.emitted + 4;
+    const runnable = tv.runnable + movie.runnable + account.runnable + v4.runnable + 4;
+    const quarantined = tv.quarantined + movie.quarantined + account.quarantined + v4.quarantined;
     console.log(
       `catalog: ${emitted} emitted; ${runnable} runnable; ${quarantined} quarantined; ${emitted - runnable - quarantined} emitted-deferred; ${173 - emitted} ungenerated; v4 POST / excluded placeholder`,
     );
     console.log(
-      `v3: ${emitted - 3} emitted; ${152 - (emitted - 3)} ungenerated; v4: 3 emitted; 18 ungenerated`,
+      `v3: ${emitted - v4.emitted - 3} emitted; ${152 - (emitted - v4.emitted - 3)} ungenerated; v4: ${v4.emitted + 3} emitted; ${18 - v4.emitted} ungenerated`,
     );
     console.log(
       "v3/movie-details: verified; 1 operation; 0 quarantines; catalog expansion deferred",
@@ -357,6 +359,16 @@ const familyCorrectionSchema = z.object({
     }),
   ),
   quarantines: z.record(z.string(), z.string()),
+  parameterListCorrections: z
+    .array(
+      z.object({
+        operationId: z.string(),
+        expected: z.null(),
+        replacement: z.array(z.record(z.string(), z.unknown())),
+        evidence: z.string().min(1),
+      }),
+    )
+    .default([]),
   parameterCorrections: z
     .array(
       z.object({
@@ -416,6 +428,7 @@ function correctFamilyOperation(
   original: string,
   corrections: z.output<typeof familyCorrectionSchema>,
 ) {
+  correctMissingParameters(operation, original, corrections);
   for (const correction of corrections.bodyCorrections) {
     if (correction.operationId !== original) continue;
     replaceExpected(
@@ -458,6 +471,19 @@ function correctFamilyOperation(
   }
   operation.responses = removeResponseDefaults(operation.responses);
   validateEmptySuccess(operation.responses, original, corrections.quarantines);
+}
+
+function correctMissingParameters(
+  operation: Record<string, unknown>,
+  original: string,
+  corrections: z.output<typeof familyCorrectionSchema>,
+) {
+  for (const correction of corrections.parameterListCorrections) {
+    if (correction.operationId !== original) continue;
+    if (operation.parameters !== undefined)
+      throw new Error(`Stale missing-path correction: ${original}`);
+    operation.parameters = correction.replacement;
+  }
 }
 
 function validateEmptySuccess(raw: unknown, original: string, quarantines: Record<string, string>) {
@@ -516,6 +542,7 @@ function validateFamilyLedger(
     ...corrections.responseCorrections.map((correction) => correction.operationId),
     ...corrections.parameterCorrections.map((correction) => correction.operationId),
     ...corrections.bodyCorrections.map((correction) => correction.operationId),
+    ...corrections.parameterListCorrections.map((correction) => correction.operationId),
   ]) {
     if (!operationIds.has(name)) throw new Error(`Stale family ledger identity: ${name}`);
     if (runnable.has(name) && corrections.quarantines[name])
@@ -590,6 +617,9 @@ async function familyArtifacts(temp: string, family: string) {
           ...corrections.bodyCorrections
             .filter((correction) => correction.operationId === original)
             .map(() => "request-body"),
+          ...corrections.parameterListCorrections
+            .filter((correction) => correction.operationId === original)
+            .map(() => "missing-path-parameters"),
           ...corrections.responseCorrections
             .filter((correction) => correction.operationId === original)
             .map((correction) => correction.pointer),
@@ -633,7 +663,7 @@ async function familyArtifacts(temp: string, family: string) {
       entry.identity,
       entry.method,
       entry.route,
-      family === "account",
+      ["account", "v4"].includes(family),
     ).replace(/^import .*?;\n/m, "");
     artifacts.set(
       entry.artifact,

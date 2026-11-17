@@ -34,7 +34,7 @@ test("the real command completes v3 once, preserves inherited artifacts and chec
       "v3/account: 71 emitted; 4 runnable; 11 quarantined; 56 deferred-runtime",
     );
     expect(result.stdout.toString()).toContain(
-      "155 emitted; 16 runnable; 35 quarantined; 104 emitted-deferred; 18 ungenerated",
+      "173 emitted; 19 runnable; 37 quarantined; 117 emitted-deferred; 0 ungenerated",
     );
     const rows = z.array(
       z.object({

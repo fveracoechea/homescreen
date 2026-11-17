@@ -9,6 +9,20 @@ import {
 import { z } from "zod";
 import { MediaSchemas } from "./schemas";
 
+const recommendationsRoute = "@get/4/account/:account_object_id/movie/recommendations";
+const recommendationsOperation = MediaSchemas.accountRecommendations[recommendationsRoute];
+const recommendationsSchema = createSchema(MediaSchemas.accountRecommendations, { strict: true });
+export type AccountRecommendations = z.output<typeof recommendationsOperation.output>;
+export type RecommendationsQuery = NonNullable<z.input<typeof recommendationsOperation.query>>;
+const clearRoute = "@get/4/list/:list_id/clear";
+const clearOperation = MediaSchemas.listClear[clearRoute];
+const clearSchema = createSchema(MediaSchemas.listClear, { strict: true });
+export type ClearedList = z.output<typeof clearOperation.output>;
+const updateItemsRoute = "@put/4/list/:list_id/items";
+const updateItemsOperation = MediaSchemas.listUpdateItems[updateItemsRoute];
+const updateItemsSchema = createSchema(MediaSchemas.listUpdateItems, { strict: true });
+export type UpdateListItems = z.input<typeof updateItemsOperation.input>;
+
 const accountRoute = "@get/3/account/:account_id";
 const accountOperation = MediaSchemas.accountDetails[accountRoute];
 const accountSchema = createSchema(MediaSchemas.accountDetails, { strict: true });
@@ -171,6 +185,9 @@ function create(input: MediaConfiguration) {
     });
   }
   const seriesClient = tvClient(tvSchema);
+  const recommendationsClient = tvClient(recommendationsSchema);
+  const clearClient = tvClient(clearSchema);
+  const updateItemsClient = tvClient(updateItemsSchema);
   const accountClient = tvClient(accountSchema);
   const favoriteClient = tvClient(favoriteSchema);
   const languagesClient = tvClient(languagesSchema);
@@ -215,6 +232,62 @@ function create(input: MediaConfiguration) {
     customFetchImpl: fetchImpl,
   });
   return {
+    normalizeRecommendations(input: RecommendationsQuery) {
+      return recommendationsOperation.query.unwrap().parse(input);
+    },
+    async accountRecommendations(input: {
+      scope: string;
+      query: RecommendationsQuery;
+      signal?: AbortSignal;
+    }) {
+      const { scope: expectedScope, query, signal } = input;
+      if (!session || scope !== expectedScope)
+        throw new Error("Mock account session is unavailable");
+      try {
+        signal?.throwIfAborted();
+        const result = await recommendationsClient(recommendationsRoute, {
+          params: { account_object_id: session.accountObjectId },
+          query,
+          headers: { authorization: `Bearer ${session.accessToken}` },
+          ...(signal ? { signal } : {}),
+        });
+        if (scope !== expectedScope) throw new DOMException("Session replaced", "AbortError");
+        return result;
+      } catch (error) {
+        throw normalizeFailure(error, signal, scope !== expectedScope, "Account");
+      }
+    },
+    async clearList(input: { id: ListId; scope: string }) {
+      const { id, scope: expectedScope } = input;
+      if (!session || scope !== expectedScope)
+        throw new Error("Mock account session is unavailable");
+      try {
+        const result = await clearClient(clearRoute, {
+          params: { list_id: id },
+          headers: { authorization: `Bearer ${session.accessToken}` },
+        });
+        if (scope !== expectedScope) throw new DOMException("Session replaced", "AbortError");
+        return result;
+      } catch (error) {
+        throw normalizeFailure(error, undefined, scope !== expectedScope, "List");
+      }
+    },
+    async updateListItems(input: { id: ListId; body: UpdateListItems; scope: string }) {
+      const { id, body, scope: expectedScope } = input;
+      if (!session || scope !== expectedScope)
+        throw new Error("Mock account session is unavailable");
+      try {
+        const result = await updateItemsClient(updateItemsRoute, {
+          params: { list_id: id },
+          ...(body === undefined ? {} : { body }),
+          headers: { authorization: `Bearer ${session.accessToken}` },
+        });
+        if (scope !== expectedScope) throw new DOMException("Session replaced", "AbortError");
+        return result;
+      } catch (error) {
+        throw normalizeFailure(error, undefined, scope !== expectedScope, "List");
+      }
+    },
     async accountDetails(input: { scope: string; signal?: AbortSignal }) {
       const { scope: expectedScope, signal } = input;
       if (!session || session.accountId === undefined || scope !== expectedScope)

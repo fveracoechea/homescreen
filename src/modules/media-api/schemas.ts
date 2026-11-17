@@ -14,8 +14,14 @@ import { v3AccountDetails } from "./generated/v3-account-details.generated";
 import { v3AccountAddFavorite } from "./generated/v3-account-add-favorite.generated";
 import { v3ConfigurationLanguages } from "./generated/v3-configuration-languages.generated";
 import { v3KeywordDetails } from "./generated/v3-keyword-details.generated";
+import { v4AccountMovieRecommendations } from "./generated/v4-account-movie-recommendations.generated";
+import { v4ListClear } from "./generated/v4-list-clear.generated";
+import { v4ListUpdateItems } from "./generated/v4-list-update-items.generated";
 
 export const MediaSchemas = {
+  accountRecommendations: v4AccountMovieRecommendations,
+  listClear: v4ListClear,
+  listUpdateItems: v4ListUpdateItems,
   accountDetails: v3AccountDetails,
   accountAddFavorite: v3AccountAddFavorite,
   configurationLanguages: v3ConfigurationLanguages,
