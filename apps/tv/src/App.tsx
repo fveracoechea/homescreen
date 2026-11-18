@@ -5,6 +5,8 @@ import { Icon } from "./components/icon";
 import { tv } from "tailwind-variants";
 import { HomeControl } from "./modules/home-control/main";
 import { Discovery } from "./modules/discovery/main";
+import { Movie } from "./modules/movie/main";
+import { Tv } from "./modules/tv/main";
 import { Launcher } from "./modules/launcher/main";
 import { Navigation } from "./modules/navigation/main";
 import { routeHref } from "./lib/file-location";
@@ -139,12 +141,15 @@ export function App(props: AppProps) {
       <main id="main">
         <Router onLoadStart={prefetch} onRouteChange={prefetch}>
           <Route path="/" component={Discovery.UI.Home} />
+          <Route path="/movies/:id" component={Movie.UI.Film} />
+          <Route path="/tv/:id" component={Tv.UI.Show} />
           <Route path="/favorites" component={FavoriteSettings} />
           <Route path="/settings" component={Settings} statusScope={statusScope} />
           <Route default component={NotFound} />
         </Router>
       </main>
       <Page>
+        <Discovery.UI.Credits />
         <footer class={classes.footer()}>Desktop preview. TV integration is not available.</footer>
       </Page>
     </Navigation.UI.Scope>

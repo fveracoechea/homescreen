@@ -1,0 +1,1111 @@
+{
+  "source": "TMDB",
+  "retrieved": "2026-11-18",
+  "capturedAt": "2026-11-18T21:10:13.043Z",
+  "language": "en-US",
+  "detailSource": "/3/tv/{id}?append_to_response=aggregate_credits,videos,watch/providers",
+  "shows": [
+    {
+      "id": 84773,
+      "tagline": "Evil has had many names.",
+      "status": "Returning Series",
+      "genres": ["Action & Adventure", "Sci-Fi & Fantasy"],
+      "rating": 7.218,
+      "votes": 4102,
+      "languages": ["English"],
+      "poster": "./media/c4693a4b5c40d8f7.jpg",
+      "cast": [
+        {
+          "id": 1321628,
+          "name": "Morfydd Clark",
+          "character": "Galadriel",
+          "portrait": "./media/48d3d1df0f8fe3bf.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/kG1Xg85F9yAggCMquo4XouAOjdo.jpg"
+        },
+        {
+          "id": 1648346,
+          "name": "Robert Aramayo",
+          "character": "Elrond",
+          "portrait": "./media/fb7a28cf041006e9.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/1wqSZVvB018H2mZbemMSn6gH4zq.jpg"
+        },
+        {
+          "id": 1274938,
+          "name": "Owain Arthur",
+          "character": "Durin IV",
+          "portrait": "./media/60b364a284c4d9d8.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/ljqVjVzp9pgcfTTU3oJbKtnd6im.jpg"
+        },
+        {
+          "id": 2056333,
+          "name": "Sophia Nomvete",
+          "character": "Disa",
+          "portrait": "./media/ae1a245b52bf5d91.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/fRglwdtHHjLGAMIoCkqXwQ9bIfd.jpg"
+        },
+        {
+          "id": 2138256,
+          "name": "Markella Kavenagh",
+          "character": "Elanor 'Nori' Brandyfoot",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1100144,
+          "name": "Ismael Cruz Cordova",
+          "character": "Arondir",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 2309879,
+          "name": "Charlie Vickers",
+          "character": "Halbrand / Sauron",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1220087,
+          "name": "Daniel Weyman",
+          "character": "The Stranger / Gandalf",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 2510411,
+          "name": "Tyroe Muhafidin",
+          "character": "Theo",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 281527,
+          "name": "Charles Edwards",
+          "character": "Lord Celebrimbor",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/tv/84773-the-lord-of-the-rings-the-rings-of-power/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 9,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": [
+            {
+              "id": 613,
+              "name": "Amazon Prime Video Free with Ads",
+              "logo": "/fuVBtr57kxnYzOILZ38xqSmBeyR.png"
+            },
+            {
+              "id": 1898,
+              "name": "Amazon MX Player",
+              "logo": "/46U3TOB3PhVDjA7qaFOuYSaGMiq.png"
+            }
+          ]
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/tv/84773-the-lord-of-the-rings-the-rings-of-power/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 9,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/tv/84773-the-lord-of-the-rings-the-rings-of-power/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 119,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "x8UAUAuKNcU",
+          "name": "Official Trailer",
+          "publishedAt": "2022-08-23T13:00:23.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "uYnQDsaxHZU",
+          "name": "SDCC Trailer",
+          "publishedAt": "2022-07-22T18:03:26.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "title": "The Lord of the Rings: The Rings of Power",
+      "overview": "Beginning in a time of relative peace, we follow an ensemble cast of characters as they confront the re-emergence of evil to Middle-earth. From the darkest depths of the Misty Mountains, to the majestic forests of Lindon, to the breathtaking island kingdom of Númenor, to the furthest reaches of the map, these kingdoms and characters will carve out legacies that live on long after they are gone.",
+      "year": "2022",
+      "firstAirDate": "2022-09-01",
+      "lastAirDate": "2026-11-11",
+      "seasons": 3,
+      "episodes": 24,
+      "runtimes": [],
+      "creators": ["Patrick McKay", "John D. Payne"],
+      "networks": ["Prime Video"],
+      "artwork": "./media/217870fa21300302.jpg",
+      "posterSource": "https://image.tmdb.org/t/p/w185/bMXWXKM9ydUmMTNvDnYo9QtCBRt.jpg"
+    },
+    {
+      "id": 213375,
+      "tagline": "",
+      "status": "Ended",
+      "genres": ["Sci-Fi & Fantasy", "Drama"],
+      "rating": 8.3,
+      "votes": 535,
+      "languages": ["English"],
+      "poster": "./media/65c5f503f1bb89e9.jpg",
+      "cast": [
+        {
+          "id": 6162,
+          "name": "Paul Bettany",
+          "character": "Vision",
+          "portrait": "./media/9ed672cac5f2f226.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/awlH20l93cgHOIDPNP6FCnGuIJy.jpg"
+        },
+        {
+          "id": 13548,
+          "name": "James Spader",
+          "character": "Ultron",
+          "portrait": "./media/6b904ece7e6ed8c5.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/3gurW3OgDOD4hcqDfgcqUnoNg34.jpg"
+        },
+        {
+          "id": 2307679,
+          "name": "Ruaridh Mollica",
+          "character": "Thomas",
+          "portrait": "./media/93204e1b33fdc4b9.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/ArI6IyrJWtHHogUWtu3UmyOiPlU.jpg"
+        },
+        {
+          "id": 19277,
+          "name": "Todd Stashwick",
+          "character": "Paladin",
+          "portrait": "./media/d5ea6b91d29d9784.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/seKRXV2HMS36ip4SfQq6PLRiLL2.jpg"
+        },
+        {
+          "id": 5089882,
+          "name": "Lauren Morais",
+          "character": "Lisa Molinari",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 109325,
+          "name": "T'Nia Miller",
+          "character": "The Butcherbird",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 107734,
+          "name": "Orla Brady",
+          "character": "F.R.I.D.A.Y.",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1730562,
+          "name": "Henry Lewis",
+          "character": "D.U.M.-E.",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1730563,
+          "name": "Jonathan Sayer",
+          "character": "U.",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 4570,
+          "name": "Emily Hampshire",
+          "character": "E.D.I.T.H.",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/tv/213375-visionquest/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 337,
+              "name": "Disney Plus",
+              "logo": "/5eZ872CghnHFLB1j8grszbrx0dx.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/tv/213375-visionquest/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 337,
+              "name": "Disney Plus",
+              "logo": "/5eZ872CghnHFLB1j8grszbrx0dx.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/tv/213375-visionquest/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 337,
+              "name": "Disney Plus",
+              "logo": "/5eZ872CghnHFLB1j8grszbrx0dx.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "sXKnmgmbkoE",
+          "name": "Official Trailer",
+          "publishedAt": "2026-10-01T16:00:21.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "pM9HZ8Ovjdw",
+          "name": "The Evolution of Vision",
+          "publishedAt": "2026-09-30T19:00:38.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "title": "VisionQuest",
+      "overview": "With a bounty on his head, Vision must confront his nature and resist Ultron's influence to survive.",
+      "year": "2026",
+      "firstAirDate": "2026-10-13",
+      "lastAirDate": "2026-11-10",
+      "seasons": 1,
+      "episodes": 8,
+      "runtimes": [],
+      "creators": ["Terry Matalas"],
+      "networks": ["Disney+"],
+      "artwork": "./media/c922dfc5b4d5360b.jpg",
+      "posterSource": "https://image.tmdb.org/t/p/w185/WGyAyBPncfuu8MZhLY9RtfZPM0.jpg"
+    },
+    {
+      "id": 291507,
+      "tagline": "They pray hard and sin harder.",
+      "status": "Returning Series",
+      "genres": ["Mystery", "Drama"],
+      "rating": 7.9,
+      "votes": 83,
+      "languages": ["English"],
+      "poster": "./media/96fd9f8cc570df1a.jpg",
+      "cast": [
+        {
+          "id": 5183527,
+          "name": "Kristina Bogic",
+          "character": "Anya Butler",
+          "portrait": "./media/eaab4d707516e716.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/j4HZJ6LeGQZOnlgkTMGCdCW4my7.jpg"
+        },
+        {
+          "id": 2850588,
+          "name": "Geena Meszaros",
+          "character": "Lisbeth Anderson",
+          "portrait": "./media/86b88625d0909ae0.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/qZXatHV4i91pqG4UIxbscabHZcy.jpg"
+        },
+        {
+          "id": 4705772,
+          "name": "Sara Boustany",
+          "character": "Elise Zakaria",
+          "portrait": "./media/cd6597c103caa1b7.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/AiWsNgAm1BU5BYiXZrka2dKwDBP.jpg"
+        },
+        {
+          "id": 213058,
+          "name": "Nnamdi Asomugha",
+          "character": "Father Franklin",
+          "portrait": "./media/970aa62ed081c88b.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/2JrUJzVMsHarxr7HcQGlGSgRK0L.jpg"
+        },
+        {
+          "id": 131871,
+          "name": "Louisa Krause",
+          "character": "Catherine Anderson",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1714809,
+          "name": "Shirley Chen",
+          "character": "Maddie Delaney",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 3489398,
+          "name": "Jackson Kelly",
+          "character": "Leo Anderson",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1768965,
+          "name": "Sofia Wylie",
+          "character": "Grace Franklin",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 5012044,
+          "name": "Bella Neuspiel",
+          "character": "Katie",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1516081,
+          "name": "Sarah Abbott",
+          "character": "Olivia",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/tv/291507-the-body/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 8,
+              "name": "Netflix",
+              "logo": "/rK1KljqmbvO9HQa1PBFLILWah72.png"
+            },
+            {
+              "id": 1796,
+              "name": "Netflix Standard with Ads",
+              "logo": "/eGUwOOIxcazwEBxqJpSN5sWEu6V.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/tv/291507-the-body/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 8,
+              "name": "Netflix",
+              "logo": "/rK1KljqmbvO9HQa1PBFLILWah72.png"
+            },
+            {
+              "id": 1796,
+              "name": "Netflix Standard with Ads",
+              "logo": "/eGUwOOIxcazwEBxqJpSN5sWEu6V.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/tv/291507-the-body/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 8,
+              "name": "Netflix",
+              "logo": "/rK1KljqmbvO9HQa1PBFLILWah72.png"
+            },
+            {
+              "id": 1796,
+              "name": "Netflix Standard with Ads",
+              "logo": "/eGUwOOIxcazwEBxqJpSN5sWEu6V.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "wl7uj7n7DoY",
+          "name": "Official Trailer",
+          "publishedAt": "2026-10-12T15:00:04.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "title": "The Body",
+      "overview": "On Halloween night, an all-girls dance squad tumbles into Catholic guilt, unholy desires and ghostly visions when an initiation goes to hell.",
+      "year": "2026",
+      "firstAirDate": "2026-11-11",
+      "lastAirDate": "2026-11-11",
+      "seasons": 1,
+      "episodes": 8,
+      "runtimes": [],
+      "creators": ["Quinn Shephard"],
+      "networks": ["Netflix"],
+      "artwork": "./media/2384bcefde0e3f6.jpg",
+      "posterSource": "https://image.tmdb.org/t/p/w185/195kCuy2RqGaEAZDDpGTx7gBUBZ.jpg"
+    },
+    {
+      "id": 37678,
+      "tagline": "",
+      "status": "Returning Series",
+      "genres": ["Reality"],
+      "rating": 5.84,
+      "votes": 234,
+      "languages": ["English"],
+      "poster": "./media/7c5a4f218a3bae05.jpg",
+      "cast": [
+        {
+          "id": 1214979,
+          "name": "Carson Daly",
+          "character": "Self - Host",
+          "portrait": "./media/218a47ca25919422.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/loxq4ARBpzTPpkUpbZYFPGQ87eG.jpg"
+        },
+        {
+          "id": 292445,
+          "name": "Blake Shelton",
+          "character": "Self - Coach",
+          "portrait": "./media/2de454fdb6228324.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/fXgQ4O20f49wJHgTHUIM9T3XBAQ.jpg"
+        },
+        {
+          "id": 217371,
+          "name": "Adam Levine",
+          "character": "Self - Coach",
+          "portrait": "./media/f5e63613f0a1f77e.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/ucSpYIUJ0gKkHlPhQrHEs2HdFxZ.jpg"
+        },
+        {
+          "id": 113461,
+          "name": "John Legend",
+          "character": "Self - Coach",
+          "portrait": "./media/5cb65c1164cba00e.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/mvEUY4XURqTHSxnIDmEW1rcIxgm.jpg"
+        },
+        {
+          "id": 155488,
+          "name": "Kelly Clarkson",
+          "character": "Self - Coach / Self",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 77070,
+          "name": "Gwen Stefani",
+          "character": "Self - Coach",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 53397,
+          "name": "Christina Aguilera",
+          "character": "Self - Coach",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 558267,
+          "name": "Pharrell Williams",
+          "character": "Self - Coach",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 458843,
+          "name": "Cee Lo Green",
+          "character": "Self - Mentor / Self / Self - Coach",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 21986,
+          "name": "Reba McEntire",
+          "character": "Self - Coach / Self / Self - Mega Mentor",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/tv/37678-the-voice/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 257,
+              "name": "fuboTV",
+              "logo": "/3wF8xISfVlcrc8X3jaa3uMUFGAr.png"
+            },
+            {
+              "id": 386,
+              "name": "Peacock Premium",
+              "logo": "/a1UIdq5BrkcAxnxcUhFsNbXnxeu.png"
+            },
+            {
+              "id": 2528,
+              "name": "YouTube TV",
+              "logo": "/48bVXEIyCLSL9pZUQ7gB9ToyWto.png"
+            },
+            {
+              "id": 79,
+              "name": "NBC",
+              "logo": "/geRNAmvuPF6hOLExMHLKpt7bGBD.png"
+            },
+            {
+              "id": 387,
+              "name": "Peacock Premium Plus",
+              "logo": "/yrEwyMzEKdqAoGhaWUARtIxByol.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": [
+            {
+              "id": 79,
+              "name": "NBC",
+              "logo": "/geRNAmvuPF6hOLExMHLKpt7bGBD.png"
+            }
+          ]
+        },
+        "GB": null,
+        "CA": {
+          "link": "https://www.themoviedb.org/tv/37678-the-voice/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 230,
+              "name": "Crave",
+              "logo": "/a2o4bE63LR71m8jHrkx9BnBucN0.png"
+            },
+            {
+              "id": 2604,
+              "name": "Crave Amazon Channel",
+              "logo": "/6EuODonAziRYWv90wAtEmUjk78R.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [],
+      "title": "The Voice",
+      "overview": "The strongest vocalists from across the United states compete in a blockbusters vocal competition, the winner becomes “The Voice.” The show's innovative format features four stages of competition: the blind auditions, the battle rounds, the knockouts and, finally, the live performance shows.",
+      "year": "2011",
+      "firstAirDate": "2011-04-26",
+      "lastAirDate": "2026-11-16",
+      "seasons": 30,
+      "episodes": 710,
+      "runtimes": [],
+      "creators": ["John de Mol"],
+      "networks": ["NBC"],
+      "artwork": "./media/8af540f0b9241a86.jpg",
+      "posterSource": "https://image.tmdb.org/t/p/w185/7ah1WExcMkzbq7sARCTmcC23tBr.jpg"
+    },
+    {
+      "id": 456,
+      "tagline": "Just a product of society that's lost its good manners.",
+      "status": "Returning Series",
+      "genres": ["Animation", "Comedy"],
+      "rating": 8.029,
+      "votes": 11184,
+      "languages": ["English"],
+      "poster": "./media/58a9448177341c84.jpg",
+      "cast": [
+        {
+          "id": 198,
+          "name": "Dan Castellaneta",
+          "character": "Homer Simpson / Abe Simpson / Barney Gumble / Krusty the Clown / Groundskeeper Willie / Mayor Quimby (voice)",
+          "portrait": "./media/f896695f1cc00e3c.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/AmeqWhP4A46AWkM4kVphg6jOTQX.jpg"
+        },
+        {
+          "id": 199,
+          "name": "Julie Kavner",
+          "character": "Marge Simpson / Patty Bouvier / Selma Bouvier / Jacqueline Bouvier (voice)",
+          "portrait": "./media/11e3e97297f49055.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/84xSt9hHByPcL6fZy5M0BCGahlQ.jpg"
+        },
+        {
+          "id": 200,
+          "name": "Nancy Cartwright",
+          "character": "Bart Simpson / Maggie Simpson / Nelson Muntz / Ralph Wiggum (voice)",
+          "portrait": "./media/fd06c177c949473f.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/vHABhyLL9PkvEU7KqLf5K8AhOlS.jpg"
+        },
+        {
+          "id": 5586,
+          "name": "Yeardley Smith",
+          "character": "Lisa Simpson / Maggie Simpson (voice)",
+          "portrait": "./media/ad954a15670c54d9.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/9AjPwbb3uz4GfgOPBYsy2ILvwkB.jpg"
+        },
+        {
+          "id": 5587,
+          "name": "Hank Azaria",
+          "character": "Moe Szyslak / Chief Wiggum / Apu / Comic Book Guy / Carl Carlson / Superintendent Chalmers (voice)",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 6008,
+          "name": "Harry Shearer",
+          "character": "Ned Flanders / Mr. Burns / Smithers / Principal Skinner / Lenny Leonard (voice)",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 6009,
+          "name": "Pamela Hayden",
+          "character": "Milhouse Van Houten / Carrie / Wendell (voice) / Son #1 / Son #2 (voice) / Rod Flanders / Jimbo Jones (voice) / Milhouse Van Houten / Lewis / Australian Actress (voice) / Crowd Members (voice) / Milhouse Van Houten / Jimbo Jones / Prof. Stein (voice) / Milhouse Van Houten / Audience Member (voice) / Partygoer (voice) / McBain Girl / Engineer #3 (voice) / Milhouse Van Houten / Janey Powell / Wendell (voice) / Employment Agent / Admitted Fraud #2 / Angry Woman (voice) / Milhouse Van Houten / Jimbo Jones / Jane Russell (voice) / Woman in Parking Lot (voice) / Milhouse Van Houten / Birthday Spuckler (voice) / Milhouse Van Houten / Sarah Wiggum (voice) / Milhouse Van Houten / Jimbo Jones / Radcliffe Sister (voice) / International Operator / Tobias (voice) / Milhouse / Rod Flanders (voice) / Milhouse Van Houten / Mrs. Parkfield (voice) / Angry Crowd (voice) / Rod Flanders / Pregnant Woman (voice) / Milhouse Van Houten / Girl in Car (voice) / Milhouse Van Houten / Jimbo Jones / Richard (voice) / Milhouse Van Houten / Orion Hughes Fan #1 (voice) / Rod Flanders (voice) / Milhouse Van Houten / Janey Powell / Dolph (voice) / Milhouse Van Houten / Martin Prince / Additional Voices (voice) / Milhouse Van Houten / Stewardess #1 / Woman at Pool (voice) / Ladies (voice) / Nancy (voice) / Gloria Prince (voice) / Milhouse Van Houten / Richard (voice) / Additional Voices (voice) / Lard Lad Donuts Employee (voice) / Laurie / Chimp Nurse (voice) / Rod Flanders / Christmas Choir Singer (voice) / Babies (voice) / Rod Flanders / Mother in Commercial (voice) / Car Buyer (voice) / Milhouse Van Houten / Moses / Kids (voice) / People by Death Tome (voice) / Milhouse Van Houten / Jimbo Jones / Janey Powell / Additional Voices (voice) / Jimbo (voice) / Milhouse Van Houten / Rod Flanders / Maude Flanders (voice) / Daycare Center Office Lady (voice) / Buxom Coed (voice) / Wendell (voice) / Milhouse Van Houten / Jimbo Jones / Kitten in Wheelchair (voice) / People at Therapy (voice) / Cheering Crowd (voice) / Duff Girl #1 (voice) / Milhouse Van Houten / Rod Flanders / Lewis (voice) / Ruthie / Jimbo Jones (voice) / Girl #2 / Child (voice) / Milhouse Van Houten / Psychiatrist (voice) / Milhouse Van Houten (voice) / Janey Powell / Improv Shakespeare Actress #1 / Cyclist (voice) / Jack's Girlfriend (voice) / Milhouse Van Houten / Jimbo Jones / Janey (voice) / Mediocroto (voice) / Me and the Space Clown Kid (voice) / Razzle Dazzle's Pizza-Tainment Palace Children (voice) / Milhouse Van Houten / Applicant / Woman in Audience (voice) / Milhouse Van Houten / Gina's Friend / Clerk #1 (voice) / Milhouse Van Houten / Children (voice) / Milhouse Van Houten / Receptionist (voice) / Milhouse Van Houten / Commercial Narrator (voice) / Milhouse Van Houten / Rod Flanders (voice) / 'He's got a gun!' / Milhouse Van Houten / Sarah Wiggum (voice) / Tortured People (voice) / Milhouse Van Houten / Jimbo Jones (voice) / Janey Powell / Boy with Howie / Howie's Mother (voice) / Milhouse Van Houten / Milford Van Houten (voice) / Milhouse Van Houten / Janey Powell / Ex-Wife (voice) / Singing Spucklers / Crowd Members (voice) / Milhouse Van Houten / Janey Powell / Jimbo Jones (voice) / Rod Flanders / Girl Playing Tag / Homemaker / Dolph (voice) / Milhouse Van Houten / Real Estate Agent #3 (voice) / Milhouse Van Houten / Boy (voice) / Old Woman (voice) / Laughing Crowd (voice) / Milhouse Van Houten / Rod Flanders / Jimbo Jones (voice) / Milhouse Van Houten / Jimbo Jones / Birthday Spuckler (voice) / Milhouse Van Houten / Granddaughter (voice) / Milhouse Van Houten / Sarah Wiggum / Rod Flanders (voice) / Milhouse Van Houten / Cheery Red Tomato (voice) / Lady (voice) / Jimbo Jones / Shelbyville Woman in Play / Mrs. Dexter (voice) / Saultery Stevens (voice) / Milhouse Van Houten / Jimbo Jones / Janey Powell (voice) / Running Crowd (voice) / Woman in Crowd (voice) / Milhouse Van Houten / Bill Cosby's Daughter / Reporter / Nurse / Police Dispatcher (voice) / Jimbo / Rod Flanders (voice) / Milhouse Van Houten / Announcer (voice) / Milhouse Van Houten / Woodwinds Player #1 (voice) / Focus Group Lady / Affluence Acre Children (voice) / Milhouse / Jimbo / Rod Flanders (voice) / Brittany / Merchandiser #1 / Child Crowd (voice) / Bob Arnold's Secretary / Woman #1 at Lincoln Memorial (voice) / Retirement Center Lady (voice) / Milhouse Van Houten / Janey / Girl in Store #1 (voice) / Milhouse Van Houten / Jimbo Jones / Boy in Commercial (voice) / Bartender (voice) / Nurse (voice) / Milhouse (voice) / Milhouse Van Houten / Janey / Jimbo (voice) / Jimbo Jones / Shawna the Mistress (voice) / Hotel Staff #2 (voice) / Jimbo Jones (voice) / Donnie (voice) / Sarah Wiggum (voice) / (voice) / Milhouse Van Houten / Dakota (voice) / Jimbo Jones / Dracula's Wife / Rod Flanders (voice) / Milhouse Van Houten / 50 Cent's Manager (voice) / Milhouse Van Houten / Credit Union Clerk / Kid (voice) / Milhouse Van Houten / Director / Cheering Crowd (voice) / Airport Passerby #5 / Hippy Duffman Singers (voice) / Milhouse Van Houten / Rod Flanders / Janey Powell (voice) / Lady of Missing Purse (voice) / Milhouse Van Houten / Shelbyville Plant Computer Voice (voice) / Milhouse Van Houten / Wendell (voice) / Milhouse Van Houten / Rod Flanders / Miss Springfield (voice) / Milhouse Van Houten / White House Worker (voice) / Straight-Edge Spuckler (voice) / Milhouse Van Houten / Jimbo Jones / Child Crowd (voice) / Milhouse / Jimbo (voice) / Milhouse Van Houten / Janey (voice) / Milhouse Van Houten / Jimbo Jones / Leslie Sky (voice) / Milhouse / Rod Flanders / Santa Woman (voice) / Little Girl (voice) / Milhouse Van Houten / Jimbo Jones / Audience (voice) / Milhouse Van Houten / Jade (voice) / Milhouse Van Houten / Bank Teller / Writer #4 (voice) / Milhouse Van Houten / Rod Flanders / Sparkle (voice) / Announcer (voice) / Milhouse Van Houten / Jimbo Jones / Rod Flanders (voice) / Oats Crowd (voice) / Milhouse Van Houten / Janey Powell (voice) / Milhouse / Svetlana / Woman in Audience #2 (voice) / Milhouse Van Houten / Jimbo Jones / Sarah Wiggum (voice) / Milhouse Van Houten / Toussaint Charbonneau (voice) / Milhouse Van Houten / Jimbo Jones / Ham (voice) / Milhouse Van Houten / Ethan Foley / Boy (voice) / Milhouse Van Houten / Lois Pennycandy (voice) / Security Guard #1 (voice) / Woman in Movie / Woman at Courthouse / Darcy's Mother (voice)",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 34983,
+          "name": "Tress MacNeille",
+          "character": "Lewis (voice) / Voice on Phone / Leo's Wife / Nurse / Bronson Lady (voice) / .\tDolph / Zombie Bride / Krusty's Agent (voice) / Dolph Starbeam / Nurse / Pfizer Women (voice) / Crazy Cat Lady / Woman on Street (voice) / Agnes Skinner / Cookie Kwan / Lindsay Neagle (voice) / (voice) / Alabama Boy (voice) / Crazy Cat Lady / Professor Hessler / People at Therapy (voice) / Baseball Player (voice) / Jimbo Jones (voice) / Dolph / Old Jewish Woman (voice) / Dolph Starbeam (voice) / 'Padz' Announcer / Girl / Kenny / Sheriff / Brandine (voice) / Dolph (voice) / Cookie Kwan / Crazy Cat Lady (voice) / Olive (voice) / Fan #1 (voice) / Milly / Don's Secretary (voice) / Female Doctor (voice) / Crazy Cat Lady (voice) / Lunchlady Dora (voice) / Lindsey Naegle / Woman at Rap Concert / Cookie Kwan (voice) / Dolph Shapiro / Shauna Chalmers / Orion Hughes Fan #2 (voice) / Japanese Friend #2 / Audrey McConnell (voice) / Agnes Skinner / Adil Hoxha / Airport Announcer (voice) / GameStation 252 / Female Activists (voice) / Little Bo Peep (voice) / Dolph / Agnes Skinner / Heaven Narrator (voice) / Susan (voice) / Miles Wife / Additional Voices (voice) / Lindsay Naegle / Guard #1 / Inmate #1 / Inmate #2 (voice) / Mrs. Quimby / Miss Springfield / Additional Voices (voice) / Lindsey Naegle / Hotel Staff #1 / Additional Voices (voice) / Juliana Krellner / Lindsey Naegle / Dolph (voice) / Dr. Spivak's Mother (voice) / Agnes Skinner / Crazy Cat Lady / Alice Glick (voice) / Dolph / Shauna Chalmers (voice) / Ndnd / Linda Van Schoonhoven (voice) / The Wizard Twins / Dolph (voice) / Cookie Kwan / Caitlin (voice) / Dolph / Agnes Skinner / Mrs Muntz / The Mummy's Wife (voice) / Eleanor Abernathy / Woman at Funeral (voice) / Agnes Skinner / Auntie Ovenfresh / Brandine (voice) / Additional Voices (voice) / Crazy Cat Lady / Shauna Chalmers (voice) / Robot / Lindsey Neagle / Ronaldo (voice) / Lady (voice) / Candy Cane / Melina Costington / Additional Voices (voice) / Agnes Skinner / Mrs. Fornby / Flight Attendent (voice) / Lindsay Naegle / Agnes Skinner (voice) / Mother (voice) / Pig-Pen Boy / Dolph / Elementary Boy (voice) / Phone Voice / Esme Delacroix (voice) / Brunella Pommelhorst / Lunchlady Dora (voice) / Gary the Unicorn / Kids / Crowd (voice) / Cookie Kwan / Sassy Black Woman / Pigs (voice) / Dolph Shapiro / Madison (voice) / Ms. Muntz (voice) / Elevator Voice / Agnes Skinner / Plopper (voice) / Majula / Noah's Mother / Additional Voices (voice) / Woman in Film / Betsy Ross / Mrs. Glick (voice) / Henry's Wife (voice) / Tour Guide / Female Baker / Running Crowd (voice) / David / Female Robot / Witch / Agnes Skinner (voice) / News Reporter / Camera Lady / Fausto's girlfriend (voice) / Sandra (voice) / Agnes Skinner / Brandine / Mrs. Glick (voice) / Eloise / Maya Angelou / Woman at Festival (voice) / Dolph / Swimming Instructor (voice) / Miss Pommelhorst / Dolph / Agnes Skinner (voice) / Crazy Cat Lady / Bernice Hibbert / Dolph (voice) / Female Narrator (voice) / Brunella Pommelhorst / Party Guest Member #1 (voice) / Women on TV (voice) / Tea House Waitress / Dolph / Agnes Skinner (voice) / Dolph / Cuddle Kitten NFT Leader (voice) / Nurse / Mrs. Burns / Alexa / Wendy / Cheering Crowd (voice) / Lady Android / Accountant (voice) / Angela Dare / Gwen the Waitress (voice) / Dolph / Carol Jones / Cosine (voice) / Woman at Springfield Speakers Bureau / Dolph (voice) / Agnes Skinner (voice) / Agnes Skinner / Circe (voice) / Crabs / Additional Voices (voice) / Moira / Bart's Imaginary Girlfriend (voice) / Dolph Shapiro (voice) / Socialite / Pie Woman (voice) / Crazy Cat Lady / Additional Voices (voice) / Dentist / Announcer #2 (voice) / Acrobat / Woman in Money Bag / Brandine / Booberella (voice) / Cookie Kwan / Cookie Kwan's Baby / Miss Springfield (voice) / Facial Recognition Interface (voice) / Lunchlady Dora / Female Audience Member (voice) / Beatrice / Sylvia / Dolph (voice) / Librarian (voice) / Dolph / Heavy Black Woman / Kumiko (voice) / Anne Boleyn / Jane Seymour / Librarian (voice) / Philippa (voice) / Orphan Children (voice) / Dolph / Brandine / Miss Springfield / Crazy Cat Lady (voice) / Mrs. Muntz / Myra / Various (voice) / Booberella / Brandine / Alex / Additional Voices (voice) / Boy in Blockoland Commercial / Aide (voice) / Ms. Muntz / Mrs. Bad Halloween Candy / Shauna Chalmers (voice) / Little Boy / Lisa's Student #2 / Mother Translator (voice) / Creepy Little Girl / Committe Chairwoman (voice) / Ms. Albright / Churchgoer / Jimbo Jones (voice) / Gavin / Saleswoman (voice) / Female Cartoonist (voice) / Krusty's Agent / Holly Hippie (voice) / Agnes Skinner / First Old Lady / Brandine (voice) / Mrs. Muntz / Dolph Starbeam (voice) / Agnes Skinner / Henry L. Waterpark Tour Guide (voice) / Nana / Lindsey Neagle / Additional Voices (voice) / Face Mask Specialist / Children (voice) / Courtney (voice) / Jeremy (voice) / Lewis / Nurse (voice) / Agnes Skinner / Shauna Chalmers / Receptionist / Doctor / Suffragist 1 (voice) / Agnes Skinner / Waitress / Cora / Prisoners (voice) / Shauna Chalmers/Lindsey Naegle/Agnes Skinner/Computer Voice (voice) / Woman Introducing Milton Burkhart / Additional Voices (voice) / Comic Book Lady (voice) / Woman in Crowd (voice) / Singing Kid / Aristocrat (voice) / Mabel (voice) / Woman in the Theater / Writer #2 (voice) / Agnes Skinner / Doris (voice) / Hazel (voice) / Doreen / Lady on Fire / Agnes Skinner (voice) / Plaintiff / Lindsey Naegle / Teacher (voice) / Female Producer (voice) / Dolph / Agnes Skinner / Adult Maggie Simpson (voice) / Irish Mother / Female Announcer / Christmas Choir Singer (voice) / Crazy Cat Lady / Linda / Agnes Skinner (voice) / Crazy Cat Lady / Agnes Skinner (voice) / Lindsey Naegle / Additional Voices (voice) / Shauna Chalmers /Brandine Spuckler / Crazy Cat Lady (voice) / Dolph / Lindsey Naegle (voice) / Lindsey Naegle / German Woman (voice) / Alexa / Dolph Starbeam / Lindsey Naegle / Brandine Spuckler / Agnes Skinner / Baba Branka (voice) / Maya / Waitress / Baseball Player (voice) / Manjula Nahasapeemapetilon (voice) / Voice on Radio / Brandine / Dolph / Shoquelle (voice) / Old Timey Newsboy (voice) / Miss Springfield / Martha / Tracey (voice) / Lindsey Naegle / Glee Club Singers (voice) / Greta Wolfcastle / Mopey Mary (voice) / Nelson's Mother / Agnes Skinner / Girl in Store #2 (voice) / Woman at Pro Football Headquarters (voice) / Allison Taylor / Shauna (voice) / Slimu Host / Agnes Skinner (voice) / Kumiko Nakamura / News Reporter / Dolph / Wendell Borton (voice) / Mrs. Muntz / Physiotherapist (voice) / Dolph / Producer / Nutritionist (voice) / Agnes Skinner / Additional Voices (voice) / Canadian Teacher (voice) / Woman in 'The Three Stooges' (voice) / Agnes Skinner / Dolph / Myra / Justin / Cora (voice) / Lindsay Naegle / Manjula / Lunchlady Doris / Cookie Kwan (voice) / Lunchlady Doris / Waverly Hills Student (voice) / Dolph Shapiro/Squeaky Voiced Teen's Mother/Avocado Server/Amy (voice) / Dolph Starbeam / Emily / Mermaid (voice) / Mrs. Muntz (voice) / Sondra / Lunchlady Doris (voice) / Agnes Skinner / Mrs. Glick (voice) / Children (voice) / Dolph / Miss Springfield (voice) / Lindsey Naegle (voice) / Brandine Spuckler (voice) / Brandine / Fox Executive / Additional Voices (voice) / Crazy Cat Lady / Anoop Nahasapeemapetilon (voice) / Audience Member (voice) / Mrs. Pommelhorst / Dolph / Agnes Skinner (voice) / Lindsey Naegle / Agnes Skinner / Mom Squad (voice) / Bernice Hibbert / Agnes Skinner / Carla Bruni-Sarkozy (voice) / Brandine Del Roy / Plopper / Dubya Spuckler (voice) / Think God I'm Dead Lady / Crowd Members (voice) / Knockers Waitress / Nurse / Old Woman (voice) / Dolph / Cletus's Son / Brandine / Japanese Woman (voice) / Booberella / Clarice Dremond (voice) / Old Lady / Jimi Hendrix's Agent (voice) / Cathy from Personnel / Agnes Skinner / Mrs. Muntz (voice) / Sherri / Terri / Water Girl / Psychologist #3 (voice) / Agnes Skinner / Dolph (voice) / Clara / Native American #3 (voice) / Cora (voice) / Lunchlady Dora / Lacey Van Aster (voice) / Churchgoer / Austin / Dr. Wexler (voice) / Agnes Skinner / Batter / Dolph / Additional Voices (voice) / Dolph Starbeam / Cassandra Patters / Random Childon (voice) / Agnes Skinner / Zoe Burwell / Dolph Starbeam (voice) / Dolph Starbeam / Therapy Children (voice) / Dolph / Glasses Voice / Boy With Shades (voice) / Nurse (voice) / Brandine / Tour Guide / Nurse (voice) / Shauna Chalmers / Crazy Cat Lady / Agnes Skinner / Shauna Chalmers /Brandine Spuckler (voice) / Max's Widow / Opal / Dolph (voice) / Kim / Mrs. Bloominstein (voice) / Luigi's Mother (voice) / FBI Agency / Nuns (voice) / Angela Merkel (voice) / Mrs. Muntz / Crazy Cat Lady / Dr. Hibbert's Au Pair (voice) / Mrs. Gumble / Oktober Fest Bartender (voice) / Various Kids (voice) / Herstory Narrator (voice) / Mary / Dolph (voice) / Shauna Chalmers (voice) / Power Plant System (voice) / Crazy Cat Lady / Mrs. Muntz (voice) / Bad Girl #1 (voice) / Lunchlady Doris / Michael D'Amico (voice) / Pharmacist (voice) / Agnes Skinner / Shauna Chalmers (voice) / Girl in Commercial (voice) / Little Boy / Paris Texan / Mayor Quimby's Mother (voice) / Martha the Librarian (voice) / Tintin / Dolph / Agnes Skinner (voice) / Mrs. Vanderbilt (voice) / Jenny / Additional Voices (voice) / Amy Levine Gonzalez (voice) / Dolph / Lindsey / Fizix (voice) / Dolph / Brandine (voice) / Girl #1 / Girl #3 / Female Hostess / Child (voice) / Cookie Kwan / Brandine Del Roy (voice) / Janet Grody / Teenage Women / Agnes Skinner (voice) / Clara Peller / Lindsey Naegle (voice) / Kaitlyn / Additional Voices (voice) / Brandine Spuckler / Ms. York (voice) / Headless Malibu Stacy / Dolph Starbeam / Hansel (voice) / Granny Clampett / Woman at Playpit (voice) / Lindsey Naegle / Amazon Alexa (voice) / Cookie Kwan (voice) / Insurance Broker / Brenda / Martha (voice) / PartyLine Voice (voice) / Lady in Audience (voice) / Animal Shelter Worker / Tootsie Chiles (voice) / Dolph / Iraqi Woman / Cookie Kwan (voice) / Mrs. Chase (voice) / Dolph Starbeam / Shauna Chalmers / Girlfriends (voice) / Agnes Skinner / Old Lady / Golfers (voice) / Dolph / Woman at Meeting Hall (voice) / Lesbian (voice) / Dolph / Additional Voices (voice) / Brandine / Woman Who Watched Play / Mrs. Dexter's Son (voice) / DMV Worker (voice)",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 6036,
+          "name": "Marcia Wallace",
+          "character": "Edna Krabappel / Ms. Melon (voice) / Crowd (voice) / Edna Krabappel (voice)",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 6007,
+          "name": "Maggie Roswell",
+          "character": "Maude Flanders #1 (voice) / Maude Flanders / Kristin Shepard / Additional Voices (voice) / Miss Hoover / Helen Lovejoy (voice) / Additional Voices (voice) / Helen Lovejoy / Elizabeth Hoover / Luann Van Houten (voice) / Poet Writers (voice) / Miss Hoover / School Nurse / Queen Elizabeth (voice) / Miss Hoover / Donations Lady (voice) / Princess Kashmir / Fe-Mail-Man / Churchgoer (voice) / Maude Flanders (voice) / Helen Lovejoy/Luann Van Houten (voice) / Miss Hoover / Fortune Teller / Librarian #1 (voice) / Gavin's Mom / Miss Hoover / Helen Lovejoy (voice) / Helen Lovejoy / Elizabeth Hoover (voice) / Strawberry (voice) / Helen Lovejoy / Luann Van Houten (voice) / Estelle / Additional Voices (voice) / Luann Van Houten / Operator / Singing Nun (voice) / Judge / Faith Crowley / Barbara Bush (voice) / Nurse / Miss Hoover (voice) / Rosarita / Mrs. Winfield (voice) / Mother #1 / Daughter / Mother in Monroe ad (voice) / Mrs. Spencer / Nurse (voice) / Hub's Mother (voice) / Camper #2 / Reporter (voice) / New England Church Members (voice) / Nurse / Distressed Woman (voice) / Elizabeth Hoover / Helen Lovejoy / Luann Van Houten (voice) / Helen Lovejoy / Additional Voices (voice) / Richard / Janey Powell (voice) / Helen Lovejoy / Singing Waiters (voice) / Newsreader / Miss Hoover (voice) / Emma (voice) / Helen Lovejoy (voice) / Nurse / Receptionist (voice) / Mail Lady (voice) / Helen Lovejoy / Maude Flanders / Animator #3 (voice) / Luann Van Houten / Computer Voice (voice) / Mona Simpson / Board Member #1 (voice) / Gov. Mary Bailey (voice) / Old Lady (voice) / Maude Flanders / Helen Lovejoy (voice) / Helen Lovejoy / Miss Hoover (voice) / Clarice (voice) / Elizabeth Hoover / Gov. Mary Bailey (voice) / Luann Van Houten (voice) / Miss Hoover / Maude Flanders / Helen Lovejoy (voice) / Elizabeth Hoover (voice) / Police Photographer / Thelma (voice) / Wolfman's Wife / Miss Hoover / Helen Lovejoy (voice) / Canadian Wife / Maude Flanders (voice) / Helen Lovejoy / Institute Council Member #3 (voice) / Miss Hoover / Mrs. Winfield (voice) / Elizabeth Hoover / Luann Van Houten (voice) / Maude Flanders / Helen Lovejoy / Mrs. Norton (voice) / Mother #2 (voice) / Luann Van Houten / Gavin's Mom (voice) / Maude Flanders / Ned's Friend #1 / Clumsy Woman (voice) / Librarian / Miss Hoover (voice) / Miss Hoover (voice) / Luann Van Houten / Helen Lovejoy (voice)",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/tv/456-the-simpsons/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 337,
+              "name": "Disney Plus",
+              "logo": "/5eZ872CghnHFLB1j8grszbrx0dx.png"
+            },
+            {
+              "id": 15,
+              "name": "Hulu",
+              "logo": "/44uAnmSqvA4yBOdbPWN8YgQHjWm.png"
+            },
+            {
+              "id": 257,
+              "name": "fuboTV",
+              "logo": "/3wF8xISfVlcrc8X3jaa3uMUFGAr.png"
+            },
+            {
+              "id": 2528,
+              "name": "YouTube TV",
+              "logo": "/48bVXEIyCLSL9pZUQ7gB9ToyWto.png"
+            },
+            {
+              "id": 123,
+              "name": "FXNow",
+              "logo": "/a7ZF6Ng3d6KDMylLUMH1OjAeTqW.png"
+            },
+            {
+              "id": 2554,
+              "name": "FOX One Amazon Channel",
+              "logo": "/b3KR9gzy7QkvLNyNzUROavLpsrq.png"
+            }
+          ],
+          "rent": [],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/tv/456-the-simpsons/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 337,
+              "name": "Disney Plus",
+              "logo": "/5eZ872CghnHFLB1j8grszbrx0dx.png"
+            },
+            {
+              "id": 29,
+              "name": "Sky Go",
+              "logo": "/1Yvl9eP3pmktqChitnFhHJHcBtX.png"
+            }
+          ],
+          "rent": [],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": [
+            {
+              "id": 103,
+              "name": "Channel 4",
+              "logo": "/kMT8p43W3BsXBe9mqCIPDNepser.png"
+            }
+          ]
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/tv/456-the-simpsons/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 337,
+              "name": "Disney Plus",
+              "logo": "/5eZ872CghnHFLB1j8grszbrx0dx.png"
+            },
+            {
+              "id": 230,
+              "name": "Crave",
+              "logo": "/a2o4bE63LR71m8jHrkx9BnBucN0.png"
+            }
+          ],
+          "rent": [],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "_jgYEYERYFQ",
+          "name": "32 Seasons | The Simpsons | Disney+",
+          "publishedAt": "2021-09-10T17:00:31.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "title": "The Simpsons",
+      "overview": "Set in Springfield, the average American town, the show focuses on the antics and everyday adventures of the Simpson family; Homer, Marge, Bart, Lisa and Maggie, as well as a virtual cast of thousands. Since the beginning, the series has been a pop culture icon, attracting hundreds of celebrities to guest star. The show has also made name for itself in its fearless satirical take on politics, media and American life in general.",
+      "year": "1989",
+      "firstAirDate": "1989-12-17",
+      "lastAirDate": "2026-11-15",
+      "seasons": 38,
+      "episodes": 816,
+      "runtimes": [],
+      "creators": ["Matt Groening"],
+      "networks": ["FOX"],
+      "artwork": "./media/f4a106b98e90b396.jpg",
+      "posterSource": "https://image.tmdb.org/t/p/w185/tf0CUEynk6GfmrlHIQKQ5mfFP5P.jpg"
+    },
+    {
+      "id": 1416,
+      "tagline": "Begin again.",
+      "status": "Returning Series",
+      "genres": ["Drama"],
+      "rating": 8.199,
+      "votes": 11143,
+      "languages": ["English"],
+      "poster": "./media/37427901d8be0fc7.jpg",
+      "cast": [
+        {
+          "id": 9280,
+          "name": "Ellen Pompeo",
+          "character": "Meredith Grey",
+          "portrait": "./media/cdbde122db2ba69e.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/yPd4G2RcjXQPNWkKUPbWh5v1flC.jpg"
+        },
+        {
+          "id": 171075,
+          "name": "Chandra Wilson",
+          "character": "Miranda Bailey",
+          "portrait": "./media/34cb6b7016440df5.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/83Ynxlv3jV4ahkOiAEfunM7Rez2.jpg"
+        },
+        {
+          "id": 25544,
+          "name": "James Pickens Jr.",
+          "character": "Richard Webber",
+          "portrait": "./media/b765de018863d393.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/iddDcaysDQ6IVMUjJ97Bv3lTBCu.jpg"
+        },
+        {
+          "id": 9013,
+          "name": "Kevin McKidd",
+          "character": "Owen Hunt",
+          "portrait": "./media/55e073e0203a0748.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/KtmEKOSehmQ35JfGjEjpqlypbP.jpg"
+        },
+        {
+          "id": 20746,
+          "name": "Justin Chambers",
+          "character": "Alex Karev",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 236021,
+          "name": "Camilla Luddington",
+          "character": "Jo Wilson",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 210695,
+          "name": "Jesse Williams",
+          "character": "Jackson Avery",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 81684,
+          "name": "Caterina Scorsone",
+          "character": "Amelia Shepherd",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 18352,
+          "name": "Patrick Dempsey",
+          "character": "Derek Shepherd",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 125055,
+          "name": "Sara Ramirez",
+          "character": "Callie Torres",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/tv/1416-grey-s-anatomy/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 8,
+              "name": "Netflix",
+              "logo": "/rK1KljqmbvO9HQa1PBFLILWah72.png"
+            },
+            {
+              "id": 15,
+              "name": "Hulu",
+              "logo": "/44uAnmSqvA4yBOdbPWN8YgQHjWm.png"
+            },
+            {
+              "id": 257,
+              "name": "fuboTV",
+              "logo": "/3wF8xISfVlcrc8X3jaa3uMUFGAr.png"
+            },
+            {
+              "id": 2528,
+              "name": "YouTube TV",
+              "logo": "/48bVXEIyCLSL9pZUQ7gB9ToyWto.png"
+            },
+            {
+              "id": 1796,
+              "name": "Netflix Standard with Ads",
+              "logo": "/eGUwOOIxcazwEBxqJpSN5sWEu6V.png"
+            }
+          ],
+          "rent": [],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/tv/1416-grey-s-anatomy/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 337,
+              "name": "Disney Plus",
+              "logo": "/5eZ872CghnHFLB1j8grszbrx0dx.png"
+            }
+          ],
+          "rent": [],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/tv/1416-grey-s-anatomy/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 8,
+              "name": "Netflix",
+              "logo": "/rK1KljqmbvO9HQa1PBFLILWah72.png"
+            },
+            {
+              "id": 230,
+              "name": "Crave",
+              "logo": "/a2o4bE63LR71m8jHrkx9BnBucN0.png"
+            },
+            {
+              "id": 1796,
+              "name": "Netflix Standard with Ads",
+              "logo": "/eGUwOOIxcazwEBxqJpSN5sWEu6V.png"
+            }
+          ],
+          "rent": [],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [],
+      "title": "Grey's Anatomy",
+      "overview": "Follows the personal and professional lives of a group of doctors at Seattle's Grey Sloan Memorial Hospital.",
+      "year": "2005",
+      "firstAirDate": "2005-03-27",
+      "lastAirDate": "2026-11-12",
+      "seasons": 23,
+      "episodes": 467,
+      "runtimes": [],
+      "creators": ["Shonda Rhimes"],
+      "networks": ["ABC"],
+      "artwork": "./media/c4961a55ab8ca195.jpg",
+      "posterSource": "https://image.tmdb.org/t/p/w185/gO8Fo47KV1opiutRDdBS5jclTQB.jpg"
+    }
+  ]
+}

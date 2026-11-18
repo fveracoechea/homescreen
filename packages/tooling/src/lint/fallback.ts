@@ -4,6 +4,7 @@ import hooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 import { stableClient, nativeImports } from "./stable-client";
 import { componentProps, classLength, objectInterface } from "./component-style";
+import { lucideIcons } from "./lucide-icons";
 
 const eslint = new ESLint({
   overrideConfigFile: true,
@@ -39,6 +40,7 @@ const eslint = new ESLint({
             "component-props": componentProps,
             "class-length": classLength,
             "object-interface": objectInterface,
+            "lucide-icons": lucideIcons,
           },
         },
       },
@@ -51,6 +53,7 @@ const eslint = new ESLint({
         "homescreen/component-props": "error",
         "homescreen/class-length": "error",
         "homescreen/object-interface": "error",
+        "homescreen/lucide-icons": "error",
       },
     },
     ...[

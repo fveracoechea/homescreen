@@ -163,6 +163,8 @@ export function ownFocus(root: HTMLElement) {
       const targets = controls(root);
       const active = targets.find((target) => target.node === doc.activeElement);
       const shouldRestore = historyReturn || (lost && !active?.shell);
+      if (!initial && pointer && !historyReturn)
+        view.scrollTo({ top: 0, left: 0, behavior: "instant" });
       if (!initial && !pointer && shouldRestore) {
         const target = fallback(targets, memory.get(path));
         if (target) move(target.node);

@@ -6,6 +6,8 @@ import { favoriteTitles } from "./favorite-titles";
 import { Favorites } from "./ui/favorites";
 import { catalogTitles } from "./catalog-titles";
 import { rating } from "./rating";
+import { offline } from "./offline";
+import { Film } from "./ui/film";
 
 interface MovieConfiguration {
   api: ReturnType<typeof MediaApi.create>;
@@ -30,6 +32,7 @@ function create(input: MovieConfiguration) {
 export type MovieSource = ReturnType<typeof create>;
 const unconfigured = QueryOptions.create();
 export const Movie = {
+  offline,
   create,
   ...rating(),
   $: {
@@ -39,5 +42,5 @@ export const Movie = {
     search: unconfigured.search,
   },
   selectors: { title, favoriteTitles, catalogTitles },
-  UI: { Details, Favorites },
+  UI: { Details, Favorites, Film },
 };

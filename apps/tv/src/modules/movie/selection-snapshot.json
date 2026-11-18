@@ -1,0 +1,216 @@
+{
+  "source": "TMDB",
+  "retrieved": "2026-11-18",
+  "movies": [
+    {
+      "id": 693134,
+      "title": "Dune: Part Two",
+      "overview": "Follow the mythic journey of Paul Atreides as he unites with Chani and the Fremen while on a path of revenge against the conspirators who destroyed his family. Facing a choice between the love of his life and the fate of the known universe, Paul endeavors to prevent a terrible future only he can foresee.",
+      "year": "2024",
+      "runtime": 167,
+      "genre": "Science Fiction",
+      "imageUrl": "https://image.tmdb.org/t/p/w1280/eZ239CUp1d6OryZEBPnO2n87gMG.jpg",
+      "artwork": "./media/b9ebfeb5f1817f42.jpg"
+    },
+    {
+      "id": 157336,
+      "title": "Interstellar",
+      "overview": "The adventures of a group of explorers who make use of a newly discovered wormhole to surpass the limitations on human space travel and conquer the vast distances involved in an interstellar voyage.",
+      "year": "2014",
+      "runtime": 169,
+      "genre": "Adventure",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/8sNiAPPYU14PUepFNeSNGUTiHW.jpg",
+      "artwork": "./media/54b11f20d40f775b.jpg"
+    },
+    {
+      "id": 329865,
+      "title": "Arrival",
+      "overview": "Taking place after alien crafts land around the world, an expert linguist is recruited by the military to determine whether they come in peace or are a threat.",
+      "year": "2016",
+      "runtime": 116,
+      "genre": "Drama",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/8MUZz7oPXQftFTslZpRP3CVMOoq.jpg",
+      "artwork": "./media/52f7d217ad40fd6a.jpg"
+    },
+    {
+      "id": 335984,
+      "title": "Blade Runner 2049",
+      "overview": "Thirty years after the events of the first film, a new blade runner, LAPD Officer K, unearths a long-buried secret that has the potential to plunge what's left of society into chaos. K's discovery leads him on a quest to find Rick Deckard, a former LAPD blade runner who has been missing for 30 years.",
+      "year": "2017",
+      "runtime": 164,
+      "genre": "Science Fiction",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/gNdLJU9TxrpGx4dkZidjys3fyy0.jpg",
+      "artwork": "./media/fe578b0587d86c8e.jpg"
+    },
+    {
+      "id": 1184918,
+      "title": "The Wild Robot",
+      "overview": "After a shipwreck, an intelligent robot called Roz is stranded on an uninhabited island. To survive the harsh environment, Roz bonds with the island's animals and cares for an orphaned baby goose.",
+      "year": "2024",
+      "runtime": 102,
+      "genre": "Family",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/1pmXyN3sKeYoUhu5VBZiDU4BX21.jpg",
+      "artwork": "./media/56174bb6d12bcaf8.jpg"
+    },
+    {
+      "id": 120467,
+      "title": "The Grand Budapest Hotel",
+      "overview": "The Grand Budapest Hotel tells of a legendary concierge at a famous European hotel between the wars and his friendship with a young employee who becomes his trusted protégé. The story involves the theft and recovery of a priceless Renaissance painting, the battle for an enormous family fortune and the slow and then sudden upheavals that transformed Europe during the first half of the 20th century.",
+      "year": "2014",
+      "runtime": 100,
+      "genre": "Comedy",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/jK65srQczOKTpW62wPxwwKztGgE.jpg",
+      "artwork": "./media/e24bf011e7e2de5d.jpg"
+    },
+    {
+      "id": 1003596,
+      "title": "Avengers: Doomsday",
+      "overview": "Beloved heroes from three distinct universes are set on a deadly collision course and face an existential threat unlike anything they've ever encountered.",
+      "year": "2026",
+      "runtime": 165,
+      "genre": "Science Fiction",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/g3gpP5YDbA85DsA0bt5mgGQIe5q.jpg",
+      "artwork": "./media/360d0634acece379.jpg"
+    },
+    {
+      "id": 1368337,
+      "title": "The Odyssey",
+      "overview": "Odysseus, the legendary King of Ithaca, embarks on a long and perilous journey home following the Trojan War. Throughout his voyage, he is forced to confront the whims of gods, mythological monsters, and trials that stretch both his cunning and his humanity to the breaking point.",
+      "year": "2026",
+      "runtime": 173,
+      "genre": "Adventure",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/c7btGYblBnfAaw713WvFM0Kimc7.jpg",
+      "artwork": "./media/8f2006405f3ed24e.jpg"
+    },
+    {
+      "id": 1300968,
+      "title": "The Hunger Games: Sunrise on the Reaping",
+      "overview": "Return to the world of Panem 24 years before the events of The Hunger Games, starting on the morning of the reaping of the 50th Hunger Games, also known as the Second Quarter Quell.",
+      "year": "2026",
+      "runtime": 159,
+      "genre": "Science Fiction",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/aqFZcr2dxSZ2UwWSo1WC6C0rwDf.jpg",
+      "artwork": "./media/608c9452888f43be.jpg"
+    },
+    {
+      "id": 1263337,
+      "title": "Heart of the Beast",
+      "overview": "After a harrowing plane crash, Special Forces officer James Belmont and his combat dog, Odin, find themselves stranded deep in the Alaskan wilderness. Together, they are forced into a brutal fight for survival against the elements.",
+      "year": "2026",
+      "runtime": 101,
+      "genre": "Adventure",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/yE766yhgg98tKwTKd8CyNvAtmn6.jpg",
+      "artwork": "./media/995ac0d7f01ce155.jpg"
+    },
+    {
+      "id": 1400837,
+      "title": "Other Mommy",
+      "overview": "Young Bela forms a relationship with a sinister entity in her home that looks uncannily like her own mother, drawing her into a terrifying and increasingly dark world.",
+      "year": "2026",
+      "runtime": 93,
+      "genre": "Horror",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/smZ8BT4Vzw4iCEppTLCnN8jNYtn.jpg",
+      "artwork": "./media/bfe75b2ccf3fa586.jpg"
+    },
+    {
+      "id": 1423191,
+      "title": "Resident Evil",
+      "overview": "Medical courier Bryan unwittingly finds himself fighting for survival as one fateful, horrifying night collapses around him in chaos.",
+      "year": "2026",
+      "runtime": 94,
+      "genre": "Horror",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/3icyRAqgakNcQn6aDVz9libFmBA.jpg",
+      "artwork": "./media/a50306c32e603e8b.jpg"
+    },
+    {
+      "id": 687163,
+      "title": "Project Hail Mary",
+      "overview": "Science teacher Ryland Grace wakes up on a spaceship light years from home with no recollection of who he is or how he got there. As his memory returns, he begins to uncover his mission: solve the riddle of the mysterious substance causing the sun to die out. He must call on his scientific knowledge and unorthodox ideas to save everything on Earth from extinction.",
+      "year": "2026",
+      "runtime": 157,
+      "genre": "Science Fiction",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/8Tfys3mDZVp4tNoH2ktm06a0Tau.jpg",
+      "artwork": "./media/f1f9a4fc58645f03.jpg"
+    },
+    {
+      "id": 1616687,
+      "title": "Never Surrender",
+      "overview": "When a deadly gang descends on his remote home, a guilt-ridden veteran and the estranged grandchildren he barely knows must unite to survive.",
+      "year": "2026",
+      "runtime": 140,
+      "genre": "Action",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/bjt53Hjqwl9VrtJkDv39GwmE1QN.jpg",
+      "artwork": "./media/f84b8fc268a4be38.jpg"
+    },
+    {
+      "id": 1813355,
+      "title": "A Story of Derry",
+      "overview": "Hundreds of years before Pennywise, three youngsters venture into the Western Wood...where they encounter a terrifying ancient spirit.",
+      "year": "2026",
+      "runtime": 30,
+      "genre": "Drama",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/z26LxXDMmAIzKr06FPDudCJyvsM.jpg",
+      "artwork": "./media/a09dd2adafcad7bf.jpg"
+    },
+    {
+      "id": 1507696,
+      "title": "Apocalypse Z: New World",
+      "overview": "The Canary Islands have become Europe’s last refuge following the outbreak of the TSJ virus. When a special mission sets out for the mainland in search of vital supplies, Roberto joins the team with questionable intentions. The dangerous operation turns into a desperate race for survival, and Roberto and his companions find themselves caught between hordes of infected and divided loyalties.",
+      "year": "2026",
+      "runtime": 96,
+      "genre": "Action",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/o3XwuDUj0n8qnK91p6q8LKfr6rj.jpg",
+      "artwork": "./media/347ceef08d4f776b.jpg"
+    },
+    {
+      "id": 969681,
+      "title": "Spider-Man: Brand New Day",
+      "overview": "Fighting crime full-time as Spider-Man in a world that doesn't remember him—and the pressure of seeing his old friends move on without him—sparks a change in Peter Parker he may not have the power to control. But that transformation might also be the only thing that can stop a shocking new threat to the city and those he loves - a powerful villain no one can even see.",
+      "year": "2026",
+      "runtime": 145,
+      "genre": "Science Fiction",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/subj7knTn4DeS6KS7qI66EQKe9i.jpg",
+      "artwork": "./media/ca8f5c5a53be9cf4.jpg"
+    },
+    {
+      "id": 1294189,
+      "title": "The Mongoose",
+      "overview": "A falsely accused war hero with nothing to lose leads police on an epic televised cross-country car chase, helped by members of his former Special Forces Army battalion and closely monitored by a fascinated public rooting for his safe getaway.",
+      "year": "2026",
+      "runtime": 99,
+      "genre": "Action",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/bySCyjQXNPgsnLTlgJpSMnRazPD.jpg",
+      "artwork": "./media/ab4419da14bd267.jpg"
+    },
+    {
+      "id": 1381071,
+      "title": "Godzilla Minus Zero",
+      "overview": "War reduced Japan to zero, and Godzilla plunged it into minus. Two years have passed since then, and the country has faced agonizing struggles to achieve recovery and finally reclaim its daily life. Just as humanity managed to cling to a hard-won peace, a new threat strikes, crushing hope in an instant. There is no third time. Everything ends here.",
+      "year": "2026",
+      "runtime": 135,
+      "genre": "Science Fiction",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/oqrYIDH4tvfEzPe1yqT4jzmAWHQ.jpg",
+      "artwork": "./media/9f36b9d78b63b5d.jpg"
+    },
+    {
+      "id": 1567605,
+      "title": "Ebenezer",
+      "overview": "An elderly miser embarks on a supernatural journey after visits from the ghost of his former business partner and the Spirits of Christmas Past, Present, and Yet to Come force him to confront his past and fight for a second chance at happiness.",
+      "year": "2026",
+      "runtime": 115,
+      "genre": "Fantasy",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/fdOVxyNNL95SuI8BGaN6vudEuYX.jpg",
+      "artwork": "./media/ff4e5885f285a1c7.jpg"
+    },
+    {
+      "id": 656908,
+      "title": "Ramayana: Rise of a Legend",
+      "overview": "An ancient epic follows a young prince and princess whose marriage and subsequent exile mark the beginning of a legendary journey. Their story of love, duty and destiny sets the stage for greater challenges ahead.",
+      "year": "2026",
+      "runtime": 195,
+      "genre": "Fantasy",
+      "imageUrl": "https://image.tmdb.org/t/p/w780/yHVZncPRZr63mezRX20IyKLrSkv.jpg",
+      "artwork": "./media/2d7642b0d7349774.jpg"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ Check installed versions in the owning workspace's `package.json` before applyin
 - Use native Preact 11 and `preact/hooks`, not React APIs or renderer aliases.
   Before changing components, hooks, state, or routing, read [Preact guidance](docs/agents/preact.md).
   See the [Preact docs](https://preactjs.com/llms.txt).
+- Import `lucide-preact` icons as named values whose local binding ends with `Icon`, such as `HomeIcon` and `ClockIcon`; type-only imports are exempt. Catalog imports and re-exports are not allowed.
 - Use Tailwind CSS utilities and module-level `tv()` recipes for long or conditional styles.
   See [component style](docs/agents/preact.md#component-style) and [Tailwind CSS v3](https://v3.tailwindcss.com/docs/utility-first).
   This project pins Tailwind Variants 0.3.1 with Tailwind CSS 3; the current [Variants docs](https://www.tailwind-variants.org/llms.txt) describe v4.

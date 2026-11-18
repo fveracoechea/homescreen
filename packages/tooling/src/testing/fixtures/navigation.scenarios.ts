@@ -56,15 +56,10 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.press("ArrowDown");
   await focused(view, "featured-details");
   await view.press("Enter");
-  await waitFor(
-    view,
-    "document.querySelector('[data-nav-id=featured-details]').getAttribute('aria-expanded')==='true'",
-  );
-  await view.press("Enter");
-  await waitFor(
-    view,
-    "document.querySelector('[data-nav-id=featured-details]').getAttribute('aria-expanded')==='false'",
-  );
+  await waitFor(view, "document.querySelector('#film-title')!==null");
+  await focused(view, "back-to-films");
+  await view.evaluate("history.back()");
+  await focused(view, "featured-details");
   await Bun.write(`${artifacts}/navigation-directional-start.png`, await view.screenshot());
   await view.press("ArrowUp");
   await focused(view, "overview");
@@ -83,6 +78,8 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.press("ArrowRight");
   await focused(view, JSON.stringify(["demo.youtube", "preview"]));
   await view.press("ArrowDown");
+  await focused(view, "trending-movie-1368337");
+  await view.evaluate("document.querySelector('[data-nav-id=film-693134]').focus()");
   await focused(view, "film-693134");
   for (let index = 0; index < 5; index += 1) await view.press("ArrowRight");
   await focused(view, "film-120467");
@@ -94,12 +91,14 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await Bun.write(`${artifacts}/navigation-film-rail.png`, await view.screenshot());
   await view.press("Enter");
   await waitFor(view, "document.querySelector('h1').textContent==='The Grand Budapest Hotel'");
-  await focused(view, "featured-details");
+  await focused(view, "back-to-films");
   expect(
     await view.evaluate(
       "(()=>{const r=document.activeElement.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()",
     ),
   ).toBe(true);
+  await view.evaluate("history.back()");
+  await focused(view, "film-120467");
   await click(view, '[data-nav-id="manage-favorites"]');
   await waitFor(view, "document.querySelector('#favorite-name')!==null");
   await view.evaluate("document.querySelector('#favorite-name').focus()");

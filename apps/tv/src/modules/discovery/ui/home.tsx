@@ -1,13 +1,19 @@
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useRef } from "preact/hooks";
 import { tv } from "tailwind-variants";
-import { Button } from "../../../components/button";
-import { CardButton } from "../../../components/card";
+import { Button, ButtonLink } from "../../../components/button";
+import { CardLink } from "../../../components/card";
+import { Carousel, CarouselItem } from "../../../components/carousel";
 import { Icon } from "../../../components/icon";
-import { Inline, Page, Rail, Stack } from "../../../components/layout";
+import { Inline, Page, Stack } from "../../../components/layout";
 import { Section } from "../../../components/section";
 import { Text } from "../../../components/typography";
 import { Launcher } from "../../launcher/main";
-import snapshot from "../snapshot.json";
+import { Movie } from "../../movie/main";
+import { routeHref } from "../../../lib/file-location";
+import { Trending, TrailerCollection, PopularCollection } from "./collections";
+import { catalog } from "../catalog";
+import { useLocation } from "preact-iso";
+import { Navigation } from "../../navigation/main";
 
 const styles = tv({
   slots: {
@@ -27,41 +33,16 @@ const styles = tv({
     movieImage: ["aspect-video w-full rounded-[var(--radius-card)] object-cover"],
     movieAction: "scroll-mb-28",
     movieCopy: "space-y-1 px-1 pt-4",
-    details: "max-w-[44rem] border-l-2 border-[var(--color-focus)] pl-5",
     attribution: "py-10",
   },
 });
 const classes = styles();
-const featured = snapshot.movies[0];
-
-interface FilmSelection {
-  id: number;
-  expanded: boolean;
-}
+const featured = Movie.offline.films[0];
 
 export function Home() {
-  const explore = useRef<HTMLButtonElement>(null);
-  const firstFilm = useRef<HTMLButtonElement>(null);
-  const pendingFocus = useRef(false);
-  const [selection, setSelection] = useState<FilmSelection>({
-    id: featured?.id ?? 0,
-    expanded: false,
-  });
-  const details = selection.expanded;
-  const selected = snapshot.movies.find((movie) => movie.id === selection.id) ?? featured;
-  useLayoutEffect(
-    function revealCommittedFilmSelection() {
-      if (!pendingFocus.current) return;
-      pendingFocus.current = false;
-      document.getElementById("featured-title")?.scrollIntoView({
-        block: "start",
-        behavior: "instant",
-      });
-      explore.current?.focus({ preventScroll: true });
-      explore.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
-    },
-    [selection],
-  );
+  const { url } = useLocation();
+  const firstFilm = useRef<HTMLAnchorElement>(null);
+  const selected = featured;
   if (!selected) return null;
   return (
     <>
@@ -101,17 +82,16 @@ export function Home() {
               </Text>
             </div>
             <Inline>
-              <Button
-                ref={explore}
+              <ButtonLink
+                href={routeHref(
+                  Navigation.links.detail({ path: `/movies/${selected.id}`, returnTo: url }),
+                )}
                 data-nav-id="featured-details"
                 data-nav-row="featured"
                 data-nav-fallback="content"
-                aria-expanded={details}
-                aria-controls="film-details"
-                onClick={() => setSelection({ ...selection, expanded: !details })}
               >
-                <Icon name="info" /> {details ? "Less info" : "Explore film"}
-              </Button>
+                <Icon name="info" /> Explore film
+              </ButtonLink>
               <Button
                 variant="secondary"
                 data-nav-id="browse-films"
@@ -121,22 +101,19 @@ export function Home() {
                 Browse films
               </Button>
             </Inline>
-            {details && (
-              <div id="film-details" class={classes.details()}>
-                <Text as="p" size="caption">
-                  {selected.overview}
-                </Text>
-                <Text as="p" size="caption" tone="muted">
-                  Film information only. Playback and streaming availability are not connected.
-                </Text>
-              </div>
-            )}
           </Stack>
         </Page>
       </section>
       <Page class={classes.shelves()}>
         <Stack space="section">
           <Launcher.UI.Apps />
+          <Text as="p" size="caption" tone="muted">
+            TMDB snapshot, captured {catalog.retrieved}. Availability categories use{" "}
+            {catalog.country.name}.
+          </Text>
+          <Trending />
+          <TrailerCollection />
+          <PopularCollection />
           <Section
             title="Make a night of it"
             headingId="films-heading"
@@ -146,24 +123,22 @@ export function Home() {
               </Text>
             }
           >
-            <Rail aria-label="Films to explore">
-              {snapshot.movies.map((movie) => (
-                <li class={classes.movie()} key={movie.id}>
-                  <CardButton
+            <Carousel aria-label="Films to explore">
+              {Movie.offline.films.slice(0, 6).map((movie) => (
+                <CarouselItem class={classes.movie()} key={movie.id}>
+                  <CardLink
+                    href={routeHref(
+                      Navigation.links.detail({ path: `/movies/${movie.id}`, returnTo: url }),
+                    )}
                     class={classes.movieAction()}
                     ref={movie.id === featured?.id ? firstFilm : null}
                     aria-label={`Explore ${movie.title}`}
                     data-nav-id={`film-${movie.id}`}
                     data-nav-row="films"
-                    aria-pressed={selected.id === movie.id}
-                    onClick={() => {
-                      pendingFocus.current = true;
-                      setSelection({ id: movie.id, expanded: true });
-                    }}
                   >
                     <img src={movie.artwork} alt="" loading="lazy" class={classes.movieImage()} />
                     <span class="sr-only">{movie.title}</span>
-                  </CardButton>
+                  </CardLink>
                   <div class={classes.movieCopy()}>
                     <Text as="h3" size="body">
                       {movie.title}
@@ -172,14 +147,13 @@ export function Home() {
                       {movie.year} / {movie.genre}
                     </Text>
                   </div>
-                </li>
+                </CarouselItem>
               ))}
-            </Rail>
+            </Carousel>
           </Section>
           <div class={classes.attribution()}>
             <Text as="p" size="caption" tone="muted">
-              Film metadata and artwork from TMDB. Snapshot {snapshot.retrieved}. This product uses
-              the TMDB API but is not endorsed or certified by TMDB.
+              Film metadata and artwork from TMDB. Snapshot {Movie.offline.artworkRetrieved}.
             </Text>
             <Text as="p" size="caption" tone="muted">
               An offline selection, not live recommendations. No streaming service is connected.

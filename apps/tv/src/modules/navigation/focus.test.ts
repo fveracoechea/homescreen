@@ -2,6 +2,31 @@ import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { eligible, ownFocus } from "./focus";
 
+test("forward pointer navigation resets page scroll without taking focus or resetting Back scroll", async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  const scroll = spyOn(browser, "scrollTo");
+  const owner = ownFocus(root);
+  try {
+    owner.route("/");
+    expect(scroll).not.toHaveBeenCalled();
+    root.dispatchEvent(new window.PointerEvent("pointerdown", { bubbles: true }));
+    owner.route("/movies/693134");
+    expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" });
+    expect(document.activeElement === document.body).toBe(true);
+    scroll.mockClear();
+    browser.dispatchEvent(new browser.PopStateEvent("popstate"));
+    owner.route("/");
+    expect(scroll).not.toHaveBeenCalled();
+  } finally {
+    owner.dispose();
+    scroll.mockRestore();
+    await browser.happyDOM.close();
+  }
+});
+
 test("an initial arrow recovers eligible content focus from the document without advancing twice", async () => {
   const browser = new Window();
   Object.assign(globalThis, { document: browser.document, window: browser });

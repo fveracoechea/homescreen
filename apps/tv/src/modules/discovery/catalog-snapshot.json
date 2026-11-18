@@ -1,0 +1,195 @@
+{
+  "source": "TMDB",
+  "retrieved": "2026-11-18",
+  "capturedAt": "2026-11-18T21:10:13.043Z",
+  "language": "en-US",
+  "country": {
+    "code": "US",
+    "name": "United States"
+  },
+  "categories": [
+    {
+      "key": "trending",
+      "source": {
+        "path": "/3/trending/all/week",
+        "query": {
+          "language": "en-US"
+        }
+      },
+      "items": [
+        {
+          "kind": "movie",
+          "id": 1368337
+        },
+        {
+          "kind": "movie",
+          "id": 1003596
+        },
+        {
+          "kind": "movie",
+          "id": 1300968
+        },
+        {
+          "kind": "tv",
+          "id": 84773
+        },
+        {
+          "kind": "tv",
+          "id": 213375
+        },
+        {
+          "kind": "tv",
+          "id": 291507
+        }
+      ]
+    },
+    {
+      "key": "popular",
+      "source": {
+        "path": "/3/movie/popular",
+        "query": {
+          "language": "en-US",
+          "page": "1"
+        }
+      },
+      "items": [
+        {
+          "kind": "movie",
+          "id": 1263337
+        },
+        {
+          "kind": "movie",
+          "id": 1368337
+        },
+        {
+          "kind": "movie",
+          "id": 1400837
+        },
+        {
+          "kind": "movie",
+          "id": 1423191
+        }
+      ]
+    },
+    {
+      "key": "streaming",
+      "source": {
+        "path": "/3/discover/movie",
+        "query": {
+          "language": "en-US",
+          "page": "1",
+          "sort_by": "popularity.desc",
+          "watch_region": "US",
+          "with_watch_monetization_types": "flatrate"
+        }
+      },
+      "items": [
+        {
+          "kind": "movie",
+          "id": 687163
+        },
+        {
+          "kind": "movie",
+          "id": 1616687
+        },
+        {
+          "kind": "movie",
+          "id": 1813355
+        },
+        {
+          "kind": "movie",
+          "id": 1507696
+        }
+      ]
+    },
+    {
+      "key": "tv",
+      "source": {
+        "path": "/3/tv/on_the_air",
+        "query": {
+          "language": "en-US",
+          "page": "1",
+          "timezone": "America/New_York"
+        }
+      },
+      "items": [
+        {
+          "kind": "tv",
+          "id": 84773
+        },
+        {
+          "kind": "tv",
+          "id": 37678
+        },
+        {
+          "kind": "tv",
+          "id": 456
+        },
+        {
+          "kind": "tv",
+          "id": 1416
+        }
+      ]
+    },
+    {
+      "key": "rent",
+      "source": {
+        "path": "/3/discover/movie",
+        "query": {
+          "language": "en-US",
+          "page": "1",
+          "sort_by": "popularity.desc",
+          "watch_region": "US",
+          "with_watch_monetization_types": "rent"
+        }
+      },
+      "items": [
+        {
+          "kind": "movie",
+          "id": 1263337
+        },
+        {
+          "kind": "movie",
+          "id": 1400837
+        },
+        {
+          "kind": "movie",
+          "id": 1423191
+        },
+        {
+          "kind": "movie",
+          "id": 969681
+        }
+      ]
+    },
+    {
+      "key": "theaters",
+      "source": {
+        "path": "/3/movie/now_playing",
+        "query": {
+          "language": "en-US",
+          "page": "1",
+          "region": "US"
+        }
+      },
+      "items": [
+        {
+          "kind": "movie",
+          "id": 1294189
+        },
+        {
+          "kind": "movie",
+          "id": 1381071
+        },
+        {
+          "kind": "movie",
+          "id": 1567605
+        },
+        {
+          "kind": "movie",
+          "id": 656908
+        }
+      ]
+    }
+  ]
+}

@@ -33,6 +33,23 @@ export interface ButtonProps
   "aria-busy"?: boolean | "true" | "false";
 }
 
+interface ButtonLinkProps
+  extends
+    Omit<ComponentProps<"a">, "class" | "className" | "href" | "role">,
+    VariantProps<typeof button> {
+  class?: string;
+  href: string;
+}
+
+export function ButtonLink(props: ButtonLinkProps) {
+  const { variant, class: className, children, ...rest } = props;
+  return (
+    <a {...rest} class={button({ variant, class: className })}>
+      {children}
+    </a>
+  );
+}
+
 /** Actions never submit implicitly; busy actions cannot activate twice. */
 export function Button(props: ButtonProps) {
   const {

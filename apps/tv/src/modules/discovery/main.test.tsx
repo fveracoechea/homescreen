@@ -15,6 +15,7 @@ test("discovery starts finished offline, contains no setup form and explores rea
       render(
         <FileLocationProvider>
           <Discovery.UI.Home />
+          <Discovery.UI.Credits />
         </FileLocationProvider>,
         root,
       ),
@@ -25,23 +26,18 @@ test("discovery starts finished offline, contains no setup form and explores rea
     expect(root.querySelectorAll('[data-nav-row="app-tiles"]')).toHaveLength(6);
     expect(
       [...root.querySelectorAll("img")].every((image) =>
-        image.src.startsWith("data:image/jpeg;base64,"),
+        image.src.startsWith("http://localhost/media/"),
       ),
     ).toBe(true);
     expect(root.textContent).toContain("not live recommendations");
     expect(root.textContent).toContain("not endorsed or certified by TMDB");
-    await act(() =>
-      root.querySelector<HTMLButtonElement>('[data-nav-id="featured-details"]')?.click(),
+    expect(root.querySelector<HTMLAnchorElement>('[data-nav-id="featured-details"]')?.href).toBe(
+      "http://localhost/?route=%2Fmovies%2F693134",
     );
-    expect(root.querySelector("#film-details")?.textContent).toContain("Playback");
-    expect(
-      root.querySelector('[data-nav-id="featured-details"]')?.getAttribute("aria-expanded"),
-    ).toBe("true");
-    await act(() =>
-      root.querySelector<HTMLButtonElement>('[aria-label="Explore Arrival"]')?.click(),
+    expect(root.querySelector<HTMLAnchorElement>('[aria-label="Explore Arrival"]')?.href).toBe(
+      "http://localhost/?route=%2Fmovies%2F329865",
     );
-    expect(root.querySelector("h1")?.textContent).toBe("Arrival");
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("featured-details");
+    expect(root.querySelector("#film-details")).toBeNull();
     await act(() =>
       root.querySelector<HTMLButtonElement>('[aria-label="Preview Netflix"]')?.click(),
     );

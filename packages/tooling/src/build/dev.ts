@@ -1,4 +1,5 @@
 import { buildDesktop } from "./build";
+import { StaticMedia } from "./static-media";
 
 export function startDev(port = 3001) {
   return Bun.serve({
@@ -16,7 +17,7 @@ export function startDev(port = 3001) {
         return new Response(Bun.file(`apps/tv/dist${path}`), {
           headers: { "Cache-Control": "no-store" },
         });
-      return new Response("Not found", { status: 404 });
+      return StaticMedia.response(path) ?? new Response("Not found", { status: 404 });
     },
   });
 }

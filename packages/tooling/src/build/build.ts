@@ -1,6 +1,7 @@
 import { checkArtifacts, checkDependencies } from "./artifacts";
 import { z } from "zod";
 import { boundaries } from "../lint/boundaries";
+import { StaticMedia } from "./static-media";
 
 export async function buildDesktop(directory = "apps/tv/dist"): Promise<void> {
   const lock = z
@@ -23,6 +24,11 @@ export async function buildDesktop(directory = "apps/tv/dist"): Promise<void> {
   const sources = new Map<string, string>();
   for (const input of Object.keys(result.metafile.inputs))
     if (!input.includes("node_modules/")) sources.set(input, await Bun.file(input).text());
+  // Type-only dependencies are absent from Bun's emitted graph but still own module boundaries.
+  for (const pattern of ["apps/tv/src/**/*.{ts,tsx}", "packages/contracts/src/**/*.{ts,tsx}"])
+    for await (const source of new Bun.Glob(pattern).scan())
+      if (!/\.(test|browser)\.tsx?$/.test(source))
+        sources.set(source, await Bun.file(source).text());
   const errors = boundaries.check(sources);
   if (errors.length) throw new Error(errors.join("\n"));
   const javascript = await Bun.file(`${directory}/main.js`).text();
@@ -46,6 +52,7 @@ export async function buildDesktop(directory = "apps/tv/dist"): Promise<void> {
   const [exit, output] = await Promise.all([css.exited, new Response(css.stderr).text()]);
   if (exit !== 0) throw new Error(`Desktop CSS build failed: ${output}`);
   await Bun.write(`${directory}/index.html`, Bun.file("apps/tv/index.html"));
+  await StaticMedia.copy(directory);
   await Bun.write(`${directory}/metafile.json`, JSON.stringify(result.metafile, null, 2));
 }
 

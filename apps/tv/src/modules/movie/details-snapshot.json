@@ -1,0 +1,4608 @@
+{
+  "source": "TMDB",
+  "retrieved": "2026-11-18",
+  "capturedAt": "2026-11-18T21:10:13.043Z",
+  "language": "en-US",
+  "detailSource": "/3/movie/{id}?append_to_response=credits,videos,watch/providers",
+  "regions": [
+    {
+      "code": "US",
+      "name": "United States"
+    },
+    {
+      "code": "GB",
+      "name": "United Kingdom"
+    },
+    {
+      "code": "CA",
+      "name": "Canada"
+    }
+  ],
+  "movies": [
+    {
+      "id": 693134,
+      "tagline": "Long live the fighters.",
+      "status": "Released",
+      "genres": ["Science Fiction", "Adventure"],
+      "rating": 8.143,
+      "votes": 9002,
+      "languages": ["English"],
+      "poster": "./media/eff810efaa143f27.jpg",
+      "cast": [
+        {
+          "id": 1190668,
+          "name": "Timothée Chalamet",
+          "character": "Paul Atreides",
+          "portrait": "./media/eb2901eb79397d4e.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/c3NJxKbnKkQsttxA2XVh4pwPpIt.jpg"
+        },
+        {
+          "id": 505710,
+          "name": "Zendaya",
+          "character": "Chani",
+          "portrait": "./media/f291b0111fae9e6f.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/1qup8tSt95HLbcy2c2xrx4iJNxv.jpg"
+        },
+        {
+          "id": 933238,
+          "name": "Rebecca Ferguson",
+          "character": "Jessica",
+          "portrait": "./media/12873edd886c0066.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/lJloTOheuQSirSLXNA3JHsrMNfH.jpg"
+        },
+        {
+          "id": 3810,
+          "name": "Javier Bardem",
+          "character": "Stilgar",
+          "portrait": "./media/67710aeb2b574adc.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/zfRID0jx8DKBluPGU9xtk9sZWUt.jpg"
+        },
+        {
+          "id": 16851,
+          "name": "Josh Brolin",
+          "character": "Gurney Halleck",
+          "portrait": "./media/6fdefb5d54cc9dba.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/7QpneI3HoZCCDVPyWx3p3t7yeo7.jpg"
+        },
+        {
+          "id": 86654,
+          "name": "Austin Butler",
+          "character": "Feyd-Rautha",
+          "portrait": "./media/cd893fa71eb22a43.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/atdAs4pFGjUQ4m2W8kJYly7N6cC.jpg"
+        },
+        {
+          "id": 1373737,
+          "name": "Florence Pugh",
+          "character": "Princess Irulan",
+          "portrait": "./media/99022fa99eeb98b.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/nyRW28rq1PJhygm25D4gJKFfPjc.jpg"
+        },
+        {
+          "id": 543530,
+          "name": "Dave Bautista",
+          "character": "Beast Rabban",
+          "portrait": "./media/7e90dfa119867340.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/snk6JiXOOoRjPtHU5VMoy6qbd32.jpg"
+        },
+        {
+          "id": 4690,
+          "name": "Christopher Walken",
+          "character": "Emperor",
+          "portrait": "./media/b0f9256abdcee1d9.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/ApgDL7nudR9T2GpjCG4vESgymO2.jpg"
+        },
+        {
+          "id": 121529,
+          "name": "Léa Seydoux",
+          "character": "Lady Margot Fenring",
+          "portrait": "./media/6731fbc095d6d381.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/4q6xqqWLLleQrFjeqeYYV8B0fwE.jpg"
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/693134-dune-part-two/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 1825,
+              "name": "HBO Max Amazon Channel",
+              "logo": "/64fLWeSyZ1KQZhIdvTdy4QHeWty.png"
+            },
+            {
+              "id": 2528,
+              "name": "YouTube TV",
+              "logo": "/48bVXEIyCLSL9pZUQ7gB9ToyWto.png"
+            },
+            {
+              "id": 1899,
+              "name": "HBO Max",
+              "logo": "/skypuy7SXuugIQeYg0IglmzoKaS.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            },
+            {
+              "id": 486,
+              "name": "Spectrum On Demand",
+              "logo": "/6qPtM96UZkt3Bu4ZFPsDeHFWUZ2.png"
+            },
+            {
+              "id": 538,
+              "name": "Plex",
+              "logo": "/blAEhvx3XX8sV0fFVFk88FFjubs.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/693134-dune-part-two/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 8,
+              "name": "Netflix",
+              "logo": "/rK1KljqmbvO9HQa1PBFLILWah72.png"
+            },
+            {
+              "id": 1796,
+              "name": "Netflix Standard with Ads",
+              "logo": "/eGUwOOIxcazwEBxqJpSN5sWEu6V.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/693134-dune-part-two/watch?locale=CA",
+          "flatrate": [],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 538,
+              "name": "Plex",
+              "logo": "/blAEhvx3XX8sV0fFVFk88FFjubs.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "U2Qp5pL3ovA",
+          "name": "Official Trailer 3",
+          "publishedAt": "2023-12-12T17:00:20.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "_YUzQa_1RCE",
+          "name": "Official Trailer 2",
+          "publishedAt": "2023-06-29T16:00:24.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2024-02-27",
+      "directors": ["Denis Villeneuve"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg"
+    },
+    {
+      "id": 157336,
+      "tagline": "Mankind was born on Earth. It was never meant to die here.",
+      "status": "Released",
+      "genres": ["Adventure", "Drama", "Science Fiction"],
+      "rating": 8.493,
+      "votes": 41940,
+      "languages": ["English"],
+      "poster": "./media/7ba9428dbb8188e1.jpg",
+      "cast": [
+        {
+          "id": 10297,
+          "name": "Matthew McConaughey",
+          "character": "Cooper",
+          "portrait": "./media/fbd47984d36d8460.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/lCySuYjhXix3FzQdS4oceDDrXKI.jpg"
+        },
+        {
+          "id": 1813,
+          "name": "Anne Hathaway",
+          "character": "Brand",
+          "portrait": "./media/55ac9b938becf523.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/s6tflSD20MGz04ZR2R1lZvhmC4Y.jpg"
+        },
+        {
+          "id": 3895,
+          "name": "Michael Caine",
+          "character": "Professor Brand",
+          "portrait": "./media/881c6f7372533ce3.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/bVZRMlpjTAO2pJK6v90buFgVbSW.jpg"
+        },
+        {
+          "id": 83002,
+          "name": "Jessica Chastain",
+          "character": "Murph",
+          "portrait": "./media/c8f1f1987f989edc.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/lodMzLKSdrPcBry6TdoDsMN3Vge.jpg"
+        },
+        {
+          "id": 1893,
+          "name": "Casey Affleck",
+          "character": "Tom",
+          "portrait": "./media/b94718ec9d4c767c.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/304ilSygaCRWykoBWAL67TOw8g9.jpg"
+        },
+        {
+          "id": 8210,
+          "name": "Wes Bentley",
+          "character": "Doyle",
+          "portrait": "./media/ec911c26ea19a3d0.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/voD93lzFZrr9xfAggwFcPRBi84i.jpg"
+        },
+        {
+          "id": 17052,
+          "name": "Topher Grace",
+          "character": "Getty",
+          "portrait": "./media/27b647f97907458b.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/89sF57Br5lq8nrepS7HLzJ41QD1.jpg"
+        },
+        {
+          "id": 851784,
+          "name": "Mackenzie Foy",
+          "character": "Murph (10 Yrs.)",
+          "portrait": "./media/13e0c70ba8a02ef7.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/ga2HkX7gBjjXooegTu9cLgXy9nE.jpg"
+        },
+        {
+          "id": 9560,
+          "name": "Ellen Burstyn",
+          "character": "Murph (older)",
+          "portrait": "./media/19b673da51b1e8d3.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/zGihSIVRzwmCqilnA4PmNM4C2RT.jpg"
+        },
+        {
+          "id": 12074,
+          "name": "John Lithgow",
+          "character": "Donald",
+          "portrait": "./media/522534f0f9c18721.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/ajfuBSm1HuVqFJlbTmAlza62Xxr.jpg"
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/157336-interstellar/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 350,
+              "name": "Apple TV",
+              "logo": "/9icYBfYFcwgCbky5VdGUIKJ4C5i.png"
+            },
+            {
+              "id": 2303,
+              "name": "Paramount Plus Premium",
+              "logo": "/4N4BMd0Mm0kHAmF7RZgL5lW3cwc.png"
+            },
+            {
+              "id": 2616,
+              "name": "Paramount Plus Essential",
+              "logo": "/uPWQPyF4nqwtfPNmGcFcenU57HG.png"
+            },
+            {
+              "id": 582,
+              "name": "Paramount+ Amazon Channel",
+              "logo": "/bxX0YVOCY7bI85BKRlJAAQ2EjUR.png"
+            },
+            {
+              "id": 633,
+              "name": "Paramount+ Roku Premium Channel",
+              "logo": "/tnZCMxbcKdxuVmjxefyXCaip7q3.png"
+            },
+            {
+              "id": 2243,
+              "name": "Apple TV Amazon Channel",
+              "logo": "/rerVCu9auZrgxTTiZu1criqrQzg.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 2784,
+              "name": "JustWatch TV Store",
+              "logo": "/aaFIYn2NGPCo0rpLiWokbvNqNJd.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            },
+            {
+              "id": 331,
+              "name": "FlixFling",
+              "logo": "/hkw2s2Su8EyifB9EbbQP64Fj1xA.png"
+            },
+            {
+              "id": 538,
+              "name": "Plex",
+              "logo": "/blAEhvx3XX8sV0fFVFk88FFjubs.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/157336-interstellar/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 8,
+              "name": "Netflix",
+              "logo": "/rK1KljqmbvO9HQa1PBFLILWah72.png"
+            },
+            {
+              "id": 9,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 1825,
+              "name": "HBO Max Amazon Channel",
+              "logo": "/64fLWeSyZ1KQZhIdvTdy4QHeWty.png"
+            },
+            {
+              "id": 591,
+              "name": "Now TV Cinema",
+              "logo": "/hlfGtOZsbFw8jwVwDaFPUbaKgrq.png"
+            },
+            {
+              "id": 1796,
+              "name": "Netflix Standard with Ads",
+              "logo": "/eGUwOOIxcazwEBxqJpSN5sWEu6V.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            },
+            {
+              "id": 1899,
+              "name": "HBO Max",
+              "logo": "/skypuy7SXuugIQeYg0IglmzoKaS.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/157336-interstellar/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 531,
+              "name": "Paramount Plus",
+              "logo": "/pkx3klJlwW5JdtaulvDx6hDNtch.png"
+            },
+            {
+              "id": 582,
+              "name": "Paramount+ Amazon Channel",
+              "logo": "/bxX0YVOCY7bI85BKRlJAAQ2EjUR.png"
+            },
+            {
+              "id": 230,
+              "name": "Crave",
+              "logo": "/a2o4bE63LR71m8jHrkx9BnBucN0.png"
+            },
+            {
+              "id": 606,
+              "name": "StackTV Amazon Channel",
+              "logo": "/63tEiSxrgEAufhx2jfxzt2zPtVL.png"
+            },
+            {
+              "id": 2303,
+              "name": "Paramount Plus Premium",
+              "logo": "/4N4BMd0Mm0kHAmF7RZgL5lW3cwc.png"
+            },
+            {
+              "id": 2304,
+              "name": "Paramount Plus Basic with Ads",
+              "logo": "/ylBHMFuVsJqQ8JUzmfmPsEn97Ez.png"
+            },
+            {
+              "id": 2604,
+              "name": "Crave Amazon Channel",
+              "logo": "/6EuODonAziRYWv90wAtEmUjk78R.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 2784,
+              "name": "JustWatch TV Store",
+              "logo": "/aaFIYn2NGPCo0rpLiWokbvNqNJd.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 331,
+              "name": "FlixFling",
+              "logo": "/hkw2s2Su8EyifB9EbbQP64Fj1xA.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": [
+            {
+              "id": 449,
+              "name": "Global TV",
+              "logo": "/v53oSfNUIyC1gKy8ICKb2KguUGr.png"
+            }
+          ]
+        }
+      },
+      "trailers": [
+        {
+          "key": "LY19rHKAaAg",
+          "name": "Trailer 4",
+          "publishedAt": "2014-10-01T19:00:20.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "R8teZZ-loaI",
+          "name": ":60 International Trailer",
+          "publishedAt": "2014-08-26T13:27:51.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2014-11-04",
+      "directors": ["Christopher Nolan"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg"
+    },
+    {
+      "id": 329865,
+      "tagline": "Why are they here?",
+      "status": "Released",
+      "genres": ["Drama", "Science Fiction", "Mystery"],
+      "rating": 7.638,
+      "votes": 20201,
+      "languages": ["Mandarin", "English", "Russian"],
+      "poster": "./media/411313a610c258e.jpg",
+      "cast": [
+        {
+          "id": 9273,
+          "name": "Amy Adams",
+          "character": "Louise Banks",
+          "portrait": "./media/5237eea996a28e7d.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/gn0K6c6d1L6qQrRc86iL8uyIqiF.jpg"
+        },
+        {
+          "id": 17604,
+          "name": "Jeremy Renner",
+          "character": "Ian Donnelly",
+          "portrait": "./media/a08a1ebce2507dd9.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/yB84D1neTYXfWBaV0QOE9RF2VCu.jpg"
+        },
+        {
+          "id": 2178,
+          "name": "Forest Whitaker",
+          "character": "Colonel Weber",
+          "portrait": "./media/8aa447edf46959ba.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/4w7l5JUwnwFNBy7J93ZwYN1nihm.jpg"
+        },
+        {
+          "id": 72873,
+          "name": "Michael Stuhlbarg",
+          "character": "Agent Halpern",
+          "portrait": "./media/203743d62880aff9.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/aYB3SQm3h6ZyAdlbGyiNfakjx56.jpg"
+        },
+        {
+          "id": 225411,
+          "name": "Mark O'Brien",
+          "character": "Captain Marks",
+          "portrait": "./media/fefb1857b16bf1bc.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/8ckgltvlife4BBJcBpHEQWXfQ9p.jpg"
+        },
+        {
+          "id": 21629,
+          "name": "Tzi Ma",
+          "character": "General Shang",
+          "portrait": "./media/8d7721770b4568f1.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/x4fz0LCIiBNGdil3nBYO22W7QJ0.jpg"
+        },
+        {
+          "id": 1646444,
+          "name": "Abigail Pniowsky",
+          "character": "8-Year-Old Hannah",
+          "portrait": "./media/80b811a49ae16de0.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/eFjFSNghr04PT6eBHzqLCvCUiXm.jpg"
+        },
+        {
+          "id": 1522166,
+          "name": "Julia Scarlett Dan",
+          "character": "12-Year-Old Hannah",
+          "portrait": "./media/3495d12fdd4dc8d3.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/5keIOToJhdil2uaTOXq5JX4e3OR.jpg"
+        },
+        {
+          "id": 1646448,
+          "name": "Jadyn Malone",
+          "character": "6-Year-Old Hannah",
+          "portrait": "./media/adaf348789fd7d16.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/pVcseEB0gNjmkGRbvmnV8XAsPae.jpg"
+        },
+        {
+          "id": 135993,
+          "name": "Frank Schorpion",
+          "character": "Dr. Kettler",
+          "portrait": "./media/81c50de5fad72b28.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/aYHpKplVgIeuN8VoJq5R1Im9QKi.jpg"
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/329865-arrival/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 350,
+              "name": "Apple TV",
+              "logo": "/9icYBfYFcwgCbky5VdGUIKJ4C5i.png"
+            },
+            {
+              "id": 2303,
+              "name": "Paramount Plus Premium",
+              "logo": "/4N4BMd0Mm0kHAmF7RZgL5lW3cwc.png"
+            },
+            {
+              "id": 2616,
+              "name": "Paramount Plus Essential",
+              "logo": "/uPWQPyF4nqwtfPNmGcFcenU57HG.png"
+            },
+            {
+              "id": 582,
+              "name": "Paramount+ Amazon Channel",
+              "logo": "/bxX0YVOCY7bI85BKRlJAAQ2EjUR.png"
+            },
+            {
+              "id": 633,
+              "name": "Paramount+ Roku Premium Channel",
+              "logo": "/tnZCMxbcKdxuVmjxefyXCaip7q3.png"
+            },
+            {
+              "id": 2243,
+              "name": "Apple TV Amazon Channel",
+              "logo": "/rerVCu9auZrgxTTiZu1criqrQzg.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 2784,
+              "name": "JustWatch TV Store",
+              "logo": "/aaFIYn2NGPCo0rpLiWokbvNqNJd.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            },
+            {
+              "id": 331,
+              "name": "FlixFling",
+              "logo": "/hkw2s2Su8EyifB9EbbQP64Fj1xA.png"
+            },
+            {
+              "id": 538,
+              "name": "Plex",
+              "logo": "/blAEhvx3XX8sV0fFVFk88FFjubs.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [
+            {
+              "id": 191,
+              "name": "Kanopy",
+              "logo": "/cltb8XKan9ierp23ItPmCOcVLRa.png"
+            },
+            {
+              "id": 212,
+              "name": "Hoopla",
+              "logo": "/gtjNBzAoGgUtYzt0UKXmwG34WWL.png"
+            }
+          ],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/329865-arrival/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 8,
+              "name": "Netflix",
+              "logo": "/rK1KljqmbvO9HQa1PBFLILWah72.png"
+            },
+            {
+              "id": 29,
+              "name": "Sky Go",
+              "logo": "/1Yvl9eP3pmktqChitnFhHJHcBtX.png"
+            },
+            {
+              "id": 591,
+              "name": "Now TV Cinema",
+              "logo": "/hlfGtOZsbFw8jwVwDaFPUbaKgrq.png"
+            },
+            {
+              "id": 1796,
+              "name": "Netflix Standard with Ads",
+              "logo": "/eGUwOOIxcazwEBxqJpSN5sWEu6V.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            },
+            {
+              "id": 224,
+              "name": "BFI Player",
+              "logo": "/waBWwU3aoY1IoypolMtDX4GOVDD.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/329865-arrival/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 606,
+              "name": "StackTV Amazon Channel",
+              "logo": "/63tEiSxrgEAufhx2jfxzt2zPtVL.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 2784,
+              "name": "JustWatch TV Store",
+              "logo": "/aaFIYn2NGPCo0rpLiWokbvNqNJd.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 331,
+              "name": "FlixFling",
+              "logo": "/hkw2s2Su8EyifB9EbbQP64Fj1xA.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 538,
+              "name": "Plex",
+              "logo": "/blAEhvx3XX8sV0fFVFk88FFjubs.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": [
+            {
+              "id": 314,
+              "name": "CBC Gem",
+              "logo": "/klrHjePSLUguAFNIV4M9LTXD8RM.png"
+            },
+            {
+              "id": 449,
+              "name": "Global TV",
+              "logo": "/v53oSfNUIyC1gKy8ICKb2KguUGr.png"
+            }
+          ]
+        }
+      },
+      "trailers": [
+        {
+          "key": "7W1m5ER3I1Y",
+          "name": "Final Trailer",
+          "publishedAt": "2016-10-20T15:00:00.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "tFMo3UJ4B4g",
+          "name": "Trailer",
+          "publishedAt": "2016-08-16T14:00:03.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2016-11-10",
+      "directors": ["Denis Villeneuve"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/pEzNVQfdzYDzVK0XqxERIw2x2se.jpg"
+    },
+    {
+      "id": 335984,
+      "tagline": "The key to the future is finally unearthed.",
+      "status": "Released",
+      "genres": ["Science Fiction", "Drama"],
+      "rating": 7.615,
+      "votes": 16042,
+      "languages": ["English", "Finnish", "Hungarian", "Japanese", "Russian", "Somali", "Spanish"],
+      "poster": "./media/148c61172cf6a1ad.jpg",
+      "cast": [
+        {
+          "id": 30614,
+          "name": "Ryan Gosling",
+          "character": "'K'",
+          "portrait": "./media/8c73cdbecdd5451f.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/lyUyVARQKhGxaxy0FbPJCQRpiaW.jpg"
+        },
+        {
+          "id": 3,
+          "name": "Harrison Ford",
+          "character": "Rick Deckard",
+          "portrait": "./media/8216c69c6094bc03.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/pjBMJVPpcZK23Vt1nzr1zEBTWrP.jpg"
+        },
+        {
+          "id": 224513,
+          "name": "Ana de Armas",
+          "character": "Joi",
+          "portrait": "./media/f5bab5b69f6959b4.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/ngHnBOofQzCO3AvMyuW3UMRWg1B.jpg"
+        },
+        {
+          "id": 543530,
+          "name": "Dave Bautista",
+          "character": "Sapper Morton",
+          "portrait": "./media/7e90dfa119867340.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/snk6JiXOOoRjPtHU5VMoy6qbd32.jpg"
+        },
+        {
+          "id": 32,
+          "name": "Robin Wright",
+          "character": "Lieutenant Joshi",
+          "portrait": "./media/c4b8860965ce9a2c.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/d3rIv0y2p0jMsQ7ViR7O1606NZa.jpg"
+        },
+        {
+          "id": 104632,
+          "name": "Sylvia Hoeks",
+          "character": "Luv",
+          "portrait": "./media/7724239c405e9eb9.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/wKC9LgqgJRCXuzs1kUKaK7Uicv.jpg"
+        },
+        {
+          "id": 1110405,
+          "name": "Mackenzie Davis",
+          "character": "Mariette",
+          "portrait": "./media/6a11e26a08f9f8f7.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/ekQbEIKh26jbz17P0wwLbo6uNs9.jpg"
+        },
+        {
+          "id": 7499,
+          "name": "Jared Leto",
+          "character": "Niander Wallace",
+          "portrait": "./media/396c5cdbd260bc07.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/ca3x0OfIKbJppZh8S1Alx3GfUZO.jpg"
+        },
+        {
+          "id": 1013973,
+          "name": "Carla Juri",
+          "character": "Dr. Ana Stelline",
+          "portrait": "./media/60da2fd76f2dd8aa.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/7Tu9PCmTyLD1wWP8PGCzZpuImre.jpg"
+        },
+        {
+          "id": 765,
+          "name": "Hiam Abbass",
+          "character": "Freysa",
+          "portrait": "./media/c0729820f4f72a7a.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/2cz9mO3qhUQeGdVHzWkS2Pwx94l.jpg"
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/335984-blade-runner-2049/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 9,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 2616,
+              "name": "Paramount Plus Essential",
+              "logo": "/uPWQPyF4nqwtfPNmGcFcenU57HG.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            },
+            {
+              "id": 486,
+              "name": "Spectrum On Demand",
+              "logo": "/6qPtM96UZkt3Bu4ZFPsDeHFWUZ2.png"
+            },
+            {
+              "id": 538,
+              "name": "Plex",
+              "logo": "/blAEhvx3XX8sV0fFVFk88FFjubs.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/335984-blade-runner-2049/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 9,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 29,
+              "name": "Sky Go",
+              "logo": "/1Yvl9eP3pmktqChitnFhHJHcBtX.png"
+            },
+            {
+              "id": 591,
+              "name": "Now TV Cinema",
+              "logo": "/hlfGtOZsbFw8jwVwDaFPUbaKgrq.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/335984-blade-runner-2049/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 119,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 531,
+              "name": "Paramount Plus",
+              "logo": "/pkx3klJlwW5JdtaulvDx6hDNtch.png"
+            },
+            {
+              "id": 582,
+              "name": "Paramount+ Amazon Channel",
+              "logo": "/bxX0YVOCY7bI85BKRlJAAQ2EjUR.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            },
+            {
+              "id": 2303,
+              "name": "Paramount Plus Premium",
+              "logo": "/4N4BMd0Mm0kHAmF7RZgL5lW3cwc.png"
+            },
+            {
+              "id": 2304,
+              "name": "Paramount Plus Basic with Ads",
+              "logo": "/ylBHMFuVsJqQ8JUzmfmPsEn97Ez.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 538,
+              "name": "Plex",
+              "logo": "/blAEhvx3XX8sV0fFVFk88FFjubs.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "geFtxCSz8xI",
+          "name": "Official 4K Trailer",
+          "publishedAt": "2021-11-08T18:59:46.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "dZOaI_Fn5o4",
+          "name": "Trailer 2",
+          "publishedAt": "2017-07-17T12:11:12.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2017-10-04",
+      "directors": ["Denis Villeneuve"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/gajva2L0rPYkEWjzgFlBXCAVBE5.jpg"
+    },
+    {
+      "id": 1184918,
+      "tagline": "Discover your true nature.",
+      "status": "Released",
+      "genres": ["Family", "Animation", "Science Fiction", "Adventure"],
+      "rating": 8.3,
+      "votes": 6860,
+      "languages": ["English"],
+      "poster": "./media/9e6db72cfed2287d.jpg",
+      "cast": [
+        {
+          "id": 1267329,
+          "name": "Lupita Nyong'o",
+          "character": "Roz / Rummage (voice)",
+          "portrait": "./media/c09cba7efec19bbc.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/y40Wu1T742kynOqtwXASc5Qgm49.jpg"
+        },
+        {
+          "id": 1253360,
+          "name": "Pedro Pascal",
+          "character": "Fink (voice)",
+          "portrait": "./media/242680bf5aa64f1d.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/cuhkTL3MezjArl80MnYl6QJQ4PQ.jpg"
+        },
+        {
+          "id": 1538851,
+          "name": "Kit Connor",
+          "character": "Brightbill (voice)",
+          "portrait": "./media/a1d1da060d8d7556.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/1zx8xbJd8cUmNBertjzSuajCIGx.jpg"
+        },
+        {
+          "id": 2440,
+          "name": "Bill Nighy",
+          "character": "Longneck (voice)",
+          "portrait": "./media/c0637c9aca1a833b.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/ixFI2YCGNGJfwlpI8iyhvVZRg8C.jpg"
+        },
+        {
+          "id": 1381186,
+          "name": "Stephanie Hsu",
+          "character": "Vontra (voice)",
+          "portrait": "./media/d77ac40d2185860c.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/8gb3lfIHKQAGOQyeC4ynQPsCiHr.jpg"
+        },
+        {
+          "id": 1488236,
+          "name": "Matt Berry",
+          "character": "Paddler (voice)",
+          "portrait": "./media/e116f128b5df003d.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/1UCAuXgzQfeANlLnZFVSuq0OFhR.jpg"
+        },
+        {
+          "id": 10182,
+          "name": "Ving Rhames",
+          "character": "Thunderbolt (voice)",
+          "portrait": "./media/efed1ef172790915.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/tOVDvu1EQP78AwaUw6uh1wN818E.jpg"
+        },
+        {
+          "id": 2,
+          "name": "Mark Hamill",
+          "character": "Thorn (voice)",
+          "portrait": "./media/9f5275f4694951fd.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/zMQ93JTLW8KxusKhOlHFZhih3YQ.jpg"
+        },
+        {
+          "id": 11514,
+          "name": "Catherine O'Hara",
+          "character": "Pinktail (voice)",
+          "portrait": "./media/4c83de2816f8ee90.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/gI2RyymLJ9ZrhEyJSD5EqSvFpCX.jpg"
+        },
+        {
+          "id": 4967567,
+          "name": "Boone Storm",
+          "character": "Baby Brightbill (voice)",
+          "portrait": "./media/52327d406cdec05e.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/kn5JY9C0oHq09MFLB5vFpoqgop7.jpg"
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/1184918-the-wild-robot/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 9,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            },
+            {
+              "id": 331,
+              "name": "FlixFling",
+              "logo": "/hkw2s2Su8EyifB9EbbQP64Fj1xA.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/1184918-the-wild-robot/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 8,
+              "name": "Netflix",
+              "logo": "/rK1KljqmbvO9HQa1PBFLILWah72.png"
+            },
+            {
+              "id": 175,
+              "name": "Netflix Kids",
+              "logo": "/rjPaInWHH1nPgtRFF17BbHN2gu.png"
+            },
+            {
+              "id": 1796,
+              "name": "Netflix Standard with Ads",
+              "logo": "/eGUwOOIxcazwEBxqJpSN5sWEu6V.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/1184918-the-wild-robot/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 8,
+              "name": "Netflix",
+              "logo": "/rK1KljqmbvO9HQa1PBFLILWah72.png"
+            },
+            {
+              "id": 1796,
+              "name": "Netflix Standard with Ads",
+              "logo": "/eGUwOOIxcazwEBxqJpSN5sWEu6V.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 331,
+              "name": "FlixFling",
+              "logo": "/hkw2s2Su8EyifB9EbbQP64Fj1xA.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "VUCNBAmse04",
+          "name": "Final Trailer",
+          "publishedAt": "2024-09-10T15:00:10.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "hbciJR5CsBA",
+          "name": "Trailer feat. Maren Morris",
+          "publishedAt": "2024-08-08T15:00:42.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2024-09-12",
+      "directors": ["Chris Sanders"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/wTnV3PCVW5O92JMrFvvrRcV39RU.jpg"
+    },
+    {
+      "id": 120467,
+      "tagline": "A murder case of Madam D. with enormous wealth and the most outrageous events surrounding her sudden death!",
+      "status": "Released",
+      "genres": ["Comedy", "Drama"],
+      "rating": 8.025,
+      "votes": 16767,
+      "languages": ["English", "French"],
+      "poster": "./media/24932d0b4107c941.jpg",
+      "cast": [
+        {
+          "id": 5469,
+          "name": "Ralph Fiennes",
+          "character": "M. Gustave",
+          "portrait": "./media/5ae0a4c9ba8aa103.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/u29BOqiV5GCQ8k8WUJM50i9xlBf.jpg"
+        },
+        {
+          "id": 1164,
+          "name": "F. Murray Abraham",
+          "character": "Mr. Moustafa",
+          "portrait": "./media/f877b47cc151215e.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/p2RYVGdrcP0m70BkkiKcwyrDeim.jpg"
+        },
+        {
+          "id": 1291350,
+          "name": "Tony Revolori",
+          "character": "Zero",
+          "portrait": "./media/c3cbaafa8bd95685.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/tSF6XmXDikrKZbFUeoDnafXxKjT.jpg"
+        },
+        {
+          "id": 3490,
+          "name": "Adrien Brody",
+          "character": "Dmitri",
+          "portrait": "./media/5b708a1ffd755dad.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/qBc7ahQrpVpcllaZ5hkivsOEb3C.jpg"
+        },
+        {
+          "id": 5293,
+          "name": "Willem Dafoe",
+          "character": "Jopling",
+          "portrait": "./media/7595bd4820c95b4d.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/ui8e4sgZAwMPi3hzEO53jyBJF9B.jpg"
+        },
+        {
+          "id": 8789,
+          "name": "Mathieu Amalric",
+          "character": "Serge X.",
+          "portrait": "./media/3475d3661de1a3a.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/fMhfoTbjlXQy2Iojp7oYx49hLQl.jpg"
+        },
+        {
+          "id": 4785,
+          "name": "Jeff Goldblum",
+          "character": "Deputy Kovacs",
+          "portrait": "./media/6e947943a6bb8605.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/kcyEPgYtBP5Pm6LLeLGfXKjYovL.jpg"
+        },
+        {
+          "id": 1037,
+          "name": "Harvey Keitel",
+          "character": "Ludwig",
+          "portrait": "./media/3f297aa9e2247d74.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/7P30hza1neYWW3r7rSQOC736K2Z.jpg"
+        },
+        {
+          "id": 9642,
+          "name": "Jude Law",
+          "character": "Young Author",
+          "portrait": "./media/d2a82195c21c0759.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/6UadpSbfC39WMChAcdnNunzwDxv.jpg"
+        },
+        {
+          "id": 1532,
+          "name": "Bill Murray",
+          "character": "M. Ivan",
+          "portrait": "./media/ac039db4cfee518a.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w185/nnCsJc9x3ZiG3AFyiyc3FPehppy.jpg"
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/120467-the-grand-budapest-hotel/watch?locale=US",
+          "flatrate": [],
+          "rent": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/120467-the-grand-budapest-hotel/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 337,
+              "name": "Disney Plus",
+              "logo": "/5eZ872CghnHFLB1j8grszbrx0dx.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/120467-the-grand-budapest-hotel/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 337,
+              "name": "Disney Plus",
+              "logo": "/5eZ872CghnHFLB1j8grszbrx0dx.png"
+            },
+            {
+              "id": 182,
+              "name": "Hollywood Suite",
+              "logo": "/cvPPliKBVmZHoXeIJgnVeMztDxX.png"
+            },
+            {
+              "id": 705,
+              "name": "Hollywood Suite Amazon Channel",
+              "logo": "/dWWIw3QpIVcoK8YdIsuOYIc3sIq.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "G1jG8HUY4zI",
+          "name": "Official Red Band Trailer",
+          "publishedAt": "2014-03-12T00:58:51.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "1Fg5iWmQjwk",
+          "name": "Official Worldwide Trailer",
+          "publishedAt": "2013-10-17T14:00:42.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2014-02-08",
+      "directors": ["Wes Anderson"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/eWdyYQreja6JGCzqHWXpWHDrrPo.jpg"
+    },
+    {
+      "id": 1003596,
+      "tagline": "Meet your doom.",
+      "status": "Post Production",
+      "genres": ["Science Fiction", "Action", "Adventure"],
+      "rating": 0,
+      "votes": 0,
+      "languages": ["English"],
+      "poster": "./media/1339abf937dedb80.jpg",
+      "cast": [
+        {
+          "id": 3223,
+          "name": "Robert Downey Jr.",
+          "character": "Victor von Doom  / Doctor Doom",
+          "portrait": "./media/fecc808cc88f5591.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/5qHNjhtjMD4YWH3UP0rm4tKwxCL.jpg"
+        },
+        {
+          "id": 16828,
+          "name": "Chris Evans",
+          "character": "Steve Rogers",
+          "portrait": "./media/56304f465d068d92.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/3bOGNsHlrswhyW79uvIHH1V43JI.jpg"
+        },
+        {
+          "id": 74568,
+          "name": "Chris Hemsworth",
+          "character": "Thor",
+          "portrait": "./media/e5368d236cb6fcd6.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/piQGdoIQOF3C1EI5cbYZLAW1gfj.jpg"
+        },
+        {
+          "id": 1253360,
+          "name": "Pedro Pascal",
+          "character": "Reed Richards / Mister Fantastic",
+          "portrait": "./media/d55c25062de4f57d.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/cuhkTL3MezjArl80MnYl6QJQ4PQ.jpg"
+        },
+        {
+          "id": 22226,
+          "name": "Paul Rudd",
+          "character": "Scott Lang / Ant-Man",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 53650,
+          "name": "Anthony Mackie",
+          "character": "Sam Wilson / Captain America",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1373737,
+          "name": "Florence Pugh",
+          "character": "Yelena Belova",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 556356,
+          "name": "Vanessa Kirby",
+          "character": "Sue Storm / Invisible Woman",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 21042,
+          "name": "Ebon Moss-Bachrach",
+          "character": "Ben Grimm / The Thing",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 986808,
+          "name": "Wyatt Russell",
+          "character": "John Walker",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": null,
+        "GB": null,
+        "CA": null
+      },
+      "trailers": [
+        {
+          "key": "X1aFkAkFASk",
+          "name": "Special Look",
+          "publishedAt": "2026-08-15T04:06:21.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "irVNGjRFZGk",
+          "name": "Official Trailer",
+          "publishedAt": "2026-07-20T13:00:20.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-12-16",
+      "directors": ["Joe Russo", "Anthony Russo"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/zHTxblqPcqRpA93ex2Hj0RdpVBs.jpg"
+    },
+    {
+      "id": 1368337,
+      "tagline": "Defy the gods.",
+      "status": "Released",
+      "genres": ["Adventure", "Action", "Fantasy"],
+      "rating": 8.016,
+      "votes": 5083,
+      "languages": ["English"],
+      "poster": "./media/3199b2ff758367b3.jpg",
+      "cast": [
+        {
+          "id": 1892,
+          "name": "Matt Damon",
+          "character": "Odysseus",
+          "portrait": "./media/c3d23f1e1472f728.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/aCvBXTAR9B1qRjIRzMBYhhbm1fR.jpg"
+        },
+        {
+          "id": 1136406,
+          "name": "Tom Holland",
+          "character": "Telemachus",
+          "portrait": "./media/6551ed0fcad5a691.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/xKBAaPIa1c7tzZD3Y0MhBLv4hPE.jpg"
+        },
+        {
+          "id": 1813,
+          "name": "Anne Hathaway",
+          "character": "Penelope",
+          "portrait": "./media/f8897b7cf9435650.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/s6tflSD20MGz04ZR2R1lZvhmC4Y.jpg"
+        },
+        {
+          "id": 11288,
+          "name": "Robert Pattinson",
+          "character": "Antinous",
+          "portrait": "./media/5c4c2368fe865a0.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/3qZ09UE7lN6AtorfXFRYpEtSY93.jpg"
+        },
+        {
+          "id": 1227717,
+          "name": "Himesh Patel",
+          "character": "Eurylochus",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 6885,
+          "name": "Charlize Theron",
+          "character": "Calypso",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 5723,
+          "name": "John Leguizamo",
+          "character": "Eumaeus",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1978406,
+          "name": "Travis Scott",
+          "character": "Bard",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1154054,
+          "name": "Corey Hawkins",
+          "character": "Polybus",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 84706,
+          "name": "Jarreth J. Merz",
+          "character": "Leodes",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/1368337-the-odyssey/watch?locale=US",
+          "flatrate": [],
+          "rent": [],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": null,
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/1368337-the-odyssey/watch?locale=CA",
+          "flatrate": [],
+          "rent": [],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "AyIZ9tiiN8I",
+          "name": "Official Countdown Trailer",
+          "publishedAt": "2026-07-01T12:30:05.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "f_bKjZeJBBI",
+          "name": "Official New Trailer",
+          "publishedAt": "2026-05-05T04:10:02.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-07-15",
+      "directors": ["Christopher Nolan"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/5rhTDKUhPYvpdQIijFIs5VoWsON.jpg"
+    },
+    {
+      "id": 1300968,
+      "tagline": "Welcome to the Second Quarter Quell.",
+      "status": "Released",
+      "genres": ["Science Fiction", "Action", "Adventure"],
+      "rating": 7.52,
+      "votes": 25,
+      "languages": ["English"],
+      "poster": "./media/d60e93d05193e403.jpg",
+      "cast": [
+        {
+          "id": 4744857,
+          "name": "Joseph Zada",
+          "character": "Haymitch Abernathy",
+          "portrait": "./media/9d6bbc1e99a9a0f7.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/7CUBF2zZpk9iFetHPfGFj9kOIx2.jpg"
+        },
+        {
+          "id": 1172108,
+          "name": "Mckenna Grace",
+          "character": "Maysilee Donner / Merrilee Donner",
+          "portrait": "./media/8d4d76bd6a7dc150.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/lIAEvs8Ls6R8V2xafrtXkvDS13p.jpg"
+        },
+        {
+          "id": 5469,
+          "name": "Ralph Fiennes",
+          "character": "President Coriolanus Snow",
+          "portrait": "./media/55529d956fe8da60.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/u29BOqiV5GCQ8k8WUJM50i9xlBf.jpg"
+        },
+        {
+          "id": 88124,
+          "name": "Jesse Plemons",
+          "character": "Plutarch Heavensbee",
+          "portrait": "./media/2fb9558c7ff541e5.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/og4I51GsuwohdPgoELOHVMMqMre.jpg"
+        },
+        {
+          "id": 515,
+          "name": "Glenn Close",
+          "character": "Drusilla Sickle",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1842860,
+          "name": "Whitney Peak",
+          "character": "Lenore Dove Baird",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 18050,
+          "name": "Elle Fanning",
+          "character": "Effie Trinket",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 18793,
+          "name": "Kieran Culkin",
+          "character": "Caesar Flickerman",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1903874,
+          "name": "Maya Hawke",
+          "character": "Wiress",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1344361,
+          "name": "Kelvin Harrison Jr.",
+          "character": "Beetee Latier",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": null,
+        "GB": null,
+        "CA": null
+      },
+      "trailers": [
+        {
+          "key": "Dr060OLTodE",
+          "name": "Official Fan Edit Trailer",
+          "publishedAt": "2026-10-09T13:01:31.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "lYXtL5TreOE",
+          "name": "Official Trailer 2",
+          "publishedAt": "2026-09-16T13:00:01.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-11-18",
+      "directors": ["Francis Lawrence"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/j1MNyNNgNQL6f27cb3m3uKaPKd6.jpg"
+    },
+    {
+      "id": 1263337,
+      "tagline": "Survival depends on their bond.",
+      "status": "Released",
+      "genres": ["Adventure", "Thriller"],
+      "rating": 7.717,
+      "votes": 988,
+      "languages": ["English"],
+      "poster": "./media/fc4c29326b739db6.jpg",
+      "cast": [
+        {
+          "id": 287,
+          "name": "Brad Pitt",
+          "character": "James Belmont",
+          "portrait": "./media/df2bbac50397b66e.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/ajNaPmXVVMJFg9GWmu6MJzTaXdV.jpg"
+        },
+        {
+          "id": 18999,
+          "name": "J.K. Simmons",
+          "character": "Watkins",
+          "portrait": "./media/edf05cd9b5b51a65.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/ScmKoJ9eiSUOthAt1PDNLi8Fkw.jpg"
+        },
+        {
+          "id": 2307481,
+          "name": "Anna Lambe",
+          "character": "Amber",
+          "portrait": "./media/d4393557b615be4e.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/cKm5ZnAOVc6nD8KAgSDMJdZclYH.jpg"
+        },
+        {
+          "id": 2846013,
+          "name": "Justin Melnick",
+          "character": "Military Soldier",
+          "portrait": "./media/fcd714022f7e0e27.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/sE5W8tononGWHKH2Z6GLeUHXeyP.jpg"
+        },
+        {
+          "id": 6504999,
+          "name": "Shaun DeZern",
+          "character": "Military Soldier",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/1263337-heart-of-the-beast/watch?locale=US",
+          "flatrate": [],
+          "rent": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 2784,
+              "name": "JustWatch TV Store",
+              "logo": "/aaFIYn2NGPCo0rpLiWokbvNqNJd.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": null,
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/1263337-heart-of-the-beast/watch?locale=CA",
+          "flatrate": [],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "UkMuGKqAux4",
+          "name": "New International Trailer",
+          "publishedAt": "2026-08-17T13:01:28.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "bfCgu83suHs",
+          "name": "Official Trailer 2",
+          "publishedAt": "2026-08-13T12:59:36.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-09-19",
+      "directors": ["David Ayer"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/6sYemVUn79UPKz1ZsSG6kPU4RVy.jpg"
+    },
+    {
+      "id": 1400837,
+      "tagline": "Your mommy won't save you.",
+      "status": "Released",
+      "genres": ["Horror"],
+      "rating": 6.422,
+      "votes": 498,
+      "languages": ["English"],
+      "poster": "./media/f5b8aab05c21ace9.jpg",
+      "cast": [
+        {
+          "id": 83002,
+          "name": "Jessica Chastain",
+          "character": "Ursula Martin / Other Mommy",
+          "portrait": "./media/a04b29ecb928ca1.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/lodMzLKSdrPcBry6TdoDsMN3Vge.jpg"
+        },
+        {
+          "id": 3484286,
+          "name": "Arabella Olivia Clark",
+          "character": "Isabela 'Bela' Martin",
+          "portrait": "./media/609166e43c06b801.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/bwTovaznMIXo9Je01soHBCzmFxn.jpg"
+        },
+        {
+          "id": 45405,
+          "name": "Jay Duplass",
+          "character": "Russell 'Russ' Martin",
+          "portrait": "./media/a54f3e2a5cd71d1f.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/eUY0JDlqzf5pE9pmdvv4IPU3NYn.jpg"
+        },
+        {
+          "id": 650,
+          "name": "Karen Allen",
+          "character": "Ruth Martin",
+          "portrait": "./media/b565f3eed424d301.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/eJszpndpRzrXbSlz7RUlApoTykn.jpg"
+        },
+        {
+          "id": 457386,
+          "name": "Arian Moayed",
+          "character": "Frank",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1193371,
+          "name": "Sean Kaufman",
+          "character": "Kelvin",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 94797,
+          "name": "Dichen Lachman",
+          "character": "Lois Anthony",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1542283,
+          "name": "Adam Silver",
+          "character": "Brian",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1672241,
+          "name": "Alec Secăreanu",
+          "character": "Ruiss",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 6553834,
+          "name": "Millie Wood",
+          "character": "Little Girl",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/1400837-other-mommy/watch?locale=US",
+          "flatrate": [],
+          "rent": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/1400837-other-mommy/watch?locale=GB",
+          "flatrate": [],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/1400837-other-mommy/watch?locale=CA",
+          "flatrate": [],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "-mnTITqqiT0",
+          "name": "Official Trailer 2",
+          "publishedAt": "2026-09-15T15:00:12.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "bEpTgowZ1dI",
+          "name": "Official Trailer",
+          "publishedAt": "2026-07-21T13:00:46.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-10-07",
+      "directors": ["Rob Savage"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/fGRNCssTRrhYZxNzykGGCoMsAVq.jpg"
+    },
+    {
+      "id": 1423191,
+      "tagline": "A new era of evil.",
+      "status": "Released",
+      "genres": ["Horror", "Science Fiction", "Adventure"],
+      "rating": 7.528,
+      "votes": 2341,
+      "languages": ["English"],
+      "poster": "./media/54d7b1206bf56e86.jpg",
+      "cast": [
+        {
+          "id": 148992,
+          "name": "Austin Abrams",
+          "character": "Bryan",
+          "portrait": "./media/b8545962079ba8b.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/nvbJNwyhIICUFcS4lhxj9mGvL5z.jpg"
+        },
+        {
+          "id": 1294982,
+          "name": "Paul Walter Hauser",
+          "character": "Paul",
+          "portrait": "./media/70a0e55b3871a7da.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/hXjjbYg1Ah8mFf5ZcaakyXzDKMx.jpg"
+        },
+        {
+          "id": 3119545,
+          "name": "Kali Reis",
+          "character": "Maxine",
+          "portrait": "./media/45a98050723513c2.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/ruLDXHnKA4aHEQCcFGDAJ7bLTdt.jpg"
+        },
+        {
+          "id": 1838225,
+          "name": "Zach Cherry",
+          "character": "Carl",
+          "portrait": "./media/e24738cd0d8c43f.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/fT3Wv8ef0Vn0daHWAObCp2Bd4Y.jpg"
+        },
+        {
+          "id": 1169291,
+          "name": "Johnno Wilson",
+          "character": "Officer Wilson",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 2445714,
+          "name": "Shaun W. Loeser",
+          "character": "Puker",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 84833,
+          "name": "Zach Cregger",
+          "character": "Intercom (voice)",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1362996,
+          "name": "Emily Piggford",
+          "character": "Dr. Maria Stokes",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1221073,
+          "name": "Will Merrick",
+          "character": "Dave",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 5848547,
+          "name": "Zoé Bellas",
+          "character": "Birdie",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/1423191-resident-evil/watch?locale=US",
+          "flatrate": [],
+          "rent": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/1423191-resident-evil/watch?locale=GB",
+          "flatrate": [],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/1423191-resident-evil/watch?locale=CA",
+          "flatrate": [],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "mNd1gb19A-c",
+          "name": "Official Trailer",
+          "publishedAt": "2026-07-23T13:00:24.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "SJPu1spHqfk",
+          "name": "Official Teaser Trailer",
+          "publishedAt": "2026-04-30T12:59:32.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-09-16",
+      "directors": ["Zach Cregger"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/gAgWJhUSQWCgtKR8170nMkYlBda.jpg"
+    },
+    {
+      "id": 687163,
+      "tagline": "Believe in the Hail Mary.",
+      "status": "Released",
+      "genres": ["Science Fiction", "Adventure"],
+      "rating": 8.623,
+      "votes": 8934,
+      "languages": ["English"],
+      "poster": "./media/95d3119e8cf5af61.jpg",
+      "cast": [
+        {
+          "id": 30614,
+          "name": "Ryan Gosling",
+          "character": "Ryland Grace",
+          "portrait": "./media/8e120396be5aa078.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/lyUyVARQKhGxaxy0FbPJCQRpiaW.jpg"
+        },
+        {
+          "id": 7152,
+          "name": "Sandra Hüller",
+          "character": "Eva Stratt",
+          "portrait": "./media/b4c781d9155b64ac.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/eytKTAVD9fP8kklbW4dMilbceig.jpg"
+        },
+        {
+          "id": 2096164,
+          "name": "James Ortiz",
+          "character": "Rocky (voice)",
+          "portrait": "./media/1df06c5cb4456ea8.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/unzBwVsoq8rAH8BAYlPR1zsWQ4E.jpg"
+        },
+        {
+          "id": 2320708,
+          "name": "Lionel Boyce",
+          "character": "Carl",
+          "portrait": "./media/cc6fb9e9ec75f0e0.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/sTxjfODyzgOiQD8OgeMjpdjfdJ4.jpg"
+        },
+        {
+          "id": 1454946,
+          "name": "Milana Vayntrub",
+          "character": "Olesya Ilyukhina",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 2131,
+          "name": "Ken Leung",
+          "character": "Yao",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 3554544,
+          "name": "Priya Kansara",
+          "character": "Mary (voice)",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1749206,
+          "name": "Mia Soteriou",
+          "character": "Dr. Browne",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 3074054,
+          "name": "Annelle Olaleye",
+          "character": "Olivia",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 6080198,
+          "name": "Maya Eva Hosein",
+          "character": "Rekha",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/687163-project-hail-mary/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 9,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 257,
+              "name": "fuboTV",
+              "logo": "/3wF8xISfVlcrc8X3jaa3uMUFGAr.png"
+            },
+            {
+              "id": 583,
+              "name": "MGM+ Amazon Channel",
+              "logo": "/gk7O3l9qHttE9F3hgDNnhbhlOs7.png"
+            },
+            {
+              "id": 2383,
+              "name": "Philo",
+              "logo": "/mfbhzQwmQKjm7bLZPF5CTeu3Ilc.png"
+            },
+            {
+              "id": 636,
+              "name": "MGM Plus Roku Premium Channel",
+              "logo": "/surh9i8VYeeq9186fKHnUg5Q5dg.png"
+            },
+            {
+              "id": 34,
+              "name": "MGM Plus",
+              "logo": "/q63Uzpu7JAs566vA2G23Lk7LcID.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            },
+            {
+              "id": 538,
+              "name": "Plex",
+              "logo": "/blAEhvx3XX8sV0fFVFk88FFjubs.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/687163-project-hail-mary/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 9,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            },
+            {
+              "id": 2141,
+              "name": "MGM Plus Amazon Channel",
+              "logo": "/gk7O3l9qHttE9F3hgDNnhbhlOs7.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/687163-project-hail-mary/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 119,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            }
+          ],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 538,
+              "name": "Plex",
+              "logo": "/blAEhvx3XX8sV0fFVFk88FFjubs.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "Q2UjkMU_ZWQ",
+          "name": "Returning To Theaters",
+          "publishedAt": "2026-11-18T16:00:36.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "NKYea63tQmI",
+          "name": "Final Sneak Peak",
+          "publishedAt": "2026-03-05T11:04:13.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-03-15",
+      "directors": ["Phil Lord", "Christopher Miller"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/iOb2fjXLbpJgyQXe46n1WtGCnaa.jpg"
+    },
+    {
+      "id": 1616687,
+      "tagline": "",
+      "status": "Released",
+      "genres": ["Action", "Crime", "Thriller"],
+      "rating": 7.1,
+      "votes": 50,
+      "languages": ["Indonesian", "Javanese", "English"],
+      "poster": "./media/cd39fa454106d6a4.jpg",
+      "cast": [
+        {
+          "id": 1206436,
+          "name": "Lukman Sardi",
+          "character": "Eyang Hari",
+          "portrait": "./media/69fc8371f0f533e4.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/pMZiVVu8k5MzGteRgpNVzMybxLm.jpg"
+        },
+        {
+          "id": 4684137,
+          "name": "Callista Arum",
+          "character": "Putri",
+          "portrait": "./media/bda70a8f352ad03c.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/1GaAlD5Qeg1KkBND9kCKWtMEmZu.jpg"
+        },
+        {
+          "id": 4137347,
+          "name": "Sulthan Hamonangan",
+          "character": "Dimas",
+          "portrait": "./media/a8fb8ed2e53c344e.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/zY4t9gyvxGvZxvQ3IKLeIVmEUuZ.jpg"
+        },
+        {
+          "id": 1179545,
+          "name": "Derby Romero",
+          "character": "Bastian",
+          "portrait": "./media/7c355de51c6c8c1e.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/45F1pXWKSye5YzII0VqzgEGrQJG.jpg"
+        },
+        {
+          "id": 1202416,
+          "name": "Donny Alamsyah",
+          "character": "Ulo",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 121970,
+          "name": "Dennis Adishwara",
+          "character": "Agus",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 2413870,
+          "name": "Ismi Melinda",
+          "character": "Jegeg",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1829913,
+          "name": "David Hendrawan",
+          "character": "Aldo",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1822123,
+          "name": "Erick Estrada",
+          "character": "Iyang",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 2380318,
+          "name": "Alex Suhendra",
+          "character": "Derry",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/1616687-serangan-balik/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 8,
+              "name": "Netflix",
+              "logo": "/rK1KljqmbvO9HQa1PBFLILWah72.png"
+            },
+            {
+              "id": 1796,
+              "name": "Netflix Standard with Ads",
+              "logo": "/eGUwOOIxcazwEBxqJpSN5sWEu6V.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/1616687-serangan-balik/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 8,
+              "name": "Netflix",
+              "logo": "/rK1KljqmbvO9HQa1PBFLILWah72.png"
+            },
+            {
+              "id": 1796,
+              "name": "Netflix Standard with Ads",
+              "logo": "/eGUwOOIxcazwEBxqJpSN5sWEu6V.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/1616687-serangan-balik/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 8,
+              "name": "Netflix",
+              "logo": "/rK1KljqmbvO9HQa1PBFLILWah72.png"
+            },
+            {
+              "id": 1796,
+              "name": "Netflix Standard with Ads",
+              "logo": "/eGUwOOIxcazwEBxqJpSN5sWEu6V.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "o0d1IA85D9o",
+          "name": "Official Trailer [Subtitled]",
+          "publishedAt": "2026-10-29T03:00:00.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-11-11",
+      "directors": ["Sidharta Tata"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/hKROmLddpzpjkxKKVFYFRAOXX1b.jpg"
+    },
+    {
+      "id": 1813355,
+      "tagline": "",
+      "status": "Released",
+      "genres": ["Drama", "Horror", "Mystery"],
+      "rating": 6.617,
+      "votes": 133,
+      "languages": ["English"],
+      "poster": "./media/c2bf478b6f93f768.jpg",
+      "cast": [
+        {
+          "id": 2718335,
+          "name": "Kiawentiio",
+          "character": "Neekani",
+          "portrait": "./media/508f16de868970b9.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/wc2giacMf80eXDjZn9JpzhOfOKG.jpg"
+        },
+        {
+          "id": 3820201,
+          "name": "Isabel DeRoy-Olson",
+          "character": "Kino",
+          "portrait": "./media/d4ee15cd659ea389.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/5Q00DYyruBqaJQuHqnu6qxVnpXT.jpg"
+        },
+        {
+          "id": 2530541,
+          "name": "Michael Podemski",
+          "character": "Maneese",
+          "portrait": "./media/3a3a9e699d39a5e8.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/rKhfWIIQhiGKLyhB238wFCDv1nE.jpg"
+        },
+        {
+          "id": 42376,
+          "name": "Zahn McClarnon",
+          "character": "Mitig",
+          "portrait": "./media/171f6f13d7a10efe.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/54M2t1gziirkDdvj4SxAl6dXaVO.jpg"
+        },
+        {
+          "id": 1591305,
+          "name": "MorningStar Angeline",
+          "character": "Sesqui",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1529984,
+          "name": "Brandon Oakes",
+          "character": "Apto",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 186495,
+          "name": "Jennifer Podemski",
+          "character": "Miko",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1683860,
+          "name": "Eric Trask",
+          "character": "Priest",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 4229638,
+          "name": "Thosh Collins",
+          "character": "",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 5541689,
+          "name": "Brenda Odjick",
+          "character": "Nebowist",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/1813355-a-story-of-derry/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 1825,
+              "name": "HBO Max Amazon Channel",
+              "logo": "/64fLWeSyZ1KQZhIdvTdy4QHeWty.png"
+            },
+            {
+              "id": 1899,
+              "name": "HBO Max",
+              "logo": "/skypuy7SXuugIQeYg0IglmzoKaS.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/1813355-a-story-of-derry/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 1825,
+              "name": "HBO Max Amazon Channel",
+              "logo": "/64fLWeSyZ1KQZhIdvTdy4QHeWty.png"
+            },
+            {
+              "id": 591,
+              "name": "Now TV Cinema",
+              "logo": "/hlfGtOZsbFw8jwVwDaFPUbaKgrq.png"
+            },
+            {
+              "id": 1899,
+              "name": "HBO Max",
+              "logo": "/skypuy7SXuugIQeYg0IglmzoKaS.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/1813355-a-story-of-derry/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 230,
+              "name": "Crave",
+              "logo": "/a2o4bE63LR71m8jHrkx9BnBucN0.png"
+            },
+            {
+              "id": 2604,
+              "name": "Crave Amazon Channel",
+              "logo": "/6EuODonAziRYWv90wAtEmUjk78R.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [],
+      "releaseDate": "2026-10-31",
+      "directors": ["Tazbah Chavez"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/4PtzGcegF5Po1NmDAW9IklyvAUh.jpg"
+    },
+    {
+      "id": 1507696,
+      "tagline": "",
+      "status": "Released",
+      "genres": ["Action", "Thriller", "Horror"],
+      "rating": 6.2,
+      "votes": 226,
+      "languages": ["Spanish"],
+      "poster": "./media/2a2ccef866bb6ea1.jpg",
+      "cast": [
+        {
+          "id": 2556046,
+          "name": "Carlos Alcaide",
+          "character": "Roberto",
+          "portrait": "./media/9d5e899b68a2592e.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/rl8fxgvKu56zxf5kIMGVTX3ju7Q.jpg"
+        },
+        {
+          "id": 4847621,
+          "name": "Julia Martínez",
+          "character": "Marina",
+          "portrait": "./media/4a02de236665aee4.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/kkw8za1vSW4uLXBdakwbFLO7TCU.jpg"
+        },
+        {
+          "id": 72128,
+          "name": "José María Yázpik",
+          "character": "Pritchenko",
+          "portrait": "./media/96a2ec376a2fe5df.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/GEV4PnIhxAAPxIHvsyhdLUjnSv.jpg"
+        },
+        {
+          "id": 67262,
+          "name": "Mónica López",
+          "character": "Castro",
+          "portrait": "./media/1defcb8e56e52ae5.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/7Gm2h0ApsorCUJhUA8gUtxrWzMd.jpg"
+        },
+        {
+          "id": 2072194,
+          "name": "Tamara Casellas",
+          "character": "Comillas",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1457340,
+          "name": "Berta Vázquez",
+          "character": "Lucía",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 3330834,
+          "name": "Santiago Vaca Narvaja",
+          "character": "Core",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 2013170,
+          "name": "Mario Mayo",
+          "character": "Comandante De Luna",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 93649,
+          "name": "Javier Godino",
+          "character": "González-Escalona",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1446100,
+          "name": "Pedro Hernández",
+          "character": "Guzmán",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/1507696-apocalipsis-z-nuevo-mundo/watch?locale=US",
+          "flatrate": [
+            {
+              "id": 9,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/1507696-apocalipsis-z-nuevo-mundo/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 9,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/1507696-apocalipsis-z-nuevo-mundo/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 119,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "BIEzwpyawtw",
+          "name": "Official Trailer [Subtitled]",
+          "publishedAt": "2026-10-08T13:52:55.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "ZOSw6sx43fA",
+          "name": "Apocalypse Z: The Beginning of the End (2024) | English",
+          "publishedAt": "2024-10-16T02:00:21.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-10-09",
+      "directors": ["Carles Torrens"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/wXln4DUrwcyjcFPwgQxFPYTlG1Z.jpg"
+    },
+    {
+      "id": 969681,
+      "tagline": "A brand new day starts now.",
+      "status": "Released",
+      "genres": ["Science Fiction", "Action", "Adventure"],
+      "rating": 8.463,
+      "votes": 6952,
+      "languages": ["English"],
+      "poster": "./media/7b70e0c6733da00f.jpg",
+      "cast": [
+        {
+          "id": 1136406,
+          "name": "Tom Holland",
+          "character": "Peter Parker / Spider-Man",
+          "portrait": "./media/6551ed0fcad5a691.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/xKBAaPIa1c7tzZD3Y0MhBLv4hPE.jpg"
+        },
+        {
+          "id": 1590797,
+          "name": "Sadie Sink",
+          "character": "Jean Grey",
+          "portrait": "./media/cdd943d897658db2.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/m9OyHAyOx56Pm3JruEBqh4p9XeX.jpg"
+        },
+        {
+          "id": 2028037,
+          "name": "Tramell Tillman",
+          "character": "William 'Bill' Metzger",
+          "portrait": "./media/343f8ca5297c63fb.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/bEA15zMnkcXlRroYjKrFUWiiK7y.jpg"
+        },
+        {
+          "id": 505710,
+          "name": "Zendaya",
+          "character": "MJ",
+          "portrait": "./media/a2f04bb8cb789206.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/1qup8tSt95HLbcy2c2xrx4iJNxv.jpg"
+        },
+        {
+          "id": 1649152,
+          "name": "Jacob Batalon",
+          "character": "Ned Leeds",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 19498,
+          "name": "Jon Bernthal",
+          "character": "Frank Castle / Punisher",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 103,
+          "name": "Mark Ruffalo",
+          "character": "Bruce Banner / Hulk",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1373737,
+          "name": "Florence Pugh",
+          "character": "Yelena Belova / Black Widow",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 59693,
+          "name": "Liza Colón-Zayas",
+          "character": "Detective Jean DeWolff",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 3141,
+          "name": "Marisa Tomei",
+          "character": "May Parker",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/969681-spider-man-brand-new-day/watch?locale=US",
+          "flatrate": [],
+          "rent": [
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 3,
+              "name": "Google Play Movies",
+              "logo": "/aZRENwYILujqs0RVOZutTh0BVGV.png"
+            },
+            {
+              "id": 192,
+              "name": "YouTube",
+              "logo": "/5Maob4o5w8oZnNeYpCDyVFD3M7X.png"
+            },
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/969681-spider-man-brand-new-day/watch?locale=GB",
+          "flatrate": [],
+          "rent": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 35,
+              "name": "Rakuten TV",
+              "logo": "/872dfVu1biZISJ8rO143CZZutPR.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            },
+            {
+              "id": 130,
+              "name": "Sky Store",
+              "logo": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/969681-spider-man-brand-new-day/watch?locale=CA",
+          "flatrate": [],
+          "rent": [
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            }
+          ],
+          "buy": [
+            {
+              "id": 2,
+              "name": "Apple TV Store",
+              "logo": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png"
+            },
+            {
+              "id": 140,
+              "name": "CosmoGo",
+              "logo": "/fyUUKmDdzpJjSwsXPN4Rpi7jTu5.png"
+            },
+            {
+              "id": 10,
+              "name": "Amazon Video",
+              "logo": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "P3uI5sLosKU",
+          "name": "Final Trailer (Peter’s Journey)",
+          "publishedAt": "2026-07-21T16:00:31.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "62bIsvRcPv0",
+          "name": "New Trailer",
+          "publishedAt": "2026-06-17T18:58:31.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-07-29",
+      "directors": ["Destin Daniel Cretton"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/bjiS5ipwxb9JFy3XRRN4OAilSeX.jpg"
+    },
+    {
+      "id": 1294189,
+      "tagline": "",
+      "status": "Released",
+      "genres": ["Action", "Thriller"],
+      "rating": 6.358,
+      "votes": 201,
+      "languages": ["English"],
+      "poster": "./media/ec99055da10ab3a6.jpg",
+      "cast": [
+        {
+          "id": 3896,
+          "name": "Liam Neeson",
+          "character": "Ryan 'Fang' Flanagan",
+          "portrait": "./media/8e0d8e623f737a5.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/sRLev3wJioBgun3ZoeAUFpkLy0D.jpg"
+        },
+        {
+          "id": 3141,
+          "name": "Marisa Tomei",
+          "character": "Tara",
+          "portrait": "./media/4d6a5e8a51784839.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/5NCCKQooVCQD36R6JL3a1hOeBVn.jpg"
+        },
+        {
+          "id": 10182,
+          "name": "Ving Rhames",
+          "character": "Tanker",
+          "portrait": "./media/e6a921bc357c679a.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/tOVDvu1EQP78AwaUw6uh1wN818E.jpg"
+        },
+        {
+          "id": 55174,
+          "name": "Marcus Thomas",
+          "character": "Munch",
+          "portrait": "./media/86eb5e8e1edea360.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/wpsm5roIsSqaOX9ApIJqCxDAqgD.jpg"
+        },
+        {
+          "id": 19654,
+          "name": "Michael Chiklis",
+          "character": "Major Walter Pope",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 4056071,
+          "name": "Maurice Marvel Meredith",
+          "character": "Major James Tilton",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1224188,
+          "name": "Brett Tucker",
+          "character": "Todd",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 3072766,
+          "name": "Ryan Morgan",
+          "character": "Wiz",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 2500993,
+          "name": "Laura Coates",
+          "character": "Laura Coates",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 93119,
+          "name": "Geoff Morrell",
+          "character": "Ernie",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": null,
+        "GB": {
+          "link": "https://www.themoviedb.org/movie/1294189-the-mongoose/watch?locale=GB",
+          "flatrate": [
+            {
+              "id": 9,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        },
+        "CA": {
+          "link": "https://www.themoviedb.org/movie/1294189-the-mongoose/watch?locale=CA",
+          "flatrate": [
+            {
+              "id": 119,
+              "name": "Amazon Prime Video",
+              "logo": "/gMZdpavHmxFNnLpMHwVxfqeux2g.png"
+            },
+            {
+              "id": 2100,
+              "name": "Amazon Prime Video with Ads",
+              "logo": "/tpwTT1FpWqLLhxUfAuDavIXDDfI.png"
+            }
+          ],
+          "rent": [],
+          "buy": [],
+          "free": [],
+          "ads": []
+        }
+      },
+      "trailers": [
+        {
+          "key": "aHrMFtt40_Q",
+          "name": "Official Trailer",
+          "publishedAt": "2026-07-15T17:00:06.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-10-29",
+      "directors": ["Mark Vanselow"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/eSS5mvSG84UUuvtbHel5Yu3Wik4.jpg"
+    },
+    {
+      "id": 1381071,
+      "tagline": "There is no third time. Everything ends here.",
+      "status": "Released",
+      "genres": ["Science Fiction", "Horror", "Action"],
+      "rating": 7.7,
+      "votes": 259,
+      "languages": ["Japanese", "English"],
+      "poster": "./media/34bb899568d8e613.jpg",
+      "cast": [
+        {
+          "id": 225730,
+          "name": "Ryunosuke Kamiki",
+          "character": "Kōichi Shikishima",
+          "portrait": "./media/1a81c8cd48c7c5c8.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/ut7ewXjdgUmgkhJ1EtbOo9tbc7s.jpg"
+        },
+        {
+          "id": 1516266,
+          "name": "Minami Hamabe",
+          "character": "Noriko Shikishima",
+          "portrait": "./media/6508bb22414e442.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/eQN8N2chINckvQDiNqzDXI0v9vN.jpg"
+        },
+        {
+          "id": 136191,
+          "name": "Min Tanaka",
+          "character": "Kanji Murakami",
+          "portrait": "./media/ddf7f7642a3e755d.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/bXmBnejA48Da7LzLdJqTKSVPCwd.jpg"
+        },
+        {
+          "id": 111691,
+          "name": "Hidetaka Yoshioka",
+          "character": "Kenji Noda",
+          "portrait": "./media/918c4f57819e4100.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/xWNS6qStVthhWoxmKDfNS729BjJ.jpg"
+        },
+        {
+          "id": 87637,
+          "name": "Masami Nagasawa",
+          "character": "Makoto Aoyama",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1161474,
+          "name": "Yuki Yamada",
+          "character": "Shiro Mizushima",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 121716,
+          "name": "Kuranosuke Sasaki",
+          "character": "Seiji Akitsu",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 2541,
+          "name": "Jun Kunimura",
+          "character": "Dr. Ogata",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 100766,
+          "name": "Sakura Ando",
+          "character": "Sumiko Ōta",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 2430993,
+          "name": "Miou Tanaka",
+          "character": "Captain Tatsuo Hotta",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": null,
+        "GB": null,
+        "CA": null
+      },
+      "trailers": [
+        {
+          "key": "Pu0pH5BuCPM",
+          "name": "Official Trailer 3 [Subtitled]",
+          "publishedAt": "2026-11-05T17:00:30.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "pWJjYoqVSjQ",
+          "name": "Official Trailer 2 [Subtitled]",
+          "publishedAt": "2026-10-11T12:00:36.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-11-03",
+      "directors": ["Takashi Yamazaki"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/hSmIJluOJmTWvJs4d7kHRxjc8s8.jpg"
+    },
+    {
+      "id": 1567605,
+      "tagline": "Before he was Scrooge, he was…",
+      "status": "Released",
+      "genres": ["Fantasy", "Comedy"],
+      "rating": 7.6,
+      "votes": 107,
+      "languages": ["English"],
+      "poster": "./media/309804f9460dc1ec.jpg",
+      "cast": [
+        {
+          "id": 85,
+          "name": "Johnny Depp",
+          "character": "Ebenezer Scrooge",
+          "portrait": "./media/6cf8711d04431647.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/k2xt6EUxQDwYRKIyI4IBdZxfs8n.jpg"
+        },
+        {
+          "id": 10989,
+          "name": "Rupert Grint",
+          "character": "Bob Cratchit",
+          "portrait": "./media/e195a3241219b119.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/iFlkpTaOF6fGLqxz8b0PhI0i0zN.jpg"
+        },
+        {
+          "id": 1315036,
+          "name": "Daisy Ridley",
+          "character": "Clara",
+          "portrait": "./media/e4ef8e5c4228e85.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/9XO1HIKhefHCn7t1D568XcAlHyS.jpg"
+        },
+        {
+          "id": 1327,
+          "name": "Ian McKellen",
+          "character": "Jacob Marley",
+          "portrait": "./media/3d16ffea63836524.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/5cnnnpnJG6TiYUSS7qgJheUZgnv.jpg"
+        },
+        {
+          "id": 127558,
+          "name": "Andrea Riseborough",
+          "character": "Ghost of Christmas Past",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 237455,
+          "name": "Sam Claflin",
+          "character": "Fred",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 2028037,
+          "name": "Tramell Tillman",
+          "character": "Ghost of Christmas Present",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 3706720,
+          "name": "Arthur Conti",
+          "character": "Young Ebenezer",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1508785,
+          "name": "Ellie Bamber",
+          "character": "Belle",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 513677,
+          "name": "Henry Lloyd-Hughes",
+          "character": "Topper",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": {
+          "link": "https://www.themoviedb.org/movie/1567605-ebenezer/watch?locale=US",
+          "flatrate": [],
+          "rent": [],
+          "buy": [
+            {
+              "id": 7,
+              "name": "Fandango At Home",
+              "logo": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png"
+            }
+          ],
+          "free": [],
+          "ads": []
+        },
+        "GB": null,
+        "CA": null
+      },
+      "trailers": [
+        {
+          "key": "D-n-lqKVr78",
+          "name": "Official UK Trailer",
+          "publishedAt": "2026-10-01T14:33:51.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "l_Ozo1xUgbU",
+          "name": "Official Trailer 2",
+          "publishedAt": "2026-10-01T12:59:47.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-11-11",
+      "directors": ["Ti West"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/6H2N59jJW1hZEzn2ZdrMvJw5vNI.jpg"
+    },
+    {
+      "id": 656908,
+      "tagline": "Our truth. Our history",
+      "status": "Released",
+      "genres": ["Fantasy", "Action", "Adventure"],
+      "rating": 7.5,
+      "votes": 57,
+      "languages": ["Hindi", "Sanskrit"],
+      "poster": "./media/50926806a5b3fc93.jpg",
+      "cast": [
+        {
+          "id": 85034,
+          "name": "Ranbir Kapoor",
+          "character": "Prince Rama / Parashurama",
+          "portrait": "./media/a3640159d02d150d.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/ymYNHV9luwgyrw17NXHqbOWTQkg.jpg"
+        },
+        {
+          "id": 1293681,
+          "name": "Yash",
+          "character": "Dashanan 'Ravana'",
+          "portrait": "./media/8ab9718f61c59ac5.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/es8St0vl9otL1XAAZJKYmNpL3Wy.jpg"
+        },
+        {
+          "id": 1473119,
+          "name": "Sai Pallavi",
+          "character": "Sita",
+          "portrait": "./media/488e18a112fe4b6f.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/qAPdGKUIUEzLibdgVCey7oKvvME.jpg"
+        },
+        {
+          "id": 1252841,
+          "name": "Ravi Dubey",
+          "character": "Lakshmana",
+          "portrait": "./media/9833f850ca5275e8.jpg",
+          "portraitSource": "https://image.tmdb.org/t/p/w92/dUhZ0E8nchBkjYV0okWfj4BLxy2.jpg"
+        },
+        {
+          "id": 1228593,
+          "name": "Arun Govil",
+          "character": "King Dashrath",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 55063,
+          "name": "Lara Dutta",
+          "character": "Kaikeyi",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1143308,
+          "name": "Rakul Preet Singh",
+          "character": "Surpanakha",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1255589,
+          "name": "Indira Krishnan",
+          "character": "Kaushalya",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1246534,
+          "name": "Sonal Jha",
+          "character": "Sumitra",
+          "portrait": null,
+          "portraitSource": null
+        },
+        {
+          "id": 1682080,
+          "name": "Adinath Kothare",
+          "character": "Bharata",
+          "portrait": null,
+          "portraitSource": null
+        }
+      ],
+      "providers": {
+        "US": null,
+        "GB": null,
+        "CA": null
+      },
+      "trailers": [
+        {
+          "key": "AYkPRN874m8",
+          "name": "New Trailer",
+          "publishedAt": "2026-10-15T14:00:39.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        },
+        {
+          "key": "74nF-FWAS6M",
+          "name": "Official Trailer (English)",
+          "publishedAt": "2026-08-05T16:00:16.000Z",
+          "official": true,
+          "site": "YouTube",
+          "type": "Trailer"
+        }
+      ],
+      "releaseDate": "2026-11-05",
+      "directors": ["Nitesh Tiwari"],
+      "posterSource": "https://image.tmdb.org/t/p/w185/vBQ7wks68OhJKlb3RnXSl2yXBXK.jpg"
+    }
+  ],
+  "imagePolicy": "Bundled w185 posters; original six film portraits w185, additional portraits w92 capped at four per title. Remaining cast uses initials. Provider logos w92. Backdrops w780, original Dune w1280.",
+  "logoSource": "https://www.themoviedb.org/about/logos-attribution",
+  "approvedLogo": "https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg"
+}

@@ -1,6 +1,7 @@
 // Bun has no directory creation, temporary directory or recursive removal API.
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { buildDesktop } from "../build/build";
+import { StaticMedia } from "../build/static-media";
 import { runIsolated } from "./process";
 import { createTlsFixture } from "@homescreen/server/testing/tls";
 import { z } from "zod";
@@ -136,6 +137,7 @@ export async function runBrowserSuite() {
     if (!result.success) throw new Error("Browser fixture build failed");
     await Bun.write(`${output}/index.html`, Bun.file("apps/tv/index.html"));
     await Bun.write(`${output}/styles.css`, Bun.file("apps/tv/dist/styles.css"));
+    await StaticMedia.copy(output);
     const registered =
       fixture.kind === "scenario"
         ? declarations.filter(({ scenario }) => scenario.source === fixture.source)

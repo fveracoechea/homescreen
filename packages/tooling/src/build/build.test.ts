@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 // Bun has no temporary-directory creation or recursive directory removal API.
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { buildDesktop } from "./build";
+import { z } from "zod";
 
 await mkdir("/tmp/opencode", { recursive: true });
 
@@ -65,6 +66,18 @@ test("the desktop build emits a local classic entry and generated Tailwind CSS",
     expect(html).toContain('href="./styles.css"');
     expect(html).not.toContain('type="module"');
     expect((await Bun.file(`${directory}/main.js`).text()).includes("Dune: Part Two")).toBe(true);
+    const metafile = z
+      .object({ inputs: z.record(z.string(), z.unknown()) })
+      .parse(await Bun.file(`${directory}/metafile.json`).json());
+    const inputs = Object.keys(metafile.inputs);
+    expect(inputs.some((path) => path.includes("lucide-preact@1.75.0"))).toBe(true);
+    expect(inputs.some((path) => path.endsWith("/icons/house.mjs"))).toBe(true);
+    expect(inputs.some((path) => path.endsWith("/icons/a-arrow-down.mjs"))).toBe(false);
+    expect(
+      inputs.filter((path) => path.includes("lucide-preact") && path.includes("/icons/")),
+    ).toHaveLength(7);
+    expect(inputs.some((path) => path.includes("/react-dom/"))).toBe(false);
+    expect(await Bun.file(`${directory}/media/9d542417b6d70776.svg`).exists()).toBe(true);
     expect(await Bun.file(`${directory}/styles.css`).text()).toContain(".focus-visible\\:outline");
     expect(await Bun.file(`${directory}/styles.css`).text()).not.toContain("@tailwind");
   } finally {

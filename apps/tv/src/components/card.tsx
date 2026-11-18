@@ -23,6 +23,10 @@ interface CardProps extends Omit<ComponentProps<"div">, "class" | "className"> {
 interface CardButtonProps extends Omit<ComponentProps<"button">, "class" | "className"> {
   class?: string;
 }
+interface CardLinkProps extends Omit<ComponentProps<"a">, "class" | "className" | "href" | "role"> {
+  class?: string;
+  href: string;
+}
 
 export function Card(props: CardProps) {
   const { class: className, ...rest } = props;
@@ -33,4 +37,13 @@ export function Card(props: CardProps) {
 export function CardButton(props: CardButtonProps) {
   const { class: className, type = "button", ...rest } = props;
   return <button {...rest} type={type} class={cardButton({ class: className })} />;
+}
+
+export function CardLink(props: CardLinkProps) {
+  const { class: className, children, ...rest } = props;
+  return (
+    <a {...rest} class={cardButton({ class: className })}>
+      {children}
+    </a>
+  );
 }

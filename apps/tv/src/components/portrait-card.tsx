@@ -1,0 +1,59 @@
+/* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- Readable static cards need TV remote focus without pretending to be actions. */
+import type { ComponentProps } from "preact";
+import { tv } from "tailwind-variants";
+import { Text } from "./typography";
+
+const styles = tv({
+  slots: {
+    card: "rounded-[var(--radius-card)] pb-3 [scroll-margin:0]",
+    portrait: [
+      "relative mb-4 flex aspect-[2/3] items-center justify-center",
+      "overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-panel)]",
+    ],
+    photo: "absolute inset-0 h-full w-full object-cover",
+    initials: "text-[length:var(--type-title)] text-[var(--color-muted)]",
+  },
+});
+const classes = styles();
+interface PortraitCardProps extends Omit<
+  ComponentProps<"article">,
+  "children" | "class" | "className"
+> {
+  name: string;
+  description: string;
+  image: string | null;
+}
+
+export function PortraitCard(props: PortraitCardProps) {
+  const { name, description, image, ...rest } = props;
+  return (
+    <article {...rest} tabIndex={0} class={classes.card()} aria-label={`${name}, ${description}`}>
+      <div class={classes.portrait()}>
+        <span class={classes.initials()} aria-hidden="true">
+          {name
+            .split(" ")
+            .map((part) => part[0])
+            .slice(0, 2)
+            .join("")}
+        </span>
+        {image && (
+          <img
+            class={classes.photo()}
+            src={image}
+            alt=""
+            loading="lazy"
+            onError={(event) => {
+              event.currentTarget.hidden = true;
+            }}
+          />
+        )}
+      </div>
+      <Text as="h3" size="body">
+        {name}
+      </Text>
+      <Text as="p" size="caption" tone="muted">
+        {description}
+      </Text>
+    </article>
+  );
+}

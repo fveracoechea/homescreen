@@ -23,7 +23,7 @@ const text = tv({
 });
 
 interface TextProps extends VariantProps<typeof text> {
-  as: "h1" | "h2" | "h3" | "p" | "span";
+  as: "h1" | "h2" | "h3" | "p" | "span" | "dt" | "dd";
   id?: string;
   children: ComponentChildren;
 }

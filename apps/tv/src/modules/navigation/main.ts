@@ -1,3 +1,4 @@
 import { Scope } from "./ui/scope";
+import { links } from "./links";
 
-export const Navigation = { UI: { Scope } };
+export const Navigation = { links, UI: { Scope } };
