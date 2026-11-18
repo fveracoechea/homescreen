@@ -29,6 +29,7 @@ for (const file of [
   "packages/tooling/src/lint/component-style.ts",
   "packages/tooling/src/lint/query-input-object.ts",
   "packages/tooling/src/lint/feature-reads.ts",
+  "packages/tooling/src/lint/lucide-icons.ts",
   "packages/tooling/src/lint/boundaries.ts",
 ]) {
   await Bun.write(`${directory}/${file}`, Bun.file(`${root}/${file}`));

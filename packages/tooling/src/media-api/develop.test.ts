@@ -39,9 +39,13 @@ test("the TV preview command builds an explicit fixed-file mock without changing
       .parse(await Bun.file(`${directory}/apps/tv/dist/metafile.json`).json());
     expect(
       Object.keys(metadata.inputs).some((file) =>
-        /msw|media-api|modules\/tv|development\//.test(file),
+        /msw|media-api\/main\.ts|development\//.test(file),
       ),
     ).toBe(false);
+    expect(Object.keys(metadata.inputs)).toContain("apps/tv/src/modules/tv/ui/show.tsx");
+    expect(await Bun.file(`${directory}/apps/tv/dist/main.js`).text()).not.toContain(
+      "https://api.themoviedb.org",
+    );
     expect(await Bun.file(`${directory}/apps/tv/dist/tv/styles.css`).text()).toBe(
       await Bun.file(`${directory}/apps/tv/dist/styles.css`).text(),
     );

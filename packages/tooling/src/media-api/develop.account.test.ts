@@ -38,9 +38,12 @@ test("the account preview command builds only an explicit mock entry and leaves 
       .parse(await Bun.file(`${directory}/apps/tv/dist/metafile.json`).json());
     expect(
       Object.keys(metadata.inputs).some((file) =>
-        /msw|media-api|modules\/account|development\//.test(file),
+        /msw|media-api\/main\.ts|modules\/account|development\//.test(file),
       ),
     ).toBe(false);
+    expect(await Bun.file(`${directory}/apps/tv/dist/main.js`).text()).not.toContain(
+      "https://api.themoviedb.org",
+    );
     expect(await Bun.file(`${directory}/apps/tv/dist/account/styles.css`).text()).toBe(
       await Bun.file(`${directory}/apps/tv/dist/styles.css`).text(),
     );
