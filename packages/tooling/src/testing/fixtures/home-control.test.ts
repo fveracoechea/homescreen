@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-// The real StatusServer opens its listener through the host TLS boundary.
+// The real AppServer opens its listener through the host TLS boundary.
 import * as tlsRuntime from "node:tls";
 // Bun has no temporary-directory or recursive-removal API.
 import { mkdtemp, rm } from "node:fs/promises";
@@ -30,6 +30,13 @@ beforeAll(async () => {
 afterAll(async () => {
   if (directory && completed === 5) await rm(directory, { recursive: true, force: true });
   else console.error(`Status fixture failure evidence: ${directory}`);
+});
+
+test("tooling resolves the actual AppServer export, with no retired status entry", () => {
+  expect(Bun.fileURLToPath(import.meta.resolve("@homescreen/server/main"))).toBe(
+    `${process.cwd()}/apps/server/src/main.ts`,
+  );
+  expect(() => import.meta.resolve("@homescreen/server/status-server")).toThrow();
 });
 
 test("the actual registered home-control-status scenario validates its wire and cleans up", async () => {
@@ -100,6 +107,23 @@ test("the real app server fixture gates upstream reads, stalls pending state and
     const html = await Bun.file(`${host}/index.html`).text();
     expect(html.indexOf('<head><meta http-equiv="Content-Security-Policy"')).toBeGreaterThan(0);
     expect(html).toContain("script-src 'self'");
+    expect(fixture.calls()).toBe(0);
+    const health = await fetch(`${configuration.origin}/health`, { headers, tls });
+    expect(health.status).toBe(200);
+    expect(await health.json()).toEqual({ availability: "available", version: 1 });
+    const recommendations = await fetch(`${configuration.origin}/recommendations/movies`, {
+      headers,
+      tls,
+    });
+    expect(recommendations.status).toBe(200);
+    expect(await recommendations.json()).toEqual({ availability: "unavailable" });
+    const action = await fetch(`${configuration.origin}/actions/synthetic-press`, {
+      method: "POST",
+      headers,
+      tls,
+    });
+    expect(action.status).toBe(200);
+    expect(await action.json()).toEqual({ outcome: "not_submitted" });
     expect(fixture.calls()).toBe(0);
     expect(() => fixture.release()).not.toThrow();
     expect(await (await request()).json()).toEqual({

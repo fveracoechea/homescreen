@@ -246,7 +246,7 @@ The ordinary browser remains unconfigured; this adds no HomeControl UI or automa
 
 `POST /actions/synthetic-press` accepts no body or query.
 It requires the same per-device bearer authentication and separate origin admission as reads, including missing or explicitly allowed `null` origins.
-Only this path opts into POST; reads and the status-only app server retain GET-only defaults.
+Only this path opts into POST; reads retain GET-only defaults.
 Preflight requires an admitted Origin, exactly `POST`, and exactly the `Authorization` requested header.
 Unknown paths return 404, wrong methods 405, forbidden origins 403, invalid credentials 401, and bodies 413, before upstream execution.
 These denials return fixed diagnostics with no-store headers.
@@ -312,12 +312,11 @@ The pure-contract consumer compiles and executes real strict-route clients, reje
 Better Fetch's generic upstream options can accept extra object properties at compile time; strict Zod validation remains the runtime authority.
 This slice does not complete #1/#12/#13/#14, physical action approval, native Preact Query integration, refresh/reconnect acceptance or phase 4.
 
-## Synthetic status-only app server
+## Synthetic status configuration
 
-Run `bun --no-env-file apps/server/src/status-server.ts` with private JSON configuration in `APP_SERVER_HOST_CONFIG` and writable `/tmp/opencode` storage.
-This entry point preserves the status-only service without health, recommendation or action routes.
-`APP_SERVER_HOST_CONFIG` takes the bare host object validated by `HostConfig`; it does not accept the Hono root wrapper.
-The Hono entry point instead uses `APP_SERVER_CONFIG` with its required `host` subsection.
+Run `bun --no-env-file run app-server:start` with private JSON configuration in `APP_SERVER_CONFIG` and writable `/tmp/opencode` storage.
+The native Hono `AppServer` is the only app-server entry point, including for status browser fixtures.
+Its configuration requires the `host` subsection; recommendation and action configuration remain optional.
 The former `COMPANION_CONFIG` variable and `companion/` source tree are retired; no fallback reads them.
 The loopback-only service requires explicit TLS material, credential digests, origins, a synthetic entity, and synthetic upstream configuration.
 Never put real configuration in shell commands, Git, logs, or artifacts.

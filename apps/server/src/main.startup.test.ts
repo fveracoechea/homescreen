@@ -3,6 +3,29 @@ import { expect, test } from "bun:test";
 test.each([
   {
     args: [],
+    env: {},
+    diagnostic: "App server startup failed\n",
+  },
+  {
+    args: [],
+    env: { APP_SERVER_CONFIG: "{synthetic-malformed-json-canary" },
+    diagnostic: "App server startup failed\n",
+  },
+  {
+    args: [],
+    env: { APP_SERVER_CONFIG: "synthetic-oversized-config-canary".padEnd(65537, " ") },
+    diagnostic: "App server startup failed\n",
+  },
+  {
+    args: [],
+    env: {
+      APP_SERVER_HOST_CONFIG: '{"secret":"retired-host-canary"}',
+      COMPANION_CONFIG: '{"secret":"retired-companion-canary"}',
+    },
+    diagnostic: "App server startup failed\n",
+  },
+  {
+    args: [],
     env: {
       APP_SERVER_CONFIG: JSON.stringify({
         host: {

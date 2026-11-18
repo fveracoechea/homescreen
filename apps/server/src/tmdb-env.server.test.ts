@@ -46,7 +46,7 @@ test("empty-string validation does not mutate the supplied environment", () => {
 
 test("the explicit TMDB startup gate fails before app-server configuration with safe output", async () => {
   const child = Bun.spawn(
-    [process.execPath, "--no-env-file", "apps/server/src/status-server.ts", "--tmdb"],
+    [process.execPath, "--no-env-file", "apps/server/src/main.ts", "--tmdb"],
     {
       env: {
         TMDB_API_ACCESS_TOKEN: "synthetic-token-sentinel",
@@ -92,11 +92,11 @@ test.each([
   },
 ])("the app-server CLI preserves gated and ordinary startup separation %#", async (input) => {
   const child = Bun.spawn(
-    [process.execPath, "--no-env-file", "apps/server/src/status-server.ts", ...input.args],
+    [process.execPath, "--no-env-file", "apps/server/src/main.ts", ...input.args],
     {
       env: {
         ...input.environment,
-        APP_SERVER_HOST_CONFIG: '{"private":"synthetic-config-sentinel"}',
+        APP_SERVER_CONFIG: '{"private":"synthetic-config-sentinel"}',
         ...(process.env.__STRYKER_ACTIVE_MUTANT__
           ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
           : {}),

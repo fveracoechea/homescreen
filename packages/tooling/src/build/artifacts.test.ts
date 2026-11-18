@@ -21,7 +21,7 @@ test("the artifact check accepts native Preact and rejects mixed renderers and h
     "node_modules/preact/compat/dist/compat.js",
     "node_modules/preact/compat/src/render.js",
     "node_modules/preact/compat/dist/compat.mjs.map",
-    "apps/server/src/status-server.ts",
+    "apps/server/src/main.ts",
     "apps/server/src/modules/home-status/schemas.ts",
     "node_modules/.bun/@t3-oss+env-core@0.13.11/node_modules/@t3-oss/env-core/dist/index.js",
     "apps/server/src/main.ts",

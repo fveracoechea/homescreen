@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import type { HeadersInit } from "bun";
-import { StatusServer } from "./status-server";
+import { AppServer } from "./main";
 import { HomeStatus } from "./modules/home-status/main";
 import { readdir, stat, rmdir } from "node:fs/promises";
 import {
@@ -31,8 +31,8 @@ test("the real typed client reads an authenticated TLS app server and configured
   });
   servers.push(upstream);
   const tls = await certificate();
-  expect(typeof StatusServer.start).toBe("function");
-  const service = await StatusServer.start(configuration(upstream.url.origin, tls)).catch(
+  expect(typeof AppServer.start).toBe("function");
+  const service = await AppServer.start({ host: configuration(upstream.url.origin, tls) }).catch(
     () => null,
   );
   expect(typeof service?.server?.stop).toBe("function");
@@ -75,7 +75,7 @@ async function fixture(
   const input = configuration(upstream.url.origin, tls);
   input.upstream.totalMs = upstreamMs;
   input.upstream.bodyMs = upstreamMs / 2;
-  const service = await StatusServer.start(input);
+  const service = await AppServer.start({ host: input });
   servers.push(service.server);
   const request = (path = "/status/primary", headers: HeadersInit = {}, method = "GET") =>
     fetch(new URL(path, service.server.url), {
@@ -99,7 +99,7 @@ test("TLS reads deny missing, wrong, revoked credentials and unconfigured routes
     );
     expect(response.status).toBe(401);
     expect(response.headers.get("connection")).toBe("close");
-    expect(response.headers.get("content-type")).toBe("text/plain");
+    expect(response.headers.get("content-type")).toBe("text/plain; charset=UTF-8");
     expect(await response.text()).toBe("Request denied");
   }
   for (const path of [
@@ -263,8 +263,8 @@ test("large ingress headers and unsupported methods cause no upstream work", asy
 });
 
 test("startup without explicit configuration fails with only a fixed diagnostic", async () => {
-  const child = Bun.spawn([process.execPath, "--no-env-file", "apps/server/src/status-server.ts"], {
-    env: { ...Bun.env, APP_SERVER_HOST_CONFIG: '{"secret":"synthetic-startup-canary"}' },
+  const child = Bun.spawn([process.execPath, "--no-env-file", "apps/server/src/main.ts"], {
+    env: { ...Bun.env, APP_SERVER_CONFIG: '{"secret":"synthetic-startup-canary"}' },
     stdout: "pipe",
     stderr: "pipe",
     timeout: 500,
@@ -273,14 +273,14 @@ test("startup without explicit configuration fails with only a fixed diagnostic"
   expect(await child.exited).toBe(1);
   expect(await new Response(child.stdout).text()).toBe("");
   expect(await new Response(child.stderr).text()).toBe("App server startup failed\n");
-  expect(await StatusServer.start(undefined).catch((error: unknown) => error)).toEqual(
-    new Error("Invalid app server host configuration"),
+  expect(await AppServer.start(undefined).catch((error: unknown) => error)).toEqual(
+    new Error("Invalid app server configuration"),
   );
 });
 
 test("TMDB-enabled app-server startup refuses missing credentials before opening a listener", async () => {
   const child = Bun.spawn(
-    [process.execPath, "--no-env-file", "apps/server/src/status-server.ts", "--tmdb"],
+    [process.execPath, "--no-env-file", "apps/server/src/main.ts", "--tmdb"],
     {
       env: process.env.__STRYKER_ACTIVE_MUTANT__
         ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
@@ -298,7 +298,7 @@ test("TMDB-enabled app-server startup refuses missing credentials before opening
 });
 
 async function rawIngress(
-  service: Awaited<ReturnType<typeof StatusServer.start>>,
+  service: Awaited<ReturnType<typeof AppServer.start>>,
   ca: string,
   message: string,
   encrypted = true,
@@ -489,7 +489,7 @@ test("encrypted ingress byte and concurrent connection limits cannot cause upstr
 });
 
 test("invalid TLS key material fails startup before exposing a listener", async () => {
-  const result = await StatusServer.start(configuration("http://127.0.0.1:1")).catch(
+  const result = await AppServer.start({ host: configuration("http://127.0.0.1:1") }).catch(
     (error: unknown) => error,
   );
   expect(result).toBeInstanceOf(Error);
@@ -516,15 +516,10 @@ test.each([
     const input = { ...configuration("http://127.0.0.1:1", tls), port };
     const before = new Set(await readdir("/tmp/opencode"));
     const child = Bun.spawn(
-      [
-        process.execPath,
-        "--no-env-file",
-        "apps/server/src/status-server.ts",
-        ...(tmdb ? ["--tmdb"] : []),
-      ],
+      [process.execPath, "--no-env-file", "apps/server/src/main.ts", ...(tmdb ? ["--tmdb"] : [])],
       {
         env: {
-          APP_SERVER_HOST_CONFIG: JSON.stringify(input),
+          APP_SERVER_CONFIG: JSON.stringify({ host: input }),
           ...(process.env.__STRYKER_ACTIVE_MUTANT__
             ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
             : {}),

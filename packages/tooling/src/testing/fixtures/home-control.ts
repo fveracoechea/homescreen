@@ -1,4 +1,4 @@
-import { StatusServer } from "@homescreen/server/status-server";
+import { AppServer } from "@homescreen/server/main";
 import { createTestCertificate } from "@homescreen/server/testing/tls";
 import { assertStatus } from "./home-control.scenarios";
 import type { BrowserScenario } from "../scenario";
@@ -42,8 +42,8 @@ export const scenarios = [
           return Response.json({ entity_id: entity, state: upstreamState });
         },
       });
-      let service: Awaited<ReturnType<typeof StatusServer.start>> | undefined;
-      let denied: Awaited<ReturnType<typeof StatusServer.start>> | undefined;
+      let service: Awaited<ReturnType<typeof AppServer.start>> | undefined;
+      let denied: Awaited<ReturnType<typeof AppServer.start>> | undefined;
       async function stop() {
         release?.();
         await service?.server.stop();
@@ -63,8 +63,8 @@ export const scenarios = [
           entities: { primary: entity },
           upstream: { origin: upstream.url.origin, token: secret, totalMs: 1500 },
         };
-        service = await StatusServer.start(configuration);
-        denied = await StatusServer.start({ ...configuration, origins: [] });
+        service = await AppServer.start({ host: configuration });
+        denied = await AppServer.start({ host: { ...configuration, origins: [] } });
         const origin = service.server.url.origin;
         const deniedOrigin = denied.server.url.origin;
         function config(overrides = {}) {
