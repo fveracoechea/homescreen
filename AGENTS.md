@@ -1,4 +1,5 @@
 ## Guidelines
+
 - Follow CODING_STANDARDS.md when writing or changing code.
 - Comments: Minimal inline comments, prefer self-documenting code
 - Commit most changes and push them to main.
@@ -9,8 +10,9 @@
 Use the repository’s installed Intent. If it is unavailable, report the missing dependency instead of downloading a replacement.
 
 Before editing files for a substantial task:
-- Run `bunx --no-install --package @tanstack/intent intent list` from the workspace root to see available local skills.
-- If a listed skill matches the task, run `bunx --no-install --package @tanstack/intent intent load <package>#<skill>` before changing files.
+
+- Run `bun --no-env-file run intent list` from the workspace root to see available local skills.
+- If a listed skill matches the task, run `bun --no-env-file run intent load <package>#<skill>` before changing files.
 - Use the loaded `SKILL.md` guidance while making the change.
 - Multiple matches: prefer the most specific local skill for the package or concern you are changing; load additional skills only when the task spans multiple packages or concerns.
 
