@@ -98,6 +98,7 @@ function PinnedApp(props: PinnedAppProps) {
     "data-app-id": app.appId,
     "data-nav-row": `picker-row-${index}`,
     "data-nav-item": app.appId,
+    "data-nav-group": "pinned-apps",
   };
   return (
     <li>
@@ -329,6 +330,7 @@ export function Picker(props: PickerProps) {
                     data-nav-id={JSON.stringify([app.appId, "pin"])}
                     data-nav-row={`picker-row-${index}`}
                     data-nav-action="pin"
+                    data-nav-group="available-apps"
                     aria-label={`Pin ${app.name}`}
                     onClick={() => pin(app)}
                   >

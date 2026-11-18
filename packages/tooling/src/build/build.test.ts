@@ -75,7 +75,7 @@ test("the desktop build emits a local classic entry and generated Tailwind CSS",
     expect(inputs.some((path) => path.endsWith("/icons/a-arrow-down.mjs"))).toBe(false);
     expect(
       inputs.filter((path) => path.includes("lucide-preact") && path.includes("/icons/")),
-    ).toHaveLength(7);
+    ).toHaveLength(12);
     expect(inputs.some((path) => path.includes("/react-dom/"))).toBe(false);
     expect(await Bun.file(`${directory}/media/9d542417b6d70776.svg`).exists()).toBe(true);
     expect(await Bun.file(`${directory}/styles.css`).text()).toContain(".focus-visible\\:outline");

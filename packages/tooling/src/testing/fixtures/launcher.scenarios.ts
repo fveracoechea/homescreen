@@ -96,6 +96,10 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await view.press("Enter");
     await focus(view, "Move Apple TV earlier");
     expect(await view.evaluate(names)).toEqual(["Netflix", "Apple TV"]);
+    await view.press("ArrowUp");
+    await focus(view, "Move Netflix later");
+    await view.press("ArrowDown");
+    await focus(view, "Move Apple TV earlier");
     expect(await view.evaluate("getComputedStyle(document.activeElement).outlineWidth")).toBe(
       "3px",
     );

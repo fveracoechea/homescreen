@@ -4,6 +4,7 @@ export interface Target {
   id: string;
   row: string;
   action: string;
+  group?: string | undefined;
 }
 
 export function destination<T extends Target>(targets: readonly T[], origin: T, key: Direction) {
@@ -18,6 +19,8 @@ export function destination<T extends Target>(targets: readonly T[], origin: T, 
     return siblings[siblings.indexOf(origin) + (key === "ArrowLeft" ? -1 : 1)];
   }
   const order = [...rows.keys()];
-  const row = rows.get(order[order.indexOf(origin.row) + (key === "ArrowUp" ? -1 : 1)] ?? "");
-  return row?.find((target) => target.action === origin.action) ?? row?.[0];
+  const row = rows.get(order[order.indexOf(origin.row) + (key === "ArrowUp" ? -1 : 1)] ?? "") ?? [];
+  const group = row.filter((target) => target.group === origin.group);
+  const candidates = group.length ? group : row;
+  return candidates.find((target) => target.action === origin.action) ?? candidates[0];
 }

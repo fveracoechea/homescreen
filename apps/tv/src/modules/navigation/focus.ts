@@ -38,6 +38,7 @@ function controls(root: HTMLElement) {
         id: node.dataset.navId ?? "",
         row: node.dataset.navRow ?? "",
         action: node.dataset.navAction ?? "",
+        group: node.dataset.navGroup,
         item: node.dataset.navItem,
         shell: node.dataset.navShell !== undefined,
       });
