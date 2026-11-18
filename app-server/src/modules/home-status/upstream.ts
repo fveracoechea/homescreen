@@ -6,11 +6,12 @@ import type { HostSettings } from "../../host-config";
 interface UpstreamInput {
   settings: HostSettings["upstream"];
   entity: string;
+  signal?: AbortSignal | undefined;
 }
 
 export const upstream = {
-  create(input: UpstreamInput) {
-    const { settings, entity } = input;
+  async read(input: UpstreamInput) {
+    const { settings, entity, signal } = input;
     const schema = createSchema(
       {
         "@get/api/states/:entity": {
@@ -47,12 +48,10 @@ export const upstream = {
         ...(settings.ca ? { ca: settings.ca } : {}),
       }),
     });
-    return async function read(signal?: AbortSignal) {
-      try {
-        return await client("@get/api/states/:entity", { params: { entity }, signal });
-      } catch {
-        throw new Error("Status upstream unavailable");
-      }
-    };
+    try {
+      return await client("@get/api/states/:entity", { params: { entity }, signal });
+    } catch {
+      throw new Error("Status upstream unavailable");
+    }
   },
 };

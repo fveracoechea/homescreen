@@ -19,6 +19,27 @@ afterEach(async () => {
   for (const server of servers.splice(0)) await server.stop(true);
 });
 
+test.each([
+  {
+    action: {
+      origin: "http://127.0.0.1:1",
+      token: "synthetic-action-upstream-secret",
+      entity: "input_button.forbidden",
+    },
+  },
+  {
+    action: {
+      origin: "https://example.invalid",
+      token: "synthetic-action-upstream-secret",
+      entity: "input_button.synthetic_primary",
+    },
+  },
+  { host: { ...host, upstream: { ...host.upstream, extra: true } } },
+  { host: { ...host, entities: { primary: "sensor.household" } } },
+])("Hono composition rejects invalid configuration before serving %#", (override) => {
+  expect(() => AppServer.create({ host, ...override })).toThrow("Invalid app server configuration");
+});
+
 test("denied action inputs cause zero writes and unconfigured execution reports not submitted", async () => {
   let calls = 0;
   const upstream = Bun.serve({
@@ -140,4 +161,125 @@ test("one authenticated bodyless action submits only the immutable configured sy
   expect(await response.json()).toEqual({ outcome: "accepted" });
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(calls).toBe(1);
+});
+
+test("concurrent Hono operations keep startup settings, credentials and submission outcomes isolated", async () => {
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let arrivals = 0;
+  function fixture(input: { suffix: string; state: string }) {
+    const { suffix, state } = input;
+    const token = `synthetic-upstream-${suffix}-0123456789`;
+    const entity = `sensor.synthetic_${suffix}`;
+    const requests: { path: string; authorization: string | null; body: unknown }[] = [];
+    let submissions = 0;
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        const path = new URL(request.url).pathname;
+        const action = request.method === "POST";
+        const submission = action ? ++submissions : 0;
+        requests.push({
+          path,
+          authorization: request.headers.get("authorization"),
+          body: action ? await request.json() : null,
+        });
+        if (++arrivals === 6) started.resolve();
+        await release.promise;
+        if (!action) return Response.json({ entity_id: entity, state });
+        if (suffix === "first" && submission === 1) return new Response("canary", { status: 503 });
+        return Response.json([]);
+      },
+    });
+    servers.push(server);
+    const config = {
+      host: {
+        ...host,
+        entities: { primary: entity },
+        upstream: { origin: server.url.origin, token, totalMs: 2000, bodyMs: 500 },
+      },
+      action: {
+        origin: server.url.origin,
+        token,
+        entity: "input_button.synthetic_primary",
+        totalMs: 2000,
+        bodyMs: 500,
+      },
+    };
+    const service = AppServer.create(config);
+    config.host.upstream.token = "synthetic-mutated-token-0123456789";
+    config.host.entities.primary = "sensor.synthetic_mutated";
+    config.action.origin = "http://127.0.0.1:1";
+    return { service, requests, token, entity };
+  }
+  const first = fixture({ suffix: "first", state: "on" });
+  const second = fixture({ suffix: "second", state: "off" });
+  const pending = Promise.all([
+    first.service.app.request("/actions/synthetic-press", {
+      method: "POST",
+      headers: { authorization },
+    }),
+    first.service.app.request("/actions/synthetic-press", {
+      method: "POST",
+      headers: { authorization },
+    }),
+    second.service.app.request("/actions/synthetic-press", {
+      method: "POST",
+      headers: { authorization },
+    }),
+    second.service.app.request("/actions/synthetic-press", {
+      method: "POST",
+      headers: { authorization },
+    }),
+    first.service.app.request("/status/primary", { headers: { authorization } }),
+    second.service.app.request("/status/primary", { headers: { authorization } }),
+  ]);
+  try {
+    await started.promise;
+    first.service.replaceCredentials([
+      {
+        id: "rotated",
+        sha256: new Bun.CryptoHasher("sha256")
+          .update("synthetic-rotated-client-0123456789")
+          .digest("hex"),
+      },
+    ]);
+  } finally {
+    release.resolve();
+  }
+  const responses = await pending;
+  const results: unknown[] = await Promise.all(responses.map((response) => response.json()));
+  expect(results.slice(0, 2)).toContainEqual({ outcome: "unknown" });
+  expect(results.slice(0, 2)).toContainEqual({ outcome: "accepted" });
+  expect(results.slice(2)).toEqual([
+    { outcome: "accepted" },
+    { outcome: "accepted" },
+    { availability: "available", state: "on" },
+    { availability: "available", state: "off" },
+  ]);
+  for (const scope of [first, second]) {
+    expect(scope.requests).toHaveLength(3);
+    expect(scope.requests).toContainEqual({
+      path: `/api/states/${scope.entity}`,
+      authorization: `Bearer ${scope.token}`,
+      body: null,
+    });
+    for (const request of scope.requests) {
+      expect(request.authorization).toBe(`Bearer ${scope.token}`);
+      if (request.path === `/api/states/${scope.entity}`) continue;
+      expect(request.path).toBe("/api/services/input_button/press");
+      expect(request.body).toEqual({ entity_id: "input_button.synthetic_primary" });
+    }
+  }
+  expect(
+    (await first.service.app.request("/status/primary", { headers: { authorization } })).status,
+  ).toBe(401);
+  const unaffected = await second.service.app.request("/actions/synthetic-press", {
+    method: "POST",
+    headers: { authorization },
+  });
+  expect(await unaffected.json()).toEqual({ outcome: "accepted" });
+  expect(second.requests).toHaveLength(4);
+  expect(first.requests).toHaveLength(3);
 });

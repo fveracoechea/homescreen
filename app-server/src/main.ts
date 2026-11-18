@@ -14,9 +14,7 @@ export const AppServer = {
   /** Owns independent credentials and recommendation generations, without opening a listener. */
   create(input: unknown) {
     const settings = AppConfig.parse(input);
-    const status = HomeStatus.create(settings.host);
     const recommendations = Recommendations.create(settings.recommendations);
-    const actions = Actions.create(settings.action);
     const access = Access.create({
       ...settings.host,
       readPaths: ["/health", "/status/primary", "/recommendations/movies"],
@@ -32,7 +30,13 @@ export const AppServer = {
     );
     app.get("/status/primary", async (context) =>
       context.json(
-        statusOutput.parse(await status.read({ key: "primary", signal: context.req.raw.signal })),
+        statusOutput.parse(
+          await HomeStatus.read({
+            settings: settings.host,
+            key: "primary",
+            signal: context.req.raw.signal,
+          }),
+        ),
       ),
     );
     app.get("/recommendations/movies", async (context) =>
@@ -45,7 +49,8 @@ export const AppServer = {
     );
     app.post("/actions/synthetic-press", async (context) =>
       context.json(
-        await actions.execute({
+        await Actions.execute({
+          settings: settings.action,
           request: context.req.raw,
           isCurrent: () => access.admit(context.req.raw).status === 200,
         }),

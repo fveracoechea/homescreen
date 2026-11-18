@@ -16,14 +16,14 @@ function fixture(handler: (request: Request) => Response | Promise<Response>) {
     },
   });
   servers.push(server);
-  const action = Actions.create({
+  const settings = Actions.parseConfig({
     origin: server.url.origin,
     token: "synthetic-action-upstream-secret",
     entity: "input_button.synthetic_primary",
     totalMs: 100,
     bodyMs: 40,
   });
-  return { action, calls: () => calls };
+  return { settings, calls: () => calls };
 }
 const request = (signal?: AbortSignal) =>
   new Request("https://127.0.0.1/actions/synthetic-press", {
@@ -31,13 +31,35 @@ const request = (signal?: AbortSignal) =>
     ...(signal ? { signal } : {}),
   });
 
+test("direct execution uses only the validated synthetic operation and credential", async () => {
+  const f = fixture(async (incoming) => {
+    expect(incoming.method).toBe("POST");
+    expect(new URL(incoming.url).pathname).toBe("/api/services/input_button/press");
+    expect(incoming.headers.get("authorization")).toBe(`Bearer ${f.settings.token}`);
+    expect(await incoming.json()).toEqual({ entity_id: "input_button.synthetic_primary" });
+    return Response.json([]);
+  });
+  expect(
+    await Actions.execute({ settings: f.settings, request: request(), isCurrent: () => true }),
+  ).toEqual({
+    outcome: "accepted",
+  });
+  expect(f.calls()).toBe(1);
+});
+
 test("the capability rejects revoked, cancelled and invalid requests before submission", async () => {
   const f = fixture(() => Response.json([]));
-  expect(await f.action.execute({ request: request(), isCurrent: () => false })).toEqual({
+  expect(
+    await Actions.execute({ settings: f.settings, request: request(), isCurrent: () => false }),
+  ).toEqual({
     outcome: "not_submitted",
   });
   expect(
-    await f.action.execute({ request: request(AbortSignal.abort()), isCurrent: () => true }),
+    await Actions.execute({
+      settings: f.settings,
+      request: request(AbortSignal.abort()),
+      isCurrent: () => true,
+    }),
   ).toEqual({
     outcome: "not_submitted",
   });
@@ -47,11 +69,13 @@ test("the capability rejects revoked, cancelled and invalid requests before subm
     new Request("https://127.0.0.1/actions/synthetic-press", { method: "POST", body: "{}" }),
     new Request("https://127.0.0.1/actions/unknown", { method: "POST" }),
   ])
-    expect(await f.action.execute({ request: invalid, isCurrent: () => true })).toEqual({
+    expect(
+      await Actions.execute({ settings: f.settings, request: invalid, isCurrent: () => true }),
+    ).toEqual({
       outcome: "not_submitted",
     });
   expect(
-    await Actions.create(undefined).execute({ request: request(), isCurrent: () => true }),
+    await Actions.execute({ settings: undefined, request: request(), isCurrent: () => true }),
   ).toEqual({
     outcome: "not_submitted",
   });
@@ -80,7 +104,9 @@ test.each([
     ),
 ])("failures after submission report only unknown without retry %#", async (handler) => {
   const f = fixture(handler);
-  expect(await f.action.execute({ request: request(), isCurrent: () => true })).toEqual({
+  expect(
+    await Actions.execute({ settings: f.settings, request: request(), isCurrent: () => true }),
+  ).toEqual({
     outcome: "unknown",
   });
   expect(f.calls()).toBe(1);
@@ -92,10 +118,14 @@ test("revocation after submission cannot undo accepted work or cause replay", as
     current = false;
     return Response.json([]);
   });
-  expect(await f.action.execute({ request: request(), isCurrent: () => current })).toEqual({
+  expect(
+    await Actions.execute({ settings: f.settings, request: request(), isCurrent: () => current }),
+  ).toEqual({
     outcome: "accepted",
   });
-  expect(await f.action.execute({ request: request(), isCurrent: () => current })).toEqual({
+  expect(
+    await Actions.execute({ settings: f.settings, request: request(), isCurrent: () => current }),
+  ).toEqual({
     outcome: "not_submitted",
   });
   expect(f.calls()).toBe(1);
@@ -116,7 +146,11 @@ test("cancellation after submission aborts the upstream and leaves an unknown ou
     );
   });
   const controller = new AbortController();
-  const pending = f.action.execute({ request: request(controller.signal), isCurrent: () => true });
+  const pending = Actions.execute({
+    settings: f.settings,
+    request: request(controller.signal),
+    isCurrent: () => true,
+  });
   await started.promise;
   controller.abort();
   expect(await pending).toEqual({ outcome: "unknown" });

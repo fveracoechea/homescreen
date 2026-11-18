@@ -10,7 +10,6 @@ export const StatusServer = {
   async start(input: unknown) {
     const settings = HostConfig.parse(input);
     const access = Access.create(settings);
-    const status = HomeStatus.create(settings);
     const app = new Hono();
     app.use("*", async (context, next) => {
       await next();
@@ -18,7 +17,9 @@ export const StatusServer = {
     });
     app.use("*", access.middleware);
     app.get("/status/primary", async (context) =>
-      context.json(await status.read({ key: "primary", signal: context.req.raw.signal })),
+      context.json(
+        await HomeStatus.read({ settings, key: "primary", signal: context.req.raw.signal }),
+      ),
     );
     app.onError((_error, context) =>
       context.text("Request failed", 500, { "cache-control": "no-store" }),

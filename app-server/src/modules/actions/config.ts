@@ -20,6 +20,8 @@ const configuration = z.strictObject({
   ca: z.string().min(1).optional(),
 });
 
+export type ActionSettings = z.output<typeof configuration>;
+
 export const config = {
   parse(input: unknown) {
     const result = configuration.safeParse(input);
