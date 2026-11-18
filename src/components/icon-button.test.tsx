@@ -84,7 +84,7 @@ test("IconButton composes Button variants and native attributes without owning b
     expect(button?.disabled).toBe(false);
     expect(button?.getAttribute("aria-busy")).toBe(String(busy));
     expect(button?.type).toBe("submit");
-    expect(button?.classList.contains("bg-white")).toBe(true);
+    expect(button?.classList.contains("bg-[var(--color-panel)]")).toBe(true);
     expect(button?.classList.contains("mt-4")).toBe(true);
     expect(button?.textContent).toBe("Read again");
   }

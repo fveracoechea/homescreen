@@ -125,8 +125,8 @@ export async function assertStatus(
   await view.click("section button");
   await waitFor(view, "document.querySelector('section button')?.disabled===true");
   await view.click("nav a");
-  await waitFor(view, "document.querySelector('h1')?.textContent==='Overview'");
-  expect(await view.evaluate("document.activeElement?.textContent")).toBe("Overview");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Dune: Part Two'");
+  expect(await view.evaluate("document.activeElement?.textContent.trim()")).toBe("Home");
   fixture.release();
   fixture.state("synthetic returned");
   await view.evaluate("window.homeControlFixture.stale()");
@@ -153,7 +153,7 @@ export async function assertStatus(
   ).toBe("Refresh status");
   await Bun.write(`${artifacts}/error.png`, await view.screenshot());
   await view.click("nav a");
-  await waitFor(view, "document.querySelector('h1')?.textContent==='Overview'");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Dune: Part Two'");
   await view.click("nav a:nth-child(2)");
   await waitFor(view, "document.body.textContent.includes('Status read failed')");
   expect(calls()).toBe(beforeDenial);

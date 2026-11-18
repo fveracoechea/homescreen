@@ -1,3 +1,5 @@
 import { Favorites } from "./ui/favorites";
+import { Apps } from "./ui/apps";
 
-export const Launcher = { UI: { Favorites } };
+/** Local favorites and honest, no-device app previews. */
+export const Launcher = { UI: { Favorites, Apps } };

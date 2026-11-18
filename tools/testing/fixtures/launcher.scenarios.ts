@@ -95,7 +95,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await view.press("Enter");
     await focus(view, "Move Beta later");
     expect(await view.evaluate("getComputedStyle(document.activeElement).outlineWidth")).toBe(
-      "2px",
+      "3px",
     );
     expect(await view.evaluate(names)).toEqual(["Beta", "Alpha"]);
     await Bun.write(`${artifacts}/favorites-reordered.png`, await view.screenshot());
@@ -104,7 +104,8 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     expect(await view.evaluate(names)).toEqual(["Beta", "Alpha"]);
     await click(view, "nav a:nth-child(2)");
     await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
-    await click(view, "nav a");
+    await view.evaluate("history.back()");
+    await waitFor(view, "document.querySelector('#favorite-name')!==null");
     expect(await view.evaluate(names)).toEqual(["Beta", "Alpha"]);
     expect(
       await view.evaluate(
@@ -150,7 +151,8 @@ async function recovery(view: Bun.WebView, artifacts: string) {
     "not saved",
   );
   await click(view, "nav a:nth-child(2)");
-  await click(view, "nav a");
+  await view.evaluate("history.back()");
+  await waitFor(view, "document.querySelector('#favorite-name')!==null");
   expect(await view.evaluate(names)).toEqual(["Unsaved"]);
   expect(await view.evaluate("document.querySelector('output').textContent")).toContain(
     "not saved",

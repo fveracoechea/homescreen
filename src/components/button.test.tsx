@@ -27,7 +27,7 @@ test("Button forwards its name, DOM reference and click event without submitting
   expect(button?.textContent).toBe("Open settings");
   expect(button?.type).toBe("button");
   expect(ref.current === button).toBe(true);
-  expect(button?.classList.contains("bg-blue-800")).toBe(true);
+  expect(button?.classList.contains("bg-[var(--color-text)]")).toBe(true);
   button?.click();
   expect(target === button).toBe(true);
 });
@@ -76,29 +76,29 @@ test("native attributes and typed variants compose without losing caller content
   const button = root.querySelector("button");
   expect(button?.type).toBe("submit");
   expect(button?.getAttribute("aria-label")).toBe("Save settings");
-  expect(button?.classList.contains("bg-white")).toBe(true);
-  expect(button?.classList.contains("bg-blue-800")).toBe(false);
+  expect(button?.classList.contains("bg-[var(--color-panel)]")).toBe(true);
+  expect(button?.classList.contains("bg-[var(--color-text)]")).toBe(false);
   expect(button?.classList.contains("mt-4")).toBe(true);
   expect(button?.querySelector("span")?.textContent).toBe("Save");
   expect(button?.disabled).toBe(false);
   for (const name of [
     "inline-flex",
-    "min-h-11",
+    "min-h-[var(--control-size)]",
     "items-center",
     "justify-center",
-    "rounded",
+    "rounded-[var(--radius-control)]",
     "border",
-    "px-4",
-    "py-2",
-    "font-medium",
+    "px-6",
+    "py-3",
+    "font-semibold",
     "focus-visible:outline",
-    "focus-visible:outline-2",
-    "focus-visible:outline-offset-4",
-    "focus-visible:outline-blue-700",
+    "focus-visible:outline-[length:var(--focus-width)]",
+    "focus-visible:outline-offset-[var(--focus-offset)]",
+    "focus-visible:outline-[var(--color-focus)]",
     "disabled:cursor-not-allowed",
     "disabled:opacity-50",
-    "border-slate-500",
-    "text-slate-900",
+    "border-transparent",
+    "text-[var(--color-text)]",
   ])
     expect(button?.classList.contains(name)).toBe(true);
 });

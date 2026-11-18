@@ -20,18 +20,19 @@ export function desktopAssertions({
   async function product() {
     const initial = new URL(url).searchParams.get("route");
     await heading(
-      initial === "/settings" ? "App server settings" : initial ? "Screen not found" : "Overview",
+      initial === "/settings"
+        ? "App server settings"
+        : initial
+          ? "Screen not found"
+          : "Dune: Part Two",
     );
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
     if (!initial) {
       await Bun.write(`${directory}/overview.png`, await view.screenshot());
       await view.press("Tab");
-      expect(await view.evaluate("document.activeElement?.textContent")).toBe("Overview");
+      expect(await view.evaluate("document.activeElement?.textContent.trim()")).toBe("Home");
       await view.press("Tab");
-      await view.press("Tab");
-      expect(await view.evaluate("document.activeElement?.textContent")).toBe(
-        "Open app server settings",
-      );
+      expect(await view.evaluate("document.activeElement?.textContent")).toBe(" Settings");
       expect(await view.evaluate("getComputedStyle(document.activeElement).outlineStyle")).toBe(
         "solid",
       );
@@ -41,8 +42,9 @@ export function desktopAssertions({
       await view.reload();
       await heading(initial === "/settings" ? "App server settings" : "Screen not found");
       await view.click("nav a");
-      await heading("Overview");
-      await view.click("main > button");
+      await heading("Dune: Part Two");
+      expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
+      await view.click("nav a:nth-child(2)");
       await heading("App server settings");
     }
     await Bun.write(`${directory}/settings.png`, await view.screenshot());
@@ -51,11 +53,11 @@ export function desktopAssertions({
     await view.reload();
     await heading("App server settings");
     await view.evaluate("history.back()");
-    await heading("Overview");
+    await heading("Dune: Part Two");
     await view.evaluate("history.forward()");
     await heading("App server settings");
     await view.click("nav a");
-    await heading("Overview");
+    await heading("Dune: Part Two");
     await view.click("nav a:nth-child(2)");
     await heading("App server settings");
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
@@ -66,7 +68,7 @@ export function desktopAssertions({
     await view.press("Tab");
     expect(await view.evaluate("document.activeElement?.id")).toBe("enabled");
     expect(await view.evaluate("getComputedStyle(document.activeElement).outlineWidth")).toBe(
-      "2px",
+      "3px",
     );
     await view.press("Enter");
     await view.press("Space");
@@ -87,7 +89,7 @@ export function desktopAssertions({
     ).toBe("0.5");
     expect(
       await view.evaluate("getComputedStyle(document.querySelector('#secondary')).backgroundColor"),
-    ).toBe("rgb(255, 255, 255)");
+    ).toBe("rgb(32, 42, 57)");
     await view.evaluate("document.querySelector('#enabled').focus()");
     await view.press("Tab");
     expect(await view.evaluate("document.activeElement?.id")).toBe("secondary");
@@ -95,10 +97,10 @@ export function desktopAssertions({
     expect(await view.evaluate("document.activeElement?.id")).toBe("icon-enabled");
     expect(await view.evaluate("document.activeElement.matches(':focus-visible')")).toBe(true);
     expect(await view.evaluate("getComputedStyle(document.activeElement).outlineWidth")).toBe(
-      "2px",
+      "3px",
     );
     expect(await view.evaluate("getComputedStyle(document.activeElement).outlineColor")).toBe(
-      "rgb(29, 78, 216)",
+      "rgb(185, 221, 255)",
     );
     await view.press("Enter");
     await view.press("Space");

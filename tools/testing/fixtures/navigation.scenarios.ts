@@ -37,6 +37,7 @@ async function seed(view: Bun.WebView, count: number) {
       }),
     )})`,
   );
+  await view.evaluate("history.replaceState(null,'','?route=%2Ffavorites')");
   await view.reload();
   await waitFor(view, `document.querySelectorAll('li').length===${count}`);
 }
@@ -48,17 +49,60 @@ async function external(view: Bun.WebView, ids: readonly string[]) {
 }
 
 export async function assertNavigation(view: Bun.WebView, artifacts: string) {
-  await waitFor(view, "document.querySelector('#favorite-name')!==null");
+  await waitFor(view, "document.querySelector('#featured-title')!==null");
+  expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
+  await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 30, y: 30 });
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
-  await view.press("Tab");
+  await view.press("ArrowDown");
+  await focused(view, "featured-details");
+  await view.press("Enter");
+  await waitFor(
+    view,
+    "document.querySelector('[data-nav-id=featured-details]').getAttribute('aria-expanded')==='true'",
+  );
+  await view.press("Enter");
+  await waitFor(
+    view,
+    "document.querySelector('[data-nav-id=featured-details]').getAttribute('aria-expanded')==='false'",
+  );
+  await Bun.write(`${artifacts}/navigation-directional-start.png`, await view.screenshot());
+  await view.press("ArrowUp");
   await focused(view, "overview");
   await view.press("ArrowLeft");
   await focused(view, "overview");
   await view.press("ArrowRight");
   await focused(view, "settings");
   await view.press("ArrowDown");
-  await focused(view, "settings-opener");
+  await focused(view, "featured-details");
+  await view.press("ArrowRight");
+  await focused(view, "browse-films");
   await view.press("ArrowDown");
+  await focused(view, "manage-favorites");
+  await view.press("ArrowDown");
+  await focused(view, JSON.stringify(["demo.netflix", "preview"]));
+  await view.press("ArrowRight");
+  await focused(view, JSON.stringify(["demo.youtube", "preview"]));
+  await view.press("ArrowDown");
+  await focused(view, "film-693134");
+  for (let index = 0; index < 5; index += 1) await view.press("ArrowRight");
+  await focused(view, "film-120467");
+  expect(
+    await view.evaluate(
+      "(()=>{const r=document.activeElement.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})()",
+    ),
+  ).toBe(true);
+  await Bun.write(`${artifacts}/navigation-film-rail.png`, await view.screenshot());
+  await view.press("Enter");
+  await waitFor(view, "document.querySelector('h1').textContent==='The Grand Budapest Hotel'");
+  await focused(view, "featured-details");
+  expect(
+    await view.evaluate(
+      "(()=>{const r=document.activeElement.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()",
+    ),
+  ).toBe(true);
+  await click(view, '[data-nav-id="manage-favorites"]');
+  await waitFor(view, "document.querySelector('#favorite-name')!==null");
+  await view.evaluate("document.querySelector('#favorite-name').focus()");
   await focused(view, "favorite-name");
   await view.type("abcdef");
   expect(await view.evaluate("window.navigationProbe.renders>0")).toBe(true);
@@ -66,6 +110,11 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   expect(await view.evaluate("document.activeElement.selectionStart")).toBe(5);
   await view.press("ArrowUp");
   await focused(view, "favorite-name");
+  await view.press("Enter");
+  await waitFor(view, "document.querySelector('[role=alert]')!==null");
+  await focused(view, "favorite-name");
+  expect(await view.evaluate("document.querySelector('#favorite-name').value")).toBe("abcdef");
+  expect(await view.evaluate("document.querySelectorAll('li').length")).toBe(0);
   await view.press("Tab");
   await focused(view, "favorite-app-id");
   await view.press("Tab");
@@ -182,7 +231,7 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     ).toBe(true);
     expect(await view.evaluate("document.activeElement.matches(':focus-visible')")).toBe(true);
     expect(await view.evaluate("getComputedStyle(document.activeElement).outlineWidth")).toBe(
-      "2px",
+      "3px",
     );
     await Bun.write(`${artifacts}/navigation-narrow-scrolled.png`, await view.screenshot());
     await external(view, ["configured.31"]);
@@ -227,7 +276,7 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
   await focused(view, "settings");
   await view.evaluate("history.back()");
-  await waitFor(view, "document.querySelector('h1').textContent==='Overview'");
+  await waitFor(view, "document.querySelector('h1').textContent==='Edit favorite apps'");
   await focused(view, favorite(1));
   expect(await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`)).toBe(before);
   await click(view, "nav a:nth-child(2)");
@@ -243,11 +292,11 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await view.evaluate("history.back()");
   await focused(view, "favorite-name");
   await view.evaluate(
-    "(()=>{history.pushState(null,'','?route=%2F%3Fsearch%3Donly');window.dispatchEvent(new PopStateEvent('popstate'))})()",
+    "(()=>{history.pushState(null,'','?route=%2Ffavorites%3Fsearch%3Donly');window.dispatchEvent(new PopStateEvent('popstate'))})()",
   );
   await focused(view, "favorite-name");
   await view.press("Tab", { modifiers: ["Shift"] });
-  await focused(view, "settings-opener");
+  await focused(view, "demo-favorites");
   await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, "settings");
   await view.press("Enter");
@@ -266,15 +315,15 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await view.press("ArrowLeft");
   await focused(view, "overview");
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('h1').textContent==='Overview'");
+  await waitFor(view, "document.querySelector('h1').textContent==='Dune: Part Two'");
   await focused(view, "overview");
   await view.reload();
-  await waitFor(view, "document.querySelector('#favorite-name')!==null");
+  await waitFor(view, "document.querySelector('#featured-title')!==null");
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
   expect(before).toContain("configured.1");
-  await click(view, "main > button");
+  await click(view, "nav a:nth-child(2)");
   await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
-  expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
+  await focused(view, "settings");
   await Bun.write(`${artifacts}/navigation-history.png`, await view.screenshot());
 }
 
