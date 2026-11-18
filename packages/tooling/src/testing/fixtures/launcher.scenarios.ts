@@ -2,7 +2,10 @@ import { expect } from "bun:test";
 import { z } from "zod";
 
 const key = "homescreen.launcher.favorites";
-const names = "[...document.querySelectorAll('li h3')].map(item=>item.textContent)";
+const names =
+  "[...document.querySelectorAll('[aria-label=\"Pinned apps\"] li h3')].map(item=>item.textContent)";
+const available =
+  "[...document.querySelectorAll('[aria-label=\"Available apps\"] li h3')].map(item=>item.textContent)";
 
 async function waitFor(view: Bun.WebView, expression: string) {
   await view.evaluate(
@@ -15,25 +18,6 @@ async function click(view: Bun.WebView, selector: string) {
   await view.click(selector);
 }
 
-async function add(view: Bun.WebView, name: string, appId: string) {
-  await click(view, "#favorite-name");
-  await view.press("Home");
-  await view.press("End", { modifiers: ["Shift"] });
-  await view.press("Backspace");
-  await view.type(name);
-  expect(await view.evaluate("document.querySelector('#favorite-name').value")).toBe(name);
-  await view.press("Tab");
-  expect(await view.evaluate("document.activeElement.id")).toBe("favorite-app-id");
-  await view.press("Home");
-  await view.press("End", { modifiers: ["Shift"] });
-  await view.press("Backspace");
-  await view.type(appId);
-  expect(await view.evaluate("document.querySelector('#favorite-app-id').value")).toBe(appId);
-  await view.press("Tab");
-  expect(await view.evaluate("document.activeElement.textContent")).toBe("Add favorite");
-  await view.press("Enter");
-}
-
 async function focus(view: Bun.WebView, label: string) {
   await waitFor(
     view,
@@ -42,11 +26,27 @@ async function focus(view: Bun.WebView, label: string) {
   expect(await view.evaluate("document.activeElement.disabled")).toBe(false);
 }
 
+async function pin(view: Bun.WebView, name: string) {
+  await click(view, `[aria-label="Pin ${name}"]`);
+  await waitFor(view, `${names}.includes(${JSON.stringify(name)})`);
+}
+
 export async function assertIsolatedFavorites(view: Bun.WebView) {
-  await waitFor(view, "document.querySelector('#favorites-heading')?.textContent==='Favorites'");
+  await waitFor(view, "document.querySelector('#favorites-heading')?.textContent==='Pinned apps'");
   expect(await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`)).toBeNull();
   expect(await view.evaluate(names)).toEqual([]);
-  expect(await view.evaluate("document.body.textContent.includes('No favorites yet')")).toBe(true);
+  expect(await view.evaluate(available)).toEqual([
+    "Apple TV",
+    "Disney+",
+    "Netflix",
+    "Plex",
+    "Prime Video",
+    "YouTube",
+  ]);
+  expect(await view.evaluate("document.body.textContent.includes('Not read from your TV')")).toBe(
+    true,
+  );
+  expect(await view.evaluate("document.body.textContent.includes('unsupported')")).toBe(true);
 }
 
 export async function assertFavorites(view: Bun.WebView, artifacts: string) {
@@ -60,7 +60,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
   }
   view.addEventListener("Network.requestWillBeSent", request);
   try {
-    await view.resize(1280, 1200);
+    await view.resize(1920, 1080);
     await view.cdp("Network.emulateNetworkConditions", {
       offline: true,
       latency: 0,
@@ -70,64 +70,94 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await view.evaluate(
       "document.addEventListener('homescreen:launch',()=>{throw new Error('Unexpected launch dispatch')})",
     );
-    await add(view, " Alpha ", " configured.alpha ");
-    await add(view, "Beta", "configured.beta");
-    expect(await view.evaluate(names)).toEqual(["Alpha", "Beta"]);
-    expect(await view.evaluate("document.querySelector('#favorite-name').value")).toBe("");
-    await add(view, "Duplicate", "configured.alpha");
-    expect(await view.evaluate("document.querySelector('[role=alert]').textContent")).toContain(
-      "already",
-    );
-    expect(await view.evaluate(names)).toEqual(["Alpha", "Beta"]);
-    await add(view, " ", "invalid");
-    expect(await view.evaluate("document.querySelector('[role=alert]').textContent")).toContain(
-      "Display name",
-    );
-    await click(view, '[aria-label="Move Beta earlier"]');
-    await focus(view, "Move Beta later");
-    expect(await view.evaluate(names)).toEqual(["Beta", "Alpha"]);
-    await view.press("Tab", { modifiers: ["Shift"] });
-    expect(await view.evaluate("document.activeElement.textContent")).toBe("Add favorite");
-    await view.press("Tab");
-    await view.press("Space");
-    await focus(view, "Move Beta earlier");
-    expect(await view.evaluate(names)).toEqual(["Alpha", "Beta"]);
+    expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
+    await view.press("ArrowDown");
+    expect(await view.evaluate("document.activeElement.id")).toBe("app-search");
+    await view.type("net");
+    await view.press("ArrowLeft");
+    expect(await view.evaluate("document.activeElement.selectionStart")).toBe(2);
+    await view.press("ArrowUp");
+    expect(await view.evaluate("document.activeElement.id")).toBe("app-search");
+    expect(await view.evaluate(available)).toEqual(["Netflix"]);
     await view.press("Enter");
-    await focus(view, "Move Beta later");
+    await focus(view, "Pin Netflix");
+    await view.press("Enter");
+    await focus(view, "Unpin Netflix");
+    expect(await view.evaluate(names)).toEqual(["Netflix"]);
+    expect(await view.evaluate(available)).toEqual([]);
+    await click(view, '[aria-label="Clear search"]');
+    expect(await view.evaluate("document.activeElement.id")).toBe("app-search");
+    await pin(view, "Apple TV");
+    await focus(view, "Pin Disney+");
+    expect(await view.evaluate(names)).toEqual(["Netflix", "Apple TV"]);
+    await click(view, '[aria-label="Move Apple TV earlier"]');
+    await focus(view, "Move Apple TV later");
+    expect(await view.evaluate(names)).toEqual(["Apple TV", "Netflix"]);
+    await view.press("Enter");
+    await focus(view, "Move Apple TV earlier");
+    expect(await view.evaluate(names)).toEqual(["Netflix", "Apple TV"]);
     expect(await view.evaluate("getComputedStyle(document.activeElement).outlineWidth")).toBe(
       "3px",
     );
-    expect(await view.evaluate(names)).toEqual(["Beta", "Alpha"]);
-    await Bun.write(`${artifacts}/favorites-reordered.png`, await view.screenshot());
+    await assertColumns(view);
+    await Bun.write(`${artifacts}/picker-1920x1080.png`, await view.screenshot());
+    await view.resize(1280, 720);
+    await view.scrollTo("#app-search");
+    await assertColumns(view);
+    await Bun.write(`${artifacts}/picker-1280x720.png`, await view.screenshot());
     await view.reload();
-    await waitFor(view, "document.querySelectorAll('li').length===2");
-    expect(await view.evaluate(names)).toEqual(["Beta", "Alpha"]);
+    await waitFor(view, `${names}.length===2`);
+    expect(await view.evaluate(names)).toEqual(["Netflix", "Apple TV"]);
     await click(view, "nav a:nth-child(2)");
     await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
     await view.evaluate("history.back()");
-    await waitFor(view, "document.querySelector('#favorite-name')!==null");
-    expect(await view.evaluate(names)).toEqual(["Beta", "Alpha"]);
+    await waitFor(view, "document.querySelector('#app-search')!==null");
+    expect(await view.evaluate(names)).toEqual(["Netflix", "Apple TV"]);
+    await click(view, "nav a");
+    await waitFor(view, "document.querySelector('#apps-heading')!==null");
     expect(
       await view.evaluate(
-        "document.querySelector('[aria-label=\"Launch Beta (unavailable)\"]').disabled",
+        "[...document.querySelectorAll('[aria-label=\"Favorite apps\"] button')].map(button=>button.getAttribute('aria-label'))",
+      ),
+    ).toEqual(["Preview Netflix", "Preview Apple TV"]);
+    await view.evaluate("history.back()");
+    await waitFor(view, "document.querySelector('#app-search')!==null");
+    await click(view, '[aria-label="Unpin Netflix"]');
+    await focus(view, "Unpin Apple TV");
+    await click(view, '[aria-label="Unpin Apple TV"]');
+    await focus(view, "Pin Apple TV");
+    expect(await view.evaluate(names)).toEqual([]);
+    await click(view, "nav a");
+    await waitFor(view, "document.querySelector('#apps-heading')!==null");
+    expect(
+      await view.evaluate("document.querySelectorAll('[aria-label=\"Favorite apps\"] li').length"),
+    ).toBe(0);
+    await view.evaluate("history.back()");
+    await waitFor(view, "document.querySelector('#app-search')!==null");
+    await view.resize(390, 844);
+    await pin(view, "Plex");
+    expect(await view.evaluate("document.documentElement.scrollWidth<=innerWidth")).toBe(true);
+    expect(
+      await view.evaluate(
+        "(()=>{const name=document.querySelector('[aria-label=\"Pinned apps\"] h3').getBoundingClientRect();return name.width>=80&&name.height<60})()",
       ),
     ).toBe(true);
-    expect(
-      await view.evaluate("document.body.textContent.includes('Installation is not checked')"),
-    ).toBe(true);
-    await click(view, '[aria-label="Remove Beta"]');
-    await focus(view, "Remove Alpha");
-    expect(await view.evaluate(names)).toEqual(["Alpha"]);
-    await add(view, "Gamma", "configured.gamma");
-    await click(view, '[aria-label="Remove Gamma"]');
-    await focus(view, "Remove Alpha");
-    await click(view, '[aria-label="Remove Alpha"]');
-    expect(await view.evaluate("document.activeElement.id")).toBe("favorite-name");
+    await view.scrollTo("#pinned-heading");
+    await Bun.write(`${artifacts}/picker-phone-390.png`, await view.screenshot());
     await recovery(view, artifacts);
     expect(requests).toEqual([]);
   } finally {
     view.removeEventListener("Network.requestWillBeSent", request);
   }
+}
+
+async function assertColumns(view: Bun.WebView) {
+  expect(
+    await view.evaluate(
+      "(()=>{const a=document.querySelector('#available-heading').getBoundingClientRect();const p=document.querySelector('#pinned-heading').getBoundingClientRect();return a.right<p.left&&Math.abs(a.top-p.top)<2})()",
+    ),
+  ).toBe(true);
+  expect(await view.evaluate("document.documentElement.scrollWidth<=innerWidth")).toBe(true);
 }
 
 async function recovery(view: Bun.WebView, artifacts: string) {
@@ -145,25 +175,27 @@ async function recovery(view: Bun.WebView, artifacts: string) {
   await view.evaluate(
     "(()=>{window.originalFavoriteSave=Storage.prototype.setItem;Storage.prototype.setItem=function(){throw new DOMException('Synthetic quota','QuotaExceededError')}})()",
   );
-  await add(view, "Unsaved", "configured.unsaved");
-  expect(await view.evaluate(names)).toEqual(["Unsaved"]);
+  await pin(view, "Netflix");
+  expect(await view.evaluate(names)).toEqual(["Netflix"]);
   expect(await view.evaluate("document.querySelector('output').textContent")).toContain(
     "not saved",
   );
   await click(view, "nav a:nth-child(2)");
   await view.evaluate("history.back()");
-  await waitFor(view, "document.querySelector('#favorite-name')!==null");
-  expect(await view.evaluate(names)).toEqual(["Unsaved"]);
+  await waitFor(view, "document.querySelector('#app-search')!==null");
+  expect(await view.evaluate(names)).toEqual(["Netflix"]);
   expect(await view.evaluate("document.querySelector('output').textContent")).toContain(
     "not saved",
   );
   await Bun.write(`${artifacts}/favorites-unsaved.png`, await view.screenshot());
   await view.evaluate("Storage.prototype.setItem=window.originalFavoriteSave");
-  await add(view, "Retry", "configured.retry");
-  expect(await view.evaluate("document.querySelector('output')===null")).toBe(true);
+  await pin(view, "Plex");
+  expect(await view.evaluate("document.querySelector('output').textContent")).not.toContain(
+    "not saved",
+  );
   await view.reload();
-  await waitFor(view, "document.querySelectorAll('li').length===2");
-  expect(await view.evaluate(names)).toEqual(["Unsaved", "Retry"]);
+  await waitFor(view, `${names}.length===2`);
+  expect(await view.evaluate(names)).toEqual(["Netflix", "Plex"]);
   const script = z.object({ identifier: z.string() }).parse(
     await view.cdp("Page.addScriptToEvaluateOnNewDocument", {
       source:
@@ -176,8 +208,8 @@ async function recovery(view: Bun.WebView, artifacts: string) {
       view,
       "document.querySelector('output')?.textContent.includes('could not be read')",
     );
-    await add(view, "Denied", "configured.denied");
-    expect(await view.evaluate(names)).toEqual(["Denied"]);
+    await pin(view, "YouTube");
+    expect(await view.evaluate(names)).toEqual(["YouTube"]);
     expect(await view.evaluate("document.querySelector('output').textContent")).toContain(
       "not saved",
     );

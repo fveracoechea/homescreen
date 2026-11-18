@@ -39,7 +39,10 @@ async function seed(view: Bun.WebView, count: number) {
   );
   await view.evaluate("history.replaceState(null,'','?route=%2Ffavorites')");
   await view.reload();
-  await waitFor(view, `document.querySelectorAll('li').length===${count}`);
+  await waitFor(
+    view,
+    `document.querySelectorAll('[aria-label="Pinned apps"] li').length===${count}`,
+  );
 }
 
 async function external(view: Bun.WebView, ids: readonly string[]) {
@@ -100,33 +103,34 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.evaluate("history.back()");
   await focused(view, "film-120467");
   await click(view, '[data-nav-id="manage-favorites"]');
-  await waitFor(view, "document.querySelector('#favorite-name')!==null");
-  await view.evaluate("document.querySelector('#favorite-name').focus()");
-  await focused(view, "favorite-name");
+  await waitFor(view, "document.querySelector('#app-search')!==null");
+  await view.evaluate("document.querySelector('#app-search').focus()");
+  await focused(view, "app-search");
   await view.type("abcdef");
   expect(await view.evaluate("window.navigationProbe.renders>0")).toBe(true);
   await view.press("ArrowLeft");
   expect(await view.evaluate("document.activeElement.selectionStart")).toBe(5);
   await view.press("ArrowUp");
-  await focused(view, "favorite-name");
+  await focused(view, "app-search");
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('[role=alert]')!==null");
-  await focused(view, "favorite-name");
-  expect(await view.evaluate("document.querySelector('#favorite-name').value")).toBe("abcdef");
+  await focused(view, "app-search");
+  expect(await view.evaluate("document.querySelector('#app-search').value")).toBe("abcdef");
   expect(await view.evaluate("document.querySelectorAll('li').length")).toBe(0);
   await view.press("Tab");
-  await focused(view, "favorite-app-id");
-  await view.press("Tab");
-  await focused(view, "favorite-add");
-  await view.press("ArrowDown");
-  await focused(view, "favorite-add");
+  await focused(view, "clear-app-search");
+  await view.press("Enter");
+  await focused(view, "app-search");
+  await view.press("Enter");
+  await focused(view, JSON.stringify(["demo.apple", "pin"]));
   await seed(view, 1);
   const persisted = await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`);
-  await view.evaluate("document.querySelector('[data-nav-id=\"favorite-add\"]').focus()");
-  await view.press("ArrowDown");
+  await view.evaluate("document.querySelector('#app-search').focus()");
+  await view.press("Enter");
+  await focused(view, JSON.stringify(["demo.apple", "pin"]));
+  await view.press("ArrowRight");
   await focused(view, favorite(0));
   await view.press("ArrowLeft");
-  await focused(view, favorite(0));
+  await focused(view, JSON.stringify(["demo.apple", "pin"]));
   await view.press("ArrowRight");
   await focused(view, favorite(0));
   expect(await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`)).toBe(persisted);
@@ -163,13 +167,13 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
       "(()=>{window.launches=0;document.addEventListener('homescreen:launch',()=>window.launches++)})()",
     );
     const persisted = await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`);
-    await view.scrollTo('[aria-label="Remove Favorite 0"]');
+    await view.scrollTo('[aria-label="Unpin Favorite 0"]');
     expect(
       await view.evaluate(
-        "new Set([...document.querySelector('li').querySelectorAll('button')].map(node=>node.getBoundingClientRect().top)).size>1",
+        "(()=>{const row=document.querySelector('[aria-label=\"Pinned apps\"] li');return row.getBoundingClientRect().width<=innerWidth&&[...row.querySelectorAll('button')].every(node=>node.getBoundingClientRect().width>=56)})()",
       ),
     ).toBe(true);
-    await view.click('[aria-label="Remove Favorite 0"]');
+    await view.click('[aria-label="Unpin Favorite 0"]');
     await focused(view, favorite(1));
     await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 30, y: 30 });
     await focused(view, favorite(1));
@@ -180,6 +184,8 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     await view.press("ArrowLeft");
     await focused(view, favorite(1, "later"));
     await view.press("ArrowLeft");
+    await focused(view, JSON.stringify(["demo.apple", "pin"]));
+    await view.press("ArrowRight");
     await focused(view, favorite(1, "later"));
     await view.press("ArrowRight");
     await focused(view, favorite(1));
@@ -289,13 +295,11 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await click(view, "nav a:nth-child(2)");
   await external(view, [punctuation]);
   await view.evaluate("history.back()");
-  await focused(view, "favorite-name");
+  await focused(view, "app-search");
   await view.evaluate(
     "(()=>{history.pushState(null,'','?route=%2Ffavorites%3Fsearch%3Donly');window.dispatchEvent(new PopStateEvent('popstate'))})()",
   );
-  await focused(view, "favorite-name");
-  await view.press("Tab", { modifiers: ["Shift"] });
-  await focused(view, "demo-favorites");
+  await focused(view, "app-search");
   await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, "settings");
   await view.press("Enter");
