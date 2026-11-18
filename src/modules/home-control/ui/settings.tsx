@@ -38,7 +38,7 @@ function ConfiguredStatus(props: ConfiguredStatusProps) {
           <p role="alert">
             {status.error.message === "Status access rejected"
               ? "Access rejected. The fixture credential or origin was denied."
-              : "Status read failed. Check the isolated companion fixture, then refresh."}
+              : "Status read failed. Check the isolated app server fixture, then refresh."}
           </p>
         )}
         {status.data && !status.isError && <ResponseStatus data={status.data} />}
@@ -81,7 +81,7 @@ export function Settings(props: SettingsProps) {
   const { scope } = props;
   return (
     <section aria-labelledby="settings-title">
-      <h1 id="settings-title">Companion settings</h1>
+      <h1 id="settings-title">App server settings</h1>
       {scope ? (
         <ConfiguredStatus key={scope.options.queryKey[1]} scope={scope} />
       ) : (
@@ -91,7 +91,7 @@ export function Settings(props: SettingsProps) {
             No status has been requested. This preview does not connect to Home Assistant or a TV
             helper.
           </p>
-          <p>Companion setup is not available in this desktop preview.</p>
+          <p>App server setup is not available in this desktop preview.</p>
         </>
       )}
     </section>

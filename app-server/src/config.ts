@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { Config } from "../../companion/src/config";
-import { Recommendations } from "./recommendations/main";
-import { Actions } from "./actions/main";
+import { HostConfig } from "./host-config";
+import { Recommendations } from "./modules/recommendations/main";
+import { Actions } from "./modules/actions/main";
 
 const configuration = z.strictObject({
   host: z.unknown(),
@@ -9,20 +9,20 @@ const configuration = z.strictObject({
   action: z.unknown().optional(),
 });
 
-function parse(input: unknown) {
-  try {
-    const parsed = configuration.parse(input);
-    return {
-      host: Config.parse(parsed.host),
-      action: parsed.action === undefined ? undefined : Actions.parseConfig(parsed.action),
-      recommendations:
-        parsed.recommendations === undefined
-          ? undefined
-          : Recommendations.parseConfig(parsed.recommendations),
-    };
-  } catch {
-    throw new Error("Invalid app server configuration");
-  }
-}
-
-export const AppConfig = { parse };
+export const AppConfig = {
+  parse(input: unknown) {
+    try {
+      const parsed = configuration.parse(input);
+      return {
+        host: HostConfig.parse(parsed.host),
+        action: parsed.action === undefined ? undefined : Actions.parseConfig(parsed.action),
+        recommendations:
+          parsed.recommendations === undefined
+            ? undefined
+            : Recommendations.parseConfig(parsed.recommendations),
+      };
+    } catch {
+      throw new Error("Invalid app server configuration");
+    }
+  },
+};

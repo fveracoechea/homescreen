@@ -12,7 +12,7 @@ for (const file of [
   "tsconfig.json",
   "tsconfig.tools.json",
   "tsconfig.browser.json",
-  "tsconfig.companion.json",
+  "tsconfig.app-server.json",
 ])
   await Bun.write(`${directory}/${file}`, Bun.file(`${root}/${file}`));
 for await (const file of new Bun.Glob("*.ts").scan(`${root}/tools/lint`))
@@ -24,7 +24,7 @@ afterAll(async () => {
 
 async function lint(path: string, code: string, diagnostic?: string) {
   await rm(`${directory}/src`, { recursive: true, force: true });
-  await rm(`${directory}/companion`, { recursive: true, force: true });
+  await rm(`${directory}/app-server`, { recursive: true, force: true });
   await Bun.write(`${directory}/${path}`, code);
   const child = Bun.spawn([process.execPath, "--no-env-file", "run", "lint"], {
     cwd: directory,
@@ -50,13 +50,13 @@ test("actual lint rejects raw request aliases in movie but preserves other HTTP 
   for (const owner of [
     "src/modules/media-api/probe.ts",
     "src/modules/home-control/probe.ts",
-    "companion/src/probe.ts",
+    "app-server/src/probe.ts",
   ])
     await lint(owner, alias);
   for (const owner of [
     "src/modules/media-api/probe.ts",
     "src/modules/home-control/probe.ts",
-    "companion/src/probe.ts",
+    "app-server/src/probe.ts",
   ])
     await lint(
       owner,

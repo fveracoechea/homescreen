@@ -13,13 +13,13 @@ function Overview() {
   return (
     <>
       <h1>Overview</h1>
-      <p>Companion status is available only through an isolated synthetic fixture.</p>
+      <p>App server status is available only through an isolated synthetic fixture.</p>
       <Button
         data-nav-id="settings-opener"
         data-nav-row="settings-opener"
         onClick={() => route("/settings")}
       >
-        Open companion settings
+        Open app server settings
       </Button>
       <Launcher.UI.Favorites />
     </>
@@ -30,7 +30,7 @@ function NotFound() {
   return (
     <>
       <h1>Screen not found</h1>
-      <p>Use Overview or Companion settings to continue.</p>
+      <p>Use Overview or App server settings to continue.</p>
     </>
   );
 }
@@ -90,7 +90,7 @@ export function App(props: AppProps) {
             data-nav-shell=""
             data-nav-action="settings"
           >
-            Companion settings
+            App server settings
           </a>
         </nav>
       </header>

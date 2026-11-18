@@ -15,7 +15,7 @@ See [issue #1](https://github.com/fveracoechea/homescreen/issues/1) for architec
 
 ## Status
 
-The quality tooling, desktop preview, and isolated synthetic companion status flow are runnable.
+The quality tooling, desktop preview, and isolated synthetic app server status flow are runnable.
 The ordinary app remains unconfigured and sends no remote requests.
 TV compatibility, packaging, deployment, production provisioning, and physical behavior remain unverified.
 Automatic startup and physical Home-button interception require a separate on-TV helper.
@@ -92,7 +92,7 @@ The command above produced these minified JavaScript results:
 
 Full retention adds 158,325 bytes over the equivalent active consumer.
 The input counts include four separate registration files, not additional operations.
-The ordinary app has 79 total inputs, no media registry or MSW/tooling/server configuration, and only the authorized pure companion status schemas.
+The ordinary app has 79 total inputs, no media registry or MSW/tooling/server configuration, and only the authorized pure app server status schemas.
 External `report.json` and metafiles contain complete input lists and hashes; reruns record their own source identity.
 
 ## Mutation checks
@@ -100,7 +100,7 @@ External `report.json` and metafiles contain complete input lists and hashes; re
 Run explicit targets for changed Bun-executed logic or tests, as described in [ADR-0003](docs/adr/0003-run-targeted-mutations-in-isolated-bun-processes.md).
 
 ```sh
-bun run mutate companion/src/home-status/schemas.ts
+bun run mutate app-server/src/modules/home-status/schemas.ts
 bun run mutate --since origin/main
 ```
 
@@ -113,14 +113,15 @@ Run `bun run test:mutation` when changing the mutation tool.
 ## Local authenticated app server
 
 `app-server/src/main.ts` runs the real Hono application on Bun.
-It reuses the reviewed companion ingress, authentication and synthetic status capabilities without renaming their historical paths.
+Its ingress, authentication, bounded HTTP and synthetic status capabilities live under `app-server/src/modules/`.
+Each module exposes a named object through `main.ts`; only pure `schemas.ts` contracts cross into the browser.
 This implements local health, status, cached synthetic recommendations and one configured synthetic action, not all of #12 or production connectivity.
 Packaging, deployment and physical TV validation remain separate work.
 
 Start with `bun --no-env-file run app-server:start` in the pinned development environment.
 Supply private JSON through `APP_SERVER_CONFIG`, not a command argument, committed file or `.env`.
 The strict root object requires `host` and permits only optional `recommendations` and `action` subsections.
-Its value follows the existing `companion/src/config.ts` contract:
+Its `host` value follows the strict `app-server/src/host-config.ts` contract:
 
 - `hostname` must be `127.0.0.1`; `port` is explicit, with zero reserved for ephemeral local tests.
 - `tls` contains explicit PEM `key` and `cert` strings; clients must verify the certificate against their approved trust.
@@ -200,7 +201,7 @@ The real Better Fetch 1.3.3 client validates the accepted public generated contr
 It uses the existing bounded server transport, external cancellation, decompressed-byte limits, verified TLS, redirect/proxy denial and zero retries.
 Success is `{"availability":"available","data":...}`; optional generated fields remain optional, and unsupported nulls remain invalid.
 Failures return only `{"availability":"unavailable"}` and are never cached as success.
-The pure owned wire contracts live in `app-server/src/recommendations/schemas.ts`.
+The pure owned wire contracts live in `app-server/src/modules/recommendations/schemas.ts`.
 
 Each configuration instance owns a bounded TTL cache partitioned by a digest of the admitted device bearer.
 Configuration replacement clears old data, aborts owned work and rejects obsolete completions.
@@ -215,10 +216,10 @@ The existing optional `--tmdb` flag separately validates both environment keys; 
 The deterministic CLI fixture supplies synthetic keys/configuration and disposable verified TLS automatically:
 
 ```sh
-nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/recommendations/main.socket.test.ts
-nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/recommendations
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/modules/recommendations/main.socket.test.ts
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/modules/recommendations
 nix develop --no-update-lock-file --command bun --no-env-file run quality
-bun --no-env-file run mutate --since 6ae3292e1a2aa966c14bbd1292906f1610afdc2f app-server/src/recommendations/main.ts app-server/src/recommendations/config.ts app-server/src/recommendations/schemas.ts
+bun --no-env-file run mutate --since 6ae3292e1a2aa966c14bbd1292906f1610afdc2f app-server/src/modules/recommendations/main.ts app-server/src/modules/recommendations/config.ts app-server/src/modules/recommendations/schemas.ts
 ```
 
 The socket suite proves real authenticated server/cache behavior separately from Hono handler checks.
@@ -237,7 +238,7 @@ The ordinary browser remains unconfigured; this adds no HomeControl UI or automa
 
 `POST /actions/synthetic-press` accepts no body or query.
 It requires the same per-device bearer authentication and separate origin admission as reads, including missing or explicitly allowed `null` origins.
-Only this path opts into POST; reads and the historical companion retain GET-only defaults.
+Only this path opts into POST; reads and the status-only app server retain GET-only defaults.
 Preflight requires an admitted Origin, exactly `POST`, and exactly the `Authorization` requested header.
 Unknown paths return 404, wrong methods 405, forbidden origins 403, invalid credentials 401, and bodies 413, before upstream execution.
 These denials return fixed diagnostics with no-store headers.
@@ -295,7 +296,7 @@ Use SIGINT or SIGTERM to stop and remove owned private sockets.
 The following owned fixtures perform the complete start/action/stop cycle with ephemeral credentials and TLS, without environment files or real upstreams:
 
 ```sh
-nix develop --no-update-lock-file --command bun --no-env-file run test app-server/src/main.actions.test.ts app-server/src/main.socket.test.ts app-server/src/actions
+nix develop --no-update-lock-file --command bun --no-env-file run test app-server/src/main.actions.test.ts app-server/src/main.socket.test.ts app-server/src/modules/actions
 ```
 
 The socket suite separately proves the actual CLI and verified TLS action path, denied requests with zero writes, rotation and disconnect cancellation.
@@ -303,13 +304,17 @@ The pure-contract consumer compiles and executes real strict-route clients, reje
 Better Fetch's generic upstream options can accept extra object properties at compile time; strict Zod validation remains the runtime authority.
 This slice does not complete #1/#12/#13/#14, physical action approval, native Preact Query integration, refresh/reconnect acceptance or phase 4.
 
-## Synthetic companion
+## Synthetic status-only app server
 
-Run `bun companion/src/main.ts` with private JSON configuration in `COMPANION_CONFIG` and writable `/tmp/opencode` storage.
+Run `bun --no-env-file app-server/src/status-server.ts` with private JSON configuration in `APP_SERVER_HOST_CONFIG` and writable `/tmp/opencode` storage.
+This entry point preserves the status-only service without health, recommendation or action routes.
+`APP_SERVER_HOST_CONFIG` takes the bare host object validated by `HostConfig`; it does not accept the Hono root wrapper.
+The Hono entry point instead uses `APP_SERVER_CONFIG` with its required `host` subsection.
+The former `COMPANION_CONFIG` variable and `companion/` source tree are retired; no fallback reads them.
 The loopback-only service requires explicit TLS material, credential digests, origins, a synthetic entity, and synthetic upstream configuration.
 Never put real configuration in shell commands, Git, logs, or artifacts.
 No production provisioning or deployment command exists.
-Run `bun run test companion/src/` for host checks; TLS fixtures require OpenSSL.
+Run `bun --no-env-file run test app-server/src/` for host checks; TLS fixtures require OpenSSL.
 
 ## Architectural decisions
 
@@ -318,7 +323,7 @@ Run `bun run test companion/src/` for host checks; TLS fixtures require OpenSSL.
 - [ADR-0003: Targeted mutation checks](docs/adr/0003-run-targeted-mutations-in-isolated-bun-processes.md)
 - [ADR-0004: Fixed-file desktop preview](docs/adr/0004-build-the-desktop-preview-for-fixed-file-loading.md)
 - [ADR-0005: Shared status schemas and bounded HTTP](docs/adr/0005-share-strict-status-schemas-over-bounded-http.md)
-- [ADR-0006: Authenticated synthetic companion](docs/adr/0006-restrict-the-companion-to-authenticated-synthetic-reads.md)
+- [ADR-0006: Authenticated synthetic app server](docs/adr/0006-restrict-the-companion-to-authenticated-synthetic-reads.md)
 - [ADR-0007: Scoped synthetic desktop status](docs/adr/0007-scope-desktop-status-reads-to-explicit-synthetic-configuration.md)
 
 ## Contributing

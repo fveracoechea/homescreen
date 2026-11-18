@@ -18,7 +18,6 @@ for (const file of [
   "tsconfig.tools.json",
   "tsconfig.browser-fixtures.json",
   "tsconfig.browser.json",
-  "tsconfig.companion.json",
   "tsconfig.app-server.json",
   "tsconfig.tv.json",
   "tsconfig.tests.json",
@@ -295,7 +294,7 @@ test("browser and TV programs cannot inherit Bun globals; browser typed rules st
 }, 30000);
 
 test("runtime beside-tests lint in CI without unrelated production programs", async () => {
-  for (const owner of ["src", "companion", "native"]) {
+  for (const owner of ["src", "app-server", "native"]) {
     const file = `${directory}/${owner}/environment.test.ts`;
     await Bun.write(
       file,
@@ -332,8 +331,8 @@ test("real lint rejects direct and transitive boundary breaks and file cycles", 
     [
       new Map([
         ["src/components/button.ts", 'import "../lib/bridge";'],
-        ["src/lib/bridge.ts", 'import "../../companion/secret";'],
-        ["companion/secret.ts", "export const secret = 1;"],
+        ["src/lib/bridge.ts", 'import "../../app-server/secret";'],
+        ["app-server/secret.ts", "export const secret = 1;"],
       ]),
       "primitive dependency",
     ],

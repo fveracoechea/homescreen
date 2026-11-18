@@ -1,12 +1,12 @@
 import { queryOptions, type QueryClient } from "@tanstack/preact-query";
-import { createClient } from "./client";
+import { StatusClient } from "./client";
 
 let sequence = 0;
 const scopes = new WeakMap<QueryClient, { dispose: () => void }>();
 
 export function createScope(client: QueryClient, configuration: unknown) {
   scopes.get(client)?.dispose();
-  const http = createClient(configuration);
+  const http = StatusClient.configure(configuration);
   // Stryker disable next-line UpdateOperator: Either counter direction generates unique scopes.
   const id = ++sequence;
   // Stryker disable next-line StringLiteral: The private namespace spelling does not change scope uniqueness.
@@ -14,10 +14,13 @@ export function createScope(client: QueryClient, configuration: unknown) {
   let disposed = false;
   function read(signal?: AbortSignal) {
     if (disposed) return Promise.reject(new Error("Status scope ended"));
-    return http("@get/status/:key", {
-      params: { key: "primary" },
-      query: {},
-      ...(signal ? { signal } : {}),
+    return http({
+      route: "@get/status/:key",
+      options: {
+        params: { key: "primary" },
+        query: {},
+        ...(signal ? { signal } : {}),
+      },
     });
   }
   const options = queryOptions({

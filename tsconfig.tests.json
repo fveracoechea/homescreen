@@ -4,7 +4,6 @@
   "include": [
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
-    "companion/**/*.test.ts",
     "app-server/**/*.test.ts",
     "native/**/*.test.ts"
   ]

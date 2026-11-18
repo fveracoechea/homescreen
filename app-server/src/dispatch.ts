@@ -1,11 +1,14 @@
 // The reviewed ingress uses private node:https sockets; Bun has no equivalent bounded TLS tunnel.
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-export async function dispatch(
-  fetch: (request: Request) => Response | Promise<Response>,
-  incoming: IncomingMessage,
-  outgoing: ServerResponse,
-) {
+interface DispatchInput {
+  fetch: (request: Request) => Response | Promise<Response>;
+  incoming: IncomingMessage;
+  outgoing: ServerResponse;
+}
+
+export async function dispatch(input: DispatchInput) {
+  const { fetch, incoming, outgoing } = input;
   const headers = new Headers();
   for (const [name, values] of Object.entries(incoming.headersDistinct))
     headers.append(name, String(values));

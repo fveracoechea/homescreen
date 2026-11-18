@@ -103,7 +103,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await waitFor(view, "document.querySelectorAll('li').length===2");
     expect(await view.evaluate(names)).toEqual(["Beta", "Alpha"]);
     await click(view, "nav a:nth-child(2)");
-    await waitFor(view, "document.querySelector('h1').textContent==='Companion settings'");
+    await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
     await click(view, "nav a");
     expect(await view.evaluate(names)).toEqual(["Beta", "Alpha"]);
     expect(

@@ -9,7 +9,7 @@ export function checkArtifacts(
       (/(?:^|\/)node_modules\/preact\/compat\//.test(input) &&
         !/(?:^|\/)node_modules\/preact\/compat\/dist\/compat\.mjs$/.test(input)) ||
       /^(?:bun:|node:|tools\/|native\/)/.test(input) ||
-      (input.startsWith("companion/") && !input.endsWith("/schemas.ts"))
+      (input.startsWith("app-server/") && !input.endsWith("/schemas.ts"))
     ) {
       throw new Error(`Forbidden browser input: ${input}`);
     }

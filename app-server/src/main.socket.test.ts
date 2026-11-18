@@ -346,7 +346,7 @@ test("atomic credential rotation revokes both routes and invalid replacement kee
   f.service.replaceCredentials([
     { id: "rotated", sha256: new Bun.CryptoHasher("sha256").update(nextSecret).digest("hex") },
   ]);
-  expect(() => f.service.replaceCredentials([])).toThrow("Invalid companion configuration");
+  expect(() => f.service.replaceCredentials([])).toThrow("Invalid app server host configuration");
   for (const path of ["/health", "/status/primary"]) {
     expect((await f.request(path)).status).toBe(401);
     const response = await f.request(path, { authorization: `Bearer rotated.${nextSecret}` });
@@ -483,7 +483,7 @@ test("Hono uses private per-connection TLS endpoints and shutdown removes its ow
   const before = new Set(await readdir("/tmp/opencode"));
   const f = await fixture(() => Response.json({ state: "on" }));
   const created = (await readdir("/tmp/opencode")).filter(
-    (name) => name.startsWith(`companion-${process.pid}-`) && !before.has(name),
+    (name) => name.startsWith(`app-server-${process.pid}-`) && !before.has(name),
   );
   expect(created).toHaveLength(1);
   const owned = `/tmp/opencode/${created[0]}`;
@@ -599,7 +599,7 @@ test.each([
       );
       expect(
         (await readdir("/tmp/opencode")).filter((name) =>
-          name.startsWith(`companion-${child.pid}-`),
+          name.startsWith(`app-server-${child.pid}-`),
         ),
       ).toEqual([]);
     } finally {

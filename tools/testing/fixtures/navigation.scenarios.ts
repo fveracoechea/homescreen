@@ -224,7 +224,7 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await focused(view, favorite(1));
   const before = await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`);
   await click(view, "nav a:nth-child(2)");
-  await waitFor(view, "document.querySelector('h1').textContent==='Companion settings'");
+  await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
   await focused(view, "settings");
   await view.evaluate("history.back()");
   await waitFor(view, "document.querySelector('h1').textContent==='Overview'");
@@ -251,13 +251,13 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, "settings");
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('h1').textContent==='Companion settings'");
+  await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
   await focused(view, "settings");
   await click(view, "nav a");
   await focused(view, "overview");
   await view.press("ArrowRight");
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('h1').textContent==='Companion settings'");
+  await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
   await focused(view, "settings");
   await view.evaluate(
     "(()=>{history.pushState(null,'','?route=%2Fmissing');window.dispatchEvent(new PopStateEvent('popstate'))})()",
@@ -273,7 +273,7 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
   expect(before).toContain("configured.1");
   await click(view, "main > button");
-  await waitFor(view, "document.querySelector('h1').textContent==='Companion settings'");
+  await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
   await Bun.write(`${artifacts}/navigation-history.png`, await view.screenshot());
 }

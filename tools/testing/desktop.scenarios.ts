@@ -20,7 +20,7 @@ export function desktopAssertions({
   async function product() {
     const initial = new URL(url).searchParams.get("route");
     await heading(
-      initial === "/settings" ? "Companion settings" : initial ? "Screen not found" : "Overview",
+      initial === "/settings" ? "App server settings" : initial ? "Screen not found" : "Overview",
     );
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
     if (!initial) {
@@ -30,34 +30,34 @@ export function desktopAssertions({
       await view.press("Tab");
       await view.press("Tab");
       expect(await view.evaluate("document.activeElement?.textContent")).toBe(
-        "Open companion settings",
+        "Open app server settings",
       );
       expect(await view.evaluate("getComputedStyle(document.activeElement).outlineStyle")).toBe(
         "solid",
       );
       await view.press("Enter");
-      await heading("Companion settings");
+      await heading("App server settings");
     } else {
       await view.reload();
-      await heading(initial === "/settings" ? "Companion settings" : "Screen not found");
+      await heading(initial === "/settings" ? "App server settings" : "Screen not found");
       await view.click("nav a");
       await heading("Overview");
       await view.click("main > button");
-      await heading("Companion settings");
+      await heading("App server settings");
     }
     await Bun.write(`${directory}/settings.png`, await view.screenshot());
     expect(await view.evaluate("document.body.textContent.includes('Not configured')")).toBe(true);
     expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
     await view.reload();
-    await heading("Companion settings");
+    await heading("App server settings");
     await view.evaluate("history.back()");
     await heading("Overview");
     await view.evaluate("history.forward()");
-    await heading("Companion settings");
+    await heading("App server settings");
     await view.click("nav a");
     await heading("Overview");
     await view.click("nav a:nth-child(2)");
-    await heading("Companion settings");
+    await heading("App server settings");
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
     expect(requests).toEqual([]);
   }

@@ -98,7 +98,7 @@ test("primitives cannot reach policy or runtimes through lib, re-exports or dyna
   for (const forbidden of [
     "@tanstack/preact-query",
     "webos-service",
-    "../../companion/secret",
+    "../../app-server/secret",
     "../modules/launcher/main",
   ]) {
     const files = new Map([
@@ -122,9 +122,9 @@ test("private entry and cross-runtime imports fail, pure public schemas pass", (
   expect(
     boundaries.check(
       new Map([
-        ["src/App.ts", 'import "../companion/src/catalog/schemas";'],
+        ["src/App.ts", 'import "../app-server/src/catalog/schemas";'],
         [
-          "companion/src/catalog/schemas.ts",
+          "app-server/src/catalog/schemas.ts",
           'import { z } from "zod"; export const schema = z.string();',
         ],
       ]),

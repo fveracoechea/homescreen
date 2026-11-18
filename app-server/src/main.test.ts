@@ -60,7 +60,7 @@ test("all Hono reads share fixed-route, method, origin, body and authentication 
   ]);
   expect((await app.request("/health", { headers: old })).status).toBe(401);
   expect(() => replaceCredentials([{ id: "invalid", sha256: "canary" }])).toThrow(
-    "Invalid companion configuration",
+    "Invalid app server host configuration",
   );
   const response = await app.request("/health", { headers: next });
   expect(response.status).toBe(200);

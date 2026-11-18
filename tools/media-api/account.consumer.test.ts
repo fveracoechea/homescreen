@@ -5,7 +5,7 @@ import { mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 test("compiled public account consumers preserve selectors, identity separation and generated optional locations", async () => {
   const directory = await mkdtemp("/tmp/opencode/account-consumer-");
   try {
-    for (const name of ["src", "companion", "node_modules"])
+    for (const name of ["src", "app-server", "node_modules"])
       await symlink(await realpath(name), `${directory}/${name}`, "dir");
     for (const file of [
       "package.json",

@@ -5,7 +5,7 @@ import { HomeControl } from "./main";
 test("HomeControl exposes honest unconfigured settings without a credential form", () => {
   expect(() => render(<HomeControl.UI.Settings />)).not.toThrow();
   const html = render(<HomeControl.UI.Settings />);
-  expect(html).toContain("Companion settings");
+  expect(html).toContain("App server settings");
   expect(html).toContain("Not configured");
   expect(html).toContain("No status has been requested");
   expect(html).toContain("does not connect to Home Assistant or a TV helper");

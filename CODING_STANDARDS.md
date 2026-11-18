@@ -20,7 +20,7 @@ Check installed versions in [package.json](package.json) before applying upstrea
   Use the full [v3 OpenAPI document](https://developer.themoviedb.org/v3/openapi/tmdb-api.json) and [v4 OpenAPI document](https://developer.themoviedb.org/v4/openapi/tmdb-api.json) for generation coverage; the documentation indexes are incomplete.
 - Keep feature internals private and shared UI independent of features.
   Import across features through `main.ts` or `schemas.ts`, not generic barrels.
-  Keep browser, companion, native, and tooling runtimes separate.
+  Keep browser, app server, native, and tooling runtimes separate.
   See [module and runtime boundaries](#module-and-runtime-boundaries).
 - Use Bun for dependencies, scripts, builds, and isolated tests; Bun does not run on the TV.
   Keep tests beside the code they exercise.

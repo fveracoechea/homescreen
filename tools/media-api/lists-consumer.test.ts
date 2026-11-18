@@ -5,7 +5,7 @@ import { mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 test("the configured compiler accepts inferred list readers and writes and rejects unsafe callers", async () => {
   const directory = await mkdtemp("/tmp/opencode/lists-consumer-");
   try {
-    for (const name of ["src", "companion", "node_modules"])
+    for (const name of ["src", "app-server", "node_modules"])
       await symlink(await realpath(name), `${directory}/${name}`, "dir");
     for (const file of [
       "package.json",

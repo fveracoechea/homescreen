@@ -1,4 +1,4 @@
-import { Companion } from "../../../companion/src/main";
+import { StatusServer } from "../../../app-server/src/status-server";
 import { createTestCertificate } from "../tls";
 import { assertStatus } from "./home-control.scenarios";
 import type { BrowserScenario } from "../scenario";
@@ -42,13 +42,13 @@ export const scenarios = [
           return Response.json({ entity_id: entity, state: upstreamState });
         },
       });
-      let companion: Awaited<ReturnType<typeof Companion.start>> | undefined;
-      let denied: Awaited<ReturnType<typeof Companion.start>> | undefined;
+      let service: Awaited<ReturnType<typeof StatusServer.start>> | undefined;
+      let denied: Awaited<ReturnType<typeof StatusServer.start>> | undefined;
       async function stop() {
         release?.();
-        await companion?.server.stop();
+        await service?.server.stop();
         await denied?.server.stop();
-        // Stryker disable next-line BooleanLiteral: Released responses and closed Companion sockets leave no active upstream request to force.
+        // Stryker disable next-line BooleanLiteral: Released responses and closed app server sockets leave no active upstream request to force.
         await upstream.stop(true);
       }
       try {
@@ -63,9 +63,9 @@ export const scenarios = [
           entities: { primary: entity },
           upstream: { origin: upstream.url.origin, token: secret, totalMs: 1500 },
         };
-        companion = await Companion.start(configuration);
-        denied = await Companion.start({ ...configuration, origins: [] });
-        const origin = companion.server.url.origin;
+        service = await StatusServer.start(configuration);
+        denied = await StatusServer.start({ ...configuration, origins: [] });
+        const origin = service.server.url.origin;
         const deniedOrigin = denied.server.url.origin;
         function config(overrides = {}) {
           return { mode: "synthetic", origin, credential, ...overrides };

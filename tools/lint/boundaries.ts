@@ -62,7 +62,7 @@ function target(file: string, specifier: string, files: ReadonlyMap<string, stri
 }
 
 function runtime(file: string): string | undefined {
-  return /^(src|tools|companion|app-server|native)\//.exec(file)?.[1];
+  return /^(src|tools|app-server|native)\//.exec(file)?.[1];
 }
 
 function forbiddenRuntime(from: string, to: string): boolean {
@@ -75,27 +75,18 @@ function forbiddenRuntime(from: string, to: string): boolean {
   if (owner === "tools") return false;
   if (to === "<dynamic-import>") return true;
   if (forbiddenRuntimePackage(owner, to)) return true;
-  if (sameHostEntry(owner, to)) return false;
   return Boolean(destination && owner !== destination && !to.endsWith("/schemas.ts"));
 }
 
-function sameHostEntry(owner: string | undefined, file: string): boolean {
-  return (
-    owner === "app-server" &&
-    /^companion\/src\/(?:(?:access|home-status|http)\/main|config|env\.server)\.ts$/.test(file)
-  );
-}
-
 function forbiddenRuntimePackage(owner: string | undefined, specifier: string): boolean {
-  if (owner !== "app-server" && owner !== "companion" && /^hono(?:\/|$)/.test(specifier))
-    return true;
+  if (owner !== "app-server" && /^hono(?:\/|$)/.test(specifier)) return true;
   if (owner === "src") return /^(bun(?:$|:)|node:)/.test(specifier) || nodeBuiltins.has(specifier);
   if (owner === "native") return /^(bun|preact|@tanstack\/preact-query)/.test(specifier);
   return false;
 }
 
 function primitiveForbidden(file: string): boolean {
-  return /^(src\/modules\/|companion\/|app-server\/|native\/|tools\/|hono(?:\/|$)|@tanstack\/|bun(?:$|:)|node:|webos|@webos)/.test(
+  return /^(src\/modules\/|app-server\/|native\/|tools\/|hono(?:\/|$)|@tanstack\/|bun(?:$|:)|node:|webos|@webos)/.test(
     file,
   );
 }
@@ -105,10 +96,15 @@ function edgeErrors(file: string, dependencies: readonly string[]): string[] {
   for (const dependency of dependencies) {
     if (forbiddenRuntime(file, dependency))
       errors.push(`${file}: runtime boundary to ${dependency}`);
-    const module = /^(src\/modules\/[^/]+)\/(.+)$/.exec(dependency);
+    const module = /^((?:src|app-server\/src)\/modules\/[^/]+)\/(.+)$/.exec(dependency);
     if (
       module &&
       !file.startsWith(`${module[1]}/`) &&
+      !(
+        module[1]?.startsWith("app-server/src/modules/") &&
+        /\.test\.tsx?$/.test(file) &&
+        dependency.endsWith(".fixture.ts")
+      ) &&
       !/^(main|schemas)\.ts$/.test(module[2] ?? "")
     )
       errors.push(`${file}: private module import ${dependency}`);
@@ -158,7 +154,7 @@ function submoduleErrors(
 ) {
   const errors: string[] = [];
   for (const dependency of dependencies) {
-    const match = /^(src\/modules\/[^/]+\/[^/]+)\/(.+)$/.exec(dependency);
+    const match = /^((?:src|app-server\/src)\/modules\/[^/]+\/[^/]+)\/(.+)$/.exec(dependency);
     if (!match?.[1] || !files.has(`${match[1]}/main.ts`)) continue;
     if (!file.startsWith(`${match[1]}/`) && !/^(main|schemas)\.ts$/.test(match[2] ?? ""))
       errors.push(`${file}: private sub-module import ${dependency}`);
@@ -447,7 +443,7 @@ function generatedErrors(
 }
 
 function publicEntryErrors(file: string, text: string): string[] {
-  const match = /^src\/modules\/([^/]+)\/main\.ts$/.exec(file);
+  const match = /^(?:src|app-server\/src)\/modules\/([^/]+)\/main\.ts$/.exec(file);
   if (!match?.[1]) return [];
   const expected = match[1]
     .split("-")
@@ -526,9 +522,7 @@ export const boundaries = { check };
 
 if (import.meta.main) {
   const files = new Map<string, string>();
-  for await (const file of new Bun.Glob(
-    "{src,tools,companion,app-server,native}/**/*.{ts,tsx}",
-  ).scan()) {
+  for await (const file of new Bun.Glob("{src,tools,app-server,native}/**/*.{ts,tsx}").scan()) {
     if (
       file.includes("/fixtures/") &&
       (!/^tools\/testing\/fixtures\/[^/]+\.tsx?$/.test(file) || /\.data\.tsx?$/.test(file))

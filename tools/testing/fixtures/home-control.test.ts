@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-// The real Companion opens its listener through the host TLS boundary.
+// The real StatusServer opens its listener through the host TLS boundary.
 import * as tlsRuntime from "node:tls";
 // Bun has no temporary-directory or recursive-removal API.
 import { mkdtemp, rm } from "node:fs/promises";
@@ -75,7 +75,7 @@ test("the actual registered home-control-status scenario validates its wire and 
   completed += 1;
 }, 10000);
 
-test("the real Companion fixture gates upstream reads, stalls pending state and stops its listeners", async () => {
+test("the real app server fixture gates upstream reads, stalls pending state and stops its listeners", async () => {
   const host = `${directory}/host`;
   await Bun.write(`${host}/index.html`, Bun.file(`${directory}/page/index.html`));
   const scenario = scenarios[0];
@@ -150,7 +150,7 @@ test("the real Companion fixture gates upstream reads, stalls pending state and 
 }, 10000);
 
 test.each([0, 1])(
-  "partial Companion startup failure preserves its rejection and closes the upstream %i",
+  "partial app server startup failure preserves its rejection and closes the upstream %i",
   async (started) => {
     const host = `${directory}/startup-${started}`;
     await Bun.write(`${host}/index.html`, Bun.file(`${directory}/page/index.html`));
@@ -173,7 +173,7 @@ test.each([0, 1])(
           artifacts: host,
         })
         .catch((error: unknown) => error);
-      expect(result).toEqual(new Error("Invalid companion configuration"));
+      expect(result).toEqual(new Error("Invalid app server host configuration"));
       const upstream = servers.mock.results[0];
       expect(upstream?.type).toBe("return");
       if (upstream?.type === "return")

@@ -1,6 +1,0 @@
-{
-  "extends": "./tsconfig.base.json",
-  "compilerOptions": { "types": ["bun"] },
-  "include": ["companion/**/*.ts"],
-  "exclude": ["companion/**/*.test.ts"]
-}

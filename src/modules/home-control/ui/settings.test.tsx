@@ -24,12 +24,12 @@ async function flush() {
 test("the settings section has a visible accessible heading and no action controls", () => {
   const html = render(<Settings />);
   expect(html).toContain('aria-labelledby="settings-title"');
-  expect(html).toContain('<h1 id="settings-title">Companion settings</h1>');
+  expect(html).toContain('<h1 id="settings-title">App server settings</h1>');
   expect(html).toContain("Not configured");
   expect(html).toContain(
     "No status has been requested. This preview does not connect to Home Assistant or a TV helper.",
   );
-  expect(html).toContain("Companion setup is not available in this desktop preview.");
+  expect(html).toContain("App server setup is not available in this desktop preview.");
   expect(html).not.toContain("<button");
 });
 
@@ -166,7 +166,7 @@ test("real settings distinguish rejected access from a failed refresh and concea
     await act(() => root.querySelector<HTMLButtonElement>("section button")?.click());
     await flush();
     expect(root.querySelector("[role=alert]")?.textContent).toBe(
-      "Status read failed. Check the isolated companion fixture, then refresh.",
+      "Status read failed. Check the isolated app server fixture, then refresh.",
     );
     expect(root.textContent).not.toContain("synthetic idle");
     expect(root.querySelector<HTMLButtonElement>("section button")?.disabled).toBe(false);

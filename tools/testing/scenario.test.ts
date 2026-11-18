@@ -109,7 +109,7 @@ test("scenario discovery validates declarations and refuses missing, empty or es
     for (const path of [
       "src/../src/valid.browser.tsx",
       "/src/valid.browser.tsx",
-      "companion/valid.browser.tsx",
+      "app-server/valid.browser.tsx",
     ])
       await rejects(validateFixturePath(path, "browser"));
     for (const path of [

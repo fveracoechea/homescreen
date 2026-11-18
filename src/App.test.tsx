@@ -90,7 +90,7 @@ test("the real shell navigates to honest unconfigured settings without a remote 
     expect(root.querySelector("h1")?.textContent).toBe("Overview");
     expect(root.querySelector("#favorites-heading")?.textContent).toBe("Favorites");
     await act(() => root.querySelector<HTMLButtonElement>("main > button")?.click());
-    expect(root.querySelector("h1")?.textContent).toBe("Companion settings");
+    expect(root.querySelector("h1")?.textContent).toBe("App server settings");
     expect(root.textContent).toContain("Not configured");
     expect(root.textContent).toContain("No status has been requested");
     expect(window.location.search).toBe("?route=%2Fsettings");
@@ -241,7 +241,7 @@ test("unknown routes preserve local navigation and identify the missing screen",
       root,
     );
     expect(root.querySelector("h1")?.textContent).toBe("Screen not found");
-    expect(root.textContent).toContain("Use Overview or Companion settings to continue.");
+    expect(root.textContent).toContain("Use Overview or App server settings to continue.");
     expect(root.querySelector("nav")?.getAttribute("aria-label")).toBe("Screens");
     expect(root.querySelectorAll("nav a").length).toBe(2);
     expect(root.querySelector("nav a")?.getAttribute("href")).toBe("file:///desktop/index.html");
@@ -323,7 +323,7 @@ test("real eager routes preserve content memory across shell clicks and search-o
       settings?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       settings?.click();
     });
-    expect(root.querySelector("h1")?.textContent).toBe("Companion settings");
+    expect(root.querySelector("h1")?.textContent).toBe("App server settings");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
   } finally {
     render(null, root);

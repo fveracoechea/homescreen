@@ -62,7 +62,7 @@ test("public catalog execution accepts the complete pinned discovery and correct
 test("the actual compiler executes generated movie discovery, search and write consumers and rejects invalid contracts", async () => {
   const directory = await mkdtemp("/tmp/opencode/movie-catalog-consumer-");
   try {
-    for (const name of ["src", "companion", "node_modules"])
+    for (const name of ["src", "app-server", "node_modules"])
       await symlink(await realpath(name), `${directory}/${name}`, "dir");
     for (const file of [
       "package.json",
@@ -150,7 +150,7 @@ export function useTvConsumer() {
 test("the actual compiler and generated TV consumer preserve nested paths, optional bodies and inference", async () => {
   const directory = await mkdtemp("/tmp/opencode/tv-consumer-");
   try {
-    for (const name of ["src", "companion", "node_modules"])
+    for (const name of ["src", "app-server", "node_modules"])
       await symlink(await realpath(name), `${directory}/${name}`, "dir");
     for (const file of [
       "package.json",
@@ -283,7 +283,7 @@ test("consumer contracts are checked by the supported typecheck command", () => 
 test("the actual typecheck command accepts inferred favorites consumers and rejects invalid inputs", async () => {
   const directory = await mkdtemp("/tmp/opencode/favorites-consumer-");
   try {
-    for (const name of ["src", "companion", "node_modules"])
+    for (const name of ["src", "app-server", "node_modules"])
       await symlink(await realpath(name), `${directory}/${name}`, "dir");
     for (const file of [
       "package.json",

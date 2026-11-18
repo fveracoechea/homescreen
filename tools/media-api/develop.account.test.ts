@@ -11,7 +11,7 @@ test("the account preview command builds only an explicit mock entry and leaves 
       "package.json",
       "bun.lock",
       "index.html",
-      "companion/src/home-status/schemas.ts",
+      "app-server/src/modules/home-status/schemas.ts",
       "tools/media-api/develop.ts",
       ...Array.from(new Bun.Glob("tools/build/*.ts").scanSync()),
       ...Array.from(new Bun.Glob("tools/lint/*.ts").scanSync()),

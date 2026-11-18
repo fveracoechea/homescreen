@@ -66,9 +66,9 @@ const eslint = new ESLint({
         project: "tsconfig.browser.json",
       },
       {
-        files: ["companion/**/*.ts"],
+        files: ["app-server/**/*.ts"],
         ignores: ["**/*.test.ts"],
-        project: "tsconfig.companion.json",
+        project: "tsconfig.app-server.json",
       },
       {
         files: ["native/**/*.ts"],
@@ -76,7 +76,7 @@ const eslint = new ESLint({
         project: "tsconfig.tv.json",
       },
       {
-        files: ["{src,companion,native}/**/*.test.{ts,tsx}"],
+        files: ["{src,app-server,native}/**/*.test.{ts,tsx}"],
         ignores: [],
         project: "tsconfig.tests.json",
       },
