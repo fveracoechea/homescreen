@@ -1,12 +1,13 @@
 {
-  "extends": "./tsconfig.base.json",
+  "extends": "./packages/tsconfig/browser.json",
   "files": [],
   "references": [
-    { "path": "./tsconfig.tools.json" },
-    { "path": "./tsconfig.browser-fixtures.json" },
-    { "path": "./tsconfig.browser.json" },
-    { "path": "./tsconfig.app-server.json" },
-    { "path": "./tsconfig.tv.json" },
-    { "path": "./tsconfig.tests.json" }
+    { "path": "./packages/tooling/tsconfig.json" },
+    { "path": "./packages/tooling/tsconfig.browser-fixtures.json" },
+    { "path": "./packages/contracts/tsconfig.json" },
+    { "path": "./apps/tv/tsconfig.json" },
+    { "path": "./apps/tv/tsconfig.tests.json" },
+    { "path": "./apps/server/tsconfig.json" },
+    { "path": "./tsconfig.tv.json" }
   ]
 }

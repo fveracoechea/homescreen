@@ -1,23 +1,28 @@
 {
   "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "react", "jsx-a11y"],
-  "categories": { "correctness": "error" },
+  "categories": {
+    "correctness": "error"
+  },
   "jsPlugins": [
-    { "name": "media", "specifier": "./tools/lint/query-input-object.ts" },
-    { "name": "query", "specifier": "@tanstack/eslint-plugin-query" },
-    { "name": "bun-test", "specifier": "eslint-plugin-jest" }
+    {
+      "name": "media",
+      "specifier": "./packages/tooling/src/lint/query-input-object.ts"
+    },
+    {
+      "name": "query",
+      "specifier": "./packages/tooling/src/lint/query-plugin.ts"
+    },
+    {
+      "name": "bun-test",
+      "specifier": "./packages/tooling/src/lint/test-plugin.ts"
+    }
   ],
-  "ignorePatterns": [
-    "node_modules",
-    "dist",
-    "coverage",
-    "tools/**/fixtures/**/*",
-    "!tools/testing/fixtures/*.ts",
-    "!tools/testing/fixtures/*.tsx",
-    "tools/testing/fixtures/*.data.ts",
-    "tools/testing/fixtures/*.data.tsx",
-    ".quality-probes"
-  ],
-  "settings": { "jest": { "globalPackage": "bun:test", "version": "29" } },
+  "settings": {
+    "jest": {
+      "globalPackage": "bun:test",
+      "version": "29"
+    }
+  },
   "rules": {
     "media/query-input-object": "error",
     "media/feature-query-options": "error",
@@ -43,7 +48,13 @@
     "query/no-rest-destructuring": "error",
     "query/infinite-query-property-order": "error",
     "query/mutation-property-order": "error",
-    "complexity": ["error", { "max": 14, "variant": "classic" }],
+    "complexity": [
+      "error",
+      {
+        "max": 14,
+        "variant": "classic"
+      }
+    ],
     "eqeqeq": "error",
     "array-callback-return": "error",
     "no-fallthrough": "error",
@@ -68,7 +79,12 @@
         "minimumDescriptionLength": 10
       }
     ],
-    "typescript/no-floating-promises": ["error", { "ignoreVoid": false }],
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "ignoreVoid": false
+      }
+    ],
     "typescript/no-misused-promises": "error",
     "typescript/await-thenable": "error",
     "typescript/switch-exhaustiveness-check": "error",
@@ -94,22 +110,42 @@
     "jsx-a11y/no-static-element-interactions": "error",
     "jsx-a11y/tabindex-no-positive": "error",
     "bun-test/no-focused-tests": "error",
-    "bun-test/valid-expect": ["error", { "maxArgs": 2 }],
+    "bun-test/valid-expect": [
+      "error",
+      {
+        "maxArgs": 2
+      }
+    ],
     "bun-test/valid-expect-in-promise": "error",
     "bun-test/no-standalone-expect": "error"
   },
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "coverage",
+    "packages/tooling/src/**/fixtures/**/*",
+    "!packages/tooling/src/testing/fixtures/*.ts",
+    "!packages/tooling/src/testing/fixtures/*.tsx",
+    "packages/tooling/src/testing/fixtures/*.data.ts",
+    "packages/tooling/src/testing/fixtures/*.data.tsx",
+    ".quality-probes"
+  ],
   "overrides": [
     {
-      "files": ["tools/testing/fixtures/[a-z]*.ts"],
-      "rules": { "bun-test/no-standalone-expect": "off" }
+      "files": ["packages/tooling/src/testing/fixtures/[a-z]*.ts"],
+      "rules": {
+        "bun-test/no-standalone-expect": "off"
+      }
     },
     {
       "files": [
-        "tools/testing/fixtures/*[!a-z-]*.ts",
-        "tools/testing/fixtures/*--*.ts",
-        "tools/testing/fixtures/*-.ts"
+        "packages/tooling/src/testing/fixtures/*[!a-z-]*.ts",
+        "packages/tooling/src/testing/fixtures/*--*.ts",
+        "packages/tooling/src/testing/fixtures/*-.ts"
       ],
-      "rules": { "bun-test/no-standalone-expect": "error" }
+      "rules": {
+        "bun-test/no-standalone-expect": "error"
+      }
     }
   ]
 }

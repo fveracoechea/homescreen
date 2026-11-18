@@ -34,7 +34,14 @@ nix develop --no-update-lock-file --command bun run quality
 
 The development server listens on `127.0.0.1:3001`; set `PORT` to select another port.
 Reload to rebuild changes; there is no HMR.
-Open `dist/index.html` directly after building, or use `index.html?route=%2Fsettings` for settings.
+Open `apps/tv/dist/index.html` after building, or append `?route=%2Fsettings` for settings.
+
+The five Bun workspaces are `apps/tv`, `apps/server`, `packages/contracts`, `packages/tsconfig`, and `packages/tooling`.
+Each owns its dependencies and local TypeScript configuration. The root has one lockfile and convenience commands.
+Installs use Bun's isolated linker. Use `workspace:*` dependencies and explicit source exports for internal packages.
+`bun run --filter @homescreen/tooling build` also builds from the repository root.
+The root TypeScript solution supplies Preact JSX settings for root Bun commands.
+TV configs repeat these runtime settings because Bun 1.4.4 does not apply package-exported presets during JSX transpilation.
 
 `quality` runs version, format, lint, type, isolated test, build, and real-browser checks, as CI does.
 Use `bun run test <test-path>` for a targeted test and `bun run coverage` for Bun-executed coverage.
@@ -68,7 +75,7 @@ Generated authentication schemas do not provide login or provisioning.
 `DELETE /4/{list_id}` remains source-faithful and quarantined; no destructive route is guessed.
 Raw snapshots and provenance remain immutable; current classification lives in generated ledgers and the complete inventory.
 
-`quality` runs the public `media-api:check` through `tools/media-api/generate.test.ts` within the isolated test suite.
+`quality` runs the public `media-api:check` through `packages/tooling/src/media-api/generate.test.ts` within the isolated test suite.
 The same suite compiles and executes actual generated consumers and runs configured lint probes.
 CI invokes this same quality command; local success does not convert historical hosted failures into passes.
 Coverage measures Bun-executed code only, not Chromium execution, generated/dependency assurance, or physical-TV acceptance.
@@ -100,7 +107,7 @@ External `report.json` and metafiles contain complete input lists and hashes; re
 Run explicit targets for changed Bun-executed logic or tests, as described in [ADR-0003](docs/adr/0003-run-targeted-mutations-in-isolated-bun-processes.md).
 
 ```sh
-bun run mutate app-server/src/modules/home-status/schemas.ts
+bun run mutate packages/contracts/src/home-status/schemas.ts
 bun run mutate --since origin/main
 ```
 
@@ -112,16 +119,17 @@ Run `bun run test:mutation` when changing the mutation tool.
 
 ## Local authenticated app server
 
-`app-server/src/main.ts` runs the real Hono application on Bun.
-Its ingress, authentication, bounded HTTP and synthetic status capabilities live under `app-server/src/modules/`.
-Each module exposes a named object through `main.ts`; only pure `schemas.ts` contracts cross into the browser.
+`apps/server/src/main.ts` runs the real Hono application on Bun.
+Its ingress, authentication, bounded HTTP and synthetic status capabilities live under `apps/server/src/modules/`.
+Each module exposes a named object through `main.ts`.
+Browser and server share pure schemas through `@homescreen/contracts`; server implementation never enters the browser.
 This implements local health, status, cached synthetic recommendations and one configured synthetic action, not all of #12 or production connectivity.
 Packaging, deployment and physical TV validation remain separate work.
 
 Start with `bun --no-env-file run app-server:start` in the pinned development environment.
 Supply private JSON through `APP_SERVER_CONFIG`, not a command argument, committed file or `.env`.
 The strict root object requires `host` and permits only optional `recommendations` and `action` subsections.
-Its `host` value follows the strict `app-server/src/host-config.ts` contract:
+Its `host` value follows the strict `apps/server/src/host-config.ts` contract:
 
 - `hostname` must be `127.0.0.1`; `port` is explicit, with zero reserved for ephemeral local tests.
 - `tls` contains explicit PEM `key` and `cert` strings; clients must verify the certificate against their approved trust.
@@ -172,8 +180,8 @@ Do not expose this loopback-only synthetic service to a LAN or deploy it as prod
 Run local deterministic startup and desktop TLS fixtures separately from in-process tests:
 
 ```sh
-nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/main.test.ts
-nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/main.socket.test.ts app-server/src/main.startup.test.ts
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate apps/server/src/main.test.ts
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate apps/server/src/main.socket.test.ts apps/server/src/main.startup.test.ts
 ```
 
 These checks create disposable TLS material, ephemeral credentials and local synthetic upstreams.
@@ -201,7 +209,7 @@ The real Better Fetch 1.3.3 client validates the accepted public generated contr
 It uses the existing bounded server transport, external cancellation, decompressed-byte limits, verified TLS, redirect/proxy denial and zero retries.
 Success is `{"availability":"available","data":...}`; optional generated fields remain optional, and unsupported nulls remain invalid.
 Failures return only `{"availability":"unavailable"}` and are never cached as success.
-The pure owned wire contracts live in `app-server/src/modules/recommendations/schemas.ts`.
+The pure owned wire contracts live in `apps/server/src/modules/recommendations/schemas.ts`.
 
 Each configuration instance owns a bounded TTL cache partitioned by a digest of the admitted device bearer.
 Configuration replacement clears old data, aborts owned work and rejects obsolete completions.
@@ -216,10 +224,10 @@ The existing optional `--tmdb` flag separately validates both environment keys; 
 The deterministic CLI fixture supplies synthetic keys/configuration and disposable verified TLS automatically:
 
 ```sh
-nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/modules/recommendations/main.socket.test.ts
-nix develop --no-update-lock-file --command bun --no-env-file test --isolate app-server/src/modules/recommendations
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate apps/server/src/modules/recommendations/main.socket.test.ts
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate apps/server/src/modules/recommendations
 nix develop --no-update-lock-file --command bun --no-env-file run quality
-bun --no-env-file run mutate --since 6ae3292e1a2aa966c14bbd1292906f1610afdc2f app-server/src/modules/recommendations/main.ts app-server/src/modules/recommendations/config.ts app-server/src/modules/recommendations/schemas.ts
+bun --no-env-file run mutate --since 6ae3292e1a2aa966c14bbd1292906f1610afdc2f apps/server/src/modules/recommendations/main.ts apps/server/src/modules/recommendations/config.ts apps/server/src/modules/recommendations/schemas.ts
 ```
 
 The socket suite proves real authenticated server/cache behavior separately from Hono handler checks.
@@ -296,7 +304,7 @@ Use SIGINT or SIGTERM to stop and remove owned private sockets.
 The following owned fixtures perform the complete start/action/stop cycle with ephemeral credentials and TLS, without environment files or real upstreams:
 
 ```sh
-nix develop --no-update-lock-file --command bun --no-env-file run test app-server/src/main.actions.test.ts app-server/src/main.socket.test.ts app-server/src/modules/actions
+nix develop --no-update-lock-file --command bun --no-env-file run test apps/server/src/main.actions.test.ts apps/server/src/main.socket.test.ts apps/server/src/modules/actions
 ```
 
 The socket suite separately proves the actual CLI and verified TLS action path, denied requests with zero writes, rotation and disconnect cancellation.
@@ -306,7 +314,7 @@ This slice does not complete #1/#12/#13/#14, physical action approval, native Pr
 
 ## Synthetic status-only app server
 
-Run `bun --no-env-file app-server/src/status-server.ts` with private JSON configuration in `APP_SERVER_HOST_CONFIG` and writable `/tmp/opencode` storage.
+Run `bun --no-env-file apps/server/src/status-server.ts` with private JSON configuration in `APP_SERVER_HOST_CONFIG` and writable `/tmp/opencode` storage.
 This entry point preserves the status-only service without health, recommendation or action routes.
 `APP_SERVER_HOST_CONFIG` takes the bare host object validated by `HostConfig`; it does not accept the Hono root wrapper.
 The Hono entry point instead uses `APP_SERVER_CONFIG` with its required `host` subsection.
@@ -314,7 +322,7 @@ The former `COMPANION_CONFIG` variable and `companion/` source tree are retired;
 The loopback-only service requires explicit TLS material, credential digests, origins, a synthetic entity, and synthetic upstream configuration.
 Never put real configuration in shell commands, Git, logs, or artifacts.
 No production provisioning or deployment command exists.
-Run `bun --no-env-file run test app-server/src/` for host checks; TLS fixtures require OpenSSL.
+Run `bun --no-env-file run test apps/server/src/` for host checks; TLS fixtures require OpenSSL.
 
 ## Architectural decisions
 

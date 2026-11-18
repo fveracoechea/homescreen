@@ -1,6 +1,6 @@
 # Coding standards
 
-Check installed versions in [package.json](package.json) before applying upstream examples.
+Check installed versions in the owning workspace's `package.json` before applying upstream examples.
 
 - Use native Preact 11 and `preact/hooks`, not React APIs or renderer aliases.
   Before changing components, hooks, state, or routing, read [Preact guidance](docs/agents/preact.md).
@@ -15,7 +15,8 @@ Check installed versions in [package.json](package.json) before applying upstrea
   Infer request and response types from schemas instead of asserting unvalidated data.
   See [Zod](https://zod.dev/llms.txt), [Better Fetch](https://better-fetch.vercel.app/docs), and [ADR-0005](docs/adr/0005-share-strict-status-schemas-over-bounded-http.md).
 - Use [Orval](https://orval.dev/llms.txt) for TMDB schema generation.
-  Keep custom generation scripts under `tools/` and generated API code under `src/modules/media-api/`.
+  Keep generation scripts under `packages/tooling/src/` and the complete generated media inventory under `apps/tv/src/modules/media-api/`.
+  Shared pure wire contracts belong in `packages/contracts/`; Orval also owns its shared recommendation output.
   Consult the [TMDB v3 docs](https://developer.themoviedb.org/llms.txt) and [TMDB v4 docs](https://developer.themoviedb.org/v4/llms.txt) for authentication and endpoint behavior.
   Use the full [v3 OpenAPI document](https://developer.themoviedb.org/v3/openapi/tmdb-api.json) and [v4 OpenAPI document](https://developer.themoviedb.org/v4/openapi/tmdb-api.json) for generation coverage; the documentation indexes are incomplete.
 - Keep feature internals private and shared UI independent of features.
@@ -29,4 +30,11 @@ Check installed versions in [package.json](package.json) before applying upstrea
   Let Oxfmt and Oxlint enforce formatting and lint rules.
   Run `bun run quality` before delivering code changes.
   For Markdown-only changes, check formatting and whitespace instead; do not run the quality suite.
-  See [Oxc](https://oxc.rs/llms.txt), [TypeScript settings](tsconfig.base.json), and [ADR-0002](docs/adr/0002-use-oxlint-with-a-narrow-eslint-fallback.md).
+  See [Oxc](https://oxc.rs/llms.txt), [TypeScript presets](packages/tsconfig/base.json), and [ADR-0002](docs/adr/0002-use-oxlint-with-a-narrow-eslint-fallback.md).
+
+## Module and runtime boundaries
+
+`apps/tv/src/modules/` and `apps/server/src/modules/` own their feature and capability internals.
+Cross-module imports use `main.ts` or `schemas.ts`. Browser components stay independent of features and host code.
+Only `packages/contracts` exports shared pure schemas. Import internal packages through their declared exports and `workspace:*` dependencies.
+Each workspace keeps its own file selections in local TypeScript configs; shared presets contain compiler options only.

@@ -23,8 +23,8 @@ jobs:
           browser="$(command -v google-chrome-stable)"
           "$browser" --version
           echo "HOMESCREEN_CI_BROWSER=$browser" >> "$GITHUB_ENV"
-      - run: nix develop --no-update-lock-file --command env BUN_CHROME_PATH="$HOMESCREEN_CI_BROWSER" bun run quality
-      - run: nix develop --no-update-lock-file --command env BUN_CHROME_PATH="$HOMESCREEN_CI_BROWSER" bun run coverage
+      - run: nix develop --no-update-lock-file --command env BUN_CHROME_PATH="$HOMESCREEN_CI_BROWSER" bun --no-env-file run quality
+      - run: nix develop --no-update-lock-file --command env BUN_CHROME_PATH="$HOMESCREEN_CI_BROWSER" bun --no-env-file run coverage
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

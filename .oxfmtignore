@@ -3,8 +3,8 @@ docs/agents/
 AGENTS.md
 bun.lock
 .quality-probes/
-tools/**/fixtures/**/*
-!tools/testing/fixtures/*.ts
-!tools/testing/fixtures/*.tsx
-tools/testing/fixtures/*.data.ts
-tools/testing/fixtures/*.data.tsx
+packages/tooling/src/**/fixtures/**/*
+!packages/tooling/src/testing/fixtures/*.ts
+!packages/tooling/src/testing/fixtures/*.tsx
+packages/tooling/src/testing/fixtures/*.data.ts
+packages/tooling/src/testing/fixtures/*.data.tsx

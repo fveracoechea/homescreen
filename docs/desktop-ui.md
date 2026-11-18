@@ -55,10 +55,10 @@ This is desktop keyboard preparation, not arbitrary spatial navigation, physical
 Run the owned isolated tests and full bundled browser suite:
 
 ```sh
-bun run test src/modules/launcher/main.test.tsx src/modules/launcher/policy.test.ts src/modules/launcher/store.test.ts src/modules/launcher/ui/favorites.test.tsx src/App.test.tsx
+bun run test apps/tv/src/modules/launcher/main.test.tsx apps/tv/src/modules/launcher/policy.test.ts apps/tv/src/modules/launcher/store.test.ts apps/tv/src/modules/launcher/ui/favorites.test.tsx apps/tv/src/App.test.tsx
 nix develop --no-update-lock-file --command bun run test:browser
 nix develop --no-update-lock-file --command bun run quality
-bun run mutate src/modules/launcher/policy.ts src/modules/launcher/store.ts src/modules/launcher/ui/favorites.tsx src/modules/launcher/main.ts src/App.tsx
+bun run mutate apps/tv/src/modules/launcher/policy.ts apps/tv/src/modules/launcher/store.ts apps/tv/src/modules/launcher/ui/favorites.tsx apps/tv/src/modules/launcher/main.ts apps/tv/src/App.tsx
 ```
 
 `launcher-favorites` uses the real bundled production bootstrap, Query provider, App and fixed-file Router composition while browser networking is offline.

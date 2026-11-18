@@ -1,0 +1,17 @@
+{
+  "name": "@homescreen/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./home-status/schemas": "./src/home-status/schemas.ts",
+    "./media-recommendations/schemas": "./src/media-recommendations/schemas.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@homescreen/tsconfig": "workspace:*",
+    "@types/bun": "1.4.4"
+  }
+}
