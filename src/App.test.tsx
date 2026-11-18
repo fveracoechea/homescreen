@@ -50,8 +50,8 @@ test("configured settings show the synthetic response and refresh without blocki
     });
     expect(requests).toBe(2);
     await act(() => root.querySelector<HTMLAnchorElement>("nav a")?.click());
-    expect(root.querySelector("h1")?.textContent).toBe("Overview");
-    expect(root.querySelector("h2")?.textContent).toBe("Favorites");
+    expect(root.querySelector("h1")?.textContent).toBe("Dune: Part Two");
+    expect(root.querySelector("h2")?.textContent).toBe("Favorite apps");
   } finally {
     render(null, root);
     scope.dispose();
@@ -87,9 +87,10 @@ test("the real shell navigates to honest unconfigured settings without a remote 
         root,
       );
     });
-    expect(root.querySelector("h1")?.textContent).toBe("Overview");
-    expect(root.querySelector("#favorites-heading")?.textContent).toBe("Favorites");
-    await act(() => root.querySelector<HTMLButtonElement>("main > button")?.click());
+    expect(root.querySelector("h1")?.textContent).toBe("Dune: Part Two");
+    expect(root.querySelector("#apps-heading")?.textContent).toBe("Favorite apps");
+    expect(root.querySelectorAll("input")).toHaveLength(0);
+    await act(() => root.querySelector<HTMLAnchorElement>("nav a:nth-child(2)")?.click());
     expect(root.querySelector("h1")?.textContent).toBe("Companion settings");
     expect(root.textContent).toContain("Not configured");
     expect(root.textContent).toContain("No status has been requested");
@@ -241,7 +242,7 @@ test("unknown routes preserve local navigation and identify the missing screen",
       root,
     );
     expect(root.querySelector("h1")?.textContent).toBe("Screen not found");
-    expect(root.textContent).toContain("Use Overview or Companion settings to continue.");
+    expect(root.textContent).toContain("Use Home or Settings to continue.");
     expect(root.querySelector("nav")?.getAttribute("aria-label")).toBe("Screens");
     expect(root.querySelectorAll("nav a").length).toBe(2);
     expect(root.querySelector("nav a")?.getAttribute("href")).toBe("file:///desktop/index.html");
@@ -292,12 +293,12 @@ test("real eager routes preserve content memory across shell clicks and search-o
     arrow("ArrowRight");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
     arrow("ArrowDown");
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings-opener");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("featured-details");
     arrow("ArrowUp");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
-    const remove = root.querySelectorAll<HTMLButtonElement>('[data-action="remove"]')[1];
+    const remove = root.querySelectorAll<HTMLButtonElement>('[data-nav-action="preview"]')[1];
     remove?.focus();
-    expect(remove?.dataset.navId).toBe('["app.second","remove"]');
+    expect(remove?.dataset.navId).toBe('["app.second","preview"]');
     await act(() => {
       root.querySelectorAll<HTMLAnchorElement>("nav a")[1]?.focus();
       root.querySelectorAll<HTMLAnchorElement>("nav a")[1]?.click();
@@ -307,16 +308,16 @@ test("real eager routes preserve content memory across shell clicks and search-o
     await act(() => {
       browser.dispatchEvent(new browser.PopStateEvent("popstate"));
     });
-    expect(root.querySelector("h1")?.textContent).toBe("Overview");
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe('["app.second","remove"]');
+    expect(root.querySelector("h1")?.textContent).toBe("Dune: Part Two");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe('["app.second","preview"]');
     const remembered = document.activeElement;
     browser.history.pushState(null, "", "?route=%2F%3Fsearch%3Donly");
     await act(() => {
       browser.dispatchEvent(new browser.PopStateEvent("popstate"));
     });
     expect(document.activeElement === remembered).toBe(true);
-    const first = root.querySelector<HTMLButtonElement>('[data-action="remove"]');
-    expect(first?.dataset.navId).toBe(JSON.stringify(['app.[a]"#b:c\\d', "remove"]));
+    const first = root.querySelector<HTMLButtonElement>('[data-nav-action="preview"]');
+    expect(first?.dataset.navId).toBe(JSON.stringify(['app.[a]"#b:c\\d', "preview"]));
     await act(() => {
       const settings = root.querySelectorAll<HTMLAnchorElement>("nav a")[1];
       settings?.focus();

@@ -169,15 +169,15 @@ function RecoverableContent() {
           <div aria-hidden="true" class="space-y-6">
             <div>
               <div class="mb-4 h-8 w-64 rounded bg-slate-700" />
-              <div class="h-11 w-56 rounded bg-slate-700" />
+              <div class="h-[var(--control-size)] w-56 rounded bg-slate-700" />
             </div>
             <div>
               <div class="mb-4 h-8 w-48 rounded bg-slate-700" />
               <p class="w-40 rounded bg-slate-700">&nbsp;</p>
               <div>
                 <div class="my-4 flex gap-4">
-                  <div class="h-11 w-56 rounded bg-slate-700" />
-                  <div class="h-11 w-40 rounded bg-slate-700" />
+                  <div class="h-[var(--control-size)] w-56 rounded bg-slate-700" />
+                  <div class="h-[var(--control-size)] w-40 rounded bg-slate-700" />
                 </div>
               </div>
             </div>

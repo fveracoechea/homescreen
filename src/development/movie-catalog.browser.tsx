@@ -113,7 +113,7 @@ function Skeleton(props: Pick<SectionProps, "name">) {
       <span class="sr-only">Loading {name.toLowerCase()}</span>
       <div aria-hidden="true" class="space-y-3">
         <div class="h-6 w-64 rounded bg-slate-700" />
-        <div class="h-11 w-40 rounded bg-slate-700" />
+        <div class="h-[var(--control-size)] w-40 rounded bg-slate-700" />
       </div>
     </output>
   );

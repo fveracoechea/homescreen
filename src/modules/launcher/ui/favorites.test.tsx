@@ -48,6 +48,20 @@ test("the empty editor labels bounded inputs and exposes no validation error", a
   });
 });
 
+test("demo favorites require an explicit edit, share the local store and restore input focus", async () => {
+  await editor(async (root, browser) => {
+    expect(browser.localStorage.length).toBe(0);
+    await act(() =>
+      root.querySelector<HTMLButtonElement>('[data-nav-id="demo-favorites"]')?.click(),
+    );
+    expect(root.querySelectorAll("li")).toHaveLength(6);
+    expect(root.querySelector("li h3")?.textContent).toBe("Netflix");
+    expect(browser.localStorage.getItem("homescreen.launcher.favorites")).toContain("demo.netflix");
+    expect(document.activeElement?.id).toBe("favorite-name");
+    expect(root.querySelector('[data-nav-id="demo-favorites"]')).toBeNull();
+  });
+});
+
 test("validation is accessible and leaves the list and submitted draft intact", async () => {
   await editor(async (root, browser) => {
     await add(root, browser, "Alpha", "a");

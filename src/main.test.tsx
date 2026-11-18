@@ -39,8 +39,9 @@ test("the real browser bootstrap mounts its provider stack and usable settings n
       }
     });
     expect(rootRejection).toBeUndefined();
-    expect(root.querySelector("h1")?.textContent).toBe("Overview");
-    await act(() => root.querySelector("button")?.click());
+    expect(root.querySelector("h1")?.textContent).toBe("Dune: Part Two");
+    expect(root.querySelectorAll("input")).toHaveLength(0);
+    await act(() => root.querySelector<HTMLAnchorElement>("nav a:nth-child(2)")?.click());
     expect(root.querySelector("h1")?.textContent).toBe("Companion settings");
     expect(root.textContent).toContain("No status has been requested");
   } finally {

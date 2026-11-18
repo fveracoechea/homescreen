@@ -1,0 +1,39 @@
+import type { ComponentChildren } from "preact";
+import { tv, type VariantProps } from "tailwind-variants";
+
+const text = tv({
+  base: "m-0",
+  variants: {
+    size: {
+      display: [
+        "text-[length:var(--type-display)] font-semibold",
+        "leading-[1.05] tracking-[-0.045em]",
+      ],
+      title: ["text-[length:var(--type-title)] font-semibold", "leading-tight tracking-[-0.025em]"],
+      heading: "text-[length:var(--type-heading)] font-semibold leading-snug",
+      body: "max-w-[55ch] text-[length:var(--type-body)] leading-relaxed",
+      caption: "text-[length:var(--type-caption)] leading-relaxed",
+    },
+    tone: {
+      default: "text-[var(--color-text)]",
+      muted: "text-[var(--color-muted)]",
+    },
+  },
+  defaultVariants: { size: "body", tone: "default" },
+});
+
+interface TextProps extends VariantProps<typeof text> {
+  as: "h1" | "h2" | "h3" | "p" | "span";
+  id?: string;
+  children: ComponentChildren;
+}
+
+/** Semantic element and visual scale are explicit, independent choices. */
+export function Text(props: TextProps) {
+  const { as: Element, size, tone, id, children } = props;
+  return (
+    <Element id={id} class={text({ size, tone })}>
+      {children}
+    </Element>
+  );
+}

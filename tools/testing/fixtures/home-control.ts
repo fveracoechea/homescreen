@@ -18,7 +18,7 @@ export const scenarios = [
         html,
         (await html.text()).replace(
           "<head>",
-          "<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://127.0.0.1:*\">",
+          "<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src https://127.0.0.1:*\">",
         ),
       );
       const certificate = await createTestCertificate(`${directory}/tls`, home);

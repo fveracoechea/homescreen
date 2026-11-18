@@ -3,66 +3,112 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: dark;
+    --color-ink: #101621;
+    --color-panel: #202a39;
+    --color-panel-hover: #303e52;
+    --color-text: #f4f6fa;
+    --color-muted: #abb8ca;
+    --color-focus: #b9ddff;
+    --color-border: #52647d;
+    --color-error: #ffb4ab;
+    --radius-control: 0.65rem;
+    --radius-card: 0.9rem;
+    --space-tight: 0.75rem;
+    --space-inline: 1rem;
+    --space-stack: 1.5rem;
+    --space-section: 3rem;
+    --focus-width: 3px;
+    --focus-offset: 5px;
+    --page-gutter: clamp(1.5rem, 4.5vw, 5.5rem);
+    --control-size: 3.5rem;
+    --header-height: 7rem;
+    --artwork-shade: linear-gradient(
+      90deg,
+      rgba(16, 22, 33, 0.97) 0%,
+      rgba(16, 22, 33, 0.75) 30%,
+      rgba(16, 22, 33, 0.1) 75%
+    );
+    --artwork-fade: linear-gradient(
+      0deg,
+      var(--color-ink) 0%,
+      transparent 55%,
+      rgba(16, 22, 33, 0.35) 100%
+    );
+    --type-caption: clamp(0.9rem, 1.05vw, 1.25rem);
+    --type-body: clamp(1rem, 1.25vw, 1.5rem);
+    --type-heading: clamp(1.35rem, 1.7vw, 2rem);
+    --type-title: clamp(2rem, 2.8vw, 3.5rem);
+    --type-display: clamp(3rem, 5.8vw, 7rem);
+  }
+
+  html {
+    background: var(--color-ink);
+    scroll-padding-block: 2rem;
+  }
+
   body {
     margin: 0;
-    background: white;
-    color: #0f172a;
-    font-family: system-ui, sans-serif;
-    line-height: 1.6;
+    color: var(--color-text);
+    font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+    font-size: var(--type-body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
   }
-  h1 {
-    font-size: 2rem;
-    font-weight: 600;
-    margin-bottom: 1rem;
-  }
-  h2 {
-    font-size: 1.25rem;
-    font-weight: 600;
-    margin-bottom: 0.5rem;
-  }
-  p {
-    max-width: 65ch;
-    margin-bottom: 1.5rem;
-  }
-  a {
-    color: #1e40af;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  a:focus-visible {
-    outline: 2px solid #1d4ed8;
-    outline-offset: 4px;
-  }
-}
 
-.shell {
-  max-width: 72rem;
-  margin: auto;
-  padding: 2rem;
-}
-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2rem;
-  padding-bottom: 2rem;
-  border-bottom: 1px solid #cbd5e1;
-}
-.app-name {
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-}
-main {
-  padding: 3rem 0;
-  min-height: 22rem;
-}
-footer {
-  padding-top: 1rem;
-  border-top: 1px solid #cbd5e1;
-  color: #475569;
+  button,
+  input,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  input {
+    scroll-margin: 2rem;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  a {
+    text-decoration: none;
+  }
+
+  h1 {
+    font-size: var(--type-title);
+    font-weight: 600;
+  }
+
+  h2 {
+    font-size: var(--type-heading);
+    font-weight: 600;
+  }
+
+  p {
+    max-width: 60ch;
+  }
+
+  :focus-visible {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: var(--focus-offset);
+  }
+
+  @media (max-width: 640px) {
+    :root {
+      --artwork-shade: linear-gradient(rgba(16, 22, 33, 0.7), rgba(16, 22, 33, 0.7));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }

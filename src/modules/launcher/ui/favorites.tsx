@@ -3,17 +3,16 @@ import { useSyncExternalStore } from "preact/compat";
 import { tv } from "tailwind-variants";
 import { Button } from "../../../components/button";
 import { favoritesFor } from "../store";
+import { Card } from "../../../components/card";
+import { Field, Form, Input } from "../../../components/form";
+import { Section } from "../../../components/section";
+import { Text } from "../../../components/typography";
+import { demoApps } from "../demo";
 
 const styles = tv({
   slots: {
-    section: ["mt-6 space-y-4"],
-    form: ["flex max-w-xl flex-col gap-2"],
-    input: [
-      "rounded border border-slate-500 px-3 py-2",
-      "focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700",
-    ],
     list: ["space-y-4"],
-    tile: ["space-y-2 rounded border border-slate-300 p-4"],
+    tile: ["space-y-4"],
     controls: ["flex flex-wrap gap-2"],
   },
 });
@@ -88,26 +87,39 @@ export function Favorites() {
     store.move(favorite.appId, direction);
   }
   return (
-    <section
+    <Section
       ref={section}
-      class={classes.section()}
-      aria-labelledby="favorites-heading"
+      title="Favorites"
+      headingId="favorites-heading"
       onFocusCapture={() => {
         focusedControl.current =
           section.current?.querySelector<HTMLButtonElement>("button:focus") ?? null;
       }}
     >
-      <h2 id="favorites-heading">Favorites</h2>
-      <p>
+      <Text as="p" tone="muted">
         Launch is unavailable on desktop. Installation is not checked. App IDs are your
         configuration, not verified installed apps.
-      </p>
+      </Text>
       {warning && <output>{warning}</output>}
       {favorites.length === 0 && (
-        <p>No favorites yet. Configure a display name and app ID below.</p>
+        <>
+          <Text as="p">No favorites yet. Try demo apps or add your own shortcut.</Text>
+          <Button
+            variant="secondary"
+            data-nav-id="demo-favorites"
+            data-nav-row="demo-favorites"
+            onClick={() => {
+              for (const app of demoApps) {
+                store.add({ name: app.name, appId: app.appId });
+              }
+              firstInput.current?.focus();
+            }}
+          >
+            Use demo favorites
+          </Button>
+        </>
       )}
-      <form
-        class={classes.form()}
+      <Form
         aria-describedby={error ? "favorite-error" : undefined}
         noValidate
         onSubmit={(event) => {
@@ -119,28 +131,33 @@ export function Favorites() {
           setAppId("");
         }}
       >
-        <label htmlFor="favorite-name">Display name</label>
-        <input
-          data-nav-id="favorite-name"
-          data-nav-row="favorite-name"
-          data-nav-fallback="content"
-          ref={firstInput}
-          class={classes.input()}
-          id="favorite-name"
-          maxLength={80}
-          value={name}
-          onInput={(event) => setName(event.currentTarget.value)}
-        />
-        <label htmlFor="favorite-app-id">App ID</label>
-        <input
-          data-nav-id="favorite-app-id"
-          data-nav-row="favorite-app-id"
-          class={classes.input()}
-          id="favorite-app-id"
-          maxLength={256}
-          value={appId}
-          onInput={(event) => setAppId(event.currentTarget.value)}
-        />
+        <Field htmlFor="favorite-name" label="Display name">
+          <Input
+            data-nav-id="favorite-name"
+            data-nav-row="favorite-name"
+            data-nav-fallback="content"
+            ref={firstInput}
+            id="favorite-name"
+            maxLength={80}
+            value={name}
+            onInput={(event) => setName(event.currentTarget.value)}
+          />
+        </Field>
+        <Field
+          htmlFor="favorite-app-id"
+          label="App ID"
+          hint="A local shortcut ID, not a check of installed TV apps."
+        >
+          <Input
+            data-nav-id="favorite-app-id"
+            data-nav-row="favorite-app-id"
+            id="favorite-app-id"
+            aria-describedby="favorite-app-id-hint"
+            maxLength={256}
+            value={appId}
+            onInput={(event) => setAppId(event.currentTarget.value)}
+          />
+        </Field>
         {error && (
           <p id="favorite-error" role="alert">
             {error}
@@ -149,68 +166,74 @@ export function Favorites() {
         <Button type="submit" data-nav-id="favorite-add" data-nav-row="favorite-add">
           Add favorite
         </Button>
-      </form>
+      </Form>
       <ol class={classes.list()}>
         {favorites.map((favorite, index) => (
-          <li class={classes.tile()} key={favorite.appId}>
-            <h3>{favorite.name}</h3>
-            <p>{favorite.appId}</p>
-            <div class={classes.controls()}>
-              <Button
-                disabled
-                aria-label={`Launch ${favorite.name} (unavailable)`}
-                data-nav-id={JSON.stringify([favorite.appId, "launch"])}
-                data-nav-row={JSON.stringify(["favorite", favorite.appId])}
-                data-nav-item={favorite.appId}
-                data-nav-action="launch"
-              >
-                Launch unavailable
-              </Button>
-              <Button
-                variant="secondary"
-                data-app-id={favorite.appId}
-                data-action="earlier"
-                data-nav-id={JSON.stringify([favorite.appId, "earlier"])}
-                data-nav-row={JSON.stringify(["favorite", favorite.appId])}
-                data-nav-item={favorite.appId}
-                data-nav-action="earlier"
-                disabled={index === 0}
-                aria-label={`Move ${favorite.name} earlier`}
-                onClick={() => move(index, -1)}
-              >
-                Move earlier
-              </Button>
-              <Button
-                variant="secondary"
-                data-app-id={favorite.appId}
-                data-action="later"
-                data-nav-id={JSON.stringify([favorite.appId, "later"])}
-                data-nav-row={JSON.stringify(["favorite", favorite.appId])}
-                data-nav-item={favorite.appId}
-                data-nav-action="later"
-                disabled={index === favorites.length - 1}
-                aria-label={`Move ${favorite.name} later`}
-                onClick={() => move(index, 1)}
-              >
-                Move later
-              </Button>
-              <Button
-                variant="secondary"
-                data-app-id={favorite.appId}
-                data-action="remove"
-                data-nav-id={JSON.stringify([favorite.appId, "remove"])}
-                data-nav-row={JSON.stringify(["favorite", favorite.appId])}
-                data-nav-item={favorite.appId}
-                data-nav-action="remove"
-                aria-label={`Remove ${favorite.name}`}
-                onClick={() => remove(index)}
-              >
-                Remove
-              </Button>
-            </div>
+          <li key={favorite.appId}>
+            <Card class={classes.tile()}>
+              <Text as="h3" size="heading">
+                {favorite.name}
+              </Text>
+              <Text as="p" size="caption" tone="muted">
+                {favorite.appId}
+              </Text>
+              <div class={classes.controls()}>
+                <Button
+                  disabled
+                  aria-label={`Launch ${favorite.name} (unavailable)`}
+                  data-nav-id={JSON.stringify([favorite.appId, "launch"])}
+                  data-nav-row={JSON.stringify(["favorite", favorite.appId])}
+                  data-nav-item={favorite.appId}
+                  data-nav-action="launch"
+                >
+                  Launch unavailable
+                </Button>
+                <Button
+                  variant="secondary"
+                  data-app-id={favorite.appId}
+                  data-action="earlier"
+                  data-nav-id={JSON.stringify([favorite.appId, "earlier"])}
+                  data-nav-row={JSON.stringify(["favorite", favorite.appId])}
+                  data-nav-item={favorite.appId}
+                  data-nav-action="earlier"
+                  disabled={index === 0}
+                  aria-label={`Move ${favorite.name} earlier`}
+                  onClick={() => move(index, -1)}
+                >
+                  Move earlier
+                </Button>
+                <Button
+                  variant="secondary"
+                  data-app-id={favorite.appId}
+                  data-action="later"
+                  data-nav-id={JSON.stringify([favorite.appId, "later"])}
+                  data-nav-row={JSON.stringify(["favorite", favorite.appId])}
+                  data-nav-item={favorite.appId}
+                  data-nav-action="later"
+                  disabled={index === favorites.length - 1}
+                  aria-label={`Move ${favorite.name} later`}
+                  onClick={() => move(index, 1)}
+                >
+                  Move later
+                </Button>
+                <Button
+                  variant="secondary"
+                  data-app-id={favorite.appId}
+                  data-action="remove"
+                  data-nav-id={JSON.stringify([favorite.appId, "remove"])}
+                  data-nav-row={JSON.stringify(["favorite", favorite.appId])}
+                  data-nav-item={favorite.appId}
+                  data-nav-action="remove"
+                  aria-label={`Remove ${favorite.name}`}
+                  onClick={() => remove(index)}
+                >
+                  Remove
+                </Button>
+              </div>
+            </Card>
           </li>
         ))}
       </ol>
-    </section>
+    </Section>
   );
 }

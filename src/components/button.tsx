@@ -1,18 +1,24 @@
 import type { ComponentProps } from "preact";
 import { tv, type VariantProps } from "tailwind-variants";
+import { focusRing } from "./focus";
 
 const button = tv({
   base: [
-    "inline-flex min-h-11 items-center justify-center",
-    "rounded border px-4 py-2 font-medium",
-    "focus-visible:outline focus-visible:outline-2",
-    "focus-visible:outline-offset-4 focus-visible:outline-blue-700",
+    focusRing,
+    "inline-flex min-h-[var(--control-size)] items-center justify-center",
+    "gap-3 rounded-[var(--radius-control)] border border-transparent",
+    "px-6 py-3 text-[length:var(--type-body)] font-semibold",
+    "motion-safe:transition-colors",
     "disabled:cursor-not-allowed disabled:opacity-50",
   ],
   variants: {
     variant: {
-      primary: "border-blue-800 bg-blue-800 text-white",
-      secondary: "border-slate-500 bg-white text-slate-900",
+      primary: "bg-[var(--color-text)] text-[var(--color-ink)] hover:bg-white",
+      secondary: [
+        "bg-[var(--color-panel)] text-[var(--color-text)]",
+        "hover:bg-[var(--color-panel-hover)]",
+      ],
+      ghost: "text-[var(--color-text)] hover:bg-[var(--color-panel)]",
     },
   },
   defaultVariants: { variant: "primary" },
@@ -27,6 +33,7 @@ export interface ButtonProps
   "aria-busy"?: boolean | "true" | "false";
 }
 
+/** Actions never submit implicitly; busy actions cannot activate twice. */
 export function Button(props: ButtonProps) {
   const {
     variant,

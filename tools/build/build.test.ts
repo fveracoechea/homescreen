@@ -62,7 +62,7 @@ test("the desktop build emits a local classic entry and generated Tailwind CSS",
     expect(html).toContain('<script defer src="./main.js">');
     expect(html).toContain('href="./styles.css"');
     expect(html).not.toContain('type="module"');
-    expect(await Bun.file(`${directory}/main.js`).text()).toContain("Overview");
+    expect((await Bun.file(`${directory}/main.js`).text()).includes("Dune: Part Two")).toBe(true);
     expect(await Bun.file(`${directory}/styles.css`).text()).toContain(".focus-visible\\:outline");
     expect(await Bun.file(`${directory}/styles.css`).text()).not.toContain("@tailwind");
   } finally {
