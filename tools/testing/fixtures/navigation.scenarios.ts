@@ -78,6 +78,14 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
     ),
   ).toBe(true);
   await Bun.write(`${artifacts}/navigation-film-rail.png`, await view.screenshot());
+  await view.press("Enter");
+  await waitFor(view, "document.querySelector('h1').textContent==='The Grand Budapest Hotel'");
+  await focused(view, "featured-details");
+  expect(
+    await view.evaluate(
+      "(()=>{const r=document.activeElement.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()",
+    ),
+  ).toBe(true);
   await click(view, '[data-nav-id="manage-favorites"]');
   await waitFor(view, "document.querySelector('#favorite-name')!==null");
   await view.evaluate("document.querySelector('#favorite-name').focus()");

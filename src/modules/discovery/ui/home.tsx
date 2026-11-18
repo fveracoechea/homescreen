@@ -1,4 +1,4 @@
-import { useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tv } from "tailwind-variants";
 import { Button } from "../../../components/button";
 import { CardButton } from "../../../components/card";
@@ -21,7 +21,7 @@ const styles = tv({
     content: "relative pb-12 pt-12 2xl:pt-16",
     copy: "max-w-[43rem]",
     title: "max-w-[32rem]",
-    description: "max-w-[41ch]",
+    description: "max-w-[41ch] line-clamp-3",
     shelves: "relative -mt-6 pb-10",
     movie: "w-[clamp(260px,25vw,450px)] shrink-0",
     movieImage: ["aspect-video w-full rounded-[var(--radius-card)] object-cover"],
@@ -34,12 +34,34 @@ const styles = tv({
 const classes = styles();
 const featured = snapshot.movies[0];
 
+interface FilmSelection {
+  id: number;
+  expanded: boolean;
+}
+
 export function Home() {
   const explore = useRef<HTMLButtonElement>(null);
   const firstFilm = useRef<HTMLButtonElement>(null);
-  const [details, setDetails] = useState(false);
-  const [selectedId, setSelectedId] = useState(featured?.id);
-  const selected = snapshot.movies.find((movie) => movie.id === selectedId) ?? featured;
+  const pendingFocus = useRef(false);
+  const [selection, setSelection] = useState<FilmSelection>({
+    id: featured?.id ?? 0,
+    expanded: false,
+  });
+  const details = selection.expanded;
+  const selected = snapshot.movies.find((movie) => movie.id === selection.id) ?? featured;
+  useLayoutEffect(
+    function revealCommittedFilmSelection() {
+      if (!pendingFocus.current) return;
+      pendingFocus.current = false;
+      document.getElementById("featured-title")?.scrollIntoView({
+        block: "start",
+        behavior: "instant",
+      });
+      explore.current?.focus({ preventScroll: true });
+      explore.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    },
+    [selection],
+  );
   if (!selected) return null;
   return (
     <>
@@ -86,7 +108,7 @@ export function Home() {
                 data-nav-fallback="content"
                 aria-expanded={details}
                 aria-controls="film-details"
-                onClick={() => setDetails(!details)}
+                onClick={() => setSelection({ ...selection, expanded: !details })}
               >
                 <Icon name="info" /> {details ? "Less info" : "Explore film"}
               </Button>
@@ -135,13 +157,8 @@ export function Home() {
                     data-nav-row="films"
                     aria-pressed={selected.id === movie.id}
                     onClick={() => {
-                      setSelectedId(movie.id);
-                      setDetails(true);
-                      explore.current?.focus({ preventScroll: true });
-                      document.getElementById("featured-title")?.scrollIntoView({
-                        block: "center",
-                        behavior: "instant",
-                      });
+                      pendingFocus.current = true;
+                      setSelection({ id: movie.id, expanded: true });
                     }}
                   >
                     <img src={movie.artwork} alt="" loading="lazy" class={classes.movieImage()} />
