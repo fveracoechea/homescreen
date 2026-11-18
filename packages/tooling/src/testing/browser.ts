@@ -109,7 +109,7 @@ export async function runBrowserSuite() {
   const directory = await mkdtemp("/tmp/opencode/homescreen-browser-");
   console.log(`Browser evidence: ${directory}`);
   await buildDesktop();
-  const file = Bun.pathToFileURL(`${process.cwd()}/dist/index.html`).href;
+  const file = Bun.pathToFileURL(`${process.cwd()}/apps/tv/dist/index.html`).href;
   for (const [name, suffix] of [
     ["overview", ""],
     ["settings", "?route=%2Fsettings"],

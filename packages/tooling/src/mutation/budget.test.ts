@@ -23,11 +23,14 @@ test("ordinary mutation budgets remain unchanged", () => {
 });
 
 test("longer mutation budgets require one explicitly selected browser tool", () => {
-  for (const unit of ["browser", "browser-case", "browser-session", "scenario", "tls", "process"])
-    expect(
-      budgetOrRejection(["--browser-tools", `packages/tooling/src/testing/${unit}.ts`]),
-    ).toEqual({
-      args: [`packages/tooling/src/testing/${unit}.ts`],
+  for (const unit of [
+    ...["browser", "browser-case", "browser-session", "scenario", "process"].map(
+      (name) => `packages/tooling/src/testing/${name}.ts`,
+    ),
+    "apps/server/src/testing-tls.ts",
+  ])
+    expect(budgetOrRejection(["--browser-tools", unit])).toEqual({
+      args: [unit],
       testDeadline: 10000,
       runDeadline: 1200000,
     });
@@ -41,6 +44,7 @@ test("longer mutation budgets require one explicitly selected browser tool", () 
     });
   for (const args of [
     ["--browser-tools"],
+    ["--browser-tools", "packages/tooling/src/testing/tls.ts"],
     ["--browser-tools", "apps/tv/src/main.tsx"],
     ["--browser-tools", "packages/tooling/src/testing/*.ts"],
     ["--browser-tools", "packages/tooling/src/testing/browser-session.test.ts"],

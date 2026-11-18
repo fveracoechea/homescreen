@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 
 test("status reads name only the configured primary key and no query", async () => {
   expect(await import("./schemas").catch((error: unknown) => error)).toHaveProperty("statusOutput");
-  const { statusParams, statusQuery } = await import("./schemas");
+  const { statusRoutes } = await import("./schemas");
+  expect(statusRoutes["@get/status/:key"]?.params).toBeDefined();
+  expect(statusRoutes["@get/status/:key"]?.query).toBeDefined();
+  const { params: statusParams, query: statusQuery } = statusRoutes["@get/status/:key"];
   expect(statusParams.safeParse({ key: "primary" })).toEqual({
     success: true,
     data: { key: "primary" },
@@ -14,7 +17,9 @@ test("status reads name only the configured primary key and no query", async () 
 });
 
 test("unavailable status never carries an observed state", async () => {
-  const { statusOutput } = await import("./schemas");
+  const { statusRoutes } = await import("./schemas");
+  expect(statusRoutes["@get/status/:key"]?.output).toBeDefined();
+  const { output: statusOutput } = statusRoutes["@get/status/:key"];
   expect(() => statusOutput.safeParse({ availability: "available", state: "on" })).not.toThrow();
   expect(statusOutput.safeParse({ availability: "available", state: "on" })).toEqual({
     success: true,

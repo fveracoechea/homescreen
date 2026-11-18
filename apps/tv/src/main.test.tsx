@@ -10,7 +10,12 @@ test("bootstrap fails clearly when its HTML root is absent", () => {
       "-e",
       'import { Window } from "happy-dom"; Object.assign(globalThis,{document:new Window().document}); try { await import("./src/main"); process.exit(9); } catch (error) { console.log(error instanceof Error ? error.message : "non-error"); process.exit(1); }',
     ],
-    { stdout: "pipe", stderr: "pipe", timeout: 1000 },
+    {
+      cwd: Bun.fileURLToPath(new URL("../", import.meta.url)),
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 1000,
+    },
   );
   expect(child.exitCode).toBe(1);
   expect(child.stdout.toString().trim()).toBe("Homescreen requires its app root");
