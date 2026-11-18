@@ -244,13 +244,16 @@ test("unmount releases the scope's DOM and history subscriptions", async () => {
   const scope = root.firstElementChild;
   if (!scope) throw new Error("Missing scope root");
   const scoped = spyOn(scope, "removeEventListener");
+  const documentEvents = spyOn(document, "removeEventListener");
   const history = spyOn(browser, "removeEventListener");
   try {
     await act(() => render(null, root));
-    expect(scoped.mock.calls.map(([name]) => name)).toEqual(["keydown", "focusin", "pointerdown"]);
+    expect(scoped.mock.calls.map(([name]) => name)).toEqual(["focusin", "pointerdown"]);
+    expect(documentEvents.mock.calls.map(([name]) => name)).toEqual(["keydown"]);
     expect(history.mock.calls.map(([name]) => name)).toEqual(["popstate"]);
   } finally {
     scoped.mockRestore();
+    documentEvents.mockRestore();
     history.mockRestore();
     await browser.happyDOM.close();
   }

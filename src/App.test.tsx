@@ -9,6 +9,45 @@ import { HomeControl } from "./modules/home-control/main";
 
 const client = new QueryClient();
 
+test("a fresh TV home accepts directional input without Tab or pointer focus", async () => {
+  const browser = new Window({ url: "file:///desktop/index.html" });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  function press(key: string) {
+    const event = new window.KeyboardEvent("keydown", {
+      key,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.activeElement?.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  try {
+    await act(() =>
+      render(
+        <QueryClientProvider client={client}>
+          <FileLocationProvider>
+            <App />
+          </FileLocationProvider>
+        </QueryClientProvider>,
+        root,
+      ),
+    );
+    expect(document.activeElement === document.body).toBe(true);
+    expect(press("ArrowDown")).toBe(true);
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("featured-details");
+    expect(press("ArrowRight")).toBe(true);
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("browse-films");
+    expect(press("Enter")).toBe(false);
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("browse-films");
+  } finally {
+    await act(() => render(null, root));
+    client.clear();
+    await browser.happyDOM.close();
+  }
+});
+
 test("configured settings show the synthetic response and refresh without blocking navigation", async () => {
   const browser = new Window({ url: "file:///desktop/index.html?route=%2Fsettings" });
   Object.assign(globalThis, { document: browser.document, window: browser });

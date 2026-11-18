@@ -2,6 +2,127 @@ import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { eligible, ownFocus } from "./focus";
 
+test("an initial arrow recovers eligible content focus from the document without advancing twice", async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  root.innerHTML = `
+    <button data-nav-id="shell" data-nav-row="shell" data-nav-fallback="shell">Home</button>
+    <button hidden data-nav-id="hidden" data-nav-row="hero" data-nav-fallback="content">Hidden</button>
+    <button data-nav-id="hero" data-nav-row="hero" data-nav-fallback="content">Explore</button>
+    <button data-nav-id="browse" data-nav-row="hero">Browse</button>`;
+  const hero = root.querySelector<HTMLButtonElement>('[data-nav-id="hero"]');
+  if (!hero) throw new Error("Missing hero control");
+  const scroll = spyOn(hero, "scrollIntoView");
+  const owner = ownFocus(root);
+  try {
+    owner.route("/");
+    for (const key of ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"]) {
+      hero.blur();
+      expect(document.activeElement === document.body).toBe(true);
+      const event = new window.KeyboardEvent("keydown", {
+        key,
+        bubbles: true,
+        cancelable: true,
+      });
+      document.body.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      expect(document.activeElement === hero).toBe(true);
+    }
+    expect(scroll).toHaveBeenCalledTimes(4);
+    expect(scroll).toHaveBeenLastCalledWith({
+      block: "nearest",
+      inline: "nearest",
+      behavior: "instant",
+    });
+  } finally {
+    owner.dispose();
+    scroll.mockRestore();
+    await browser.happyDOM.close();
+  }
+});
+
+test("recovery leaves pointer activity, native editing and unregistered controls alone", async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  root.innerHTML = `
+    <button data-nav-id="hero" data-nav-row="hero">Explore</button>
+    <input data-nav-id="input" data-nav-row="input">
+    <button id="unregistered">Native control</button>`;
+  const input = root.querySelector("input");
+  const unregistered = root.querySelector<HTMLButtonElement>("#unregistered");
+  const outside = document.createElement("input");
+  document.body.append(outside);
+  if (!input || !unregistered) throw new Error("Missing native controls");
+  const owner = ownFocus(root);
+  function press(key: string) {
+    const event = new window.KeyboardEvent("keydown", {
+      key,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.activeElement?.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  try {
+    owner.route("/");
+    root.dispatchEvent(new window.PointerEvent("pointerdown", { bubbles: true }));
+    root.dispatchEvent(new window.PointerEvent("pointermove", { bubbles: true }));
+    expect(document.activeElement === document.body).toBe(true);
+    expect(press("Enter")).toBe(false);
+    expect(document.activeElement === document.body).toBe(true);
+    for (const control of [input, outside, unregistered]) {
+      control.focus();
+      for (const key of ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Enter"]) {
+        expect(press(key)).toBe(false);
+        expect(document.activeElement === control).toBe(true);
+      }
+    }
+    unregistered.blur();
+    expect(press("ArrowRight")).toBe(true);
+    expect(document.activeElement === input).toBe(true);
+    input.blur();
+    root.replaceChildren();
+    expect(press("ArrowDown")).toBe(false);
+    expect(document.activeElement === document.body).toBe(true);
+  } finally {
+    owner.dispose();
+    await browser.happyDOM.close();
+  }
+});
+
+test("outside keyboard input does not replace a pending scoped pointer navigation", async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  root.innerHTML = '<button data-nav-id="film" data-nav-row="films">Explore film</button>';
+  const film = root.querySelector("button");
+  const outside = document.createElement("button");
+  document.body.append(outside);
+  if (!film) throw new Error("Missing film control");
+  const owner = ownFocus(root);
+  try {
+    owner.route("/");
+    film.focus();
+    film.dispatchEvent(new window.PointerEvent("pointerdown", { bubbles: true }));
+    outside.focus();
+    outside.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    film.remove();
+    outside.blur();
+    root.innerHTML =
+      '<button data-nav-id="refresh" data-nav-row="status" data-nav-fallback="content">Refresh</button>';
+    owner.route("/settings");
+    expect(document.activeElement === document.body).toBe(true);
+  } finally {
+    owner.dispose();
+    await browser.happyDOM.close();
+  }
+});
+
 test("eligibility rejects detached, disabled, busy, inert and hidden ancestors without rectangles", async () => {
   const browser = new Window();
   Object.assign(globalThis, { document: browser.document, window: browser });
@@ -50,6 +171,7 @@ test("owned repeated keys move once, scroll nearest, and dispose all listeners",
   if (!a || !b || !c) throw new Error("Missing controls");
   const scroll = spyOn(b, "scrollIntoView");
   const remove = spyOn(root, "removeEventListener");
+  const removeDocument = spyOn(document, "removeEventListener");
   const removeWindow = spyOn(browser, "removeEventListener");
   const owner = ownFocus(root);
   try {
@@ -80,13 +202,15 @@ test("owned repeated keys move once, scroll nearest, and dispose all listeners",
     );
     expect(document.activeElement === c).toBe(true);
     owner.dispose();
-    expect(remove.mock.calls.map(([name]) => name)).toEqual(["keydown", "focusin", "pointerdown"]);
+    expect(remove.mock.calls.map(([name]) => name)).toEqual(["focusin", "pointerdown"]);
+    expect(removeDocument.mock.calls.map(([name]) => name)).toEqual(["keydown"]);
     expect(removeWindow.mock.calls.map(([name]) => name)).toEqual(["popstate"]);
     c.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
     expect(document.activeElement === c).toBe(true);
   } finally {
     scroll.mockRestore();
     remove.mockRestore();
+    removeDocument.mockRestore();
     removeWindow.mockRestore();
     await browser.happyDOM.close();
   }

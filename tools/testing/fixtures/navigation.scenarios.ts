@@ -51,8 +51,22 @@ async function external(view: Bun.WebView, ids: readonly string[]) {
 export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('#featured-title')!==null");
   expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
+  await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 30, y: 30 });
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
-  await view.press("Tab");
+  await view.press("ArrowDown");
+  await focused(view, "featured-details");
+  await view.press("Enter");
+  await waitFor(
+    view,
+    "document.querySelector('[data-nav-id=featured-details]').getAttribute('aria-expanded')==='true'",
+  );
+  await view.press("Enter");
+  await waitFor(
+    view,
+    "document.querySelector('[data-nav-id=featured-details]').getAttribute('aria-expanded')==='false'",
+  );
+  await Bun.write(`${artifacts}/navigation-directional-start.png`, await view.screenshot());
+  await view.press("ArrowUp");
   await focused(view, "overview");
   await view.press("ArrowLeft");
   await focused(view, "overview");
@@ -96,6 +110,11 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   expect(await view.evaluate("document.activeElement.selectionStart")).toBe(5);
   await view.press("ArrowUp");
   await focused(view, "favorite-name");
+  await view.press("Enter");
+  await waitFor(view, "document.querySelector('[role=alert]')!==null");
+  await focused(view, "favorite-name");
+  expect(await view.evaluate("document.querySelector('#favorite-name').value")).toBe("abcdef");
+  expect(await view.evaluate("document.querySelectorAll('li').length")).toBe(0);
   await view.press("Tab");
   await focused(view, "favorite-app-id");
   await view.press("Tab");

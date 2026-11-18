@@ -115,6 +115,9 @@ export function ownFocus(root: HTMLElement) {
     });
   }
   function keydown(event: KeyboardEvent) {
+    const active = doc.activeElement;
+    const unclaimed = active === doc.body;
+    if (!unclaimed && !root.contains(active)) return;
     pointer = false;
     historyReturn = false;
     if (nativeKey(event, root)) return;
@@ -122,8 +125,16 @@ export function ownFocus(root: HTMLElement) {
     if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "ArrowUp" && key !== "ArrowDown")
       return;
     const targets = controls(root);
-    const origin = targets.find((target) => target.node === doc.activeElement);
-    if (!origin) return;
+    const origin = targets.find((target) => target.node === active);
+    if (!origin) {
+      if (!unclaimed) return;
+      const target =
+        fallback(targets, path === undefined ? undefined : memory.get(path)) ?? targets[0];
+      if (!target) return;
+      event.preventDefault();
+      move(target.node);
+      return;
+    }
     event.preventDefault();
     const next = destination(targets, origin, key);
     if (next) move(next.node);
@@ -135,7 +146,7 @@ export function ownFocus(root: HTMLElement) {
     historyReturn = true;
     pointer = false;
   }
-  root.addEventListener("keydown", keydown);
+  doc.addEventListener("keydown", keydown);
   root.addEventListener("focusin", record);
   root.addEventListener("pointerdown", pointerdown);
   view.addEventListener("popstate", popstate);
@@ -161,7 +172,7 @@ export function ownFocus(root: HTMLElement) {
       record();
     },
     dispose() {
-      root.removeEventListener("keydown", keydown);
+      doc.removeEventListener("keydown", keydown);
       root.removeEventListener("focusin", record);
       root.removeEventListener("pointerdown", pointerdown);
       view.removeEventListener("popstate", popstate);
