@@ -1,7 +1,13 @@
+const formatter = Bun.fileURLToPath(
+  new URL("./bin/oxfmt", import.meta.resolve("oxfmt/package.json")),
+);
+const linter = Bun.fileURLToPath(
+  new URL("./bin/oxlint", import.meta.resolve("oxlint/package.json")),
+);
 const commands = new Map<string, readonly string[]>(
   Object.entries({
     format: [
-      "oxfmt:bin/oxfmt",
+      formatter,
       "--ignore-path",
       ".gitignore",
       "--ignore-path",
@@ -10,7 +16,7 @@ const commands = new Map<string, readonly string[]>(
       ".",
     ],
     "format:check": [
-      "oxfmt:bin/oxfmt",
+      formatter,
       "--ignore-path",
       ".gitignore",
       "--ignore-path",
@@ -19,14 +25,14 @@ const commands = new Map<string, readonly string[]>(
       ".",
     ],
     lint: [
-      "oxlint:bin/oxlint",
+      linter,
       "--config",
       ".oxlintrc.json",
       "--type-aware",
       "--deny-warnings",
       "--report-unused-disable-directives",
     ],
-    intent: ["@tanstack/intent/dist/cli.mjs"],
+    intent: [Bun.fileURLToPath(new URL("./cli.mjs", import.meta.resolve("@tanstack/intent")))],
   }),
 );
 const name = process.argv[2];
@@ -34,7 +40,7 @@ const command = name ? commands.get(name) : undefined;
 if (!command) throw new Error("Unknown tooling command");
 const [entry, ...args] = command;
 if (!entry) throw new Error("Missing tooling executable");
-const child = Bun.spawn([process.execPath, executable(entry), ...args, ...process.argv.slice(3)], {
+const child = Bun.spawn([process.execPath, entry, ...args, ...process.argv.slice(3)], {
   stdout: "inherit",
   stderr: "inherit",
   env:
@@ -49,12 +55,3 @@ const child = Bun.spawn([process.execPath, executable(entry), ...args, ...proces
       : process.env,
 });
 process.exitCode = await child.exited;
-
-function executable(entry: string) {
-  const [name, file] = entry.split(":");
-  return Bun.fileURLToPath(
-    file
-      ? new URL(`./${file}`, import.meta.resolve(`${name}/package.json`))
-      : import.meta.resolve(entry),
-  );
-}
