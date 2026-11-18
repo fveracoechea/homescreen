@@ -1,11 +1,9 @@
 import { useLocation } from "preact-iso";
 import { tv } from "tailwind-variants";
 import { ButtonLink } from "../../../components/button";
-import { Carousel, CarouselItem } from "../../../components/carousel";
 import { DetailIntro } from "../../../components/detail-intro";
 import { Icon } from "../../../components/icon";
 import { Inline, Page, Stack } from "../../../components/layout";
-import { PortraitCard } from "../../../components/portrait-card";
 import { Section } from "../../../components/section";
 import { Text } from "../../../components/typography";
 import { routeHref } from "../../../lib/file-location";
@@ -13,12 +11,12 @@ import { WatchGuide } from "../../watch-guide/main";
 import { Trailers } from "../../trailers/main";
 import { offline } from "../offline";
 import { Navigation } from "../../navigation/main";
+import { Cast } from "../../cast/main";
 
 const styles = tv({
   slots: {
     body: "pb-14",
     metadata: "grid gap-x-10 gap-y-5 sm:grid-cols-2",
-    person: "w-[clamp(150px,12vw,220px)]",
     unavailable: "py-16",
   },
 });
@@ -131,21 +129,7 @@ export function Show(props: ShowProps) {
               <WatchGuide.UI.Options availability={availability} />
             </Stack>
           </Section>
-          <Section title="Series cast" headingId="cast-heading">
-            <Carousel aria-labelledby="cast-heading">
-              {show.cast.map((person) => (
-                <CarouselItem key={person.id} class={classes.person()}>
-                  <PortraitCard
-                    name={person.name}
-                    description={person.character || "Role not listed"}
-                    image={person.portrait}
-                    data-nav-id={`cast-${person.id}`}
-                    data-nav-row="cast"
-                  />
-                </CarouselItem>
-              ))}
-            </Carousel>
-          </Section>
+          <Cast.UI.Rail members={show.cast} title="Series cast" />
           <Trailers.UI.Videos videos={show.trailers} />
           <Text as="p" size="caption" tone="muted">
             Series metadata and aggregate cast credits from TMDB. Snapshot {offline.retrieved}.

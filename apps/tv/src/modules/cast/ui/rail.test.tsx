@@ -1,0 +1,58 @@
+import { expect, test } from "bun:test";
+import { Window } from "happy-dom";
+import { render } from "preact";
+import { Cast } from "../main";
+
+test("the cast rail owns roles, portrait fallback, remote targets and shared item geometry", async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { window: browser, document: browser.document });
+  const root = document.createElement("div");
+  document.body.append(root);
+  try {
+    render(
+      <Cast.UI.Rail
+        title="Series cast"
+        members={[
+          { id: 1, name: "Amy Adams", character: "Louise Banks", portrait: "./missing.jpg" },
+          { id: 2, name: "Jeremy Renner", character: "", portrait: null },
+        ]}
+      />,
+      root,
+    );
+    expect(root.querySelector("h2")?.textContent).toBe("Series cast");
+    expect(root.querySelectorAll('ol[aria-labelledby="cast-heading"] > li')).toHaveLength(2);
+    expect(root.querySelector("li")?.classList.contains("w-[clamp(150px,12vw,220px)]")).toBe(true);
+    const roles = root.querySelectorAll<HTMLElement>('[data-nav-row="cast"]');
+    expect(roles).toHaveLength(2);
+    expect(roles[0]?.getAttribute("aria-label")).toBe("Amy Adams, Louise Banks");
+    expect(roles[1]?.getAttribute("aria-label")).toBe("Jeremy Renner, Role not listed");
+    expect(roles[1]?.dataset.navId).toBe("cast-2");
+    roles[1]?.focus();
+    expect(document.activeElement === roles[1]).toBe(true);
+    expect(root.querySelectorAll("a, button")).toHaveLength(0);
+    expect(roles[1]?.textContent).toContain("JR");
+    const image = root.querySelector("img");
+    expect(image?.alt).toBe("");
+    image?.dispatchEvent(new window.Event("error"));
+    expect(image?.hidden).toBe(true);
+    expect(roles[0]?.textContent).toContain("AA");
+  } finally {
+    render(null, root);
+    await browser.happyDOM.close();
+  }
+});
+
+test("an empty cast keeps its heading and explains the missing snapshot credits", async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { window: browser, document: browser.document });
+  const root = document.createElement("div");
+  try {
+    render(<Cast.UI.Rail members={[]} />, root);
+    expect(root.querySelector("h2")?.textContent).toBe("Cast");
+    expect(root.textContent).toContain("No cast in this snapshot.");
+    expect(root.querySelectorAll('ol, [data-nav-row="cast"]')).toHaveLength(0);
+  } finally {
+    render(null, root);
+    await browser.happyDOM.close();
+  }
+});

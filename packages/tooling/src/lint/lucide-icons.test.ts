@@ -58,19 +58,38 @@ test("public lint rejects unsuffixed local values, catalog imports, and value re
 test("public lint accepts canonical suffixes, suffixed aliases, and type-only imports", async () => {
   const result = await lint([
     `
-    import { HomeIcon, ClockIcon, Home as HouseIcon, type LucideProps } from 'lucide-preact';
+    import { HomeIcon, ClockIcon, SettingsIcon, Home as HouseIcon, type LucideProps } from 'lucide-preact';
     import { z as unrelated } from 'zod';
-    export { HomeIcon, ClockIcon, HouseIcon, unrelated };
+    export { z as unrelatedExport } from 'zod';
+    export { HomeIcon, ClockIcon, SettingsIcon, HouseIcon, unrelated };
     export type { LucideProps };
     export type { LucideIcon } from 'lucide-preact';
-    export { SettingsIcon } from 'lucide-preact';
+    export { type IconNode, type LucideProps as GlyphProps } from 'lucide-preact';
   `,
     `import type { IconNode } from 'lucide-preact'; export type { IconNode };`,
     `import type * as LucideTypes from 'lucide-preact'; export type Props = LucideTypes.LucideProps;`,
+    `import { type icons as CatalogTypes, HomeIcon as GlyphIcon } from 'lucide-preact'; export type Catalog = typeof CatalogTypes; export { GlyphIcon };`,
   ]);
   expect(result.exit, result.output).toBe(0);
   expect(result.output).not.toContain("homescreen/lucide-icons");
   const standards = await Bun.file("CODING_STANDARDS.md").text();
   expect(standards).toContain("local binding ends with `Icon`");
   expect(standards).toContain("type-only imports are exempt");
+}, 30000);
+
+test("public lint rejects the imported catalog identity and every value re-export", async () => {
+  const result = await lint([
+    `import { icons as CatalogIcon, HomeIcon, type LucideProps } from 'lucide-preact'; export { CatalogIcon, HomeIcon }; export type { LucideProps };`,
+    `import { icons as GlyphIcon } from 'lucide-preact'; export { GlyphIcon };`,
+    `export { SettingsIcon } from 'lucide-preact';`,
+    `export { SettingsIcon as CogIcon } from 'lucide-preact';`,
+    `export { type IconNode, HomeIcon as HouseIcon } from 'lucide-preact';`,
+    `/* oxlint-disable oxc/no-barrel-file -- Probe the dedicated Lucide diagnostic through public lint. */
+     export * as CatalogIcon from 'lucide-preact';`,
+  ]);
+  expect(result.exit, result.output).not.toBe(0);
+  expect(result.output.match(/homescreen\/lucide-icons/g), result.output).toHaveLength(6);
+  for (const index of [0, 1, 2, 3, 4, 5])
+    expect(result.output).toContain(`apps/tv/src/lucide-probe-${index}.ts`);
+  expect(result.output).toContain("value re-exports are not allowed");
 }, 30000);
