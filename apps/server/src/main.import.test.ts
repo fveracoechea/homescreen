@@ -1,14 +1,16 @@
 import { expect, test } from "bun:test";
-// Bun has no temporary-directory or recursive-removal API.
-import { mkdtemp, rm } from "node:fs/promises";
+// Bun has no directory creation, temporary-directory or recursive-removal API.
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 
 test("the named Hono entry imports and executes without configuration or an automatic listener", async () => {
-  const guard = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
+  await mkdir("/tmp/opencode", { recursive: true });
   const directory = await mkdtemp("/tmp/opencode/hono-entry-");
+  let guard: Bun.Server<undefined> | undefined;
   const environment = process.env.__STRYKER_ACTIVE_MUTANT__
     ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
     : {};
   try {
+    guard = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
     const probe = `${directory}/default.ts`;
     await Bun.write(
       probe,
@@ -45,7 +47,7 @@ test("the named Hono entry imports and executes without configuration or an auto
     expect(imported.stdout.toString()).toBe("");
     expect(imported.stderr.toString()).toBe("");
   } finally {
-    await guard.stop(true);
+    await guard?.stop(true);
     await rm(directory, { recursive: true, force: true });
   }
 });
