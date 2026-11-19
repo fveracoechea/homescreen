@@ -122,6 +122,7 @@
   "ignorePatterns": [
     "**/node_modules/**",
     "**/dist/**",
+    "apps/server/.types/**",
     "coverage",
     "packages/tooling/src/**/fixtures/**/*",
     "!packages/tooling/src/testing/fixtures/*.ts",

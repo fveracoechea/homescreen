@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import type { HeadersInit } from "bun";
-import { AppServer } from "./main";
+import { startServer } from "./bootstrap";
+import { Config } from "./modules/config/main";
 import { HomeStatus } from "./modules/home-status/main";
 import { readdir, stat, rmdir } from "node:fs/promises";
 import {
@@ -31,10 +32,10 @@ test("the real typed client reads an authenticated TLS app server and configured
   });
   servers.push(upstream);
   const tls = await certificate();
-  expect(typeof AppServer.start).toBe("function");
-  const service = await AppServer.start({ host: configuration(upstream.url.origin, tls) }).catch(
-    () => null,
-  );
+  expect(typeof startServer).toBe("function");
+  const service = await startServer(
+    Config.parse({ host: configuration(upstream.url.origin, tls) }),
+  ).catch(() => null);
   expect(typeof service?.server?.stop).toBe("function");
   if (!service) throw new Error("App server did not start");
   servers.push(service.server);
@@ -75,7 +76,7 @@ async function fixture(
   const input = configuration(upstream.url.origin, tls);
   input.upstream.totalMs = upstreamMs;
   input.upstream.bodyMs = upstreamMs / 2;
-  const service = await AppServer.start({ host: input });
+  const service = await startServer(Config.parse({ host: input }));
   servers.push(service.server);
   const request = (path = "/status/primary", headers: HeadersInit = {}, method = "GET") =>
     fetch(new URL(path, service.server.url), {
@@ -263,7 +264,7 @@ test("large ingress headers and unsupported methods cause no upstream work", asy
 });
 
 test("startup without explicit configuration fails with only a fixed diagnostic", async () => {
-  const child = Bun.spawn([process.execPath, "--no-env-file", "apps/server/src/main.ts"], {
+  const child = Bun.spawn([process.execPath, "--no-env-file", "apps/server/src/bootstrap.ts"], {
     env: { ...Bun.env, APP_SERVER_CONFIG: '{"secret":"synthetic-startup-canary"}' },
     stdout: "pipe",
     stderr: "pipe",
@@ -273,14 +274,12 @@ test("startup without explicit configuration fails with only a fixed diagnostic"
   expect(await child.exited).toBe(1);
   expect(await new Response(child.stdout).text()).toBe("");
   expect(await new Response(child.stderr).text()).toBe("App server startup failed\n");
-  expect(await AppServer.start(undefined).catch((error: unknown) => error)).toEqual(
-    new Error("Invalid app server configuration"),
-  );
+  expect(() => Config.parse(undefined)).toThrow("Invalid app server configuration");
 });
 
 test("TMDB-enabled app-server startup refuses missing credentials before opening a listener", async () => {
   const child = Bun.spawn(
-    [process.execPath, "--no-env-file", "apps/server/src/main.ts", "--tmdb"],
+    [process.execPath, "--no-env-file", "apps/server/src/bootstrap.ts", "--tmdb"],
     {
       env: process.env.__STRYKER_ACTIVE_MUTANT__
         ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
@@ -298,7 +297,7 @@ test("TMDB-enabled app-server startup refuses missing credentials before opening
 });
 
 async function rawIngress(
-  service: Awaited<ReturnType<typeof AppServer.start>>,
+  service: Awaited<ReturnType<typeof startServer>>,
   ca: string,
   message: string,
   encrypted = true,
@@ -489,9 +488,9 @@ test("encrypted ingress byte and concurrent connection limits cannot cause upstr
 });
 
 test("invalid TLS key material fails startup before exposing a listener", async () => {
-  const result = await AppServer.start({ host: configuration("http://127.0.0.1:1") }).catch(
-    (error: unknown) => error,
-  );
+  const result = await startServer(
+    Config.parse({ host: configuration("http://127.0.0.1:1") }),
+  ).catch((error: unknown) => error);
   expect(result).toBeInstanceOf(Error);
 });
 
@@ -516,10 +515,16 @@ test.each([
     const input = { ...configuration("http://127.0.0.1:1", tls), port };
     const before = new Set(await readdir("/tmp/opencode"));
     const child = Bun.spawn(
-      [process.execPath, "--no-env-file", "apps/server/src/main.ts", ...(tmdb ? ["--tmdb"] : [])],
+      [
+        process.execPath,
+        "--no-env-file",
+        "apps/server/src/bootstrap.ts",
+        ...(tmdb ? ["--tmdb"] : []),
+      ],
       {
         env: {
           APP_SERVER_CONFIG: JSON.stringify({ host: input }),
+          NO_COLOR: "1",
           ...(process.env.__STRYKER_ACTIVE_MUTANT__
             ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
             : {}),
@@ -564,7 +569,10 @@ test.each([
       }
       child.kill(signal);
       expect(await child.exited).toBe(corrupt ? 1 : 0);
-      expect(await new Response(child.stdout).text()).toBe("");
+      const output = await new Response(child.stdout).text();
+      expect(output.replace(/ [\d,.]+(?:ms|s)\n/g, "\n")).toBe(
+        "<-- GET /status/primary\n--> GET /status/primary 401\n",
+      );
       expect(await new Response(child.stderr).text()).toBe(
         corrupt ? "App server shutdown failed\n" : "",
       );

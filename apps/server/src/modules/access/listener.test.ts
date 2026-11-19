@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { readdir, stat } from "node:fs/promises";
 import { Access } from "./main";
-import { HostConfig } from "../../host-config";
+import { Config } from "../config/main";
 import { configuration } from "./security.fixture";
 import { listenerFixture, stopFixture } from "./listener.fixture";
 
@@ -82,7 +82,7 @@ test("completed connections release capacity for later reads and shutdown waits 
 test("invalid key material fails closed and a bind conflict cleans startup state", async () => {
   expect(
     await Access.listen({
-      settings: HostConfig.parse(configuration("http://127.0.0.1:1")),
+      settings: Config.parse({ host: configuration("http://127.0.0.1:1") }).host,
       dispatch: async () => {},
     }).catch((error: unknown) => error),
   ).toEqual(new Error("Invalid app server host configuration"));
@@ -94,9 +94,9 @@ test("invalid key material fails closed and a bind conflict cleans startup state
       "--eval",
       `
     import {Access} from ${JSON.stringify(import.meta.resolve("./main"))};
-    import {HostConfig} from ${JSON.stringify(import.meta.resolve("../../host-config"))};
+    import {Config} from ${JSON.stringify(import.meta.resolve("../config/main"))};
     try {
-      await Access.listen({settings: HostConfig.parse(JSON.parse(Bun.env.SYNTHETIC_CONFIG)), dispatch: async () => {}});
+      await Access.listen({settings: Config.parse({host: JSON.parse(Bun.env.SYNTHETIC_CONFIG)}).host, dispatch: async () => {}});
       process.exitCode = 1;
     } catch (error) { console.log(error instanceof Error ? error.message : "unknown"); }
   `,
@@ -131,9 +131,9 @@ test("a failed private endpoint creation closes the public socket without leakin
       "--eval",
       `
     import {Access} from ${JSON.stringify(import.meta.resolve("./main"))};
-    import {HostConfig} from ${JSON.stringify(import.meta.resolve("../../host-config"))};
+    import {Config} from ${JSON.stringify(import.meta.resolve("../config/main"))};
     import {readdir,rmdir} from "node:fs/promises";
-    const server = await Access.listen({settings: HostConfig.parse(JSON.parse(Bun.env.SYNTHETIC_CONFIG)), dispatch: async () => {}});
+    const server = await Access.listen({settings: Config.parse({host: JSON.parse(Bun.env.SYNTHETIC_CONFIG)}).host, dispatch: async () => {}});
     const owned = (await readdir("/tmp/opencode")).filter(path => path.startsWith("app-server-"+process.pid+"-"));
     await rmdir("/tmp/opencode/"+owned[0]);
     const result = await Promise.race([

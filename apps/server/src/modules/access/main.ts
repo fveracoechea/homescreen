@@ -1,7 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
-import { createMiddleware } from "hono/factory";
-import { HostConfig } from "../../host-config";
-import type { HostSettings } from "../../host-config";
+import { Config } from "../config/main";
+import type { HostSettings } from "../config/main";
 import { listen } from "./listener";
 import type { ListenInput } from "./listener";
 
@@ -27,7 +26,7 @@ export const Access = {
   create(input: AccessInput) {
     const { readPaths = ["/status/primary"], actionPath } = input;
     const settings = input;
-    let credentials = HostConfig.parseCredentials(settings.credentials);
+    let credentials = settings.credentials;
     const origins = new Set(settings.origins);
     const paths = new Set(readPaths);
 
@@ -67,21 +66,12 @@ export const Access = {
     }
 
     function replaceCredentials(input: unknown) {
-      credentials = HostConfig.parseCredentials(input);
+      credentials = Config.parseCredentials(input);
     }
 
     return {
       admit,
       replaceCredentials,
-      middleware: createMiddleware(async (context, next) => {
-        const admission = admit(context.req.raw);
-        for (const [name, value] of admission.headers) context.header(name, value);
-        if (admission.status !== 200)
-          return admission.status === 204
-            ? context.body(null, 204)
-            : context.text("Request denied", admission.status);
-        await next();
-      }),
     };
   },
   listen(input: ListenInput) {

@@ -32,7 +32,11 @@ test("the typecheck entry checks executable browser fixtures but not invalid dat
         expect(child.stdout.toString()).toContain("packages/tooling/src/testing/fixtures/valid.ts");
     }
     await Bun.write(fixture, "export const value = 'valid';");
-    for (const source of ["apps/server/src/probe.ts", "apps/server/src/probe.test.ts"]) {
+    for (const source of [
+      "apps/server/src/probe.ts",
+      "apps/server/src/probe.test.ts",
+      "apps/server/src/rpc.ts",
+    ]) {
       for (const [value, exit] of [
         ["'valid'", 0],
         ["123", 1],

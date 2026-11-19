@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
-import { AppServerEnv } from "./env.server";
-import { AppConfig } from "./config";
-import { configuration } from "./modules/access/security.fixture";
+import { Config } from "./main";
+import { configuration } from "../access/security.fixture";
 
 test("APP_SERVER_CONFIG is bounded and redacts malformed or missing configuration", () => {
   const previous = Bun.env.APP_SERVER_CONFIG;
@@ -10,16 +9,16 @@ test("APP_SERVER_CONFIG is bounded and redacts malformed or missing configuratio
   try {
     for (const raw of ["", "{synthetic-canary", " ".repeat(65537)]) {
       Bun.env.APP_SERVER_CONFIG = raw;
-      expect(() => AppServerEnv.read()).toThrow(diagnostic);
+      expect(() => Config.read()).toThrow(diagnostic);
     }
     delete Bun.env.APP_SERVER_CONFIG;
-    expect(() => AppServerEnv.read()).toThrow(diagnostic);
+    expect(() => Config.read()).toThrow(diagnostic);
     const raw = JSON.stringify(input);
     Bun.env.APP_SERVER_CONFIG = raw.padEnd(65536, " ");
-    expect(() => AppServerEnv.read()).not.toThrow();
-    expect(AppServerEnv.read()).toEqual(AppConfig.parse(input));
+    expect(() => Config.read()).not.toThrow();
+    expect(Config.read()).toEqual(Config.parse(input));
     Bun.env.APP_SERVER_CONFIG += " ";
-    expect(() => AppServerEnv.read()).toThrow(diagnostic);
+    expect(() => Config.read()).toThrow(diagnostic);
   } finally {
     if (previous === undefined) delete Bun.env.APP_SERVER_CONFIG;
     else Bun.env.APP_SERVER_CONFIG = previous;
@@ -35,13 +34,13 @@ test("only the strict app root shape supplies configuration; retired variables n
     Bun.env.APP_SERVER_HOST_CONFIG = JSON.stringify(host);
     Bun.env.COMPANION_CONFIG = JSON.stringify(host);
     delete Bun.env.APP_SERVER_CONFIG;
-    expect(() => AppServerEnv.read()).toThrow("Invalid app server configuration");
+    expect(() => Config.read()).toThrow("Invalid app server configuration");
     for (const input of [host, { host, extra: "synthetic-secret-canary" }, { host: undefined }]) {
       Bun.env.APP_SERVER_CONFIG = JSON.stringify(input);
-      expect(() => AppServerEnv.read()).toThrow("Invalid app server configuration");
+      expect(() => Config.read()).toThrow("Invalid app server configuration");
     }
     Bun.env.APP_SERVER_CONFIG = JSON.stringify({ host });
-    expect(AppServerEnv.read()).toEqual(AppConfig.parse({ host }));
+    expect(Config.read()).toEqual(Config.parse({ host }));
   } finally {
     if (previousHost === undefined) delete Bun.env.APP_SERVER_HOST_CONFIG;
     else Bun.env.APP_SERVER_HOST_CONFIG = previousHost;

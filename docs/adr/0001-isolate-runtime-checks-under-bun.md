@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Recorded 2026-11-15 from the existing quality documentation. Amended 2026-11-17: permit explicit same-host public capability reuse.
+Accepted. Recorded 2026-11-15 from the existing quality documentation. Amended 2026-11-17: permit explicit same-host public capability reuse. Amended 2026-11-18: permit type-only inferred Hono RPC contracts across runtimes.
 
 ## Context
 
@@ -14,7 +14,8 @@ Local and CI checks needed to produce the same result without hiding missing imp
 
 Use Bun for dependencies, tooling, and isolated TypeScript tests, with exact pins and frozen installs.
 Check each populated runtime separately under strict TypeScript settings.
-Enforce module ownership and runtime direction through import-graph checks; allow only pure public schemas across browser and host runtimes.
+Enforce module ownership and runtime direction through import-graph checks; allow only pure public schemas and type-only inferred Hono RPC contracts across browser and host runtimes.
+RPC contracts share route types, never host runtime implementations or ambient capabilities.
 Permit explicit public capability reuse between host source roots that execute in the same Bun process, because duplicating security policy creates drift.
 Keep private collaborators and browser implementations outside this exception.
 CI runs the same quality command as local development, with missing tools and empty tests treated as failures.

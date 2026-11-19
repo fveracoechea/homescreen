@@ -4,7 +4,7 @@ import type { Socket } from "node:net";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { chmod } from "node:fs/promises";
 import { pipeline } from "node:stream";
-import type { HostSettings } from "../../host-config";
+import type { HostSettings } from "../config/main";
 
 export type RequestHandler = (request: IncomingMessage, response: ServerResponse) => Promise<void>;
 

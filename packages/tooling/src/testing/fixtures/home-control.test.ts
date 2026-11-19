@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-// The real AppServer opens its listener through the host TLS boundary.
+// The bootstrap opens its listener through the host TLS boundary.
 import * as tlsRuntime from "node:tls";
 // Bun has no temporary-directory or recursive-removal API.
 import { mkdtemp, rm } from "node:fs/promises";
@@ -32,9 +32,15 @@ afterAll(async () => {
   else console.error(`Status fixture failure evidence: ${directory}`);
 });
 
-test("tooling resolves the actual AppServer export, with no retired status entry", () => {
+test("tooling resolves the native Hono app and bootstrap exports, with no retired status entry", () => {
   expect(Bun.fileURLToPath(import.meta.resolve("@homescreen/server/main"))).toBe(
     `${process.cwd()}/apps/server/src/main.ts`,
+  );
+  expect(Bun.fileURLToPath(import.meta.resolve("@homescreen/server/bootstrap"))).toBe(
+    `${process.cwd()}/apps/server/src/bootstrap.ts`,
+  );
+  expect(Bun.fileURLToPath(import.meta.resolve("@homescreen/server/config"))).toBe(
+    `${process.cwd()}/apps/server/src/modules/config/main.ts`,
   );
   expect(() => import.meta.resolve("@homescreen/server/status-server")).toThrow();
 });

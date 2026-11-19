@@ -70,7 +70,7 @@ test.each([
   "the actual start command rejects invalid configuration without exposing secrets %#",
   async ({ args, env, diagnostic }) => {
     const child = Bun.spawn(
-      [process.execPath, "--no-env-file", "apps/server/src/main.ts", ...args],
+      [process.execPath, "--no-env-file", "apps/server/src/bootstrap.ts", ...args],
       {
         env: {
           ...env,

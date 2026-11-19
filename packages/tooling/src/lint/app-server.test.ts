@@ -8,7 +8,8 @@ test("app server capabilities share one host runtime and browser crossings remai
     ["modules/access/main.ts", "export const Access = {};"],
     ["modules/home-status/main.ts", "export const HomeStatus = {};"],
     ["modules/http/main.ts", "export const Http = {};"],
-    ["host-config.ts", ""],
+    ["modules/config/main.ts", "export const Config = {};"],
+    ["lib/dispatch.ts", "export function dispatch() {}"],
     ["tmdb-env.server.ts", ""],
   ] as const) {
     const file = `apps/server/src/${entry}`;
@@ -47,7 +48,7 @@ test("app server capabilities share one host runtime and browser crossings remai
             new Map([
               [file, resolved],
               ["apps/server/src/main.ts", ""],
-              ["apps/server/src/env.server.ts", ""],
+              ["apps/server/src/modules/config/env.server.ts", ""],
             ]),
           )
           .join(),
@@ -94,7 +95,7 @@ test("server fixture sharing does not expose browser module internals", () => {
   expect(
     boundaries.check(
       new Map([
-        ["apps/server/src/host-config.test.ts", 'import "./modules/access/security.fixture";'],
+        ["apps/server/src/modules/config/main.test.ts", 'import "../access/security.fixture";'],
         ["apps/server/src/modules/access/security.fixture.ts", "export const input = {};"],
       ]),
     ),
@@ -109,4 +110,29 @@ test("server fixture sharing does not expose browser module internals", () => {
       )
       .join(),
   ).toContain("private module import");
+});
+
+test("browser RPC permits only the public type entry and Hono's client runtime", () => {
+  const file = "apps/tv/src/modules/home-control/client.ts";
+  for (const source of [
+    'import type { AppType } from "@homescreen/server/rpc"; import { hc } from "hono/client";',
+    'import { type AppType } from "@homescreen/server/rpc";',
+    'export { type AppType } from "@homescreen/server/rpc";',
+    'console.log("@homescreen/server/rpc");',
+  ])
+    expect(boundaries.check(new Map([[file, source]]))).toEqual([]);
+  for (const source of [
+    'import { AppType } from "@homescreen/server/rpc";',
+    'import "@homescreen/server/rpc";',
+    'import {} from "@homescreen/server/rpc";',
+    'export {} from "@homescreen/server/rpc";',
+    'export { AppType } from "@homescreen/server/rpc";',
+    'const rpc = import("@homescreen/server/rpc");',
+    'const rpc = require("@homescreen/server/rpc");',
+    'import type { app } from "@homescreen/server/main";',
+    'import type { Bindings } from "../../../../server/src/bindings";',
+    'import { Hono } from "hono";',
+    'import { Hono } from "hono/tiny";',
+  ])
+    expect(boundaries.check(new Map([[file, source]])).join()).toContain("boundary");
 });

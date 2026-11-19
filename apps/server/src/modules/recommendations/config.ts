@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ServerEnv } from "../../tmdb-env.server";
+import { createTmdbEnv } from "../../tmdb-env.server";
 
 const configuration = z.strictObject({
   origin: z.url().refine((value) => {
@@ -20,10 +20,12 @@ const configuration = z.strictObject({
   ca: z.string().min(1).optional(),
 });
 
+export type RecommendationSettings = z.output<typeof configuration>;
+
 export const config = {
   parse(input: unknown) {
     const settings = configuration.parse(input);
-    ServerEnv.parse(settings.credentials);
+    createTmdbEnv(settings.credentials);
     return settings;
   },
 };

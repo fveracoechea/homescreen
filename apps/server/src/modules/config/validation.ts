@@ -4,7 +4,7 @@ const credential = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]{1,32}$/),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
 });
-const credentials = z
+export const credentials = z
   .array(credential)
   .min(1)
   .max(16)
@@ -18,7 +18,7 @@ const origin = z.url().pipe(
     );
   }),
 );
-const configuration = z.strictObject({
+export const hostConfiguration = z.strictObject({
   hostname: z.literal("127.0.0.1"),
   port: z.int().min(0).max(65535),
   ingressMs: z.int().min(25).max(1000).default(250),
@@ -39,19 +39,3 @@ const configuration = z.strictObject({
     bodyMs: z.int().min(1).max(2000).default(500),
   }),
 });
-
-export type HostSettings = z.output<typeof configuration>;
-
-export const HostConfig = {
-  parse(input: unknown): HostSettings {
-    const result = configuration.safeParse(input);
-    if (!result.success) throw new Error("Invalid app server host configuration");
-    return result.data;
-  },
-
-  parseCredentials(input: unknown) {
-    const result = credentials.safeParse(input);
-    if (!result.success) throw new Error("Invalid app server host configuration");
-    return result.data;
-  },
-};

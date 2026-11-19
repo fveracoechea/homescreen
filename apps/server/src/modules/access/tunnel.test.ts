@@ -128,9 +128,9 @@ test("startup interruption and connection resets do not crash the service proces
       "--eval",
       `
     import {Access} from ${JSON.stringify(import.meta.resolve("./main"))};
-    import {HostConfig} from ${JSON.stringify(import.meta.resolve("../../host-config"))};
+    import {Config} from ${JSON.stringify(import.meta.resolve("../config/main"))};
     import {connect} from "node:net";
-    const server = await Access.listen({settings: HostConfig.parse(JSON.parse(Bun.env.SYNTHETIC_CONFIG)), dispatch: async () => {}});
+    const server = await Access.listen({settings: Config.parse({host: JSON.parse(Bun.env.SYNTHETIC_CONFIG)}).host, dispatch: async () => {}});
     const sockets=[];
     for(let i=0;i<8;i++) {
       const socket=connect({host:"127.0.0.1",port:server.port});
@@ -189,10 +189,10 @@ test("a missing private directory fails the guarded connection closed without cr
       "--eval",
       `
     import {Access} from ${JSON.stringify(import.meta.resolve("./main"))};
-    import {HostConfig} from ${JSON.stringify(import.meta.resolve("../../host-config"))};
+    import {Config} from ${JSON.stringify(import.meta.resolve("../config/main"))};
     import {readdir,rmdir} from "node:fs/promises";
     const input=JSON.parse(Bun.env.SYNTHETIC_CONFIG);
-    const server=await Access.listen({settings: HostConfig.parse(input), dispatch: async()=>{}});
+    const server=await Access.listen({settings: Config.parse({host:input}).host, dispatch: async()=>{}});
     const paths=(await readdir("/tmp/opencode")).filter(path=>path.startsWith("app-server-"+process.pid+"-"));
     await rmdir("/tmp/opencode/"+paths[0]);
     await fetch(server.url,{tls:{ca:input.tls.cert},proxy:false,signal:AbortSignal.timeout(100)}).catch(()=>{});

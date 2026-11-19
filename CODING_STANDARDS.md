@@ -12,7 +12,8 @@ Check installed versions in the owning workspace's `package.json` before applyin
 - Keep remote data, loading states, and errors in `@tanstack/preact-query`, not mirrored local state or fetching effects.
   Load package-shipped guidance through [Intent](AGENTS.md#intent-skills) when available.
   See the [Preact Query docs](https://tanstack.com/query/latest/docs/framework/preact/overview) and [project state guidance](docs/agents/preact.md#choose-the-state-owner).
-- Validate boundary data with Zod schemas and use schema-backed Better Fetch clients for HTTP.
+- Validate boundary data with Zod schemas and use schema-backed Better Fetch clients for upstream HTTP.
+  Browser app-server calls use Hono RPC inferred from chained server routes, with bounded transport and shared runtime response validation.
   Infer request and response types from schemas instead of asserting unvalidated data.
   See [Zod](https://zod.dev/llms.txt), [Better Fetch](https://better-fetch.vercel.app/docs), and [ADR-0005](docs/adr/0005-share-strict-status-schemas-over-bounded-http.md).
 - Use [Orval](https://orval.dev/llms.txt) for TMDB schema generation.
@@ -36,6 +37,9 @@ Check installed versions in the owning workspace's `package.json` before applyin
 ## Module and runtime boundaries
 
 `apps/tv/src/modules/` and `apps/server/src/modules/` own their feature and capability internals.
+Only these application modules use the named interface-object convention.
+Entrypoints, bootstrap and environment files use ordinary exports; generic helpers belong in `src/lib/`.
 Cross-module imports use `main.ts` or `schemas.ts`. Browser components stay independent of features and host code.
 Only `packages/contracts` exports shared pure schemas. Import internal packages through their declared exports and `workspace:*` dependencies.
+Browser code may import only types from `@homescreen/server/rpc`; use `hono/client`, never Hono's server runtime.
 Each workspace keeps its own file selections in local TypeScript configs; shared presets contain compiler options only.

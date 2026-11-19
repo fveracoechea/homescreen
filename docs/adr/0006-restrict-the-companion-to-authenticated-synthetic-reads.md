@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Recorded 2026-11-15 from the existing companion-security documentation. Amended 2026-11-17: allow one explicitly configured synthetic local action.
+Accepted. Recorded 2026-11-15 from the existing companion-security documentation. Amended 2026-11-17: allow one explicitly configured synthetic local action. Amended 2026-11-18: permit sanitized request metadata logging.
 
 ## Context
 
@@ -21,7 +21,8 @@ Keep reads read-only by default; permit one explicitly configured synthetic loop
 The server alone selects its synthetic entity, service, and parameters because caller-selected operations would expand authority.
 Submit at most once per admitted request, without retries, redirects, or proxy forwarding.
 An accepted upstream reply confirms request acceptance, not physical state; failure after submission leaves an unknown outcome without rollback.
-Return fixed diagnostics or unavailable status without upstream details, per-request logs, or queued actions.
+Return fixed diagnostics or unavailable status without upstream details or queued actions.
+Log request methods, paths, statuses and duration through Hono's logger, without query values, credentials, headers or bodies.
 
 ## Consequences
 

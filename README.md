@@ -119,7 +119,8 @@ Run `bun run test:mutation` when changing the mutation tool.
 
 ## Local authenticated app server
 
-`apps/server/src/main.ts` runs the real Hono application on Bun.
+`apps/server/src/main.ts` declares and exports the native Hono application.
+`apps/server/src/bootstrap.ts` starts its explicit bounded TLS listener on Bun.
 Its ingress, authentication, bounded HTTP and synthetic status capabilities live under `apps/server/src/modules/`.
 Each module exposes a named object through `main.ts`.
 Browser and server share pure schemas through `@homescreen/contracts`; server implementation never enters the browser.
@@ -129,7 +130,7 @@ Packaging, deployment and physical TV validation remain separate work.
 Start with `bun --no-env-file run app-server:start` in the pinned development environment.
 Supply private JSON through `APP_SERVER_CONFIG`, not a command argument, committed file or `.env`.
 The strict root object requires `host` and permits only optional `recommendations` and `action` subsections.
-Its `host` value follows the strict `apps/server/src/host-config.ts` contract:
+The `Config` capability under `apps/server/src/modules/config/` validates the entire configuration, including `host`:
 
 - `hostname` must be `127.0.0.1`; `port` is explicit, with zero reserved for ephemeral local tests.
 - `tls` contains explicit PEM `key` and `cert` strings; clients must verify the certificate against their approved trust.
@@ -162,9 +163,15 @@ Queries, bodies, unknown routes and methods are denied.
 Narrow CORS preflight is unauthenticated admission metadata, never permission to read.
 No wildcard credentialed CORS, discovery, generic mutation or credential-management route exists.
 
-The host API is `AppServer.start({ host })`, which returns `server.url`, `server.port`, `server.stop()` and `replaceCredentials(input)`.
-`AppServer.create({ host })` exposes the same Hono application for in-process Request/Response checks, without opening a listener.
+The host API is `startServer(Config.parse({ host }))`, which returns `server.url`, `server.port`, `server.stop()` and `replaceCredentials(input)`.
+In-process callers use the native `app.request(path, options, bindings)` or `app.fetch(request, bindings)` with their own `createBindings(Config.parse(input))`.
+Each bindings object owns its configured upstream clients, credentials and recommendation generations.
+Clients reuse one static backend fetch schema; request signals and action submission state remain local to each call.
+The browser uses Hono RPC with bounded transport and shared runtime response validation, not a second fetch schema.
+Installation and `typecheck` build the public RPC declarations; `bun --no-env-file run server:types` rebuilds them explicitly.
+The `@homescreen/server/rpc` export is type-only and contains the inferred chained route type, with no browser import of server implementation.
 SIGINT and SIGTERM stop the command and remove only its owned private sockets.
+Hono logs methods, paths, statuses and duration, without query values, headers, bodies or configuration.
 The implementation keeps private per-connection TLS endpoints behind the bounded ingress tunnel; it adds no unprotected Bun listener.
 Writable `/tmp/opencode` storage is required.
 
@@ -181,7 +188,7 @@ Run local deterministic startup and desktop TLS fixtures separately from in-proc
 
 ```sh
 nix develop --no-update-lock-file --command bun --no-env-file test --isolate apps/server/src/main.test.ts
-nix develop --no-update-lock-file --command bun --no-env-file test --isolate apps/server/src/main.socket.test.ts apps/server/src/main.startup.test.ts
+nix develop --no-update-lock-file --command bun --no-env-file test --isolate apps/server/src/bootstrap.socket.test.ts apps/server/src/bootstrap.startup.test.ts
 ```
 
 These checks create disposable TLS material, ephemeral credentials and local synthetic upstreams.
@@ -271,7 +278,7 @@ No TMDB keys are required for action/status-only startup.
 
 The sole upstream operation is `POST /api/services/input_button/press` with exactly `{"entity_id":"input_button.synthetic_primary"}`.
 The strict synthetic upstream acceptance receipt is an empty JSON array, not an entity-state observation.
-Server-owned Better Fetch 1.3.3/Zod 4.6.7 contracts validate the request and receipt; only pure wire schemas are shared.
+Server-owned Better Fetch 1.3.3/Zod 4.6.7 contracts validate the request and receipt; browser types derive from the Hono routes.
 Caller entity, parameter, URL, command and service expansion is rejected, not forwarded.
 The transport retains verified TLS, total/body deadlines, cancellation and a 512-byte decompressed success/error limit.
 It disables automatic retries, redirect following and environment-proxy forwarding.
@@ -304,7 +311,7 @@ Use SIGINT or SIGTERM to stop and remove owned private sockets.
 The following owned fixtures perform the complete start/action/stop cycle with ephemeral credentials and TLS, without environment files or real upstreams:
 
 ```sh
-nix develop --no-update-lock-file --command bun --no-env-file run test apps/server/src/main.actions.test.ts apps/server/src/main.socket.test.ts apps/server/src/modules/actions
+nix develop --no-update-lock-file --command bun --no-env-file run test apps/server/src/main.actions.test.ts apps/server/src/bootstrap.socket.test.ts apps/server/src/modules/actions
 ```
 
 The socket suite separately proves the actual CLI and verified TLS action path, denied requests with zero writes, rotation and disconnect cancellation.
@@ -315,7 +322,7 @@ This slice does not complete #1/#12/#13/#14, physical action approval, native Pr
 ## Synthetic status configuration
 
 Run `bun --no-env-file run app-server:start` with private JSON configuration in `APP_SERVER_CONFIG` and writable `/tmp/opencode` storage.
-The native Hono `AppServer` is the only app-server entry point, including for status browser fixtures.
+The native Hono app and its TLS bootstrap are the only app-server entry points, including for status browser fixtures.
 Its configuration requires the `host` subsection; recommendation and action configuration remain optional.
 The former `COMPANION_CONFIG` variable and `companion/` source tree are retired; no fallback reads them.
 The loopback-only service requires explicit TLS material, credential digests, origins, a synthetic entity, and synthetic upstream configuration.

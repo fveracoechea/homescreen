@@ -7,12 +7,13 @@ test("a real pure-contract Better Fetch consumer compiles and runs while invalid
   const directory = await mkdtemp("/tmp/opencode/recommendation-consumer-");
   try {
     await TestConsumer.prepare({ destination: directory });
-    const source = `import {createFetch,createSchema} from "@better-fetch/fetch";
+    const source = `import {createFetch} from "@better-fetch/fetch";
+import {fetchSchema} from "./lib/fetch-schema";
 import {recommendationRoutes} from "./modules/recommendations/schemas";
 let calls=0;
 let invalid=false;
 const upstream=Bun.serve({hostname:"127.0.0.1",port:0,fetch(request){calls++;if(new URL(request.url).pathname!=="/recommendations/movies")throw new Error("route");return Response.json(invalid?{availability:"available",data:{results:[{id:"bad"}]}}:{availability:"available",data:{results:[{id:12}]}});}});
-const client=createFetch({baseURL:upstream.url.origin,schema:createSchema(recommendationRoutes,{strict:true}),throw:true,retry:0,customFetchImpl:(input,init)=>{const request=input instanceof Request?new Request(input,init):new Request(String(input),init);if(new URL(request.url).origin!==upstream.url.origin)throw new Error("external destination");return fetch(request,{proxy:false,redirect:"error"});}});
+const client=createFetch({baseURL:upstream.url.origin,schema:fetchSchema,throw:true,retry:0,customFetchImpl:(input,init)=>{const request=input instanceof Request?new Request(input,init):new Request(String(input),init);if(new URL(request.url).origin!==upstream.url.origin)throw new Error("external destination");return fetch(request,{proxy:false,redirect:"error"});}});
 try {
 const data=await client("@get/recommendations/movies",{query:{}});
 if(data.availability!=="available")throw new Error("not available");
@@ -42,7 +43,7 @@ console.log("pure recommendation consumer executed");
     expect(executed.exitCode, executed.stdout.toString() + executed.stderr.toString()).toBe(0);
     expect(executed.stdout.toString()).toContain("pure recommendation consumer executed");
     const rejected = [
-      'client("@get/health",{query:{}});',
+      'client("@get/recommendations/unknown",{query:{}});',
       'client("@get/recommendations/movies",{query:{account:"other"}});',
       'client("@get/recommendations/movies",{query:{page:2}});',
       'const data=await client("@get/recommendations/movies",{query:{}}); if(data.availability==="available"){const guaranteed:number=data.data.results[0].id;}',

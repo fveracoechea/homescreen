@@ -23,13 +23,13 @@ test("upstream request and parsed result retain inferred schema types", async ()
     });
     return Response.json({ entity_id: "sensor.synthetic_primary", state: "off" });
   });
-  expectTypeOf<Awaited<ReturnType<typeof upstream.read>>>().toEqualTypeOf<{
+  expectTypeOf<Awaited<ReturnType<ReturnType<typeof upstream.create>>>>().toEqualTypeOf<{
     entity_id: string;
     state: string;
   }>();
   expect(
     await upstream
-      .read({ settings, entity: "sensor.synthetic_primary" })
+      .create({ settings, entity: "sensor.synthetic_primary" })({})
       .catch((error: unknown) => error),
   ).toEqual({
     entity_id: "sensor.synthetic_primary",
@@ -58,12 +58,12 @@ test("configured upstream TLS trust works without insecure verification fallback
   const settings = { origin: server.url.origin, token: "u".repeat(32), totalMs: 100, bodyMs: 30 };
   expect(
     await upstream
-      .read({ settings, entity: "sensor.synthetic_primary" })
+      .create({ settings, entity: "sensor.synthetic_primary" })({})
       .catch((error: unknown) => error),
   ).toEqual(new Error("Status upstream unavailable"));
   expect(
     await upstream
-      .read({ settings: { ...settings, ca: tls.cert }, entity: "sensor.synthetic_primary" })
+      .create({ settings: { ...settings, ca: tls.cert }, entity: "sensor.synthetic_primary" })({})
       .catch(() => ({ rejected: true })),
   ).toEqual({ entity_id: "sensor.synthetic_primary", state: "on" });
 });
@@ -76,10 +76,10 @@ test.each([
   { entity_id: "sensor.synthetic_primary", state: `reflected-${"u".repeat(32)}` },
   { entity_id: "sensor.synthetic_primary", state: "on", canary: "synthetic-secret-canary" },
 ])("invalid upstream payload rejects without validation details %#", async (payload) => {
-  const pending = upstream.read({
+  const pending = upstream.create({
     settings: fixture(() => Response.json(payload)),
     entity: "sensor.synthetic_primary",
-  });
+  })({});
   expect(await pending.catch((error: unknown) => error)).toEqual(
     new Error("Status upstream unavailable"),
   );
@@ -98,7 +98,7 @@ test.each([302, 401, 429, 503])(
     });
     expect(
       await upstream
-        .read({ settings, entity: "sensor.synthetic_primary" })
+        .create({ settings, entity: "sensor.synthetic_primary" })({})
         .catch((error: unknown) => error),
     ).toEqual(new Error("Status upstream unavailable"));
     expect(calls).toBe(1);
@@ -109,7 +109,7 @@ test.each([200, 500])("oversized upstream %s is bounded and redacted", async (st
   const settings = fixture(() => new Response("synthetic-secret-canary".repeat(1000), { status }));
   expect(
     await upstream
-      .read({ settings, entity: "sensor.synthetic_primary" })
+      .create({ settings, entity: "sensor.synthetic_primary" })({})
       .catch((error: unknown) => error),
   ).toEqual(new Error("Status upstream unavailable"));
 });
@@ -125,13 +125,15 @@ test("external cancellation and header deadline remain effective together", asyn
   };
   expect(
     await upstream
-      .read({ ...input, signal: new AbortController().signal })
+      .create(input)({ signal: new AbortController().signal })
       .catch((error: unknown) => error),
   ).toEqual(new Error("Status upstream unavailable"));
   const controller = new AbortController();
   controller.abort();
   expect(
-    await upstream.read({ ...input, signal: controller.signal }).catch((error: unknown) => error),
+    await upstream
+      .create(input)({ signal: controller.signal })
+      .catch((error: unknown) => error),
   ).toEqual(new Error("Status upstream unavailable"));
 });
 
@@ -148,7 +150,7 @@ test("a stalled upstream body is cancelled within its body deadline", async () =
   );
   expect(
     await upstream
-      .read({ settings, entity: "sensor.synthetic_primary" })
+      .create({ settings, entity: "sensor.synthetic_primary" })({})
       .catch((error: unknown) => error),
   ).toEqual(new Error("Status upstream unavailable"));
 });

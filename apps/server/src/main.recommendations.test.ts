@@ -1,5 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { AppServer } from "./main";
+import { app } from "./main";
+import { createBindings } from "./bindings";
+import { Config } from "./modules/config/main";
 
 const secret = "synthetic-client-secret-0123456789";
 const authorization = `Bearer fixture.${secret}`;
@@ -30,17 +32,23 @@ test("Hono recommendation registration shares admission and validates output wit
     },
   });
   servers.push(upstream);
-  const { app } = AppServer.create({
-    host,
-    recommendations: {
-      origin: upstream.url.origin,
-      accountId: "synthetic-account",
-      credentials: { TMDB_API_ACCESS_TOKEN: "synthetic-token", TMDB_API_KEY: "synthetic-key" },
+  const bindings = createBindings(
+    Config.parse({
+      host,
+      recommendations: {
+        origin: upstream.url.origin,
+        accountId: "synthetic-account",
+        credentials: { TMDB_API_ACCESS_TOKEN: "synthetic-token", TMDB_API_KEY: "synthetic-key" },
+      },
+    }),
+  );
+  const response = await app.request(
+    "/recommendations/movies",
+    {
+      headers: { authorization, origin: "null" },
     },
-  });
-  const response = await app.request("/recommendations/movies", {
-    headers: { authorization, origin: "null" },
-  });
+    bindings,
+  );
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
     availability: "available",
@@ -63,16 +71,20 @@ test("Hono recommendation registration shares admission and validates output wit
     ["/recommendations/movies/other", { headers: { authorization } }, 404],
     ["/4/account/other/movie/recommendations", { headers: { authorization } }, 404],
   ] as const)
-    expect((await app.request(path, options)).status).toBe(status);
+    expect((await app.request(path, options, bindings)).status).toBe(status);
   expect(calls).toBe(1);
 });
 
 test("unconfigured recommendations are section unavailable without requiring TMDB secrets", async () => {
-  const { app } = AppServer.create({ host });
+  const bindings = createBindings(Config.parse({ host }));
   expect(
-    await (await app.request("/recommendations/movies", { headers: { authorization } })).json(),
+    await (
+      await app.request("/recommendations/movies", { headers: { authorization } }, bindings)
+    ).json(),
   ).toEqual({ availability: "unavailable" });
-  expect(await (await app.request("/health", { headers: { authorization } })).json()).toEqual({
+  expect(
+    await (await app.request("/health", { headers: { authorization } }, bindings)).json(),
+  ).toEqual({
     availability: "available",
     version: 1,
   });
@@ -96,17 +108,20 @@ test("credential replacement retires cached and in-flight recommendation generat
     },
   });
   servers.push(upstream);
-  const { app, replaceCredentials } = AppServer.create({
-    host,
-    recommendations: {
-      origin: upstream.url.origin,
-      accountId: "synthetic-account",
-      ttlMs: 1,
-      credentials: { TMDB_API_ACCESS_TOKEN: "synthetic-token", TMDB_API_KEY: "synthetic-key" },
-    },
-  });
+  const bindings = createBindings(
+    Config.parse({
+      host,
+      recommendations: {
+        origin: upstream.url.origin,
+        accountId: "synthetic-account",
+        ttlMs: 1,
+        credentials: { TMDB_API_ACCESS_TOKEN: "synthetic-token", TMDB_API_KEY: "synthetic-key" },
+      },
+    }),
+  );
+  const { replaceCredentials } = bindings;
   const read = async (): Promise<unknown> =>
-    (await app.request("/recommendations/movies", { headers: { authorization } })).json();
+    (await app.request("/recommendations/movies", { headers: { authorization } }, bindings)).json();
   expect(await read()).toEqual({ availability: "available", data: { page: 1 } });
   expect(() => replaceCredentials([])).toThrow();
   hold = true;

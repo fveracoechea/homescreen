@@ -1,3 +1,7 @@
+import { buildServerTypes } from "./server-types";
+
+if (await Bun.file("apps/server/src/rpc.ts").exists()) await buildServerTypes();
+
 const compiler = Bun.fileURLToPath(
   new URL("./bin/tsc", import.meta.resolve("typescript7/package.json")),
 );

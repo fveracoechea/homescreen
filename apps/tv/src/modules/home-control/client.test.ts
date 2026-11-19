@@ -3,7 +3,7 @@ import type { z } from "zod";
 import type { statusOutput } from "@homescreen/contracts/home-status/schemas";
 import { HomeControl } from "./main";
 import { QueryClient } from "@tanstack/preact-query";
-import { StatusClient } from "./client";
+import { createStatusClient } from "./client";
 
 const configuration = {
   mode: "synthetic",
@@ -34,7 +34,7 @@ test("explicit synthetic configuration reads and validates the shared status con
     expect(calls[0]?.url).toBe("https://127.0.0.1:4443/status/primary");
     expect(calls[0]?.headers.get("authorization")).toBe(`Bearer ${configuration.credential}`);
     scope.dispose();
-    expect(() => StatusClient.configure({ ...configuration, mode: "production" })).toThrow(
+    expect(() => createStatusClient({ ...configuration, mode: "production" })).toThrow(
       "Invalid synthetic configuration",
     );
   } catch (error) {
@@ -97,11 +97,11 @@ test("the inferred HTTP boundary rejects route and hidden option overrides at ru
     ),
   );
   try {
-    const read = StatusClient.configure(configuration);
+    const read = createStatusClient(configuration);
     expectTypeOf<Awaited<ReturnType<typeof read>>>().toEqualTypeOf<z.output<typeof statusOutput>>();
-    const options = { params: { key: "primary" as const }, query: {} };
+    const options = { signal: undefined };
     // @ts-expect-error Unknown routes must remain outside the inferred contract.
-    expect(await read("@get/arbitrary", options).catch((error: unknown) => error)).toEqual(
+    expect(await read("@get/arbitrary").catch((error: unknown) => error)).toEqual(
       new Error("Status request failed"),
     );
     for (const override of [
@@ -114,26 +114,25 @@ test("the inferred HTTP boundary rejects route and hidden option overrides at ru
       "method",
       "disableValidation",
       "plugins",
+      "init",
+      "fetch",
+      "query",
+      "param",
     ]) {
       expect(
-        await read({
-          route: "@get/status/:key",
-          options: { ...options, [override]: "hidden override" },
-        }).catch((error: unknown) => error),
+        await read({ ...options, [override]: "hidden override" }).catch((error: unknown) => error),
       ).toEqual(new Error("Status request failed"));
     }
     expect(
       await read({
-        route: "@get/status/:key",
         // @ts-expect-error A different status key must fail inferred request typing.
-        options: { params: { key: "other" }, query: {} },
+        param: { key: "other" },
       }).catch((error: unknown) => error),
     ).toEqual(new Error("Status request failed"));
     expect(
       await read({
-        route: "@get/status/:key",
         // @ts-expect-error Arbitrary query forwarding is outside the inferred contract.
-        options: { ...options, query: { secret: "no" } },
+        query: { secret: "no" },
       }).catch((error: unknown) => error),
     ).toEqual(new Error("Status request failed"));
     expect(calls).toBe(0);
@@ -183,19 +182,19 @@ test("non-enumerable, symbol and inherited transport overrides are rejected, not
     ),
   );
   try {
-    const read = StatusClient.configure(configuration);
+    const read = createStatusClient(configuration);
     for (const name of ["headers", "output", "customFetchImpl", Symbol("transport")]) {
-      const options = { params: { key: "primary" as const }, query: {} };
+      const options = { signal: undefined };
       Object.defineProperty(options, name, { value: "hidden" });
-      expect(
-        await read({ route: "@get/status/:key", options }).catch((error: unknown) => error),
-      ).toEqual(new Error("Status request failed"));
+      expect(await read(options).catch((error: unknown) => error)).toEqual(
+        new Error("Status request failed"),
+      );
     }
-    const options = { params: { key: "primary" as const }, query: {} };
+    const options = { signal: undefined };
     Object.setPrototypeOf(options, { headers: "inherited" });
-    expect(
-      await read({ route: "@get/status/:key", options }).catch((error: unknown) => error),
-    ).toEqual(new Error("Status request failed"));
+    expect(await read(options).catch((error: unknown) => error)).toEqual(
+      new Error("Status request failed"),
+    );
     expect(calls).toBe(0);
   } finally {
     wire.mockRestore();

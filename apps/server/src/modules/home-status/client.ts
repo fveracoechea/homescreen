@@ -1,4 +1,5 @@
-import { createFetch, createSchema } from "@better-fetch/fetch";
+import { createFetch } from "@better-fetch/fetch";
+import { fetchSchema } from "../../lib/fetch-schema";
 import type { InferOptions } from "@better-fetch/fetch";
 import { z } from "zod";
 import { Http } from "../http/main";
@@ -11,7 +12,7 @@ type StatusOptions = Pick<
   "params" | "query" | "signal"
 >;
 
-interface StatusReadInput {
+export interface StatusReadInput {
   route: StatusRoute;
   options: StatusOptions;
 }
@@ -26,39 +27,37 @@ const optionKeys = z.strictObject({
   signal: z.unknown().optional(),
 });
 
-export const HomeStatusClient = {
-  create(input: StatusClientInput) {
-    const { token, ...config } = input;
-    if (
-      !z
-        .string()
-        .min(1)
-        .max(4096)
-        .regex(/^[A-Za-z0-9._~+/-]+=*$/)
-        .safeParse(token).success
-    )
-      throw new Error("Invalid HTTP configuration");
-    const client = createFetch({
-      baseURL: config.origin,
-      schema: createSchema(statusRoutes, { strict: true }),
-      throw: true,
-      retry: 0,
-      customFetchImpl: Http.createTransport(config),
-      headers: { authorization: `Bearer ${token}` },
-    });
-    return async function read(input: StatusReadInput) {
-      const { route, options } = input;
-      try {
-        if (route !== "@get/status/:key") throw new Error();
-        optionKeys.parse(options);
-        return await client("@get/status/:key", {
-          params: options.params,
-          query: options.query,
-          signal: options.signal,
-        });
-      } catch {
-        throw new Error("HTTP request failed");
-      }
-    };
-  },
-};
+export function createStatusClient(input: StatusClientInput) {
+  const { token, ...config } = input;
+  if (
+    !z
+      .string()
+      .min(1)
+      .max(4096)
+      .regex(/^[A-Za-z0-9._~+/-]+=*$/)
+      .safeParse(token).success
+  )
+    throw new Error("Invalid HTTP configuration");
+  const client = createFetch({
+    baseURL: config.origin,
+    schema: fetchSchema,
+    throw: true,
+    retry: 0,
+    customFetchImpl: Http.createTransport(config),
+    headers: { authorization: `Bearer ${token}` },
+  });
+  return async function read(input: StatusReadInput) {
+    const { route, options } = input;
+    try {
+      if (route !== "@get/status/:key") throw new Error();
+      optionKeys.parse(options);
+      return await client("@get/status/:key", {
+        params: options.params,
+        query: options.query,
+        signal: options.signal,
+      });
+    } catch {
+      throw new Error("HTTP request failed");
+    }
+  };
+}

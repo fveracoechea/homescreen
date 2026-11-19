@@ -18,6 +18,7 @@ const eslint = new ESLint({
         "packages/tooling/src/testing/fixtures/*.data.ts",
         "packages/tooling/src/testing/fixtures/*.data.tsx",
         "**/dist/**",
+        "apps/server/.types/**",
         "coverage/**",
       ],
     },

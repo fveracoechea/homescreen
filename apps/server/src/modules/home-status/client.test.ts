@@ -1,7 +1,7 @@
 import { afterEach, expect, expectTypeOf, test } from "bun:test";
 import type { z } from "zod";
 import type { statusOutput } from "@homescreen/contracts/home-status/schemas";
-import { HomeStatusClient } from "./client";
+import { createStatusClient } from "./client";
 
 const servers: Bun.Server<undefined>[] = [];
 
@@ -22,9 +22,9 @@ test("the typed status read validates its request and returns parsed status", as
     expect(request.headers.get("authorization")).toBe("Bearer synthetic-token");
     return Response.json({ availability: "available", state: "on" });
   });
-  expect(typeof HomeStatusClient.create).toBe("function");
-  expect(() => HomeStatusClient.create({ origin, token: "synthetic-token" })).not.toThrow();
-  const read = HomeStatusClient.create({ origin, token: "synthetic-token" });
+  expect(typeof createStatusClient).toBe("function");
+  expect(() => createStatusClient({ origin, token: "synthetic-token" })).not.toThrow();
+  const read = createStatusClient({ origin, token: "synthetic-token" });
   expect(typeof read).toBe("function");
   expect(
     await read({
@@ -43,7 +43,7 @@ test("invalid reads never reach the wire", async () => {
     calls++;
     return Response.json({ availability: "unavailable" });
   });
-  const read = HomeStatusClient.create({ origin, token: "synthetic-token" });
+  const read = createStatusClient({ origin, token: "synthetic-token" });
   expect(
     // @ts-expect-error Unknown routes are not a read capability.
     await read({ route: "/private", options: { params: { key: "primary" }, query: {} } }).catch(
@@ -77,7 +77,7 @@ test("invalid output rejects without returning payload or validation details", a
   const origin = fixture(() =>
     Response.json({ availability: "available", secret: "synthetic-secret" }),
   );
-  const read = HomeStatusClient.create({ origin, token: "synthetic-token" });
+  const read = createStatusClient({ origin, token: "synthetic-token" });
   expect(
     await read({
       route: "@get/status/:key",
@@ -94,7 +94,7 @@ test.each([401, 429, 503])(
       calls++;
       return new Response("synthetic-secret", { status, statusText: "synthetic-secret" });
     });
-    const read = HomeStatusClient.create({ origin, token: "synthetic-token" });
+    const read = createStatusClient({ origin, token: "synthetic-token" });
     expect(
       await read({
         route: "@get/status/:key",
@@ -111,7 +111,7 @@ test("client callers cannot override validation, transport, authentication or re
     calls++;
     return Response.json({ availability: "unavailable" });
   });
-  const read = HomeStatusClient.create({ origin, token: "synthetic-token" });
+  const read = createStatusClient({ origin, token: "synthetic-token" });
   expect(
     await read({
       route: "@get/status/:key",
@@ -128,7 +128,7 @@ test("client callers cannot override validation, transport, authentication or re
 
 test("the client preserves exact schema inference and honest unavailable status", async () => {
   const origin = fixture(() => Response.json({ availability: "unavailable" }));
-  const read = HomeStatusClient.create({ origin, token: "synthetic-token" });
+  const read = createStatusClient({ origin, token: "synthetic-token" });
   expectTypeOf<Awaited<ReturnType<typeof read>>>().toEqualTypeOf<z.output<typeof statusOutput>>();
   expectTypeOf<Parameters<typeof read>[0]["route"]>().toEqualTypeOf<"@get/status/:key">();
   expectTypeOf<Parameters<typeof read>[0]["options"]["params"]>().toEqualTypeOf<{
@@ -150,7 +150,7 @@ test("hidden option fields cannot replace the configured credential", async () =
     credentials.push(request.headers.get("authorization"));
     return Response.json({ availability: "unavailable" });
   });
-  const read = HomeStatusClient.create({ origin, token: "synthetic-token" });
+  const read = createStatusClient({ origin, token: "synthetic-token" });
   const options = { params: { key: "primary" as const }, query: {} };
   Object.defineProperty(options, "headers", {
     value: { authorization: "Bearer replacement-token" },
@@ -166,7 +166,7 @@ test("the actual status client uses the bounded transport with external signals"
     await Bun.sleep(250);
     return Response.json({ availability: "unavailable" });
   });
-  const read = HomeStatusClient.create({ origin, token: "synthetic-token", totalMs: 30 });
+  const read = createStatusClient({ origin, token: "synthetic-token", totalMs: 30 });
   expect(
     await read({
       route: "@get/status/:key",
@@ -180,11 +180,11 @@ test("the actual status client uses the bounded transport with external signals"
 });
 
 test("client configuration fails closed for empty and header-injecting credentials", () => {
-  expect(() => HomeStatusClient.create({ origin: "http://127.0.0.1", token: "" })).toThrow(
+  expect(() => createStatusClient({ origin: "http://127.0.0.1", token: "" })).toThrow(
     "Invalid HTTP configuration",
   );
   expect(() =>
-    HomeStatusClient.create({ origin: "http://127.0.0.1", token: "token\r\nprivate" }),
+    createStatusClient({ origin: "http://127.0.0.1", token: "token\r\nprivate" }),
   ).toThrow("Invalid HTTP configuration");
 });
 
@@ -194,7 +194,7 @@ test("the status client forwards cancellation without exposing the abort reason"
     cancellation.abort("synthetic-private-reason");
     return Response.json({ availability: "unavailable" });
   });
-  const read = HomeStatusClient.create({ origin, token: "synthetic-token" });
+  const read = createStatusClient({ origin, token: "synthetic-token" });
   expect(
     await read({
       route: "@get/status/:key",

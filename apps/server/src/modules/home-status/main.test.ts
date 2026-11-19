@@ -21,7 +21,7 @@ test.each(["unknown", "unavailable"])(
       entities: { primary: "sensor.synthetic_primary" },
       upstream: { origin: server.url.origin, token: "u".repeat(32), totalMs: 100, bodyMs: 50 },
     };
-    expect(await HomeStatus.read({ settings, key: "primary" })).toEqual({
+    expect(await HomeStatus.create(settings).read({ key: "primary" })).toEqual({
       availability: "unavailable",
     });
   },
@@ -38,18 +38,15 @@ test("an unavailable upstream leaves the read unavailable without throwing trans
   const origin = server.url.origin;
   await server.stop(true);
   expect(
-    await HomeStatus.read({
-      settings: {
-        entities: { primary: "sensor.synthetic_primary" },
-        upstream: {
-          origin,
-          token: "u".repeat(32),
-          totalMs: 100,
-          bodyMs: 50,
-        },
+    await HomeStatus.create({
+      entities: { primary: "sensor.synthetic_primary" },
+      upstream: {
+        origin,
+        token: "u".repeat(32),
+        totalMs: 100,
+        bodyMs: 50,
       },
-      key: "primary",
-    }),
+    }).read({ key: "primary" }),
   ).toEqual({ availability: "unavailable" });
 });
 
@@ -75,11 +72,12 @@ test("a configured public key resolves to only its synthetic entity through the 
       bodyMs: 100,
     },
   };
-  expect(await HomeStatus.read({ settings, key: "primary" })).toEqual({
+  const status = HomeStatus.create(settings);
+  expect(await status.read({ key: "primary" })).toEqual({
     availability: "available",
     state: "on",
   });
-  expect(await HomeStatus.read({ settings, key: "sensor.synthetic_primary" })).toEqual({
+  expect(await status.read({ key: "sensor.synthetic_primary" })).toEqual({
     availability: "unavailable",
   });
   expect(calls).toBe(1);

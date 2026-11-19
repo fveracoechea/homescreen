@@ -59,6 +59,8 @@ function target(file: string, specifier: string, files: ReadonlyMap<string, stri
       tooling: "packages/tooling",
     };
     if (specifier === "@homescreen/server/testing/tls") return "apps/server/src/testing-tls.ts";
+    if (specifier === "@homescreen/server/config") return "apps/server/src/modules/config/main.ts";
+    if (specifier === "@homescreen/server/rpc") return "apps/server/src/rpc.ts";
     return `${roots[workspace[1] ?? ""]}/src/${workspace[2] ?? "<entry>"}.ts`;
   }
   if (!specifier.startsWith(".")) return specifier;
@@ -83,6 +85,7 @@ function forbiddenRuntime(from: string, to: string): boolean {
   const owner = runtime(from);
   const destination = runtime(to);
   if (owner === "packages/tooling") return false;
+  if (owner === "apps/tv" && to === "apps/server/src/rpc.ts") return false;
   if (to === "<dynamic-import>") return true;
   if (forbiddenRuntimePackage(owner, to)) return true;
   return Boolean(destination && owner !== destination && destination !== "packages/contracts");
@@ -91,7 +94,8 @@ function forbiddenRuntime(from: string, to: string): boolean {
 function forbiddenRuntimePackage(owner: string | undefined, specifier: string): boolean {
   if (owner === "packages/contracts")
     return specifier !== "zod" && !specifier.startsWith("packages/contracts/");
-  if (owner !== "apps/server" && /^hono(?:\/|$)/.test(specifier)) return true;
+  if (owner !== "apps/server" && /^hono(?:\/|$)/.test(specifier))
+    return !(owner === "apps/tv" && specifier === "hono/client");
   if (owner === "apps/tv")
     return /^(bun(?:$|:)|node:|@t3-oss\/)/.test(specifier) || nodeBuiltins.has(specifier);
   if (owner === "native") return /^(bun|preact|@tanstack\/preact-query)/.test(specifier);
@@ -485,6 +489,68 @@ function publicEntryErrors(file: string, text: string): string[] {
     : [`${file}: export only the ${expected} interface object and necessary types`];
 }
 
+function typeOnlyDeclaration(statement: ts.ImportDeclaration | ts.ExportDeclaration) {
+  if (ts.isExportDeclaration(statement)) {
+    if (statement.isTypeOnly) return true;
+    const clause = statement.exportClause;
+    return (
+      clause &&
+      ts.isNamedExports(clause) &&
+      clause.elements.length > 0 &&
+      clause.elements.every((element) => element.isTypeOnly)
+    );
+  }
+  const clause = statement.importClause;
+  if (!clause) return false;
+  if (clause.isTypeOnly) return true;
+  const bindings = clause.namedBindings;
+  return (
+    !clause.name &&
+    bindings &&
+    ts.isNamedImports(bindings) &&
+    bindings.elements.length > 0 &&
+    bindings.elements.every((element) => element.isTypeOnly)
+  );
+}
+
+function invalidRpcDeclaration(
+  file: string,
+  statement: ts.Statement,
+  files: ReadonlyMap<string, string>,
+) {
+  if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) return false;
+  const specifier = statement.moduleSpecifier;
+  if (!specifier || !ts.isStringLiteral(specifier)) return false;
+  if (target(file, specifier.text, files) !== "apps/server/src/rpc.ts") return false;
+  return specifier.text !== "@homescreen/server/rpc" || !typeOnlyDeclaration(statement);
+}
+
+function rpcImportErrors(file: string, source: ts.SourceFile, files: ReadonlyMap<string, string>) {
+  if (!file.startsWith("apps/tv/")) return [];
+  const errors: string[] = [];
+  for (const statement of source.statements)
+    if (invalidRpcDeclaration(file, statement, files))
+      errors.push(`${file}: runtime boundary: use the public type-only RPC contract`);
+  function visit(node: ts.Node): void {
+    if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        node.expression.getText() === "require")
+    ) {
+      const specifier = node.arguments[0];
+      if (
+        specifier &&
+        ts.isStringLiteral(specifier) &&
+        target(file, specifier.text, files) === "apps/server/src/rpc.ts"
+      )
+        errors.push(`${file}: runtime boundary: RPC contracts have no runtime export`);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  return errors;
+}
+
 function publicExports(statement: ts.Statement): string[] {
   if (ts.isExportDeclaration(statement)) {
     if (statement.isTypeOnly) return [];
@@ -525,6 +591,7 @@ function check(files: ReadonlyMap<string, string>): string[] {
     errors.push(...edgeErrors(file, dependencies));
     errors.push(...submoduleErrors(file, dependencies, files));
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    errors.push(...rpcImportErrors(file, source, files));
     errors.push(
       ...generatedErrors(file, text, dependencies, verifiedSchemaImports(file, source, files)),
     );

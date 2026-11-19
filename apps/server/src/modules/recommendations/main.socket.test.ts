@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createTestCertificate } from "../../testing-tls";
 import type { HeadersInit } from "bun";
-import { AppServer } from "../../main";
+import { startServer } from "../../bootstrap";
+import { Config } from "../config/main";
 
 let directory: string;
 let tls: { key: string; cert: string };
@@ -59,7 +60,7 @@ async function fixture(handler: (request: Request) => Response | Promise<Respons
       maxBytes: 2048,
     },
   };
-  const service = await AppServer.start(settings);
+  const service = await startServer(Config.parse(settings));
   servers.push(service.server);
   const request = (path = "/recommendations/movies", headers: HeadersInit = { authorization }) =>
     fetch(new URL(path, service.server.url), {
@@ -255,6 +256,7 @@ test("the actual CLI starts with explicit synthetic recommendation configuration
     {
       env: {
         PATH: process.env.PATH,
+        NO_COLOR: "1",
         APP_SERVER_CONFIG: JSON.stringify({ ...f.settings, host: { ...f.settings.host, port } }),
         TMDB_API_ACCESS_TOKEN: "synthetic-tmdb-token",
         TMDB_API_KEY: "synthetic-tmdb-key",
@@ -293,8 +295,10 @@ test("the actual CLI starts with explicit synthetic recommendation configuration
     expect(f.calls()).toBe(1);
     child.kill("SIGTERM");
     expect(await child.exited).toBe(0);
-    expect(await output).toBe("");
-    expect(await diagnostic).toBe("$ bun --no-env-file apps/server/src/main.ts --tmdb\n");
+    expect((await output).replace(/ [\d,.]+(?:ms|s)\n/g, "\n")).toBe(
+      "<-- GET /health\n--> GET /health 200\n<-- GET /recommendations/movies\n--> GET /recommendations/movies 200\n<-- GET /recommendations/movies\n--> GET /recommendations/movies 200\n",
+    );
+    expect(await diagnostic).toBe("$ bun --no-env-file apps/server/src/bootstrap.ts --tmdb\n");
   } finally {
     child.kill("SIGTERM");
     await child.exited;

@@ -3,7 +3,10 @@ import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm, readdir, stat } from "node:fs/promises";
 import { createTestCertificate } from "./testing-tls";
 import type { HeadersInit } from "bun";
-import { AppServer } from "./main";
+import { startServer } from "./bootstrap";
+import { app } from "./main";
+import { createBindings } from "./bindings";
+import { Config } from "./modules/config/main";
 
 let directory: string;
 let tls: { key: string; cert: string };
@@ -73,7 +76,7 @@ async function fixture(
         }
       : {}),
   };
-  const service = await AppServer.start(config);
+  const service = await startServer(Config.parse(config));
   servers.push(service.server);
   const request = (path: string, headers: HeadersInit = { authorization }, method = "GET") =>
     fetch(new URL(path, service.server.url), {
@@ -120,13 +123,15 @@ test("verified TLS action sockets admit only bodyless authenticated fixed POST a
     ),
   ).toContain("413");
   expect(f.calls()).toBe(0);
-  const untrusted = AppServer.create({
-    ...f.config,
-    action: { ...f.config.action, ca: undefined },
-  });
+  const untrusted = createBindings(
+    Config.parse({
+      ...f.config,
+      action: { ...f.config.action, ca: undefined },
+    }),
+  );
   expect(
     await (
-      await untrusted.app.request(path, { method: "POST", headers: { authorization } })
+      await app.request(path, { method: "POST", headers: { authorization } }, untrusted)
     ).json(),
   ).toEqual({ outcome: "unknown" });
   expect(f.calls()).toBe(0);
@@ -227,6 +232,7 @@ test("actual CLI action startup works without TMDB keys and stops without secret
   const child = Bun.spawn([process.execPath, "--no-env-file", "run", "app-server:start"], {
     env: {
       PATH: process.env.PATH,
+      NO_COLOR: "1",
       APP_SERVER_CONFIG: JSON.stringify({ ...f.config, host: { ...f.settings, port } }),
       ...(process.env.__STRYKER_ACTIVE_MUTANT__
         ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
@@ -253,9 +259,12 @@ test("actual CLI action startup works without TMDB keys and stops without secret
     expect(f.calls()).toBe(1);
     child.kill("SIGTERM");
     expect(await child.exited).toBe(0);
-    expect(await new Response(child.stdout).text()).toBe("");
+    const output = await new Response(child.stdout).text();
+    expect(output.replace(/ [\d,.]+(?:ms|s)\n/g, "\n")).toBe(
+      "<-- GET /health\n--> GET /health 200\n<-- POST /actions/synthetic-press\n--> POST /actions/synthetic-press 401\n<-- POST /actions/synthetic-press\n--> POST /actions/synthetic-press 200\n",
+    );
     expect(await new Response(child.stderr).text()).toBe(
-      "$ bun --no-env-file apps/server/src/main.ts\n",
+      "$ bun --no-env-file apps/server/src/bootstrap.ts\n",
     );
   } finally {
     child.kill("SIGTERM");
@@ -530,9 +539,9 @@ test("untrusted TLS and invalid configuration never bypass Hono admission", asyn
     { entities: { primary: "sensor.real_house" } },
     { tls: { key: "synthetic-bad-key-canary", cert: "synthetic-bad-cert-canary" } },
   ]) {
-    const result = await AppServer.start({ host: { ...f.settings, ...changed } }).catch(
-      (error: unknown) => error,
-    );
+    const result = await Promise.resolve()
+      .then(() => startServer(Config.parse({ host: { ...f.settings, ...changed } })))
+      .catch((error: unknown) => error);
     expect(result).toBeInstanceOf(Error);
     expect(String(result)).not.toContain("canary");
   }
@@ -557,6 +566,8 @@ test.each([
       {
         env: {
           PATH: process.env.PATH,
+          NO_COLOR: "1",
+          BUN_PORT: new URL(f.settings.upstream.origin).port,
           APP_SERVER_CONFIG: JSON.stringify({ host: settings }),
           ...(process.env.__STRYKER_ACTIVE_MUTANT__
             ? { __STRYKER_ACTIVE_MUTANT__: process.env.__STRYKER_ACTIVE_MUTANT__ }
@@ -593,10 +604,13 @@ test.each([
       expect((await f.request("/health", {})).status).toBe(401);
       child.kill(signal);
       expect(await child.exited).toBe(0);
-      expect(await new Response(child.stdout).text()).toBe("");
+      const output = await new Response(child.stdout).text();
+      expect(output.replace(/ [\d,.]+(?:ms|s)\n/g, "\n")).toBe(
+        "<-- GET /health\n--> GET /health 200\n<-- GET /status/primary\n--> GET /status/primary 200\n<-- GET /health\n--> GET /health 401\n",
+      );
       const diagnostic = await new Response(child.stderr).text();
       expect(diagnostic).toBe(
-        `$ bun --no-env-file apps/server/src/main.ts${tmdb ? " --tmdb" : ""}\n`,
+        `$ bun --no-env-file apps/server/src/bootstrap.ts${tmdb ? " --tmdb" : ""}\n`,
       );
       expect(
         (await readdir("/tmp/opencode")).filter((name) =>

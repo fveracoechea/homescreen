@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { ServerEnv } from "./tmdb-env.server";
+import { createTmdbEnv, ValidationError } from "./tmdb-env.server";
 
 test("TMDB server configuration requires both variables without exposing inputs", () => {
-  expect(() => ServerEnv.parse({})).toThrow(
+  expect(() => createTmdbEnv({})).toThrow(
     "Invalid app-server environment: TMDB_API_ACCESS_TOKEN, TMDB_API_KEY",
   );
 });
@@ -11,7 +11,7 @@ test.each([
   { TMDB_API_ACCESS_TOKEN: "", TMDB_API_KEY: "synthetic-key-sentinel" },
   { TMDB_API_KEY: "synthetic-key-sentinel" },
 ])("TMDB rejects an empty or missing access token %#", (environment) => {
-  expect(() => ServerEnv.parse(environment)).toThrow(
+  expect(() => createTmdbEnv(environment)).toThrow(
     "Invalid app-server environment: TMDB_API_ACCESS_TOKEN",
   );
 });
@@ -20,9 +20,7 @@ test.each([
   { TMDB_API_ACCESS_TOKEN: "synthetic-token-sentinel", TMDB_API_KEY: "" },
   { TMDB_API_ACCESS_TOKEN: "synthetic-token-sentinel" },
 ])("TMDB rejects an empty or missing API key %#", (environment) => {
-  expect(() => ServerEnv.parse(environment)).toThrow(
-    "Invalid app-server environment: TMDB_API_KEY",
-  );
+  expect(() => createTmdbEnv(environment)).toThrow("Invalid app-server environment: TMDB_API_KEY");
 });
 
 test("TMDB accepts nonempty strings without imposing undocumented credential formats", () => {
@@ -31,8 +29,8 @@ test("TMDB accepts nonempty strings without imposing undocumented credential for
     TMDB_API_KEY: "synthetic key / sentinel",
     UNRELATED_SECRET: "synthetic-unrelated-sentinel",
   };
-  expect(() => ServerEnv.parse(environment)).not.toThrow();
-  const parsed = ServerEnv.parse(environment);
+  expect(() => createTmdbEnv(environment)).not.toThrow();
+  const parsed = createTmdbEnv(environment);
   expect(parsed.TMDB_API_ACCESS_TOKEN).toBe("synthetic token / sentinel");
   expect(parsed.TMDB_API_KEY).toBe("synthetic key / sentinel");
   expect(Object.keys(parsed)).toEqual(["TMDB_API_ACCESS_TOKEN", "TMDB_API_KEY"]);
@@ -40,13 +38,13 @@ test("TMDB accepts nonempty strings without imposing undocumented credential for
 
 test("empty-string validation does not mutate the supplied environment", () => {
   const environment = { TMDB_API_ACCESS_TOKEN: "", TMDB_API_KEY: "" };
-  expect(() => ServerEnv.parse(environment)).toThrow(ServerEnv.ValidationError);
+  expect(() => createTmdbEnv(environment)).toThrow(ValidationError);
   expect(environment).toEqual({ TMDB_API_ACCESS_TOKEN: "", TMDB_API_KEY: "" });
 });
 
 test("the explicit TMDB startup gate fails before app-server configuration with safe output", async () => {
   const child = Bun.spawn(
-    [process.execPath, "--no-env-file", "apps/server/src/main.ts", "--tmdb"],
+    [process.execPath, "--no-env-file", "apps/server/src/bootstrap.ts", "--tmdb"],
     {
       env: {
         TMDB_API_ACCESS_TOKEN: "synthetic-token-sentinel",
@@ -92,7 +90,7 @@ test.each([
   },
 ])("the app-server CLI preserves gated and ordinary startup separation %#", async (input) => {
   const child = Bun.spawn(
-    [process.execPath, "--no-env-file", "apps/server/src/main.ts", ...input.args],
+    [process.execPath, "--no-env-file", "apps/server/src/bootstrap.ts", ...input.args],
     {
       env: {
         ...input.environment,
@@ -119,8 +117,8 @@ test("the server-only export denies browser-context access to both TMDB credenti
       "--no-env-file",
       "--eval",
       `globalThis.window = {};
-       const { ServerEnv } = await import(${JSON.stringify(module)});
-       const env = ServerEnv.parse({
+       const { createTmdbEnv } = await import(${JSON.stringify(module)});
+       const env = createTmdbEnv({
          TMDB_API_ACCESS_TOKEN: "synthetic-token-sentinel",
          TMDB_API_KEY: "synthetic-key-sentinel",
        });

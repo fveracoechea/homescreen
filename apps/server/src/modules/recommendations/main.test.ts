@@ -32,7 +32,7 @@ function fixture(handler: (request: Request) => Response | Promise<Response>) {
     bodyMs: 100,
     maxBytes: 4096,
   };
-  const service = Recommendations.create(config);
+  const service = Recommendations.create(Recommendations.parseConfig(config));
   const read = (token = authorization) =>
     service.read({
       request: new Request("https://127.0.0.1/recommendations/movies", {

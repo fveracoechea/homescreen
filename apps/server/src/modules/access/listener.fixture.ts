@@ -1,7 +1,7 @@
 import { expect } from "bun:test";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Access } from "./main";
-import { HostConfig } from "../../host-config";
+import { Config } from "../config/main";
 import { certificate, configuration } from "./security.fixture";
 
 export async function listenerFixture(
@@ -10,7 +10,7 @@ export async function listenerFixture(
   const tls = await certificate();
   expect(typeof Access.listen).toBe("function");
   const pending = Access.listen({
-    settings: HostConfig.parse(configuration("http://127.0.0.1:1", tls)),
+    settings: Config.parse({ host: configuration("http://127.0.0.1:1", tls) }).host,
     dispatch:
       handler ??
       (async (_request, response) => {

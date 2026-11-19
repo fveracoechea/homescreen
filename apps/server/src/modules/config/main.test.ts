@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { AppConfig } from "./config";
+import { Config } from "./main";
 
 const host = {
   hostname: "127.0.0.1",
@@ -11,14 +11,14 @@ const host = {
   upstream: { origin: "http://127.0.0.1:1", token: "synthetic-status-upstream-0123456789" },
 };
 test("app configuration preserves secret-independent defaults and validates action before startup", () => {
-  expect(AppConfig.parse({ host }).action).toBeUndefined();
-  expect(AppConfig.parse({ host }).recommendations).toBeUndefined();
+  expect(Config.parse({ host }).action).toBeUndefined();
+  expect(Config.parse({ host }).recommendations).toBeUndefined();
   const action = {
     origin: "http://127.0.0.1:1",
     token: "synthetic-action-upstream-secret",
     entity: "input_button.synthetic_primary",
   };
-  expect(AppConfig.parse({ host, action }).action?.entity).toBe("input_button.synthetic_primary");
+  expect(Config.parse({ host, action }).action?.entity).toBe("input_button.synthetic_primary");
   for (const invalid of [
     { host, action: {} },
     { host, action: { ...action, service: "other" } },
@@ -26,5 +26,5 @@ test("app configuration preserves secret-independent defaults and validates acti
     { host, extra: true },
     { host: {} },
   ])
-    expect(() => AppConfig.parse(invalid)).toThrow("Invalid app server configuration");
+    expect(() => Config.parse(invalid)).toThrow("Invalid app server configuration");
 });

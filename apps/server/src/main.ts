@@ -1,97 +1,57 @@
-import { Hono } from "hono";
-import { Access } from "./modules/access/main";
-import { AppConfig } from "./config";
-import { HomeStatus } from "./modules/home-status/main";
-import { statusOutput } from "@homescreen/contracts/home-status/schemas";
+import { Hono, type MiddlewareHandler } from "hono";
+import type { z } from "zod";
+import { validator } from "hono/validator";
+import { logger } from "hono/logger";
+import type { Bindings } from "./bindings";
+import { statusOutput, statusQuery } from "@homescreen/contracts/home-status/schemas";
 import { healthOutput } from "./modules/health/schemas";
-import { dispatch } from "./dispatch";
-import { AppServerEnv } from "./env.server";
-import { ServerEnv } from "./tmdb-env.server";
-import { Recommendations } from "./modules/recommendations/main";
-import { Actions } from "./modules/actions/main";
 
-export const AppServer = {
-  /** Owns independent credentials and recommendation generations, without opening a listener. */
-  create(input: unknown) {
-    const settings = AppConfig.parse(input);
-    const recommendations = Recommendations.create(settings.recommendations);
-    const access = Access.create({
-      ...settings.host,
-      readPaths: ["/health", "/status/primary", "/recommendations/movies"],
-      actionPath: "/actions/synthetic-press",
+// Hono's default query inference widens a never-valued record to arbitrary strings.
+const noQuery: MiddlewareHandler<
+  { Bindings: Bindings },
+  string,
+  { in: { query: z.input<typeof statusQuery> }; out: { query: z.output<typeof statusQuery> } }
+> = validator("query", (value) => statusQuery.parse(value));
+
+// A default export with fetch makes Bun open an additional, unbounded HTTP listener.
+export const app = new Hono<{ Bindings: Bindings }>()
+  // Hono includes query values in its path text; they are not request metadata.
+  .use(logger((message) => console.log(message.replace(/[?#]\S*/g, ""))))
+  .use("*", async (context, next) => {
+    const admission = context.env.access.admit(context.req.raw);
+    for (const [name, value] of admission.headers) context.header(name, value);
+    if (admission.status !== 200)
+      return admission.status === 204
+        ? context.body(null, 204)
+        : context.text("Request denied", admission.status);
+    await next();
+  })
+  .onError((_error, context) =>
+    context.text("Request failed", 500, { "cache-control": "no-store" }),
+  )
+  .get("/health", noQuery, (context) =>
+    context.json(healthOutput.parse({ availability: "available", version: 1 }), 200),
+  )
+  .get("/status/primary", noQuery, async (context) => {
+    const status = await context.env.status.read({
+      key: "primary",
+      signal: context.req.raw.signal,
     });
-    const app = new Hono();
-    app.use("*", access.middleware);
-    app.onError((_error, context) =>
-      context.text("Request failed", 500, { "cache-control": "no-store" }),
-    );
-    app.get("/health", (context) =>
-      context.json(healthOutput.parse({ availability: "available", version: 1 })),
-    );
-    app.get("/status/primary", async (context) =>
-      context.json(
-        statusOutput.parse(
-          await HomeStatus.read({
-            settings: settings.host,
-            key: "primary",
-            signal: context.req.raw.signal,
-          }),
-        ),
-      ),
-    );
-    app.get("/recommendations/movies", async (context) =>
-      context.json(
-        await recommendations.read({
-          request: context.req.raw,
-          isCurrent: () => access.admit(context.req.raw).status === 200,
-        }),
-      ),
-    );
-    app.post("/actions/synthetic-press", async (context) =>
-      context.json(
-        await Actions.execute({
-          settings: settings.action,
-          request: context.req.raw,
-          isCurrent: () => access.admit(context.req.raw).status === 200,
-        }),
-      ),
-    );
-    return {
-      app,
-      replaceCredentials: (input: unknown) => {
-        access.replaceCredentials(input);
-        recommendations.retire();
-      },
-    };
-  },
-
-  async start(input: unknown) {
-    const settings = AppConfig.parse(input);
-    const service = AppServer.create(settings);
-    const server = await Access.listen({
-      settings: settings.host,
-      dispatch: (incoming, outgoing) => dispatch({ fetch: service.app.fetch, incoming, outgoing }),
+    return context.json(statusOutput.parse(status), 200);
+  })
+  .get("/recommendations/movies", noQuery, async (context) => {
+    const recommendations = await context.env.recommendations.read({
+      request: context.req.raw,
+      isCurrent: () => context.env.access.admit(context.req.raw).status === 200,
     });
-    return { server, replaceCredentials: service.replaceCredentials };
-  },
-};
+    return context.json(recommendations, 200);
+  })
+  .post("/actions/synthetic-press", noQuery, async (context) => {
+    const action = await context.env.actions.execute({
+      request: context.req.raw,
+      isCurrent: () => context.env.access.admit(context.req.raw).status === 200,
+    });
+    return context.json(action, 200);
+  });
 
-if (import.meta.main) {
-  try {
-    if (process.argv.slice(2).includes("--tmdb")) ServerEnv.parse();
-    const service = await AppServer.start(AppServerEnv.read());
-    const stop = () => {
-      service.server.stop().catch(() => {
-        console.error("App server shutdown failed");
-        process.exitCode = 1;
-      });
-    };
-    process.once("SIGINT", stop);
-    process.once("SIGTERM", stop);
-  } catch (error) {
-    console.error(
-      error instanceof ServerEnv.ValidationError ? error.message : "App server startup failed",
-    );
-    process.exitCode = 1;
-  }
-}
+export type AppType = typeof app;

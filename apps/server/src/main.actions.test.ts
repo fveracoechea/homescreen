@@ -1,5 +1,7 @@
-import { afterEach, expect, test } from "bun:test";
-import { AppServer } from "./main";
+import { afterEach, expect, spyOn, test } from "bun:test";
+import { app } from "./main";
+import { createBindings } from "./bindings";
+import { Config } from "./modules/config/main";
 
 const secret = "synthetic-client-secret-0123456789";
 const authorization = `Bearer fixture.${secret}`;
@@ -37,7 +39,7 @@ test.each([
   { host: { ...host, upstream: { ...host.upstream, extra: true } } },
   { host: { ...host, entities: { primary: "sensor.household" } } },
 ])("Hono composition rejects invalid configuration before serving %#", (override) => {
-  expect(() => AppServer.create({ host, ...override })).toThrow("Invalid app server configuration");
+  expect(() => Config.parse({ host, ...override })).toThrow("Invalid app server configuration");
 });
 
 test("denied action inputs cause zero writes and unconfigured execution reports not submitted", async () => {
@@ -51,14 +53,16 @@ test("denied action inputs cause zero writes and unconfigured execution reports 
     },
   });
   servers.push(upstream);
-  const service = AppServer.create({
-    host,
-    action: {
-      origin: upstream.url.origin,
-      token: "synthetic-action-upstream-secret",
-      entity: "input_button.synthetic_primary",
-    },
-  });
+  const bindings = createBindings(
+    Config.parse({
+      host,
+      action: {
+        origin: upstream.url.origin,
+        token: "synthetic-action-upstream-secret",
+        entity: "input_button.synthetic_primary",
+      },
+    }),
+  );
   const path = "/actions/synthetic-press";
   for (const [suffix, options, expected] of [
     [path, { method: "POST" }, 401],
@@ -74,14 +78,19 @@ test("denied action inputs cause zero writes and unconfigured execution reports 
     ["/actions/unknown", { method: "POST", headers: { authorization } }, 404],
     [path + "/", { method: "POST", headers: { authorization } }, 404],
   ] as const) {
-    const result = await service.app.request(suffix, options);
+    const result = await app.request(suffix, options, bindings);
     expect(result.status).toBe(expected);
     expect(await result.text()).toBe("Request denied");
   }
-  const result = await AppServer.create({ host }).app.request(path, {
-    method: "POST",
-    headers: { authorization },
-  });
+  const unconfigured = createBindings(Config.parse({ host }));
+  const result = await app.request(
+    path,
+    {
+      method: "POST",
+      headers: { authorization },
+    },
+    unconfigured,
+  );
   expect(await result.json()).toEqual({ outcome: "not_submitted" });
   expect(calls).toBe(0);
 });
@@ -101,31 +110,50 @@ test("credential revocation prevents pending submission but cannot undo an admit
     },
   });
   servers.push(upstream);
-  const service = AppServer.create({
-    host,
-    action: {
-      origin: upstream.url.origin,
-      token: "synthetic-action-upstream-secret",
-      entity: "input_button.synthetic_primary",
-    },
-  });
+  const bindings = createBindings(
+    Config.parse({
+      host,
+      action: {
+        origin: upstream.url.origin,
+        token: "synthetic-action-upstream-secret",
+        entity: "input_button.synthetic_primary",
+      },
+    }),
+  );
   const next = "synthetic-rotated-secret-0123456789";
   const credentials = [
     { id: "next", sha256: new Bun.CryptoHasher("sha256").update(next).digest("hex") },
   ];
-  const pending = service.app.request("/actions/synthetic-press", {
-    method: "POST",
-    headers: { authorization },
+  const admitted = Promise.withResolvers<void>();
+  const admit = bindings.access.admit;
+  const admission = spyOn(bindings.access, "admit").mockImplementation((request) => {
+    const result = admit(request);
+    if (result.status === 200) admitted.resolve();
+    return result;
   });
-  service.replaceCredentials(credentials);
+  const pending = app.request(
+    "/actions/synthetic-press",
+    {
+      method: "POST",
+      headers: { authorization },
+    },
+    bindings,
+  );
+  await admitted.promise;
+  admission.mockRestore();
+  bindings.replaceCredentials(credentials);
   expect(await (await pending).json()).toEqual({ outcome: "not_submitted" });
   expect(calls).toBe(0);
-  const submitted = service.app.request("/actions/synthetic-press", {
-    method: "POST",
-    headers: { authorization: `Bearer next.${next}` },
-  });
+  const submitted = app.request(
+    "/actions/synthetic-press",
+    {
+      method: "POST",
+      headers: { authorization: `Bearer next.${next}` },
+    },
+    bindings,
+  );
   await started.promise;
-  service.replaceCredentials(host.credentials);
+  bindings.replaceCredentials(host.credentials);
   release.resolve();
   expect(await (await submitted).json()).toEqual({ outcome: "accepted" });
   expect(calls).toBe(1);
@@ -151,12 +179,16 @@ test("one authenticated bodyless action submits only the immutable configured sy
     token: "synthetic-action-upstream-secret",
     entity: "input_button.synthetic_primary",
   };
-  const { app } = AppServer.create({ host, action });
+  const bindings = createBindings(Config.parse({ host, action }));
   action.entity = "input_button.forbidden";
-  const response = await app.request("/actions/synthetic-press", {
-    method: "POST",
-    headers: { authorization },
-  });
+  const response = await app.request(
+    "/actions/synthetic-press",
+    {
+      method: "POST",
+      headers: { authorization },
+    },
+    bindings,
+  );
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ outcome: "accepted" });
   expect(response.headers.get("cache-control")).toBe("no-store");
@@ -207,37 +239,53 @@ test("concurrent Hono operations keep startup settings, credentials and submissi
         bodyMs: 500,
       },
     };
-    const service = AppServer.create(config);
+    const bindings = createBindings(Config.parse(config));
     config.host.upstream.token = "synthetic-mutated-token-0123456789";
     config.host.entities.primary = "sensor.synthetic_mutated";
     config.action.origin = "http://127.0.0.1:1";
-    return { service, requests, token, entity };
+    return { bindings, requests, token, entity };
   }
   const first = fixture({ suffix: "first", state: "on" });
   const second = fixture({ suffix: "second", state: "off" });
   const pending = Promise.all([
-    first.service.app.request("/actions/synthetic-press", {
-      method: "POST",
-      headers: { authorization },
-    }),
-    first.service.app.request("/actions/synthetic-press", {
-      method: "POST",
-      headers: { authorization },
-    }),
-    second.service.app.request("/actions/synthetic-press", {
-      method: "POST",
-      headers: { authorization },
-    }),
-    second.service.app.request("/actions/synthetic-press", {
-      method: "POST",
-      headers: { authorization },
-    }),
-    first.service.app.request("/status/primary", { headers: { authorization } }),
-    second.service.app.request("/status/primary", { headers: { authorization } }),
+    app.request(
+      "/actions/synthetic-press",
+      {
+        method: "POST",
+        headers: { authorization },
+      },
+      first.bindings,
+    ),
+    app.request(
+      "/actions/synthetic-press",
+      {
+        method: "POST",
+        headers: { authorization },
+      },
+      first.bindings,
+    ),
+    app.request(
+      "/actions/synthetic-press",
+      {
+        method: "POST",
+        headers: { authorization },
+      },
+      second.bindings,
+    ),
+    app.request(
+      "/actions/synthetic-press",
+      {
+        method: "POST",
+        headers: { authorization },
+      },
+      second.bindings,
+    ),
+    app.request("/status/primary", { headers: { authorization } }, first.bindings),
+    app.request("/status/primary", { headers: { authorization } }, second.bindings),
   ]);
   try {
     await started.promise;
-    first.service.replaceCredentials([
+    first.bindings.replaceCredentials([
       {
         id: "rotated",
         sha256: new Bun.CryptoHasher("sha256")
@@ -273,12 +321,16 @@ test("concurrent Hono operations keep startup settings, credentials and submissi
     }
   }
   expect(
-    (await first.service.app.request("/status/primary", { headers: { authorization } })).status,
+    (await app.request("/status/primary", { headers: { authorization } }, first.bindings)).status,
   ).toBe(401);
-  const unaffected = await second.service.app.request("/actions/synthetic-press", {
-    method: "POST",
-    headers: { authorization },
-  });
+  const unaffected = await app.request(
+    "/actions/synthetic-press",
+    {
+      method: "POST",
+      headers: { authorization },
+    },
+    second.bindings,
+  );
   expect(await unaffected.json()).toEqual({ outcome: "accepted" });
   expect(second.requests).toHaveLength(4);
   expect(first.requests).toHaveLength(3);

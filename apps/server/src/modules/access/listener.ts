@@ -3,7 +3,7 @@ import { createServer } from "node:net";
 import type { Socket } from "node:net";
 import { mkdtemp, rmdir } from "node:fs/promises";
 import { z } from "zod";
-import type { HostSettings } from "../../host-config";
+import type { HostSettings } from "../config/main";
 import { tunnel } from "./tunnel";
 import type { RequestHandler } from "./tunnel";
 

@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { AppServer } from "./main";
+import { app } from "./main";
+import { createBindings } from "./bindings";
+import { Config } from "./modules/config/main";
 
 const secret = "synthetic-client-secret-0123456789";
 const settings = {
@@ -15,14 +17,15 @@ const settings = {
 };
 
 test("health reports only authenticated service availability and protocol version", async () => {
-  const { app } = AppServer.create({ host: settings });
-  const denied = await app.request("/health");
+  const bindings = createBindings(Config.parse({ host: settings }));
+  const denied = await app.request("/health", {}, bindings);
   expect(denied.status).toBe(401);
   expect(await denied.text()).toBe("Request denied");
   const response = await app.fetch(
     new Request("https://127.0.0.1/health", {
       headers: { authorization: `Bearer fixture.${secret}` },
     }),
+    bindings,
   );
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
@@ -30,7 +33,8 @@ test("health reports only authenticated service availability and protocol versio
 });
 
 test("all Hono reads share fixed-route, method, origin, body and authentication admission", async () => {
-  const { app, replaceCredentials } = AppServer.create({ host: settings });
+  const bindings = createBindings(Config.parse({ host: settings }));
+  const { replaceCredentials } = bindings;
   for (const path of ["/health", "/status/primary"]) {
     for (const [options, status] of [
       [{}, 401],
@@ -45,24 +49,24 @@ test("all Hono reads share fixed-route, method, origin, body and authentication 
       ],
       [{ headers: { origin: "null" } }, 401],
     ] as const) {
-      const response = await app.request(path, options);
+      const response = await app.request(path, options, bindings);
       expect(response.status).toBe(status);
       expect(response.headers.get("cache-control")).toBe("no-store");
     }
   }
   for (const path of ["/health?secret=canary", "/health/", "/status/unknown", "/actions", "/"])
-    expect((await app.request(path)).status).toBe(404);
+    expect((await app.request(path, {}, bindings)).status).toBe(404);
   const old = { authorization: `Bearer fixture.${secret}` };
   const nextSecret = "synthetic-rotated-secret-0123456789";
   const next = { authorization: `Bearer next.${nextSecret}`, origin: "null" };
   replaceCredentials([
     { id: "next", sha256: new Bun.CryptoHasher("sha256").update(nextSecret).digest("hex") },
   ]);
-  expect((await app.request("/health", { headers: old })).status).toBe(401);
+  expect((await app.request("/health", { headers: old }, bindings)).status).toBe(401);
   expect(() => replaceCredentials([{ id: "invalid", sha256: "canary" }])).toThrow(
     "Invalid app server host configuration",
   );
-  const response = await app.request("/health", { headers: next });
+  const response = await app.request("/health", { headers: next }, bindings);
   expect(response.status).toBe(200);
   expect(response.headers.get("access-control-allow-origin")).toBe("null");
   expect(response.headers.get("access-control-allow-credentials")).toBeNull();

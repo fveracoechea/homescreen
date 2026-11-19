@@ -1,11 +1,11 @@
-import { createFetch, createSchema } from "@better-fetch/fetch";
+import { createFetch } from "@better-fetch/fetch";
+import { fetchSchema } from "../../lib/fetch-schema";
 import type { z } from "zod";
 import { Http } from "../http/main";
-import { v4AccountMovieRecommendations } from "@homescreen/contracts/media-recommendations/schemas";
-import { config } from "./config";
+import { config, type RecommendationSettings } from "./config";
 import { recommendationOutput, recommendationRequest } from "./schemas";
 
-interface RecommendationInput {
+export interface RecommendationInput {
   request: Request;
   isCurrent: () => boolean;
 }
@@ -15,17 +15,17 @@ interface CacheWriteInput {
   value: z.output<typeof recommendationOutput>;
 }
 
-function scope(input: unknown) {
+function scope(input: RecommendationSettings | undefined) {
   const controller = new AbortController();
   if (input === undefined)
     return {
       read: async () => recommendationOutput.parse({ availability: "unavailable" }),
       dispose: () => controller.abort(),
     };
-  const settings = config.parse(input);
+  const settings = input;
   const client = createFetch({
     baseURL: settings.origin,
-    schema: createSchema(v4AccountMovieRecommendations, { strict: true }),
+    schema: fetchSchema,
     throw: true,
     retry: 0,
     headers: { authorization: `Bearer ${settings.credentials.TMDB_API_ACCESS_TOKEN}` },
@@ -104,8 +104,8 @@ function scope(input: unknown) {
 
 export const Recommendations = {
   /** Cache and cancellation generations belong to this configuration, never the process. */
-  create(input: unknown) {
-    let settings = input === undefined ? undefined : config.parse(input);
+  create(input: RecommendationSettings | undefined) {
+    let settings = input;
     let active = scope(settings);
     function replace(input: unknown) {
       const parsed = input === undefined ? undefined : config.parse(input);

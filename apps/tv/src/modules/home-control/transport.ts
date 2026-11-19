@@ -1,4 +1,3 @@
-import type { FetchEsque } from "@better-fetch/fetch";
 import type { Configuration } from "./validation";
 
 async function body(response: Response, signal: AbortSignal) {
@@ -19,8 +18,8 @@ async function body(response: Response, signal: AbortSignal) {
   return new Blob(chunks);
 }
 
-export function createTransport(settings: Configuration): FetchEsque {
-  return async function boundedFetch(input, init) {
+export function createTransport(settings: Configuration) {
+  return async function boundedFetch(input: RequestInfo | URL, init?: RequestInit) {
     const request = new Request(input, init);
     if (new URL(request.url).origin !== settings.origin || request.method !== "GET")
       throw new Error("Status request failed");
