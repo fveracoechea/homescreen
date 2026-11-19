@@ -209,15 +209,17 @@ export function Picker(props: PickerProps) {
     const app = favorites[index];
     if (!app) return;
     const next = favorites[index + 1] ?? favorites[index - 1];
-    const visible =
-      inventoryIds.has(appId) &&
-      app.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
+    store.remove(appId);
+    const visible = Inventory.available({
+      inventory,
+      favorites: store.getSnapshot().favorites,
+      search,
+    }).some((item) => item.appId === appId);
     pendingFocus.current = next
       ? { appId: next.appId, action: "remove" }
       : visible
         ? { appId, action: "pin" }
         : "search";
-    store.remove(appId);
     setError("");
     setNotice(`${app.name} unpinned.`);
   }

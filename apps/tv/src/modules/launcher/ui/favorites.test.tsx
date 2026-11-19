@@ -141,6 +141,40 @@ test("reordering does not wrap, disables edges, preserves identity and focuses e
   });
 });
 
+test("unpinning a renamed shortcut focuses its matching inventory result even when saving fails", async () => {
+  for (const denied of [false, true]) {
+    await editor({
+      favorites: [{ name: "Living room", appId: "demo.netflix" }],
+      async run(root, browser) {
+        const search = root.querySelector<HTMLInputElement>("#app-search");
+        if (!search) throw new Error("Missing search");
+        const storage = browser.localStorage;
+        const saved = storage.getItem(key);
+        await act(() => {
+          search.value = "net";
+          search.dispatchEvent(new window.Event("input", { bubbles: true }));
+        });
+        expect(names(root, "Pinned apps")).toEqual(["Living room"]);
+        expect(names(root, "Available apps")).toEqual([]);
+        expect(storage.getItem(key)).toBe(saved);
+        if (denied) {
+          Object.defineProperty(browser, "localStorage", {
+            get() {
+              throw new Error("denied");
+            },
+          });
+        }
+        await click(root, "Unpin Living room");
+        expect(names(root, "Available apps")).toEqual(["Netflix"]);
+        expect(names(root, "Pinned apps")).toEqual([]);
+        expect(document.activeElement?.getAttribute("aria-label")).toBe("Pin Netflix");
+        expect(storage.getItem(key)).toBe(denied ? saved : '{"version":1,"favorites":[]}');
+        if (denied) expect(root.querySelector("output")?.textContent).toContain("not saved");
+      },
+    });
+  }
+});
+
 test("legacy pins preserve configured names/IDs/order and render text safely", async () => {
   const appId = 'app.[a]"#b:c\\d';
   const favorites = [

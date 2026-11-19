@@ -148,6 +148,19 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     ).toBe(true);
     await view.scrollTo("#pinned-heading");
     await Bun.write(`${artifacts}/picker-phone-390.png`, await view.screenshot());
+    await view.evaluate(
+      `localStorage.setItem(${JSON.stringify(key)},${JSON.stringify(JSON.stringify({ version: 1, favorites: [{ name: "Living room", appId: "demo.netflix" }] }))})`,
+    );
+    await view.reload();
+    await waitFor(view, `${names}.includes('Living room')`);
+    await click(view, "#app-search");
+    await view.type("net");
+    expect(await view.evaluate(available)).toEqual([]);
+    await click(view, '[aria-label="Unpin Living room"]');
+    await focus(view, "Pin Netflix");
+    expect(await view.evaluate(available)).toEqual(["Netflix"]);
+    expect(await view.evaluate(names)).toEqual([]);
+    await Bun.write(`${artifacts}/picker-renamed-pin-focus.png`, await view.screenshot());
     await recovery(view, artifacts);
     expect(requests).toEqual([]);
   } finally {
