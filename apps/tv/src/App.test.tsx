@@ -90,7 +90,7 @@ test("configured settings show the synthetic response and refresh without blocki
     expect(requests).toBe(2);
     await act(() => root.querySelector<HTMLAnchorElement>("nav a")?.click());
     expect(root.querySelector("h1")?.textContent).toBe("Dune: Part Two");
-    expect(root.querySelector("h2")?.textContent).toBe("Favorite apps");
+    expect(root.querySelector("h2")?.textContent).toBe("Preview apps");
   } finally {
     render(null, root);
     scope.dispose();
@@ -127,7 +127,7 @@ test("the real shell navigates to honest unconfigured settings without a remote 
       );
     });
     expect(root.querySelector("h1")?.textContent).toBe("Dune: Part Two");
-    expect(root.querySelector("#apps-heading")?.textContent).toBe("Favorite apps");
+    expect(root.querySelector("#apps-heading")?.textContent).toBe("Preview apps");
     expect(root.querySelectorAll("input")).toHaveLength(0);
     await act(() => root.querySelector<HTMLAnchorElement>("nav a:nth-child(2)")?.click());
     expect(root.querySelector("h1")?.textContent).toBe("App server settings");

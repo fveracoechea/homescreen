@@ -34,13 +34,14 @@ export const scenarios = [
             view,
             "document.body.textContent.includes('Local navigation remains usable.')",
           );
-          await view.evaluate("document.querySelector('#favorite-name').focus()");
-          await view.type("Local shortcut");
-          await view.evaluate("document.querySelector('#favorite-app-id').focus()");
-          await view.type("local.example");
-          await view.evaluate("document.querySelector('[data-nav-id=favorite-add]').focus()");
+          await view.evaluate("document.querySelector('#app-search').focus()");
+          await view.type("Netflix");
           await view.press("Enter");
-          await waitFor(view, "document.querySelector('h3')?.textContent==='Local shortcut'");
+          await view.press("Enter");
+          await waitFor(
+            view,
+            "document.querySelector('[aria-label=\"Pinned apps\"] h3')?.textContent==='Netflix'",
+          );
           await click(view, "Deliver mock response");
           await waitFor(
             view,
@@ -122,9 +123,11 @@ export const scenarios = [
           expect(
             await view.evaluate("document.body.textContent.includes('Bob recommendation')"),
           ).toBe(false);
-          expect(await view.evaluate("document.querySelector('h3')?.textContent")).toBe(
-            "Local shortcut",
-          );
+          expect(
+            await view.evaluate(
+              "document.querySelector('[aria-label=\"Pinned apps\"] h3')?.textContent",
+            ),
+          ).toBe("Netflix");
           expect(
             await view.evaluate(
               "performance.getEntriesByType('resource').filter(entry=>/^https?:/.test(entry.name)).length",

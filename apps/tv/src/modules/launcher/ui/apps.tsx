@@ -35,15 +35,14 @@ const styles = tv({
 /** The no-device launcher is usable offline and never dispatches a TV action. */
 export function Apps() {
   const store = favoritesFor(window);
-  const { favorites, warning } = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const { favorites, warning, preview } = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [notice, setNotice] = useState("");
   const { route } = useLocation();
-  const preview = favorites.length === 0;
   const apps = preview ? demoApps : favorites;
   const classes = styles();
   return (
     <Section
-      title="Favorite apps"
+      title={preview ? "Preview apps" : "Pinned apps"}
       headingId="apps-heading"
       actions={
         <Button
@@ -79,11 +78,12 @@ export function Apps() {
           );
         })}
       </Rail>
+      {!preview && apps.length === 0 && <p>No pinned apps. Choose apps in Edit favorites.</p>}
       <output class={classes.notice()}>
         {notice ||
           warning ||
           (preview
-            ? "Demo favorites. Explore freely; no TV is connected."
+            ? "Demo app list. Nothing is pinned yet; no TV is connected."
             : "Saved on this device. TV launch is not available in this preview.")}
       </output>
     </Section>

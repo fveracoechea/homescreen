@@ -2,13 +2,51 @@ import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { favoritesFor } from "./store";
 
+test("only absent storage offers the initial preview; explicit empty selections remain empty", async () => {
+  const browser = new Window({ url: "https://desktop.invalid" });
+  Object.assign(globalThis, { window: browser });
+  try {
+    const store = favoritesFor(window);
+    expect(store.getSnapshot().preview).toBe(true);
+    expect(browser.localStorage.length).toBe(0);
+    store.add({ name: "Netflix", appId: "demo.netflix" });
+    expect(store.getSnapshot()).toEqual({
+      favorites: [{ name: "Netflix", appId: "demo.netflix" }],
+      preview: false,
+      warning: "",
+    });
+    store.remove("demo.netflix");
+    expect(store.getSnapshot()).toEqual({ favorites: [], preview: false, warning: "" });
+    expect(browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(
+      '{"version":1,"favorites":[]}',
+    );
+    const reloaded = new Window({ url: "https://desktop.invalid" });
+    try {
+      reloaded.localStorage.setItem(
+        "homescreen.launcher.favorites",
+        '{"version":1,"favorites":[]}',
+      );
+      Object.assign(globalThis, { window: reloaded });
+      expect(favoritesFor(window).getSnapshot()).toEqual({
+        favorites: [],
+        preview: false,
+        warning: "",
+      });
+    } finally {
+      await reloaded.happyDOM.close();
+    }
+  } finally {
+    await browser.happyDOM.close();
+  }
+});
+
 test("explicit edits append, move and remove stable app IDs and reload their exact order", async () => {
   const browser = new Window({ url: "https://desktop.invalid" });
   Object.assign(globalThis, { window: browser });
   try {
     const store = favoritesFor(window);
     expect(store).toHaveProperty("getSnapshot");
-    expect(store.getSnapshot()).toEqual({ favorites: [], warning: "" });
+    expect(store.getSnapshot()).toEqual({ favorites: [], warning: "", preview: true });
     expect(store.getSnapshot()).toBe(store.getSnapshot());
     expect(favoritesFor(window)).toBe(store);
     expect(store.add({ name: " Alpha ", appId: " app.a " })).toBe("");
@@ -116,6 +154,7 @@ test("subscription catches pre-subscribe changes and unsaved local edits take pr
     expect(store.getSnapshot()).toEqual({
       favorites: [{ name: "Local", appId: "local" }],
       warning: "",
+      preview: false,
     });
     resume();
   } finally {
@@ -232,6 +271,7 @@ test("corrupt, oversized and unknown-version storage recovers without rewriting 
     try {
       const store = favoritesFor(window);
       expect(store.getSnapshot().favorites).toEqual([]);
+      expect(store.getSnapshot().preview).toBe(false);
       expect(store.getSnapshot().warning).toContain("could not be read");
       expect(read.mock.calls).toEqual([["homescreen.launcher.favorites"]]);
       expect(write).not.toHaveBeenCalled();
@@ -281,7 +321,11 @@ test("denied reads and quota writes keep accepted editing usable and warn until 
     expect(store.getSnapshot().warning).toContain("not saved");
     denyWrite = false;
     store.remove("a");
-    expect(store.getSnapshot()).toEqual({ favorites: [{ name: "Beta", appId: "b" }], warning: "" });
+    expect(store.getSnapshot()).toEqual({
+      favorites: [{ name: "Beta", appId: "b" }],
+      warning: "",
+      preview: false,
+    });
     expect(browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(
       '{"version":1,"favorites":[{"name":"Beta","appId":"b"}]}',
     );

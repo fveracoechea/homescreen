@@ -5,19 +5,21 @@ const key = "homescreen.launcher.favorites";
 interface Snapshot {
   favorites: readonly Favorite[];
   warning: string;
+  preview: boolean;
 }
 
 function createStore(browser: Window) {
   function read(): Snapshot {
     try {
       const raw = browser.localStorage.getItem(key);
-      if (raw === null) return { favorites: [], warning: "" };
+      if (raw === null) return { favorites: [], warning: "", preview: true };
       if (raw.length > 65536) throw new Error("Favorites storage exceeds its limit");
       const value: unknown = JSON.parse(raw);
-      return { favorites: persistedFavorites.parse(value).favorites, warning: "" };
+      return { favorites: persistedFavorites.parse(value).favorites, warning: "", preview: false };
     } catch {
       return {
         favorites: [],
+        preview: false,
         warning:
           "Saved favorites could not be read. Starting empty; an explicit edit can replace them.",
       };
@@ -56,7 +58,7 @@ function createStore(browser: Window) {
     } catch {
       warning = "Changes are not saved. Editing still works; the next edit will retry saving.";
     }
-    snapshot = { favorites, warning };
+    snapshot = { favorites, warning, preview: false };
     unsaved = warning !== "";
     notify();
   }

@@ -34,13 +34,14 @@ export const scenarios = [
             view,
             "document.body.textContent.includes('Local navigation remains usable.')",
           );
-          await view.evaluate("document.querySelector('#favorite-name').focus()");
-          await view.type("Local shortcut");
-          await view.evaluate("document.querySelector('#favorite-app-id').focus()");
-          await view.type("local.example");
-          await view.evaluate("document.querySelector('[data-nav-id=favorite-add]').focus()");
+          await view.evaluate("document.querySelector('#app-search').focus()");
+          await view.type("Netflix");
           await view.press("Enter");
-          await waitFor(view, "document.querySelector('h3')?.textContent==='Local shortcut'");
+          await view.press("Enter");
+          await waitFor(
+            view,
+            "document.querySelector('[aria-label=\"Pinned apps\"] h3')?.textContent==='Netflix'",
+          );
           await click(view, "Deliver mock response");
           await waitFor(
             view,
@@ -50,11 +51,9 @@ export const scenarios = [
             false,
           );
           await Bun.write(`${artifacts}/account-local-failure.png`, await view.screenshot());
-          await view.evaluate(
-            "document.querySelector('[aria-label=\"Remove Local shortcut\"]').focus()",
-          );
+          await view.evaluate("document.querySelector('[aria-label=\"Unpin Netflix\"]').focus()");
           await view.press("Enter");
-          await waitFor(view, "document.querySelector('h3')===null");
+          await waitFor(view, "document.querySelector('[aria-label=\"Pinned apps\"] h3')===null");
           await click(view, "Retry account details");
           await waitFor(view, "document.querySelector('h2')?.textContent==='Alice'");
           await click(view, "Refresh account details");

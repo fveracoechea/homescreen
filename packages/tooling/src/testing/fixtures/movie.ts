@@ -31,13 +31,14 @@ export const scenarios = [
             view,
             "document.body.textContent.includes('Local navigation remains usable.')",
           );
-          await focus(view, "#favorite-name");
-          await view.type("Local shortcut");
-          await focus(view, "#favorite-app-id");
-          await view.type("local.example");
-          await focus(view, '[data-nav-id="favorite-add"]');
+          await focus(view, "#app-search");
+          await view.type("Netflix");
           await view.press("Enter");
-          await waitFor(view, "document.querySelector('h3')?.textContent==='Local shortcut'");
+          await view.press("Enter");
+          await waitFor(
+            view,
+            "document.querySelector('[aria-label=\"Pinned apps\"] h3')?.textContent==='Netflix'",
+          );
           await focus(view, "main button");
           await view.press("Enter");
           await waitFor(view, "document.querySelector('[role=alert]')");
@@ -48,9 +49,9 @@ export const scenarios = [
             false,
           );
           await Bun.write(`${artifacts}/movie-local-failure.png`, await view.screenshot());
-          await focus(view, '[aria-label="Remove Local shortcut"]');
+          await focus(view, '[aria-label="Unpin Netflix"]');
           await view.press("Enter");
-          await waitFor(view, "document.querySelector('h3')===null");
+          await waitFor(view, "document.querySelector('[aria-label=\"Pinned apps\"] h3')===null");
           await focus(view, '[data-nav-id="movie-home"]');
           await view.press("Enter");
           await waitFor(

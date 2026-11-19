@@ -28,12 +28,14 @@ export const scenarios = [
             view,
             "document.body.textContent.includes('Local navigation remains usable.')",
           );
-          await view.evaluate("document.querySelector('#favorite-name').focus()");
-          await view.type("Catalog shortcut");
-          await view.evaluate("document.querySelector('#favorite-app-id').focus()");
-          await view.type("local.catalog");
-          await activate(view, '[data-nav-id="favorite-add"]');
-          await waitFor(view, "document.querySelector('h3')?.textContent==='Catalog shortcut'");
+          await view.evaluate("document.querySelector('#app-search').focus()");
+          await view.type("Netflix");
+          await view.press("Enter");
+          await view.press("Enter");
+          await waitFor(
+            view,
+            "document.querySelector('[aria-label=\"Pinned apps\"] h3')?.textContent==='Netflix'",
+          );
           await Bun.write(`${artifacts}/catalog-loading.png`, await view.screenshot());
           await activate(view, "#deliver");
           await waitFor(
@@ -51,8 +53,8 @@ export const scenarios = [
           expect(await view.evaluate("document.body.textContent.includes('unsafe upstream')")).toBe(
             false,
           );
-          await activate(view, '[aria-label="Remove Catalog shortcut"]');
-          await waitFor(view, "document.querySelector('h3')===null");
+          await activate(view, '[aria-label="Unpin Netflix"]');
+          await waitFor(view, "document.querySelector('[aria-label=\"Pinned apps\"] h3')===null");
           await activate(view, "[aria-label=Search] button");
           await waitFor(
             view,
