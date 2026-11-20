@@ -50,7 +50,9 @@ export function Home() {
 
 function LiveHome() {
   const movies = MediaCatalog.useCatalog({ category: "trending" });
-  return <HomeContent selected={movies.data?.items[0]} source="live" />;
+  return (
+    <HomeContent selected={movies.isError ? undefined : movies.data?.items[0]} source="live" />
+  );
 }
 
 interface HomeContentProps {

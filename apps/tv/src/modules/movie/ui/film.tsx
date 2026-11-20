@@ -52,13 +52,22 @@ function LiveFilm(props: FilmProps) {
         <Stack>
           <p role="alert">Live movie details are unavailable.</p>
           <Button
+            data-nav-id="retry-movie-details"
+            data-nav-row="detail-recovery"
+            data-nav-fallback="content"
             onClick={() => {
               result.refetch().catch(() => {});
             }}
           >
             Retry movie details
           </Button>
-          <ButtonLink href={routeHref("/")}>Back to films</ButtonLink>
+          <ButtonLink
+            href={routeHref("/")}
+            data-nav-id="back-to-films"
+            data-nav-row="detail-recovery"
+          >
+            Back to films
+          </ButtonLink>
         </Stack>
       </Page>
     );

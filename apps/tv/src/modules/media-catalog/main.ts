@@ -14,22 +14,26 @@ import { transport } from "./transport";
 const client = hc<MediaAppType>("/", { fetch: transport });
 export type LiveFilmDetails = z.output<typeof filmOutput>;
 export type LiveMovieCard = z.output<typeof catalogOutput>["items"][number];
+type CatalogData = z.output<typeof catalogOutput>;
 function enabled() {
   return (
     typeof document !== "undefined" &&
     document.querySelector('meta[name="homescreen-media"]')?.getAttribute("content") === "live"
   );
 }
-interface CatalogInput {
+interface CatalogInput<Selected = CatalogData> {
   category: z.input<typeof catalogQuery>["category"];
+  select?: (data: CatalogData) => Selected;
 }
-interface FilmInput {
+interface FilmInput<Selected = LiveFilmDetails> {
   id?: string | undefined;
   region?: string | undefined;
+  select?: (data: LiveFilmDetails) => Selected;
 }
 
-function catalog(input: CatalogInput) {
-  const query = catalogQuery.parse(input);
+function catalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
+  const { select, ...filters } = input;
+  const query = catalogQuery.parse(filters);
   return queryOptions({
     queryKey: ["live-media", "catalog", query],
     queryFn: async ({ signal }) => {
@@ -39,10 +43,11 @@ function catalog(input: CatalogInput) {
     enabled: enabled(),
     staleTime: 120000,
     retry: false,
+    ...(select ? { select } : {}),
   });
 }
-function film(input: FilmInput) {
-  const { id, region = "US" } = input;
+function film<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
+  const { id, region = "US", select } = input;
   return queryOptions({
     queryKey: ["live-media", "film", id, region],
     queryFn: async ({ signal }) => {
@@ -57,12 +62,13 @@ function film(input: FilmInput) {
     enabled: enabled(),
     staleTime: 120000,
     retry: false,
+    ...(select ? { select } : {}),
   });
 }
-function useCatalog(input: CatalogInput) {
+function useCatalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
   return useQuery(catalog(input));
 }
-function useFilm(input: FilmInput) {
+function useFilm<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
   return useQuery(film(input));
 }
 

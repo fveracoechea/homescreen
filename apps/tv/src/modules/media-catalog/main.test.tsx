@@ -1,11 +1,11 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, expectTypeOf, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
 import { App } from "../../App";
 import { FileLocationProvider } from "../../lib/file-location";
-import { MediaCatalog as LiveMedia } from "./main";
+import { MediaCatalog as LiveMedia, type LiveFilmDetails } from "./main";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -17,7 +17,7 @@ const movie = {
   artwork: null,
   poster: null,
 };
-const detail = {
+const detail: LiveFilmDetails = {
   source: "live",
   region: "US",
   availability: null,
@@ -36,6 +36,170 @@ const detail = {
     trailers: [{ key: "AbCdEfGhI_1", name: "Live trailer" }],
   },
 };
+
+async function flush() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+}
+
+async function mount(route = "/") {
+  const browser = new Window({
+    url: `http://127.0.0.1:3012/${route === "/" ? "" : `?route=${encodeURIComponent(route)}`}`,
+  });
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    location: browser.location,
+  });
+  document.head.innerHTML = '<meta name="homescreen-media" content="live">';
+  const root = document.createElement("div");
+  document.body.append(root);
+  await act(() =>
+    render(
+      <QueryClientProvider client={client}>
+        <FileLocationProvider>
+          <App />
+        </FileLocationProvider>
+      </QueryClientProvider>,
+      root,
+    ),
+  );
+  return {
+    root,
+    browser,
+    async dispose() {
+      await act(() => render(null, root));
+      client.clear();
+      await browser.happyDOM.close();
+    },
+  };
+}
+
+test("typed selectors project observer values without changing validated cache entries", async () => {
+  const browser = new Window({ url: "http://127.0.0.1:3012/" });
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    location: browser.location,
+  });
+  const catalog = LiveMedia.catalog({ category: "trending", select: (data) => data.items.length });
+  const film = LiveMedia.film({ id: "11", select: (data) => data.film.title });
+  client.setQueryData(catalog.queryKey, { source: "live", items: [movie] });
+  client.setQueryData(film.queryKey, detail);
+  function Selected() {
+    const count = LiveMedia.useCatalog({
+      category: "trending",
+      select: (data) => data.items.length,
+    });
+    const title = LiveMedia.useFilm({ id: "11", select: (data) => data.film.title });
+    expectTypeOf(count.data).toEqualTypeOf<number | undefined>();
+    expectTypeOf(title.data).toEqualTypeOf<string | undefined>();
+    return (
+      <output>
+        {count.data}: {title.data}
+      </output>
+    );
+  }
+  const root = document.createElement("div");
+  document.body.append(root);
+  try {
+    await act(() =>
+      render(
+        <QueryClientProvider client={client}>
+          <Selected />
+        </QueryClientProvider>,
+        root,
+      ),
+    );
+    expect(root.textContent).toBe("1: A live film");
+    const cachedFilm = client.getQueryData(film.queryKey);
+    expectTypeOf(cachedFilm).toEqualTypeOf<LiveFilmDetails | undefined>();
+    expect(cachedFilm).toEqual(detail);
+    expect(client.getQueryData(catalog.queryKey)).toEqual({ source: "live", items: [movie] });
+    expect(catalog.queryKey).toEqual(LiveMedia.catalog({ category: "trending" }).queryKey);
+    expect(film.queryKey).toEqual(LiveMedia.film({ id: "11" }).queryKey);
+  } finally {
+    await act(() => render(null, root));
+    client.clear();
+    await browser.happyDOM.close();
+  }
+});
+
+test("failed live refresh hides the retained hero and remote navigation reaches rail retry", async () => {
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(async () => Response.json({ source: "live", items: [movie] }), {
+      preconnect: globalThis.fetch.preconnect,
+    }),
+  );
+  const fixture = await mount();
+  try {
+    await flush();
+    expect(fixture.root.querySelector("#featured-title")?.textContent).toBe(movie.title);
+    wire.mockRejectedValue(new Error("upstream unavailable"));
+    await client.refetchQueries({ queryKey: LiveMedia.catalog({ category: "trending" }).queryKey });
+    await flush();
+    expect(
+      client.getQueryData(LiveMedia.catalog({ category: "trending" }).queryKey)?.items,
+    ).toEqual([movie]);
+    expect(fixture.root.querySelector("#featured-title") === null).toBe(true);
+    expect(fixture.root.textContent).toContain("Live movies are unavailable");
+    fixture.root.querySelector<HTMLElement>(":focus")?.blur();
+    fixture.browser.document.dispatchEvent(
+      new fixture.browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+    );
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-trending");
+    wire.mockImplementation(
+      Object.assign(async () => Response.json({ source: "live", items: [movie] }), {
+        preconnect: globalThis.fetch.preconnect,
+      }),
+    );
+    await act(() =>
+      fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-trending"]')?.click(),
+    );
+    await flush();
+    expect(fixture.root.querySelector("#featured-title")?.textContent).toBe(movie.title);
+    expect(fixture.root.querySelector('[data-nav-id="retry-trending"]') === null).toBe(true);
+  } finally {
+    await fixture.dispose();
+    wire.mockRestore();
+  }
+});
+
+test("live detail pending and error recovery remains remote reachable and retries the movie", async () => {
+  const pending = Promise.withResolvers<Response>();
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(() => pending.promise, { preconnect: globalThis.fetch.preconnect }),
+  );
+  const fixture = await mount("/movies/11");
+  try {
+    expect(fixture.root.textContent).toContain("Loading live movie details");
+    pending.resolve(new Response("Unavailable", { status: 503 }));
+    await flush();
+    expect(fixture.root.textContent).toContain("Live movie details are unavailable");
+    fixture.root.querySelector<HTMLElement>(":focus")?.blur();
+    fixture.browser.document.dispatchEvent(
+      new fixture.browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+    );
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-movie-details");
+    fixture.browser.document.dispatchEvent(
+      new fixture.browser.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("back-to-films");
+    wire.mockImplementation(
+      Object.assign(async () => Response.json(detail), { preconnect: globalThis.fetch.preconnect }),
+    );
+    await act(() =>
+      fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-movie-details"]')?.click(),
+    );
+    await flush();
+    expect(fixture.root.querySelector("#film-title")?.textContent).toBe(movie.title);
+    expect(fixture.root.textContent).not.toContain("Live movie details are unavailable");
+  } finally {
+    await fixture.dispose();
+    wire.mockRestore();
+  }
+});
 
 test("live Home and film routes use inferred RPC reads without browser credentials and retain offline collections", async () => {
   const browser = new Window({ url: "http://127.0.0.1:3012/" });

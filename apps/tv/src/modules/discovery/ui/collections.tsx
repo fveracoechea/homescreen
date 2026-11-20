@@ -103,6 +103,9 @@ export function LiveMovies(props: LiveMoviesProps) {
       <div role="alert">
         Live movies are unavailable.{" "}
         <Button
+          data-nav-id={`retry-${row}`}
+          data-nav-row={row}
+          data-nav-fallback="content"
           onClick={() => {
             result.refetch().catch(() => {});
           }}
