@@ -20,6 +20,7 @@ test("home categories change captured titles and trailers, preserve their URL, a
       ),
     );
     const streaming = root.querySelector("#popular-panel")?.textContent;
+    expect(streaming).not.toContain("listings in");
     await act(() => root.querySelector<HTMLButtonElement>("#popular-tab-rent")?.click());
     expect(root.querySelector("#popular-panel")?.textContent).not.toBe(streaming);
     expect(root.querySelector("#popular-panel")?.textContent).toContain(

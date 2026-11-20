@@ -48,6 +48,7 @@ interface MediaRailProps extends CategoryContextProps {
 
 function CategoryContext(props: CategoryContextProps) {
   const { category } = props;
+  if (category === "streaming") return null;
   return (
     <Text as="p" size="caption" tone="muted">
       {category === "tv"
@@ -56,7 +57,7 @@ function CategoryContext(props: CategoryContextProps) {
           ? "Popular movies on TMDB."
           : category === "theaters"
             ? `Theatrical releases in ${catalog.country.name}, not nearby showtimes.`
-            : `${category === "rent" ? "Rental" : "Subscription"} listings in ${catalog.country.name}.`}
+            : `Rental listings in ${catalog.country.name}.`}
     </Text>
   );
 }

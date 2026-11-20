@@ -169,6 +169,33 @@ export async function assertDetails(input: {
 
 export async function assertCollections(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('#popular-panel')!==null");
+  await view.resize(1280, 800);
+  await view.cdp("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  for (const [previousRow, tab] of [
+    ["trending", "trailers-tab-popular"],
+    ["trailers", "popular-tab-streaming"],
+  ]) {
+    await view.evaluate(
+      `document.querySelector('[data-nav-row="${previousRow}"]').focus({preventScroll:true})`,
+    );
+    await view.press("ArrowDown");
+    await waitFor(view, `document.activeElement.id==='${tab}'`);
+    const section = `document.querySelector('#${tab}').closest('section')`;
+    await waitFor(
+      view,
+      `(()=>{const r=${section}.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()`,
+    );
+    await view.press("ArrowRight");
+    await view.press("Enter");
+    await waitFor(view, `document.activeElement.getAttribute('aria-selected')==='true'`);
+    await waitFor(
+      view,
+      `(()=>{const r=${section}.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()`,
+    );
+  }
+  await view.click("#popular-tab-streaming");
   const streaming = await view.evaluate("document.querySelector('#popular-panel').textContent");
   await view.scrollTo("#popular-tab-rent");
   await view.click("#popular-tab-rent");

@@ -1,4 +1,4 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, mock, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { eligible, ownFocus } from "./focus";
 
@@ -64,6 +64,90 @@ test("an initial arrow recovers eligible content focus from the document without
   } finally {
     owner.dispose();
     scroll.mockRestore();
+    await browser.happyDOM.close();
+  }
+});
+
+test("moving down to tabs reveals their section while keeping focus on the tab", async () => {
+  const browser = new Window();
+  const originalObserver = globalThis.ResizeObserver;
+  const observe = mock();
+  const disconnect = mock();
+  let resize = () => {};
+  function observeSection(callback: () => void) {
+    resize = callback;
+    return { observe, disconnect };
+  }
+  Object.assign(globalThis, {
+    document: browser.document,
+    window: browser,
+    ResizeObserver: observeSection,
+  });
+  const root = document.createElement("div");
+  document.body.append(root);
+  root.innerHTML = `
+    <button data-nav-id="movie" data-nav-row="movies">Movie</button>
+    <section>
+      <button role="tab" data-nav-id="popular" data-nav-row="popular-tabs">Popular</button>
+      <div role="tabpanel">
+        <button data-nav-id="title" data-nav-row="popular">Title</button>
+      </div>
+    </section>`;
+  const movie = root.querySelector("button");
+  const tab = root.querySelector<HTMLButtonElement>('[role="tab"]');
+  const title = root.querySelector<HTMLButtonElement>('[data-nav-id="title"]');
+  const section = root.querySelector("section");
+  if (!movie || !tab || !title || !section) throw new Error("Missing tab section");
+  const scroll = spyOn(section, "scrollIntoView");
+  const tabScroll = spyOn(tab, "scrollIntoView");
+  const titleScroll = spyOn(title, "scrollIntoView");
+  const owner = ownFocus(root);
+  try {
+    owner.route("/");
+    movie.focus();
+    movie.dispatchEvent(
+      new window.KeyboardEvent("keydown", {
+        key: "ArrowDown",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(document.activeElement === tab).toBe(true);
+    expect(scroll).toHaveBeenCalledWith({
+      block: "nearest",
+      inline: "nearest",
+      behavior: "auto",
+    });
+    expect(tabScroll).not.toHaveBeenCalled();
+    expect(observe.mock.calls[0]?.[0] === section).toBe(true);
+    scroll.mockClear();
+    resize();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    tab.blur();
+    scroll.mockClear();
+    resize();
+    expect(scroll).not.toHaveBeenCalled();
+    tab.focus();
+    tab.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(document.activeElement === title).toBe(true);
+    expect(titleScroll).toHaveBeenCalledTimes(1);
+    expect(scroll).not.toHaveBeenCalled();
+    movie.focus();
+    scroll.mockClear();
+    resize();
+    expect(scroll).not.toHaveBeenCalled();
+    tab.focus();
+    owner.dispose();
+    scroll.mockClear();
+    resize();
+    expect(scroll).not.toHaveBeenCalled();
+    expect(disconnect).toHaveBeenCalled();
+  } finally {
+    owner.dispose();
+    Object.assign(globalThis, { ResizeObserver: originalObserver });
+    scroll.mockRestore();
+    tabScroll.mockRestore();
+    titleScroll.mockRestore();
     await browser.happyDOM.close();
   }
 });
