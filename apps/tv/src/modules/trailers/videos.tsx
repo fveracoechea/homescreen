@@ -1,7 +1,8 @@
+import { ClapperboardIcon } from "lucide-preact";
 import { Carousel, CarouselItem } from "../../components/carousel";
+import { EmptyState } from "../../components/empty-state";
 import { Section } from "../../components/section";
 import { Stack } from "../../components/layout";
-import { Text } from "../../components/typography";
 import { VideoCard } from "./video-card";
 
 interface VideosProps {
@@ -17,9 +18,13 @@ export function Videos(props: VideosProps) {
     <Section title="Videos" headingId="videos-heading">
       <Stack>
         {videos.length === 0 ? (
-          <Text as="p">No official YouTube trailers available.</Text>
+          <EmptyState
+            icon={<ClapperboardIcon strokeWidth={1.5} />}
+            title="No videos yet"
+            description="No official YouTube trailers available."
+          />
         ) : (
-          <Carousel aria-label="Official trailers">
+          <Carousel id="official-trailers" aria-label="Official trailers" size="pair">
             {videos.map((video) => (
               <CarouselItem key={video.key}>
                 <VideoCard

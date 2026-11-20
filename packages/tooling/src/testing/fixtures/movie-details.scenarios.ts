@@ -29,6 +29,34 @@ export async function assertDetails(input: {
   await waitFor(view, "document.querySelector('#film-title')!==null");
   expect(await view.evaluate("document.querySelector('h1').textContent")).toBe("Dune: Part Two");
   expect(await view.evaluate("document.documentElement.scrollWidth<=innerWidth")).toBe(true);
+  expect(await view.evaluate("document.querySelector('#watch-heading').textContent")).toBe(
+    "Where to watch",
+  );
+  expect(
+    await view.evaluate(
+      "(()=>{const v=document.querySelector('#videos-heading').closest('section').getBoundingClientRect(),w=document.querySelector('#watch-heading').closest('section').getBoundingClientRect();return Math.abs(v.top-w.top)<1&&v.right<w.left})()",
+    ),
+  ).toBe(width >= 1024);
+  expect(
+    await view.evaluate(
+      "(()=>{const l=document.querySelector('#official-trailers'),a=l.children[0].getBoundingClientRect(),b=l.children[1].getBoundingClientRect(),r=l.getBoundingClientRect();return Math.abs(a.width-b.width)<1&&a.left>=r.left&&b.right<=r.right+1&&l.scrollWidth<=l.clientWidth+1})()",
+    ),
+  ).toBe(true);
+  expect(await view.evaluate("document.querySelector('[aria-label=\"Next videos\"]')===null")).toBe(
+    true,
+  );
+  expect(
+    await view.evaluate(
+      "(()=>{const img=document.querySelector('[aria-labelledby=watch-flatrate] img');return img.getBoundingClientRect().width>=56&&parseFloat(getComputedStyle(img.nextElementSibling).fontSize)>=16})()",
+    ),
+  ).toBe(true);
+  if (width >= 640) {
+    expect(
+      await view.evaluate(
+        "Array.from(document.querySelectorAll('ul[aria-labelledby^=watch-]')).every(list=>new Set(Array.from(list.children).map(item=>Math.round(item.getBoundingClientRect().left))).size===3&&getComputedStyle(list).gridAutoFlow==='row')",
+      ),
+    ).toBe(true);
+  }
   if (width >= 2560) {
     expect(
       await view.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)"),
@@ -151,9 +179,9 @@ export async function assertDetails(input: {
     x: point.x,
     y: point.y,
     deltaX: 0,
-    deltaY: 120,
+    deltaY: -120,
   });
-  await waitFor(view, `scrollY>${vertical}`);
+  await waitFor(view, `scrollY<${vertical}`);
   await view.evaluate("history.back()");
   await waitFor(view, "document.querySelector('#featured-title')!==null");
   expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("featured-details");

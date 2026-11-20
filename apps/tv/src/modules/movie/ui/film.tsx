@@ -16,6 +16,7 @@ const styles = tv({
   slots: {
     body: "pb-14",
     metadata: "grid gap-x-10 gap-y-5 sm:grid-cols-2",
+    watchRow: "grid items-start gap-10 lg:grid-cols-2 lg:gap-24",
     unavailable: "py-16",
   },
 });
@@ -168,21 +169,23 @@ function FilmContent(props: FilmContentProps) {
       </DetailIntro>
       <Page class={classes.body()}>
         <Stack space="section">
-          <Trailers.UI.Videos
-            title={film.title}
-            artwork={film.artwork}
-            videos={film.trailers}
-            source={source}
-          />
+          <div class={classes.watchRow()}>
+            <Trailers.UI.Videos
+              title={film.title}
+              artwork={film.artwork}
+              videos={film.trailers}
+              source={source}
+            />
+            <Section title="Where to watch" headingId="watch-heading">
+              <WatchGuide.UI.Options availability={availability} />
+            </Section>
+          </div>
           <Cast.UI.Rail members={film.cast} />
-          <Section title="Where to watch in the US" headingId="watch-heading">
-            <WatchGuide.UI.Options availability={availability} />
-          </Section>
-          <Text as="p" size="caption" tone="muted">
-            {live
-              ? "Live film metadata and portraits from TMDB."
-              : `Film metadata and portraits from TMDB. Snapshot ${formatDate(offline.retrieved)}.`}
-          </Text>
+          {!live && (
+            <Text as="p" size="caption" tone="muted">
+              Film metadata and portraits from TMDB. Snapshot {formatDate(offline.retrieved)}.
+            </Text>
+          )}
         </Stack>
       </Page>
     </>

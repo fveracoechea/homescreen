@@ -1,7 +1,64 @@
+import { expect } from "bun:test";
 import type { BrowserScenario } from "../scenario";
 import { assertDetails, assertCollections } from "./movie-details.scenarios";
 
 export const scenarios = [
+  ...[
+    {
+      name: "movie-details-empty-videos",
+      route: "/movies/1813355",
+      headingId: "videos-heading",
+      title: "No videos yet",
+    },
+    {
+      name: "movie-details-empty-watch-options",
+      route: "/movies/1003596",
+      headingId: "watch-heading",
+      title: "No watch options yet",
+    },
+  ].map((empty): BrowserScenario => ({
+    name: empty.name,
+    source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+    async setup({ fileUrl, artifacts }) {
+      const url = new URL(fileUrl);
+      url.searchParams.set("route", empty.route);
+      return {
+        url: url.href,
+        stop() {},
+        async run(view) {
+          await view.resize(1280, 720);
+          await view.evaluate(
+            "new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(document.querySelector('#film-title'))resolve(true);else if(Date.now()>end)reject(new Error('Missing film'));else requestAnimationFrame(check)}check()})",
+          );
+          const section = `document.querySelector('#${empty.headingId}').closest('section')`;
+          expect(await view.evaluate(`${section}.querySelector('h3').textContent`)).toBe(
+            empty.title,
+          );
+          expect(
+            await view.evaluate(
+              `${section}.querySelector('h3').parentElement.parentElement.getBoundingClientRect().height>=288`,
+            ),
+          ).toBe(true);
+          expect(
+            await view.evaluate(
+              `${section}.querySelector('svg').closest('[aria-hidden=true]')!==null`,
+            ),
+          ).toBe(true);
+          await view.scrollTo(`#${empty.headingId}`);
+          await Bun.write(`${artifacts}/empty-desktop.png`, await view.screenshot());
+          await view.resize(420, 780);
+          await view.evaluate(
+            "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
+          );
+          expect(await view.evaluate("document.documentElement.scrollWidth<=innerWidth")).toBe(
+            true,
+          );
+          await view.scrollTo(`#${empty.headingId}`);
+          await Bun.write(`${artifacts}/empty-narrow.png`, await view.screenshot());
+        },
+      };
+    },
+  })),
   ...[
     { name: "movie-details-1920", width: 1920, height: 1080 },
     { name: "movie-details-2560", width: 2560, height: 1440 },

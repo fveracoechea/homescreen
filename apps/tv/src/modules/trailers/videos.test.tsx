@@ -24,6 +24,25 @@ test("detail trailers use artwork cards in the official trailer carousel", () =>
   expect(markup).toContain('target="_blank"');
   expect(markup).toContain("noopener noreferrer");
   expect(markup).not.toContain("Open YouTube link");
+  expect(markup).not.toContain('aria-label="Previous videos"');
+  expect(markup).not.toContain('aria-label="Next videos"');
+});
+
+test.each([0, 1, 2, 3, 4])("%i videos use native scrolling without navigation buttons", (count) => {
+  const videos = [
+    { key: "X1aFkAkFASk", name: "Trailer 1" },
+    { key: "Way9Dexny3w", name: "Trailer 2" },
+    { key: "dQw4w9WgXcQ", name: "Trailer 3" },
+    { key: "aqz-KE-bpKQ", name: "Trailer 4" },
+  ].slice(0, count);
+  const markup = render(<Trailers.UI.Videos title="A film" artwork={null} videos={videos} />);
+  expect(markup).not.toContain("<button");
+  expect(markup.match(/data-nav-row="videos"/g) ?? []).toHaveLength(count);
+  if (count > 0) {
+    expect(markup).toContain('id="official-trailers"');
+    expect(markup).toContain("snap-mandatory");
+    expect(markup).toContain("overflow-x-auto");
+  }
 });
 
 test("detail trailers handle missing artwork and empty video collections", () => {
@@ -38,6 +57,8 @@ test("detail trailers handle missing artwork and empty video collections", () =>
   expect(withoutArtwork).toContain("https://www.youtube.com/watch?v=X1aFkAkFASk");
   const empty = render(<Trailers.UI.Videos title="Dune: Part Two" artwork={null} videos={[]} />);
   expect(empty).toContain("No official YouTube trailers available.");
+  expect(empty).toContain("No videos yet");
+  expect(empty).toContain("<h3");
   expect(empty).not.toContain("<ol");
 });
 

@@ -1,5 +1,7 @@
+import { MonitorPlayIcon } from "lucide-preact";
 import { tv } from "tailwind-variants";
 import { ButtonLink } from "../../components/button";
+import { EmptyState } from "../../components/empty-state";
 import { Icon } from "../../components/icon";
 import { Stack } from "../../components/layout";
 import { Text } from "../../components/typography";
@@ -10,15 +12,15 @@ import { formatDate } from "../../lib/format";
 
 const styles = tv({
   slots: {
-    groups: "grid gap-8 lg:grid-cols-3",
-    providers: "flex list-none flex-wrap gap-x-6 gap-y-4",
-    provider: "flex max-w-[18rem] items-center gap-3",
-    logo: "h-10 w-10 shrink-0 rounded-[var(--radius-control)] object-cover",
+    groups: "grid gap-6",
+    providers: "grid list-none gap-x-6 gap-y-4 sm:grid-cols-3",
+    provider: ["flex min-w-0 items-center gap-4", "[&>span]:min-w-0 [&>span]:break-words"],
+    logo: "h-14 w-14 shrink-0 rounded-[var(--radius-control)] object-cover",
   },
 });
 const classes = styles();
 const categories = [
-  { key: "flatrate", label: "Subscription" },
+  { key: "flatrate", label: "Streaming" },
   { key: "rent", label: "Rent" },
   { key: "buy", label: "Buy" },
   { key: "free", label: "Free" },
@@ -36,12 +38,16 @@ export function Options(props: WatchOptionsProps) {
   return (
     <Stack>
       {listed.length === 0 ? (
-        <Text as="p">No listed options for this region.</Text>
+        <EmptyState
+          icon={<MonitorPlayIcon strokeWidth={1.5} />}
+          title="No watch options yet"
+          description="No listed options for this region."
+        />
       ) : (
         <div class={classes.groups()}>
           {listed.map(({ key, label }) => (
             <Stack space="tight" key={key}>
-              <Text as="h3" size="body" id={`watch-${key}`}>
+              <Text as="h3" size="body" tone="muted" id={`watch-${key}`}>
                 {label}
               </Text>
               <ul class={classes.providers()} aria-labelledby={`watch-${key}`}>
@@ -58,7 +64,7 @@ export function Options(props: WatchOptionsProps) {
                         }}
                       />
                     )}
-                    <Text as="span" size="caption">
+                    <Text as="span" size="body">
                       {provider.name}
                     </Text>
                   </li>

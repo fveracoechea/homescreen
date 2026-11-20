@@ -25,6 +25,7 @@ const carousel = tv({
   ],
   variants: {
     size: {
+      pair: "auto-cols-[calc((100%-1.25rem)/2)]",
       wide: [
         "auto-cols-[100%] sm:auto-cols-[calc((100%-1.25rem)/2)]",
         "lg:auto-cols-[calc((100%-2.5rem)/3)]",

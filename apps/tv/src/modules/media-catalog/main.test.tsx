@@ -228,9 +228,8 @@ test("movie details request only US availability even when a deep link specifies
     expect(regions).toEqual(["US"]);
     expect(fixture.root.querySelector('[data-nav-row="watch-region"]')).toBeNull();
     expect(fixture.root.querySelector('[data-nav-id="watch-source"]')).toBeNull();
-    expect(fixture.root.querySelector("#watch-heading")?.textContent).toBe(
-      "Where to watch in the US",
-    );
+    expect(fixture.root.querySelector("#watch-heading")?.textContent).toBe("Where to watch");
+    expect(fixture.root.textContent).not.toContain("Live film metadata and portraits from TMDB.");
   } finally {
     await fixture.dispose();
     wire.mockRestore();

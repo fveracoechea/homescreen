@@ -71,7 +71,7 @@ test("movie deep links show US listings without a country selector or external o
     expect(root.querySelector("nav a")?.getAttribute("href")).toBe(
       `file:///desktop/index.html?route=${encodeURIComponent(home)}`,
     );
-    expect(root.querySelector("#watch-heading")?.textContent).toBe("Where to watch in the US");
+    expect(root.querySelector("#watch-heading")?.textContent).toBe("Where to watch");
     expect(root.querySelector('[data-nav-row="watch-region"]')).toBeNull();
     expect(root.querySelector('[aria-labelledby="watch-rent"]')?.textContent).toContain(
       "Amazon Video",
@@ -89,7 +89,10 @@ test("movie deep links show US listings without a country selector or external o
     const sections = [...root.querySelectorAll("main section[aria-labelledby]")].map((section) =>
       section.getAttribute("aria-labelledby"),
     );
-    expect(sections).toEqual(["film-title", "videos-heading", "cast-heading", "watch-heading"]);
+    expect(sections).toEqual(["film-title", "videos-heading", "watch-heading", "cast-heading"]);
+    const videos = root.querySelector('[aria-labelledby="videos-heading"]');
+    const watch = root.querySelector('[aria-labelledby="watch-heading"]');
+    expect(videos?.parentElement === watch?.parentElement).toBe(true);
   } finally {
     await fixture.dispose();
   }
