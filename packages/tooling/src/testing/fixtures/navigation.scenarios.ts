@@ -16,6 +16,83 @@ async function focused(view: Bun.WebView, id: string) {
   expect(await view.evaluate(active)).toBe(id);
 }
 
+async function focusVisible(view: Bun.WebView) {
+  await waitFor(
+    view,
+    "(()=>{const r=document.activeElement.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})()",
+  );
+}
+
+export async function assertCarouselSnapping(view: Bun.WebView, artifacts: string) {
+  await waitFor(view, "document.querySelector('[data-nav-id=film-693134]')!==null");
+  await view.cdp("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  for (const width of [420, 1280, 1920]) {
+    await view.resize(width, 1080);
+    for (const label of ["Films to explore", "Favorite apps"]) {
+      const selector = `ol[aria-label=${JSON.stringify(label)}]`;
+      const rail = `document.querySelector(${JSON.stringify(selector)})`;
+      await view.evaluate(`(()=>{
+        const rail=${rail};
+        rail.scrollTo({left:0,behavior:'instant'});
+        rail.querySelector('[data-nav-id]').focus({preventScroll:true});
+      })()`);
+      for (let index = 0; index < 6; index += 1) {
+        await view.press("ArrowRight");
+        await focusVisible(view);
+        expect(
+          await view.evaluate(`(()=>{
+            const rail=${rail},box=rail.getBoundingClientRect();
+            return [...rail.children].every(card=>{
+              const r=card.getBoundingClientRect();
+              return r.right<=box.left+9||r.left>=box.right-9||
+                (r.left>=box.left-1&&r.right<=box.right+1);
+            });
+          })()`),
+        ).toBe(true);
+      }
+    }
+    await Bun.write(`${artifacts}/carousel-${width}.png`, await view.screenshot());
+  }
+}
+
+export async function assertScrolling(view: Bun.WebView, artifacts: string) {
+  await waitFor(view, "document.querySelector('[data-nav-id=film-1184918]')!==null");
+  for (const motion of ["no-preference", "reduce"]) {
+    await view.cdp("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: motion }],
+    });
+    const behavior = motion === "reduce" ? "auto" : "smooth";
+    expect(await view.evaluate("getComputedStyle(document.documentElement).scrollBehavior")).toBe(
+      behavior,
+    );
+    expect(
+      await view.evaluate(
+        "getComputedStyle(document.querySelector('ol[aria-label=\"Films to explore\"]')).scrollBehavior",
+      ),
+    ).toBe(behavior);
+    const immediate = await view.evaluate(`(()=>{
+      const rail=document.querySelector('ol[aria-label="Films to explore"]');
+      window.scrollTo({top:0,behavior:'instant'});
+      rail.scrollTo({left:0,behavior:'instant'});
+      document.querySelector('[data-nav-id=film-1184918]').focus({preventScroll:true});
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+      return {page:scrollY>0,carousel:rail.scrollLeft>0};
+    })()`);
+    expect(immediate).toEqual({ page: motion === "reduce", carousel: motion === "reduce" });
+    await focused(view, "film-120467");
+    await focusVisible(view);
+    expect(await view.evaluate("scrollY>0")).toBe(true);
+    expect(
+      await view.evaluate(
+        "document.querySelector('ol[aria-label=\"Films to explore\"]').scrollLeft>0",
+      ),
+    ).toBe(true);
+    await Bun.write(`${artifacts}/scroll-${motion}.png`, await view.screenshot());
+  }
+}
+
 async function click(view: Bun.WebView, selector: string) {
   await view.scrollTo(selector);
   await view.click(selector);
@@ -86,6 +163,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await focused(view, "film-693134");
   for (let index = 0; index < 5; index += 1) await view.press("ArrowRight");
   await focused(view, "film-120467");
+  await focusVisible(view);
   expect(
     await view.evaluate(
       "(()=>{const r=document.activeElement.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})()",
@@ -95,6 +173,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.press("Enter");
   await waitFor(view, "document.querySelector('h1').textContent==='The Grand Budapest Hotel'");
   await focused(view, "back-to-films");
+  await focusVisible(view);
   expect(
     await view.evaluate(
       "(()=>{const r=document.activeElement.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()",
@@ -229,6 +308,7 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     await focused(view, favorite(31));
     await view.press("ArrowDown");
     await focused(view, favorite(31));
+    await focusVisible(view);
     expect(
       await view.evaluate(
         "(()=>{const r=document.activeElement.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()",

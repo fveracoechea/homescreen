@@ -1,10 +1,7 @@
-import { tv } from "tailwind-variants";
 import { Carousel, CarouselItem } from "../../../components/carousel";
 import { PortraitCard } from "../../../components/portrait-card";
 import { Section } from "../../../components/section";
 import { Text } from "../../../components/typography";
-
-const person = tv({ base: "w-[clamp(150px,12vw,220px)]" });
 
 interface CastMember {
   id: number;
@@ -25,9 +22,9 @@ export function Rail(props: RailProps) {
       {members.length === 0 ? (
         <Text as="p">No cast available.</Text>
       ) : (
-        <Carousel aria-labelledby="cast-heading">
+        <Carousel size="compact" aria-labelledby="cast-heading">
           {members.map((member) => (
-            <CarouselItem key={member.id} class={person()}>
+            <CarouselItem key={member.id}>
               <PortraitCard
                 name={member.name}
                 description={member.character || "Role not listed"}

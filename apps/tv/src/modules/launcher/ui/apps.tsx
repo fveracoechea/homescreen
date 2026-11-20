@@ -4,7 +4,7 @@ import { useLocation } from "preact-iso";
 import { tv } from "tailwind-variants";
 import { Button } from "../../../components/button";
 import { CardButton } from "../../../components/card";
-import { Rail } from "../../../components/layout";
+import { Carousel, CarouselItem } from "../../../components/carousel";
 import { Section } from "../../../components/section";
 import { Icon } from "../../../components/icon";
 import { favoritesFor } from "../store";
@@ -12,7 +12,6 @@ import { demoApps } from "../demo";
 
 const styles = tv({
   slots: {
-    item: "w-[clamp(150px,13vw,250px)] shrink-0",
     tile: [
       "flex aspect-[1.85] items-center justify-center p-4",
       "text-[length:var(--type-heading)] font-semibold tracking-tight",
@@ -55,11 +54,11 @@ export function Apps() {
         </Button>
       }
     >
-      <Rail aria-label="Favorite apps">
+      <Carousel size="compact" aria-label="Favorite apps">
         {apps.map((app) => {
           const demo = demoApps.find((item) => item.appId === app.appId);
           return (
-            <li class={classes.item()} key={app.appId}>
+            <CarouselItem key={app.appId}>
               <CardButton
                 class={styles({ brand: demo?.brand }).tile()}
                 aria-label={`Preview ${app.name}`}
@@ -74,10 +73,10 @@ export function Apps() {
                 {demo?.mark ?? app.name}
               </CardButton>
               <span class={classes.name()}>{app.name}</span>
-            </li>
+            </CarouselItem>
           );
         })}
-      </Rail>
+      </Carousel>
       {!preview && apps.length === 0 && <p>No pinned apps. Choose apps in Edit favorites.</p>}
       <output class={classes.notice()}>
         {notice ||

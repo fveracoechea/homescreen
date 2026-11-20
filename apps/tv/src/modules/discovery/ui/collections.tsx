@@ -16,7 +16,6 @@ import { Button } from "../../../components/button";
 
 const styles = tv({
   slots: {
-    item: "w-[clamp(260px,25vw,450px)]",
     image: "aspect-video w-full rounded-[var(--radius-card)] object-cover",
     copy: "space-y-1 px-1 pt-4",
   },
@@ -63,7 +62,7 @@ function MediaRail(props: MediaRailProps) {
   return (
     <Carousel aria-label={row === "trending" ? "Trending this week" : "Popular titles"}>
       {catalog.items({ category }).map((item) => (
-        <CarouselItem class={classes.item()} key={`${item.kind}-${item.id}`}>
+        <CarouselItem key={`${item.kind}-${item.id}`}>
           <CardLink
             href={routeHref(Navigation.links.detail({ path: item.path, returnTo: url }))}
             aria-label={`Explore ${item.title}`}
@@ -124,7 +123,7 @@ export function LiveMovies(props: LiveMoviesProps) {
       ) : (
         <Carousel aria-label={category === "trending" ? "Trending this week" : "Popular movies"}>
           {result.data.items.map((item) => (
-            <CarouselItem class={classes.item()} key={item.id}>
+            <CarouselItem key={item.id}>
               <CardLink
                 href={routeHref(
                   Navigation.links.detail({ path: `/movies/${item.id}`, returnTo: url }),
@@ -191,7 +190,7 @@ export function TrailerCollection() {
             ) : (
               <Carousel aria-label="Official trailers">
                 {items.map((item) => (
-                  <CarouselItem class={classes.item()} key={`${item.kind}-${item.id}`}>
+                  <CarouselItem key={`${item.kind}-${item.id}`}>
                     <Stack space="tight">
                       {item.artwork && (
                         <img class={classes.image()} src={item.artwork} alt="" loading="lazy" />

@@ -14,7 +14,7 @@ test("forward pointer navigation resets page scroll without taking focus or rese
     expect(scroll).not.toHaveBeenCalled();
     root.dispatchEvent(new window.PointerEvent("pointerdown", { bubbles: true }));
     owner.route("/movies/693134");
-    expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" });
+    expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "auto" });
     expect(document.activeElement === document.body).toBe(true);
     scroll.mockClear();
     browser.dispatchEvent(new browser.PopStateEvent("popstate"));
@@ -59,7 +59,7 @@ test("an initial arrow recovers eligible content focus from the document without
     expect(scroll).toHaveBeenLastCalledWith({
       block: "nearest",
       inline: "nearest",
-      behavior: "instant",
+      behavior: "auto",
     });
   } finally {
     owner.dispose();
@@ -215,7 +215,7 @@ test("owned repeated keys move once, scroll nearest, and dispose all listeners",
     expect(scroll).toHaveBeenCalledWith({
       block: "nearest",
       inline: "nearest",
-      behavior: "instant",
+      behavior: "auto",
     });
     b.dispatchEvent(
       new window.KeyboardEvent("keydown", {

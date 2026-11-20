@@ -30,7 +30,6 @@ const styles = tv({
     title: "max-w-[32rem]",
     description: "max-w-[41ch] line-clamp-3",
     shelves: "relative -mt-6 pb-10",
-    movie: "w-[clamp(260px,25vw,450px)] shrink-0",
     movieImage: ["aspect-video w-full rounded-[var(--radius-card)] object-cover"],
     movieAction: "scroll-mb-28",
     movieCopy: "space-y-1 px-1 pt-4",
@@ -162,7 +161,7 @@ function HomeContent(props: HomeContentProps) {
           >
             <Carousel aria-label="Films to explore">
               {Movie.offline.films.slice(0, 6).map((movie) => (
-                <CarouselItem class={classes.movie()} key={movie.id}>
+                <CarouselItem key={movie.id}>
                   <CardLink
                     href={routeHref(
                       Navigation.links.detail({ path: `/movies/${movie.id}`, returnTo: url }),

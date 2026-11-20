@@ -49,7 +49,7 @@ function controls(root: HTMLElement) {
 function move(node: HTMLElement) {
   node.focus({ preventScroll: true });
   if (node.ownerDocument.activeElement === node) {
-    node.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    node.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
   }
 }
 
@@ -165,7 +165,7 @@ export function ownFocus(root: HTMLElement) {
       const active = targets.find((target) => target.node === doc.activeElement);
       const shouldRestore = historyReturn || (lost && !active?.shell);
       if (!initial && pointer && !historyReturn)
-        view.scrollTo({ top: 0, left: 0, behavior: "instant" });
+        view.scrollTo({ top: 0, left: 0, behavior: "auto" });
       if (!initial && !pointer && shouldRestore) {
         const target = fallback(targets, memory.get(path));
         if (target) move(target.node);

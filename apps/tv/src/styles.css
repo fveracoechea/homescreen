@@ -3,6 +3,10 @@
 @tailwind utilities;
 
 @layer base {
+  * {
+    scroll-behavior: smooth;
+  }
+
   :root {
     color-scheme: dark;
     --color-ink: #101621;

@@ -3,11 +3,27 @@ import {
   assertLongList,
   assertHistory,
   assertSettingsNavigation,
+  assertScrolling,
+  assertCarouselSnapping,
 } from "./navigation.scenarios";
 import type { BrowserScenario } from "../scenario";
 import { scenarios as statusScenarios } from "./home-control";
 
 export const scenarios = [
+  {
+    name: "navigation-carousel-snapping",
+    source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+    async setup({ fileUrl, artifacts }) {
+      return { url: fileUrl, run: (view) => assertCarouselSnapping(view, artifacts), stop() {} };
+    },
+  },
+  {
+    name: "navigation-scrolling",
+    source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+    async setup({ fileUrl, artifacts }) {
+      return { url: fileUrl, run: (view) => assertScrolling(view, artifacts), stop() {} };
+    },
+  },
   {
     name: "navigation-desktop",
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",

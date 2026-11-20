@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
 import { render } from "preact";
 import { Cast } from "../main";
 
-test("the cast rail owns roles, portrait fallback, remote targets and shared item geometry", async () => {
+test("the cast rail owns roles, portrait fallback and remote targets", async () => {
   const browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
@@ -21,7 +21,6 @@ test("the cast rail owns roles, portrait fallback, remote targets and shared ite
     );
     expect(root.querySelector("h2")?.textContent).toBe("Series cast");
     expect(root.querySelectorAll('ol[aria-labelledby="cast-heading"] > li')).toHaveLength(2);
-    expect(root.querySelector("li")?.classList.contains("w-[clamp(150px,12vw,220px)]")).toBe(true);
     const roles = root.querySelectorAll<HTMLElement>('[data-nav-row="cast"]');
     expect(roles).toHaveLength(2);
     expect(roles[0]?.getAttribute("aria-label")).toBe("Amy Adams, Louise Banks");
