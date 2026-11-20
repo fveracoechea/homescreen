@@ -5,12 +5,13 @@ import { tv } from "tailwind-variants";
 import { discoveryQuery } from "@homescreen/contracts/media-catalog/schemas";
 import { Button } from "../../../components/button";
 import { CardLink } from "../../../components/card";
-import { Carousel, CarouselItem } from "../../../components/carousel";
+import { Carousel, CarouselItem, carouselImageSizes } from "../../../components/carousel";
 import { Text } from "../../../components/typography";
 import { routeHref } from "../../../lib/file-location";
 import { MediaCatalog } from "../../media-catalog/main";
 import { Navigation } from "../../navigation/main";
 import { Trailers } from "../../trailers/main";
+import { MediaImage } from "../../../components/media-image";
 
 const styles = tv({
   slots: {
@@ -101,6 +102,7 @@ export function LiveRail(props: LiveRailProps) {
               video={item.trailer}
               navId={`trailer-${item.kind}-${item.id}`}
               row="trailers"
+              source="live"
             />
           ) : (
             <>
@@ -120,7 +122,14 @@ export function LiveRail(props: LiveRailProps) {
               >
                 <span class={classes.poster()}>
                   {item.poster ? (
-                    <img class={classes.image()} src={item.poster} alt="" loading="lazy" />
+                    <MediaImage
+                      class={classes.image()}
+                      src={item.poster}
+                      kind="poster"
+                      sizes={carouselImageSizes.compact}
+                      alt=""
+                      loading="lazy"
+                    />
                   ) : (
                     <span>No poster</span>
                   )}

@@ -71,6 +71,11 @@ export const filmOutput = z.strictObject({
     status: z.string().max(200),
     tagline: z.string().max(2000),
     releaseDate: z.string().max(10),
+    budget: z.int().positive().nullable(),
+    originalLanguage: z
+      .string()
+      .regex(/^[a-z]{2,3}$/)
+      .nullable(),
     rating: z.number().min(0).max(10).nullable(),
     votes: z.int().nonnegative().nullable(),
     genres: z.array(z.string()).max(100),

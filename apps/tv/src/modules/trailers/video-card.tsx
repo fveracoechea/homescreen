@@ -3,19 +3,22 @@ import { tv } from "tailwind-variants";
 import { CardLink } from "../../components/card";
 import { Text } from "../../components/typography";
 import { watchUrl } from "./watch-url";
+import { MediaImage } from "../../components/media-image";
+import { carouselImageSizes } from "../../components/carousel";
 
 const styles = tv({
   slots: {
     artwork: [
-      "relative flex aspect-video items-center justify-center overflow-hidden",
+      "relative block aspect-video overflow-hidden",
       "rounded-[var(--radius-card)] bg-[var(--color-panel)]",
     ],
-    image: "absolute inset-0 h-full w-full object-cover brightness-75",
+    image: "absolute inset-0 h-full w-full object-cover",
     play: [
-      "relative flex h-16 w-16 items-center justify-center rounded-full",
-      "bg-[var(--color-ink)] text-[var(--color-text)]",
+      "pointer-events-none absolute bottom-3 right-3",
+      "flex h-12 w-12 items-center justify-center rounded-full",
+      "bg-[var(--color-play-overlay)] text-[var(--color-text)]",
     ],
-    icon: "ml-1 h-8 w-8 fill-current",
+    icon: "ml-0.5 h-6 w-6 fill-current",
     copy: "space-y-1 px-1 pt-4",
   },
 });
@@ -27,12 +30,22 @@ interface VideoCardProps {
   video: { key: string; name: string };
   navId: string;
   row: string;
+  source?: "live" | "snapshot";
 }
 
 export function VideoCard(props: VideoCardProps) {
-  const { title, artwork, video, navId, row } = props;
+  const { title, artwork, video, navId, row, source = "snapshot" } = props;
   const href = watchUrl(video.key);
   if (!href) return null;
+  const thumbnail = `https://i.ytimg.com/vi/${video.key}/maxresdefault.jpg`;
+  const fallback = `https://i.ytimg.com/vi/${video.key}/hqdefault.jpg`;
+  const image = source === "live" ? thumbnail : artwork;
+  function fallbackImage(element: HTMLImageElement) {
+    const current = element.getAttribute("src");
+    if (current === thumbnail) element.src = fallback;
+    else if (current === fallback && artwork) element.src = artwork;
+    else element.hidden = true;
+  }
   return (
     <div>
       <CardLink
@@ -44,7 +57,22 @@ export function VideoCard(props: VideoCardProps) {
         aria-label={`Watch ${title}: ${video.name} on YouTube (new tab)`}
       >
         <span class={classes.artwork()}>
-          {artwork && <img class={classes.image()} src={artwork} alt="" loading="lazy" />}
+          {image && (
+            <MediaImage
+              class={classes.image()}
+              src={image}
+              kind="thumbnail"
+              sizes={carouselImageSizes.wide}
+              alt=""
+              loading="lazy"
+              onError={(event) => fallbackImage(event.currentTarget)}
+              onLoad={(event) => {
+                const element = event.currentTarget;
+                if (element.src.startsWith("https://i.ytimg.com/") && element.naturalWidth <= 120)
+                  fallbackImage(element);
+              }}
+            />
+          )}
           <span class={classes.play()} aria-hidden="true">
             <PlayIcon class={classes.icon()} />
           </span>

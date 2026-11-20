@@ -1,6 +1,4 @@
 import { useLocation } from "preact-iso";
-import { useLayoutEffect, useRef } from "preact/hooks";
-import type { Ref } from "preact";
 import { tv } from "tailwind-variants";
 import { ButtonLink, Button } from "../../../components/button";
 import { DetailIntro } from "../../../components/detail-intro";
@@ -15,6 +13,7 @@ import { offline } from "../offline";
 import { Navigation } from "../../navigation/main";
 import { Cast } from "../../cast/main";
 import { MediaCatalog, type LiveFilmDetails } from "../../media-catalog/main";
+import { formatDate, formatLanguage, formatUsd } from "../../../lib/format";
 
 const styles = tv({
   slots: {
@@ -30,31 +29,16 @@ interface FilmProps {
 
 export function Film(props: FilmProps) {
   const { id } = props;
-  const { query } = useLocation();
   return MediaCatalog.enabled() ? (
     <LiveFilm {...props} />
   ) : (
-    <FilmContent details={offline.find({ id, region: query.region })} source="snapshot" />
+    <FilmContent details={offline.find({ id })} source="snapshot" />
   );
 }
 
 function LiveFilm(props: FilmProps) {
   const { id } = props;
-  const { query } = useLocation();
-  const result = MediaCatalog.useFilm({ id, region: query.region });
-  const country = useRef<HTMLDivElement>(null);
-  const focusRegion = useRef<string | null>(null);
-  useLayoutEffect(
-    function restoreCountryAfterRegionalRead() {
-      if (result.data?.region !== focusRegion.current || result.isPending) return;
-      if (document.activeElement === document.body)
-        country.current
-          ?.querySelector<HTMLElement>(`[data-nav-id="watch-region-${focusRegion.current}"]`)
-          ?.focus({ preventScroll: true });
-      focusRegion.current = null;
-    },
-    [result.data?.region, result.isPending],
-  );
+  const result = MediaCatalog.useFilm({ id, region: "US" });
   if (result.isPending)
     return (
       <Page>
@@ -86,21 +70,7 @@ function LiveFilm(props: FilmProps) {
         </Stack>
       </Page>
     );
-  const liveRegion = result.data && WatchGuide.region({ code: result.data.region });
-  const details =
-    result.data && liveRegion
-      ? { film: result.data.film, region: liveRegion, availability: result.data.availability }
-      : undefined;
-  return (
-    <FilmContent
-      details={details}
-      source="live"
-      countryRef={country}
-      onRegionChange={(value) => {
-        if (country.current?.contains(document.activeElement)) focusRegion.current = value;
-      }}
-    />
-  );
+  return <FilmContent details={result.data} source="live" />;
 }
 
 interface FilmContentProps {
@@ -108,12 +78,9 @@ interface FilmContentProps {
     | ReturnType<typeof offline.find>
     | {
         film: LiveFilmDetails["film"];
-        region: { code: string; name: string };
         availability: LiveFilmDetails["availability"];
       };
   source: "live" | "snapshot";
-  countryRef?: Ref<HTMLDivElement>;
-  onRegionChange?: (value: string) => void;
 }
 
 function score(film: Pick<LiveFilmDetails["film"], "rating" | "votes">) {
@@ -123,8 +90,8 @@ function score(film: Pick<LiveFilmDetails["film"], "rating" | "votes">) {
 }
 
 function FilmContent(props: FilmContentProps) {
-  const { details, source, countryRef, onRegionChange } = props;
-  const { query, route } = useLocation();
+  const { details, source } = props;
+  const { query } = useLocation();
   const live = source === "live";
   if (!details)
     return (
@@ -133,7 +100,7 @@ function FilmContent(props: FilmContentProps) {
           <Text as="h1" size="title">
             Film not found
           </Text>
-          <Text as="p">This film or region is not in the offline selection.</Text>
+          <Text as="p">This film is not in the offline selection.</Text>
           <div>
             <ButtonLink
               href={routeHref("/")}
@@ -147,7 +114,7 @@ function FilmContent(props: FilmContentProps) {
         </Stack>
       </Page>
     );
-  const { film, region, availability } = details;
+  const { film, availability } = details;
   return (
     <>
       <DetailIntro
@@ -199,48 +166,44 @@ function FilmContent(props: FilmContentProps) {
             <Text as="dt" size="caption" tone="muted">
               Release date (TMDB)
             </Text>
-            <Text as="dd">{film.releaseDate || "Not listed"}</Text>
+            <Text as="dd">{formatDate(film.releaseDate)}</Text>
           </div>
           <div>
             <Text as="dt" size="caption" tone="muted">
-              Languages
+              Spoken languages
             </Text>
             <Text as="dd">{film.languages.join(", ") || "Not listed"}</Text>
+          </div>
+          <div>
+            <Text as="dt" size="caption" tone="muted">
+              Original language
+            </Text>
+            <Text as="dd">{formatLanguage(film.originalLanguage)}</Text>
+          </div>
+          <div>
+            <Text as="dt" size="caption" tone="muted">
+              Budget (USD)
+            </Text>
+            <Text as="dd">{formatUsd(film.budget)}</Text>
           </div>
         </dl>
       </DetailIntro>
       <Page class={classes.body()}>
         <Stack space="section">
-          <Section title="Where to watch" headingId="watch-heading">
-            <Stack>
-              <div ref={countryRef ?? null}>
-                <WatchGuide.UI.Country
-                  value={region.code}
-                  onChange={(value) => {
-                    onRegionChange?.(value);
-                    route(
-                      Navigation.links.detail({
-                        path: `/movies/${film.id}`,
-                        region: value,
-                        returnTo: query.returnTo,
-                      }),
-                      true,
-                    );
-                  }}
-                />
-              </div>
-              <WatchGuide.UI.Options
-                availability={availability}
-                source={live ? "live" : "snapshot"}
-              />
-            </Stack>
-          </Section>
+          <Trailers.UI.Videos
+            title={film.title}
+            artwork={film.artwork}
+            videos={film.trailers}
+            source={source}
+          />
           <Cast.UI.Rail members={film.cast} />
-          <Trailers.UI.Videos title={film.title} artwork={film.artwork} videos={film.trailers} />
+          <Section title="Where to watch in the US" headingId="watch-heading">
+            <WatchGuide.UI.Options availability={availability} />
+          </Section>
           <Text as="p" size="caption" tone="muted">
             {live
               ? "Live film metadata and portraits from TMDB."
-              : `Film metadata and portraits from TMDB. Snapshot ${offline.retrieved}.`}
+              : `Film metadata and portraits from TMDB. Snapshot ${formatDate(offline.retrieved)}.`}
           </Text>
         </Stack>
       </Page>

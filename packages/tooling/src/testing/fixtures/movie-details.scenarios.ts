@@ -25,17 +25,28 @@ export async function assertDetails(input: {
   await view.reload();
   await waitFor(view, "document.querySelector('#film-title')!==null");
   expect(await view.evaluate("document.querySelector('h1').textContent")).toBe("Dune: Part Two");
-  await view.scrollTo('[data-nav-id="watch-region-GB"]');
-  await view.click('[data-nav-id="watch-region-GB"]');
-  await waitFor(
-    view,
-    "document.querySelector('[aria-labelledby=watch-flatrate]').textContent.includes('Netflix')",
-  );
+  expect(await view.evaluate("document.documentElement.scrollWidth<=innerWidth")).toBe(true);
+  if (width >= 2560) {
+    expect(
+      await view.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)"),
+    ).toBe(width / 128);
+    expect(
+      await view.evaluate("document.querySelector('header').getBoundingClientRect().width"),
+    ).toBeGreaterThan(width * 0.85);
+    expect(
+      await view.evaluate(
+        "(()=>{const p=document.querySelector('img[alt$=\"poster\"]').getBoundingClientRect(),t=document.querySelector('h1').getBoundingClientRect();return p.right<t.left&&p.width>=360&&Math.abs(p.height/p.width-1.5)<0.01})()",
+      ),
+    ).toBe(true);
+  }
+  await view.scrollTo("#watch-heading");
   expect(
     await view.evaluate(
-      "document.querySelector('[data-nav-id=watch-source]').href.endsWith('locale=GB')",
+      "document.querySelector('[aria-labelledby=watch-flatrate]').textContent.includes('HBO Max')",
     ),
   ).toBe(true);
+  expect(await view.evaluate("document.querySelector('[data-nav-row=watch-region]')")).toBeNull();
+  expect(await view.evaluate("document.querySelector('[data-nav-id=watch-source]')")).toBeNull();
   await Bun.write(`${artifacts}/providers.png`, await view.screenshot());
   await view.scrollTo('ol[aria-labelledby="cast-heading"]');
   expect(

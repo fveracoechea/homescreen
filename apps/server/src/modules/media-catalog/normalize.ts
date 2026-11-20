@@ -41,6 +41,23 @@ interface DetailInput {
   region: "US" | "GB" | "CA";
 }
 
+function metadata(film: z.output<typeof FilmResponse>) {
+  return {
+    runtime: film.runtime ?? 0,
+    status: film.status ?? "Not listed",
+    tagline: film.tagline ?? "",
+    releaseDate: film.release_date ?? "",
+    budget: film.budget && film.budget > 0 ? film.budget : null,
+    originalLanguage: film.original_language || null,
+    rating: film.vote_average ?? null,
+    votes: film.vote_count ?? null,
+    genres: (film.genres ?? []).flatMap((genre) => (genre.name ? [genre.name] : [])),
+    languages: (film.spoken_languages ?? []).flatMap((language) =>
+      language.english_name ? [language.english_name] : [],
+    ),
+  };
+}
+
 export function detail(input: DetailInput) {
   const { film, credits, videos, providers, region } = input;
   const listings = providers.results?.[region];
@@ -60,16 +77,7 @@ export function detail(input: DetailInput) {
     availability,
     film: {
       ...card(film),
-      runtime: film.runtime ?? 0,
-      status: film.status ?? "Not listed",
-      tagline: film.tagline ?? "",
-      releaseDate: film.release_date ?? "",
-      rating: film.vote_average ?? null,
-      votes: film.vote_count ?? null,
-      genres: (film.genres ?? []).flatMap((genre) => (genre.name ? [genre.name] : [])),
-      languages: (film.spoken_languages ?? []).flatMap((language) =>
-        language.english_name ? [language.english_name] : [],
-      ),
+      ...metadata(film),
       directors: (credits.crew ?? []).flatMap((person) =>
         person.job === "Director" && person.name ? [person.name] : [],
       ),

@@ -11,6 +11,9 @@ export function Credits() {
       <Text as="p" size="caption" tone="muted">
         This product uses the TMDB API but is not endorsed or certified by TMDB.
       </Text>
+      <Text as="p" size="caption" tone="muted">
+        Watch availability supplied by JustWatch via TMDB.
+      </Text>
     </aside>
   );
 }

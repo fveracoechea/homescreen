@@ -10,7 +10,7 @@ test("missing regional listings do not claim worldwide unavailability or invent 
   try {
     render(<Options availability={null} />, root);
     expect(root.textContent).toContain("No listed options for this region.");
-    expect(root.textContent).toContain("JustWatch");
+    expect(root.textContent).not.toContain("Check options on TMDB");
     expect(root.querySelectorAll("a")).toHaveLength(0);
     expect(root.textContent).not.toContain("Netflix");
   } finally {

@@ -2,6 +2,7 @@
 import type { ComponentProps } from "preact";
 import { tv } from "tailwind-variants";
 import { Text } from "./typography";
+import { MediaImage } from "./media-image";
 
 const styles = tv({
   slots: {
@@ -37,9 +38,10 @@ export function PortraitCard(props: PortraitCardProps) {
             .join("")}
         </span>
         {image && (
-          <img
+          <MediaImage
             class={classes.photo()}
             src={image}
+            kind="portrait"
             alt=""
             loading="lazy"
             onError={(event) => {

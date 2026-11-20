@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { tv } from "tailwind-variants";
+import { MediaImage } from "./media-image";
 
 const styles = tv({
   slots: {
@@ -15,13 +16,22 @@ interface BackdropProps {
   image: string | null;
   labelledBy: string;
   children: ComponentChildren;
+  class?: string;
 }
 
 export function Backdrop(props: BackdropProps) {
-  const { image, labelledBy, children } = props;
+  const { image, labelledBy, children, class: className } = props;
   return (
-    <section class={classes.root()} aria-labelledby={labelledBy}>
-      {image && <img src={image} alt="" class={classes.artwork()} />}
+    <section class={classes.root({ class: className })} aria-labelledby={labelledBy}>
+      {image && (
+        <MediaImage
+          src={image}
+          kind="backdrop"
+          alt=""
+          class={classes.artwork()}
+          fetchpriority="high"
+        />
+      )}
       <div class={classes.shade()} />
       <div class={classes.fade()} />
       <div class={classes.content()}>{children}</div>

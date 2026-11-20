@@ -12,6 +12,7 @@ import { Trailers } from "../../trailers/main";
 import { offline } from "../offline";
 import { Navigation } from "../../navigation/main";
 import { Cast } from "../../cast/main";
+import { formatDate } from "../../../lib/format";
 
 const styles = tv({
   slots: {
@@ -99,7 +100,7 @@ export function Show(props: ShowProps) {
             <Text as="dt" size="caption" tone="muted">
               First aired
             </Text>
-            <Text as="dd">{show.firstAirDate || "Not listed"}</Text>
+            <Text as="dd">{formatDate(show.firstAirDate)}</Text>
           </div>
           <div>
             <Text as="dt" size="caption" tone="muted">
@@ -127,12 +128,14 @@ export function Show(props: ShowProps) {
                 }
               />
               <WatchGuide.UI.Options availability={availability} />
+              <WatchGuide.UI.Attribution availability={availability} />
             </Stack>
           </Section>
           <Cast.UI.Rail members={show.cast} title="Series cast" />
           <Trailers.UI.Videos title={show.title} artwork={show.artwork} videos={show.trailers} />
           <Text as="p" size="caption" tone="muted">
-            Series metadata and aggregate cast credits from TMDB. Snapshot {offline.retrieved}.
+            Series metadata and aggregate cast credits from TMDB. Snapshot{" "}
+            {formatDate(offline.retrieved)}.
           </Text>
         </Stack>
       </Page>

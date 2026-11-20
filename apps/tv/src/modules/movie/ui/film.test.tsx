@@ -63,43 +63,36 @@ test("home film links navigate through preact-iso to full offline details and ba
   }
 });
 
-test("deep links display real regional categories and update the URL without a fetching effect", async () => {
+test("movie deep links show US listings without a country selector or external options footer", async () => {
   const fixture = await mount("/movies/693134?region=GB");
   const { root } = fixture;
   try {
-    expect(
-      root.querySelector('[data-nav-id="watch-region-GB"]')?.getAttribute("aria-pressed"),
-    ).toBe("true");
-    expect(root.querySelector('[aria-labelledby="watch-flatrate"]')?.textContent).toContain(
-      "Netflix",
-    );
+    expect(root.querySelector("#watch-heading")?.textContent).toBe("Where to watch in the US");
+    expect(root.querySelector('[data-nav-row="watch-region"]')).toBeNull();
     expect(root.querySelector('[aria-labelledby="watch-rent"]')?.textContent).toContain(
       "Amazon Video",
     );
-    expect(root.querySelector('[data-nav-id="watch-source"]')?.getAttribute("href")).toContain(
-      "locale=GB",
-    );
-    const country = root.querySelector<HTMLButtonElement>('[data-nav-id="watch-region-US"]');
-    if (!country) throw new Error("Missing country control");
-    country.focus();
-    await act(() => country.click());
     expect(root.querySelector('[aria-labelledby="watch-flatrate"]')?.textContent).toContain(
       "HBO Max",
     );
     expect(root.querySelector('[aria-labelledby="watch-flatrate"]')?.textContent).not.toContain(
       "Netflix",
     );
-    expect(window.location.search).toContain("region%3DUS");
-    expect(document.activeElement === country).toBe(true);
-    expect(root.textContent).toContain("Availability by JustWatch via TMDB");
-    expect(root.textContent).toContain("not live");
+    expect(root.querySelector('[data-nav-id="watch-source"]')).toBeNull();
+    expect(root.textContent).not.toContain("Check options on TMDB");
+    expect(root.textContent).not.toContain("Listings can change");
+    expect(root.textContent).not.toContain("Availability by JustWatch via TMDB");
+    const sections = [...root.querySelectorAll("main section[aria-labelledby]")].map((section) =>
+      section.getAttribute("aria-labelledby"),
+    );
+    expect(sections).toEqual(["film-title", "videos-heading", "cast-heading", "watch-heading"]);
   } finally {
     await fixture.dispose();
   }
 });
 
-test("unknown, malformed film and unsupported region links offer a useful return", async () => {
-  for (const route of ["/movies/nope", "/movies/123", "/movies/-1", "/movies/693134?region=ZZ"]) {
+test("unknown and malformed film links offer a useful return", async () => {
+  for (const route of ["/movies/nope", "/movies/123", "/movies/-1"]) {
     const fixture = await mount(route);
     try {
       expect(fixture.root.querySelector("h1")?.textContent).toBe("Film not found");

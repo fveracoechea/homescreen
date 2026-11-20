@@ -40,3 +40,20 @@ test("detail trailers handle missing artwork and empty video collections", () =>
   expect(empty).toContain("No official YouTube trailers available.");
   expect(empty).not.toContain("<ol");
 });
+
+test("live trailers each use their own YouTube thumbnail without loading embedded players", () => {
+  const markup = render(
+    <Trailers.UI.Videos
+      title="Dune"
+      artwork="/media/dune-backdrop.jpg"
+      source="live"
+      videos={[
+        { key: "X1aFkAkFASk", name: "Official trailer" },
+        { key: "Way9Dexny3w", name: "Official trailer 2" },
+      ]}
+    />,
+  );
+  expect(markup).toContain('src="https://i.ytimg.com/vi/X1aFkAkFASk/maxresdefault.jpg"');
+  expect(markup).toContain('src="https://i.ytimg.com/vi/Way9Dexny3w/maxresdefault.jpg"');
+  expect(markup).not.toContain("<iframe");
+});

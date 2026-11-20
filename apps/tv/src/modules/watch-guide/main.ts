@@ -1,4 +1,4 @@
-import { Options } from "./options";
+import { Options, Attribution } from "./options";
 import { Country } from "./country";
 import snapshot from "./snapshot.json";
 import type { z } from "zod";
@@ -16,5 +16,5 @@ export const WatchGuide = {
     return snapshot.regions.find((region) => region.code === code);
   },
   logo,
-  UI: { Options, Country },
+  UI: { Options, Attribution, Country },
 };

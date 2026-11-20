@@ -2,6 +2,21 @@ import type { ComponentProps } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { tv, type VariantProps } from "tailwind-variants";
 
+export const carouselImageSizes = {
+  wide: [
+    "(min-width: 1536px) 25vw",
+    "(min-width: 1024px) 33vw",
+    "(min-width: 640px) 50vw",
+    "100vw",
+  ].join(", "),
+  compact: [
+    "(min-width: 1536px) 14vw",
+    "(min-width: 1024px) 20vw",
+    "(min-width: 640px) 33vw",
+    "50vw",
+  ].join(", "),
+};
+
 const carousel = tv({
   base: [
     "-mx-2 grid grid-flow-col list-none gap-5 overflow-x-auto px-2 pb-3 pt-6",

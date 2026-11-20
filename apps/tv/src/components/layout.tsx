@@ -2,7 +2,7 @@ import type { ComponentProps } from "preact";
 import { tv, type VariantProps } from "tailwind-variants";
 
 const page = tv({
-  base: ["mx-auto w-full max-w-[1920px] px-[var(--page-gutter)]"],
+  base: ["mx-auto w-full max-w-[160rem] px-[var(--page-gutter)]"],
 });
 const stack = tv({
   base: "flex flex-col",

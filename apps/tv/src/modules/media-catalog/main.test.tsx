@@ -28,6 +28,8 @@ const detail: LiveFilmDetails = {
     status: "Released",
     tagline: "",
     releaseDate: "2026-01-01",
+    budget: 200000000,
+    originalLanguage: "fr",
     rating: 8,
     votes: 40,
     genres: ["Drama"],
@@ -205,38 +207,29 @@ test("live detail pending and error recovery remains remote reachable and retrie
   }
 });
 
-test("an uncached country read restores remote focus and missing scores stay unavailable", async () => {
-  const regional = Promise.withResolvers<Response>();
+test("movie details request only US availability even when a deep link specifies another region", async () => {
+  const regions: (string | null)[] = [];
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
       async (input: RequestInfo | URL) => {
         const request = new Request(input);
-        return new URL(request.url).searchParams.get("region") === "GB"
-          ? regional.promise
-          : Response.json({ ...detail, film: { ...detail.film, rating: null } });
+        regions.push(new URL(request.url).searchParams.get("region"));
+        return Response.json({ ...detail, film: { ...detail.film, rating: null } });
       },
       { preconnect: globalThis.fetch.preconnect },
     ),
   );
-  const fixture = await mount("/movies/11");
+  const fixture = await mount("/movies/11?region=GB");
   try {
     await flush();
     expect(fixture.root.textContent).toContain("No user score yet");
     expect(fixture.root.textContent).not.toContain("0.0/10");
-    const country = fixture.root.querySelector<HTMLButtonElement>(
-      '[data-nav-id="watch-region-GB"]',
+    expect(regions).toEqual(["US"]);
+    expect(fixture.root.querySelector('[data-nav-row="watch-region"]')).toBeNull();
+    expect(fixture.root.querySelector('[data-nav-id="watch-source"]')).toBeNull();
+    expect(fixture.root.querySelector("#watch-heading")?.textContent).toBe(
+      "Where to watch in the US",
     );
-    country?.focus();
-    await act(() => country?.click());
-    expect(fixture.root.textContent).toContain("Loading live movie details");
-    regional.resolve(Response.json({ ...detail, region: "GB" }));
-    await flush();
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("watch-region-GB");
-    expect(document.activeElement?.getAttribute("aria-pressed")).toBe("true");
-    fixture.browser.document.dispatchEvent(
-      new fixture.browser.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
-    );
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("watch-region-CA");
   } finally {
     await fixture.dispose();
     wire.mockRestore();
@@ -294,11 +287,17 @@ test("live Home and film routes use inferred RPC reads without browser credentia
     });
     expect(root.querySelector("#film-title")?.textContent).toBe("A live film");
     expect(root.textContent).toContain("Live director");
+    expect(root.querySelector("dl")?.textContent).toContain("Original language");
+    expect(root.querySelector("dl")?.textContent).toContain("French");
+    expect(root.querySelector("dl")?.textContent).toContain("Budget (USD)");
+    expect(root.querySelector("dl")?.textContent).toContain("$200,000,000");
+    expect(root.querySelector("dl")?.textContent).toContain("January");
+    expect(root.querySelector("dl")?.textContent).not.toContain("2026-01-01");
     expect(root.textContent).toContain("Live actor");
     expect(root.querySelector('[data-nav-id="video-AbCdEfGhI_1"]')?.getAttribute("href")).toBe(
       "https://www.youtube.com/watch?v=AbCdEfGhI_1",
     );
-    expect(root.textContent).toContain("Live listings.");
+    expect(root.textContent).not.toContain("Check options on TMDB");
     expect(requests.length).toBe(4);
     expect(
       requests.every(

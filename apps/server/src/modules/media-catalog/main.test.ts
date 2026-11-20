@@ -175,6 +175,8 @@ test("live movie reads use only approved GET operations, normalize nulls, and ca
         backdrop_path: null,
         poster_path: "/poster.jpg",
         belongs_to_collection: null,
+        budget: 200000000,
+        original_language: "fr",
       };
       if (url.pathname === "/3/movie/11") return Response.json(movie);
       return Response.json({ results: [movie, { ...movie, id: 12, adult: true }] });
@@ -199,6 +201,8 @@ test("live movie reads use only approved GET operations, normalize nulls, and ca
     const details = await media.film({ id: "11", region: "US", signal });
     expect(details.film.cast[0]?.portrait).toBeNull();
     expect(details.film.directors).toEqual(["Director"]);
+    expect(details.film.budget).toBe(200000000);
+    expect(details.film.originalLanguage).toBe("fr");
     expect(details.film.trailers).toEqual([{ key: "AbCdEfGhI_1", name: "Official" }]);
     expect(details.availability?.free).toEqual([
       { id: 8, name: "Free", logo: "https://image.tmdb.org/t/p/w185/logo.png" },

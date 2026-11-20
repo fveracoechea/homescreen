@@ -1,6 +1,25 @@
 import { expect, test } from "bun:test";
 import { card, detail, image } from "./normalize";
 
+test("movie details preserve budget and original language without guessing missing values", () => {
+  const input = { credits: {}, videos: {}, providers: {}, region: "US" as const };
+  expect(
+    detail({
+      ...input,
+      film: { id: 11, title: "Film", budget: 200000000, original_language: "fr" },
+    }).film,
+  ).toMatchObject({ budget: 200000000, originalLanguage: "fr" });
+  for (const film of [
+    { id: 11, title: "Film" },
+    { id: 11, title: "Film", budget: 0, original_language: "" },
+  ]) {
+    expect(detail({ ...input, film }).film).toMatchObject({
+      budget: null,
+      originalLanguage: null,
+    });
+  }
+});
+
 test("partial upstream scores remain absent rather than becoming zero", () => {
   const input = { credits: {}, videos: {}, providers: {}, region: "US" as const };
   expect(detail({ ...input, film: { id: 11, title: "Film", vote_count: 40 } }).film).toMatchObject({

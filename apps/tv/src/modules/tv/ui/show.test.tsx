@@ -45,6 +45,8 @@ test("a TV deep link composes series metadata with aggregate cast roles and remo
     expect(document.activeElement === galadriel).toBe(true);
     expect(root.textContent).toContain("First aired");
     expect(root.textContent).not.toContain("Release date (TMDB)");
+    expect(root.querySelector('[data-nav-row="watch-region"]')).not.toBeNull();
+    expect(root.querySelector('[data-nav-id="watch-source"]')).not.toBeNull();
   } finally {
     await fixture.dispose();
   }

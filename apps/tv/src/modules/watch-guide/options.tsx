@@ -6,6 +6,7 @@ import { Text } from "../../components/typography";
 import snapshot from "./snapshot.json";
 import type { WatchAvailability } from "./main";
 import { logo } from "./logo";
+import { formatDate } from "../../lib/format";
 
 const styles = tv({
   slots: {
@@ -26,12 +27,11 @@ const categories = [
 
 interface WatchOptionsProps {
   availability: WatchAvailability | null;
-  source?: "live" | "snapshot";
 }
 
 /** Provider names describe listings, never personal entitlement or playback actions. */
 export function Options(props: WatchOptionsProps) {
-  const { availability, source = "snapshot" } = props;
+  const { availability } = props;
   const listed = categories.filter(({ key }) => availability?.[key]?.length);
   return (
     <Stack>
@@ -68,6 +68,14 @@ export function Options(props: WatchOptionsProps) {
           ))}
         </div>
       )}
+    </Stack>
+  );
+}
+
+export function Attribution(props: WatchOptionsProps) {
+  const { availability } = props;
+  return (
+    <Stack>
       {availability?.link && (
         <div>
           <ButtonLink
@@ -84,8 +92,7 @@ export function Options(props: WatchOptionsProps) {
         </div>
       )}
       <Text as="p" size="caption" tone="muted">
-        Availability by JustWatch via TMDB.{" "}
-        {source === "live" ? "Live listings." : `Snapshot ${snapshot.retrieved}, not live.`}{" "}
+        Availability by JustWatch via TMDB. Snapshot {formatDate(snapshot.retrieved)}, not live.
         Listings can change. A subscription or separate payment may be required.
       </Text>
     </Stack>

@@ -1,6 +1,6 @@
 import { tv } from "tailwind-variants";
 import { CardLink } from "../../../components/card";
-import { Carousel, CarouselItem } from "../../../components/carousel";
+import { Carousel, CarouselItem, carouselImageSizes } from "../../../components/carousel";
 import { Section } from "../../../components/section";
 import { Stack } from "../../../components/layout";
 import { Tabs } from "../../../components/tabs";
@@ -13,6 +13,7 @@ import { useLocation } from "preact-iso";
 import { Navigation } from "../../navigation/main";
 import { MediaCatalog } from "../../media-catalog/main";
 import { DeferredRail, LiveRail } from "./live-rail";
+import { MediaImage } from "../../../components/media-image";
 
 const styles = tv({
   slots: {
@@ -78,7 +79,16 @@ function MediaRail(props: MediaRailProps) {
             data-nav-id={`${row}-${item.kind}-${item.id}`}
             data-nav-row={row}
           >
-            {item.poster && <img class={classes.image()} src={item.poster} alt="" loading="lazy" />}
+            {item.poster && (
+              <MediaImage
+                class={classes.image()}
+                src={item.poster}
+                kind="poster"
+                sizes={carouselImageSizes.compact}
+                alt=""
+                loading="lazy"
+              />
+            )}
             <span class="sr-only">{item.title}</span>
           </CardLink>
           <div class={classes.copy()}>

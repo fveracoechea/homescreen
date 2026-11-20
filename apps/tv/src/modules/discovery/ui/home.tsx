@@ -11,20 +11,16 @@ import { catalog } from "../catalog";
 import { useLocation } from "preact-iso";
 import { Navigation } from "../../navigation/main";
 import { MediaCatalog, type LiveMovieCard } from "../../media-catalog/main";
+import { Backdrop } from "../../../components/backdrop";
+import { formatDate } from "../../../lib/format";
 
 const styles = tv({
   slots: {
-    hero: [
-      "relative -mt-[var(--header-height)] min-h-[520px] overflow-hidden",
-      "pt-[var(--header-height)] 2xl:min-h-[720px]",
-    ],
-    artwork: ["absolute inset-0 h-full w-full object-cover object-[65%_center]"],
-    shade: ["absolute inset-0", "bg-[image:var(--artwork-shade)]"],
-    fade: ["absolute inset-0", "bg-[image:var(--artwork-fade)]"],
-    content: "relative pb-12 pt-12 2xl:pt-16",
-    copy: "max-w-[43rem]",
-    title: "max-w-[32rem]",
-    description: "max-w-[41ch] line-clamp-3",
+    hero: "min-h-[clamp(36rem,60vh,48rem)]",
+    content: "pb-20 pt-12 lg:pt-16",
+    copy: "max-w-[52rem]",
+    title: "max-w-[48rem]",
+    description: "max-w-[45ch] line-clamp-3",
     shelves: "relative -mt-6 pb-10",
   },
 });
@@ -65,10 +61,7 @@ function HomeContent(props: HomeContentProps) {
   return (
     <>
       {selected && (
-        <section class={classes.hero()} aria-labelledby="featured-title">
-          {selected.artwork && <img class={classes.artwork()} src={selected.artwork} alt="" />}
-          <div class={classes.shade()} />
-          <div class={classes.fade()} />
+        <Backdrop class={classes.hero()} image={selected.artwork} labelledBy="featured-title">
           <Page class={classes.content()}>
             <Stack class={classes.copy()}>
               <Text as="p" size="caption">
@@ -128,14 +121,14 @@ function HomeContent(props: HomeContentProps) {
               </Inline>
             </Stack>
           </Page>
-        </section>
+        </Backdrop>
       )}
       <Page class={classes.shelves()}>
         <Stack space="section">
           <Launcher.UI.Apps />
           {!live && (
             <Text as="p" size="caption" tone="muted">
-              TMDB snapshot, captured {catalog.retrieved}. Availability categories use{" "}
+              TMDB snapshot, captured {formatDate(catalog.retrieved)}. Availability categories use{" "}
               {catalog.country.name}.
             </Text>
           )}
