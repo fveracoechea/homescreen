@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
 import { startDev } from "./dev";
+import { startMediaDev } from "@homescreen/server/media-dev";
 
 test("dev serves the built app on loopback and refuses unrelated files", async () => {
-  const server = startDev(0);
+  const media = startMediaDev(0);
+  const server = startDev(0, media.port);
   try {
     const response = await fetch(server.url);
     expect(response.status).toBe(200);
@@ -15,14 +17,16 @@ test("dev serves the built app on loopback and refuses unrelated files", async (
     expect((await fetch(new URL("media/catalog", server.url))).status).toBe(404);
   } finally {
     await server.stop(true);
+    await media.stop(true);
   }
 });
 
-test("one dev listener serves the live UI and Hono API without exposing keys or accepting cross-origin reads", async () => {
+test("separate UI and movie listeners preserve same-origin reads without exposing keys or forwarding caller authority", async () => {
   const previous = { token: process.env.TMDB_API_ACCESS_TOKEN, key: process.env.TMDB_API_KEY };
   process.env.TMDB_API_ACCESS_TOKEN = "synthetic-server-token-canary";
   process.env.TMDB_API_KEY = "synthetic-server-key-canary";
-  const server = startDev(0);
+  const media = startMediaDev(0);
+  const server = startDev(0, media.port);
   try {
     const response = await fetch(server.url);
     const html = await response.text();
@@ -43,8 +47,15 @@ test("one dev listener serves the live UI and Hono API without exposing keys or 
       405,
     );
     expect((await fetch(new URL(".env", server.url))).status).toBe(404);
+    expect((await fetch(new URL("status/primary", server.url))).status).toBe(404);
+    expect((await fetch(new URL("media/config", server.url))).headers.get("cache-control")).toBe(
+      "no-store",
+    );
+    await media.stop(true);
+    expect((await fetch(server.url)).status).toBe(503);
   } finally {
     await server.stop(true);
+    await media.stop(true);
     if (previous.token === undefined) delete process.env.TMDB_API_ACCESS_TOKEN;
     else process.env.TMDB_API_ACCESS_TOKEN = previous.token;
     if (previous.key === undefined) delete process.env.TMDB_API_KEY;

@@ -4,9 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./media": "./src/media.ts",
-    "./media-catalog": "./src/modules/media-catalog/main.ts",
-    "./tmdb-env": "./src/tmdb-env.server.ts",
+    "./media-dev": "./src/media-dev.ts",
     "./testing/tls": "./src/testing-tls.ts",
     "./main": "./src/main.ts",
     "./bootstrap": "./src/bootstrap.ts",
@@ -16,18 +14,19 @@
     }
   },
   "scripts": {
+    "dev": "bun --env-file=../../.env src/media-dev.ts",
     "start": "bun --no-env-file src/bootstrap.ts"
   },
   "dependencies": {
-    "@better-fetch/fetch": "1.3.3",
+    "@better-fetch/fetch": "catalog:",
     "@homescreen/contracts": "workspace:*",
     "@t3-oss/env-core": "0.13.11",
-    "hono": "4.13.19",
-    "zod": "4.6.7"
+    "hono": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@homescreen/tsconfig": "workspace:*",
-    "@types/bun": "1.4.4",
-    "typescript7": "npm:typescript@7.0.2"
+    "@types/bun": "catalog:",
+    "typescript7": "catalog:"
   }
 }

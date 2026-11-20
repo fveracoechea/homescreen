@@ -16,7 +16,7 @@
     "media-api:preview": "bun packages/tooling/src/media-api/develop.ts",
     "preinstall": "bun packages/tooling/src/runtime.ts",
     "postinstall": "bun --no-env-file packages/tooling/src/server-types.ts",
-    "dev": "bun packages/tooling/src/build/dev.ts",
+    "dev": "bun run --parallel --filter @homescreen/server --filter @homescreen/tv dev",
     "dev:favorites": "bun packages/tooling/src/media-api/develop.ts --favorites",
     "dev:lists": "bun packages/tooling/src/media-api/develop.ts --lists",
     "dev:tv": "bun packages/tooling/src/media-api/develop.ts --tv",
@@ -42,6 +42,17 @@
     "npm": "Use Bun"
   },
   "packageManager": "bun@1.4.4",
+  "catalog": {
+    "@better-fetch/fetch": "1.3.3",
+    "@tanstack/preact-query": "5.107.1",
+    "@types/bun": "1.4.4",
+    "hono": "4.13.19",
+    "msw": "3.0.6",
+    "preact": "11.2.0",
+    "tailwind-variants": "0.3.1",
+    "typescript7": "npm:typescript@7.0.2",
+    "zod": "4.6.7"
+  },
   "intent": {
     "skills": [
       "@tanstack/*"

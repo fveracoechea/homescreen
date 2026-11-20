@@ -1,6 +1,6 @@
 # Coding standards
 
-Check installed versions in the owning workspace's `package.json` before applying upstream examples.
+Check the owning workspace's `package.json` and resolve any `catalog:` versions from the root `package.json` before applying upstream examples.
 
 - Use native Preact 11 and `preact/hooks`, not React APIs or renderer aliases.
   Before changing components, hooks, state, or routing, read [Preact guidance](docs/agents/preact.md).

@@ -32,13 +32,20 @@ bun run build
 nix develop --no-update-lock-file --command bun run quality
 ```
 
-The development server listens on `127.0.0.1:3001`; set `PORT` to select another port.
+`bun dev` runs the TV UI and movie server workspaces concurrently through Bun's `--parallel` and `--filter` flags.
+The UI listens on `127.0.0.1:3001`; set `PORT` to select another port.
+The movie server listens on `127.0.0.1:3002`; set `MEDIA_PORT` to select another port for both processes.
 Reload to rebuild changes; there is no HMR.
 Open `apps/tv/dist/index.html` after building, or append `?route=%2Fsettings` for settings.
 
 The five Bun workspaces are `apps/tv`, `apps/server`, `packages/contracts`, `packages/tsconfig`, and `packages/tooling`.
 Each owns its dependencies and local TypeScript configuration. The root has one lockfile and convenience commands.
 Installs use Bun's isolated linker. Use `workspace:*` dependencies and explicit source exports for internal packages.
+Repeated external versions live in the root `catalog`; workspaces reference them with `catalog:`.
+Keep exact version pins there. This is version centralization, not a dependency upgrade.
+Use `bun add --catalog <package>` to add a shared dependency from its owning workspace.
+Use `bun pm ls` to inspect installed versions and `bun pm untrusted` to inspect blocked install scripts before granting trust.
+Do not use `bun pm trust --all` as a routine installation step.
 `bun run --filter @homescreen/tooling build` also builds from the repository root.
 The root TypeScript solution supplies Preact JSX settings for root Bun commands.
 TV configs repeat these runtime settings because Bun 1.4.4 does not apply package-exported presets during JSX transpilation.
@@ -105,10 +112,13 @@ External `report.json` and metafiles contain complete input lists and hashes; re
 ## Live movies in development
 
 Run `bun dev` from the repository root with `TMDB_API_ACCESS_TOKEN` and `TMDB_API_KEY` in the ignored `.env` file.
-One loopback listener serves both the UI and the Hono movie API at `http://127.0.0.1:3001/`.
-Use `PORT=3012 bun dev` when another preview already uses that port.
+The two workspace processes run in parallel; open the UI at `http://127.0.0.1:3001/`.
+The UI proxies only movie reads to the separate loopback Hono API, so browser requests stay same-origin.
+Use `PORT=3012 MEDIA_PORT=3013 bun dev` when the default ports are occupied.
+The server workspace loads the repository-root `.env`, including when started directly with `bun --filter @homescreen/server dev`.
 With neither credential configured, the same command serves the offline preview without TMDB requests.
 Restart the command after changing credentials.
+If the API is still starting or unavailable, the UI returns an unavailable message; reload after the API starts.
 
 Trending, popular movies, and movie details use live public TMDB reads through Hono RPC.
 Movie details include cast, official YouTube trailers, and US/GB/CA watch listings.

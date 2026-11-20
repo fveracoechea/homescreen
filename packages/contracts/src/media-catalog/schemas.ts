@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const developmentConfig = z.strictObject({ live: z.boolean() });
+
 export const catalogQuery = z.strictObject({
   category: z.enum(["trending", "popular"]).default("trending"),
 });
