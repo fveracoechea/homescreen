@@ -80,6 +80,7 @@ test("the desktop build emits a local classic entry and generated Tailwind CSS",
     expect(inputs.some((path) => path.includes("/react-dom/"))).toBe(false);
     expect(await Bun.file(`${directory}/media/9d542417b6d70776.svg`).exists()).toBe(true);
     expect(await Bun.file(`${directory}/styles.css`).text()).toContain(".focus-visible\\:outline");
+    expect(await Bun.file(`${directory}/styles.css`).text()).toContain(".hover\\:outline:hover");
     expect(await Bun.file(`${directory}/styles.css`).text()).not.toContain("@tailwind");
   } finally {
     await rm(directory, { recursive: true, force: true });
