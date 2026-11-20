@@ -13,10 +13,10 @@ export function startDev(port = 3001, mediaPort = 3002) {
     async fetch(request): Promise<Response> {
       const url = new URL(request.url);
       const path = url.pathname;
-      const origin = server.url.origin;
+      const origins = [server.url.origin, `http://localhost:${server.url.port}`];
       if (
-        new URL(request.url).origin !== origin ||
-        (request.headers.has("origin") && request.headers.get("origin") !== origin)
+        !origins.includes(url.origin) ||
+        (request.headers.has("origin") && request.headers.get("origin") !== url.origin)
       )
         return new Response("Request denied", { status: 403 });
       if (request.method !== "GET" || request.body)

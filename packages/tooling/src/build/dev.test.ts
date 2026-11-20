@@ -2,11 +2,13 @@ import { expect, test } from "bun:test";
 import { startDev } from "./dev";
 import { startMediaDev } from "@homescreen/server/media-dev";
 
-test("dev serves the built app on loopback and refuses unrelated files", async () => {
+test("dev serves localhost and numeric loopback while rejecting foreign hosts and origins", async () => {
   const media = startMediaDev(0);
   const server = startDev(0, media.port);
+  const localhost = new URL(server.url);
+  localhost.hostname = "localhost";
   try {
-    const response = await fetch(server.url);
+    const response = await fetch(localhost);
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("Homescreen desktop preview");
     expect((await fetch(new URL("main.js", server.url))).headers.get("content-type")).toContain(
@@ -15,6 +17,23 @@ test("dev serves the built app on loopback and refuses unrelated files", async (
     expect((await fetch(new URL("styles.css", server.url))).status).toBe(200);
     expect((await fetch(new URL("package.json", server.url))).status).toBe(404);
     expect((await fetch(new URL("media/catalog", server.url))).status).toBe(404);
+    for (const origin of [server.url, localhost]) {
+      const config = new URL("media/config", origin);
+      expect((await fetch(config)).status).toBe(200);
+      expect((await fetch(config, { headers: { origin: origin.origin } })).status).toBe(200);
+      expect((await fetch(config, { headers: { origin: "https://evil.example" } })).status).toBe(
+        403,
+      );
+    }
+    expect(
+      (await fetch(new URL("media/config", localhost), { headers: { origin: server.url.origin } }))
+        .status,
+    ).toBe(403);
+    for (const host of ["evil.example", "localhost.evil.example", "localhost:1"]) {
+      expect((await fetch(new URL("media/config", server.url), { headers: { host } })).status).toBe(
+        403,
+      );
+    }
   } finally {
     await server.stop(true);
     await media.stop(true);
