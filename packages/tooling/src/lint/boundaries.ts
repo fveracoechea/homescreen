@@ -205,7 +205,7 @@ function mediaLiteralErrors(file: string, text: string) {
 }
 
 function restrictedFetchReference(file: string, node: ts.Node) {
-  if (file.startsWith("apps/tv/src/modules/home-control/")) return false;
+  if (/^apps\/tv\/src\/modules\/(home-control|media-catalog)\//.test(file)) return false;
   if (ts.isPropertyAccessExpression(node))
     return (
       ["globalThis", "window", "self"].includes(node.expression.getText()) &&
@@ -257,6 +257,11 @@ const schemaMethods = new Set([
   "describe",
   "min",
   "max",
+  "url",
+  "regex",
+  "positive",
+  "nonnegative",
+  "extend",
 ]);
 
 function pureExpression(node: ts.Expression, names: ReadonlySet<string>): boolean {
@@ -297,7 +302,8 @@ function schemaCall(node: ts.Expression, names: ReadonlySet<string>): boolean {
   if (ts.isIdentifier(base))
     return (
       names.has(`zod:${base.text}`) ||
-      (names.has(`schema:${base.text}`) && ["optional", "loose"].includes(node.name.text))
+      (names.has(`schema:${base.text}`) &&
+        ["optional", "loose", "nullable", "default", "extend"].includes(node.name.text))
     );
   return ts.isCallExpression(base) && pureExpression(base, names);
 }

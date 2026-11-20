@@ -102,6 +102,27 @@ The input counts include four separate registration files, not additional operat
 The ordinary app has 79 total inputs, no media registry or MSW/tooling/server configuration, and only the authorized pure app server status schemas.
 External `report.json` and metafiles contain complete input lists and hashes; reruns record their own source identity.
 
+## Live movies in development
+
+Run `bun dev` from the repository root with `TMDB_API_ACCESS_TOKEN` and `TMDB_API_KEY` in the ignored `.env` file.
+One loopback listener serves both the UI and the Hono movie API at `http://127.0.0.1:3001/`.
+Use `PORT=3012 bun dev` when another preview already uses that port.
+With neither credential configured, the same command serves the offline preview without TMDB requests.
+Restart the command after changing credentials.
+
+Trending, popular movies, and movie details use live public TMDB reads through Hono RPC.
+Movie details include cast, official YouTube trailers, and US/GB/CA watch listings.
+TV and categorized streaming/rental collections remain explicitly labeled offline previews.
+The backend keeps a bounded two-minute cache and validates generated upstream contracts and owned browser responses.
+Errors offer a retry rather than silently presenting snapshot data as live.
+
+Both credentials stay on the server; the browser receives only public metadata and TMDB artwork URLs.
+The build disables environment injection, and the development server never serves `.env` or arbitrary checkout files.
+This local public-catalog mode does not expose household control or establish LAN/physical-TV readiness; see ADR-0006.
+
+Run `bun run media-api:live-contracts` to regenerate the six read-only upstream contracts from the pinned v3 source.
+Their separate projection accepts nullable artwork and arbitrary provider-country keys without inventing response defaults.
+
 ## Mutation checks
 
 Run explicit targets for changed Bun-executed logic or tests, as described in [ADR-0003](docs/adr/0003-run-targeted-mutations-in-isolated-bun-processes.md).

@@ -5,6 +5,7 @@ import { upstreamRoutes } from "../modules/home-status/schemas";
 import { actionRoutes, pressRoutes } from "../modules/actions/schemas";
 import { recommendationRoutes } from "../modules/recommendations/schemas";
 import { healthRoutes } from "../modules/health/schemas";
+import { mediaRoutes } from "../modules/media-catalog/schemas";
 
 export const fetchSchema = createSchema(
   {
@@ -15,6 +16,7 @@ export const fetchSchema = createSchema(
     ...recommendationRoutes,
     ...v4AccountMovieRecommendations,
     ...healthRoutes,
+    ...mediaRoutes,
   },
   { strict: true },
 );

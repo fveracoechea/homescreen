@@ -11,6 +11,8 @@ import { catalog } from "../catalog";
 import { useCategory } from "../category-state";
 import { useLocation } from "preact-iso";
 import { Navigation } from "../../navigation/main";
+import { MediaCatalog } from "../../media-catalog/main";
+import { Button } from "../../../components/button";
 
 const styles = tv({
   slots: {
@@ -87,10 +89,76 @@ function MediaRail(props: MediaRailProps) {
   );
 }
 
+interface LiveMoviesProps {
+  category: "trending" | "popular";
+  row: string;
+}
+export function LiveMovies(props: LiveMoviesProps) {
+  const { category, row } = props;
+  const { url } = useLocation();
+  const result = MediaCatalog.useCatalog({ category });
+  if (result.isPending) return <output>Loading live movies…</output>;
+  if (result.isError)
+    return (
+      <div role="alert">
+        Live movies are unavailable.{" "}
+        <Button
+          onClick={() => {
+            result.refetch().catch(() => {});
+          }}
+        >
+          Retry movies
+        </Button>
+      </div>
+    );
+  return (
+    <Stack>
+      <Text as="p" size="caption" tone="muted">
+        Live movie data from TMDB.
+      </Text>
+      {result.data.items.length === 0 ? (
+        <p>No movies found.</p>
+      ) : (
+        <Carousel aria-label={category === "trending" ? "Trending this week" : "Popular movies"}>
+          {result.data.items.map((item) => (
+            <CarouselItem class={classes.item()} key={item.id}>
+              <CardLink
+                href={routeHref(
+                  Navigation.links.detail({ path: `/movies/${item.id}`, returnTo: url }),
+                )}
+                aria-label={`Explore ${item.title}`}
+                data-nav-id={`${row}-movie-${item.id}`}
+                data-nav-row={row}
+              >
+                {item.artwork && (
+                  <img class={classes.image()} src={item.artwork} alt="" loading="lazy" />
+                )}
+                <span class="sr-only">{item.title}</span>
+              </CardLink>
+              <div class={classes.copy()}>
+                <Text as="h3" size="body">
+                  {item.title}
+                </Text>
+                <Text as="p" size="caption" tone="muted">
+                  Movie / {item.year || "Date not listed"}
+                </Text>
+              </div>
+            </CarouselItem>
+          ))}
+        </Carousel>
+      )}
+    </Stack>
+  );
+}
+
 export function Trending() {
   return (
     <Section title="Trending this week" headingId="trending-heading">
-      <MediaRail category="trending" row="trending" />
+      {MediaCatalog.enabled() ? (
+        <LiveMovies category="trending" row="trending" />
+      ) : (
+        <MediaRail category="trending" row="trending" />
+      )}
     </Section>
   );
 }

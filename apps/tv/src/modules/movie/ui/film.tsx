@@ -1,6 +1,6 @@
 import { useLocation } from "preact-iso";
 import { tv } from "tailwind-variants";
-import { ButtonLink } from "../../../components/button";
+import { ButtonLink, Button } from "../../../components/button";
 import { DetailIntro } from "../../../components/detail-intro";
 import { Icon } from "../../../components/icon";
 import { Inline, Page, Stack } from "../../../components/layout";
@@ -12,6 +12,7 @@ import { Trailers } from "../../trailers/main";
 import { offline } from "../offline";
 import { Navigation } from "../../navigation/main";
 import { Cast } from "../../cast/main";
+import { MediaCatalog, type LiveFilmDetails } from "../../media-catalog/main";
 
 const styles = tv({
   slots: {
@@ -27,8 +28,62 @@ interface FilmProps {
 
 export function Film(props: FilmProps) {
   const { id } = props;
+  const { query } = useLocation();
+  return MediaCatalog.enabled() ? (
+    <LiveFilm {...props} />
+  ) : (
+    <FilmContent details={offline.find({ id, region: query.region })} source="snapshot" />
+  );
+}
+
+function LiveFilm(props: FilmProps) {
+  const { id } = props;
+  const { query } = useLocation();
+  const result = MediaCatalog.useFilm({ id, region: query.region });
+  if (result.isPending)
+    return (
+      <Page>
+        <output>Loading live movie details…</output>
+      </Page>
+    );
+  if (result.isError)
+    return (
+      <Page>
+        <Stack>
+          <p role="alert">Live movie details are unavailable.</p>
+          <Button
+            onClick={() => {
+              result.refetch().catch(() => {});
+            }}
+          >
+            Retry movie details
+          </Button>
+          <ButtonLink href={routeHref("/")}>Back to films</ButtonLink>
+        </Stack>
+      </Page>
+    );
+  const liveRegion = result.data && WatchGuide.region({ code: result.data.region });
+  const details =
+    result.data && liveRegion
+      ? { film: result.data.film, region: liveRegion, availability: result.data.availability }
+      : undefined;
+  return <FilmContent details={details} source="live" />;
+}
+
+interface FilmContentProps {
+  details:
+    | ReturnType<typeof offline.find>
+    | {
+        film: LiveFilmDetails["film"];
+        region: { code: string; name: string };
+        availability: LiveFilmDetails["availability"];
+      };
+  source: "live" | "snapshot";
+}
+function FilmContent(props: FilmContentProps) {
+  const { details, source } = props;
   const { query, route } = useLocation();
-  const details = offline.find({ id, region: query.region });
+  const live = source === "live";
   if (!details)
     return (
       <Page class={classes.unavailable()}>
@@ -86,7 +141,7 @@ export function Film(props: FilmProps) {
             {film.tagline}
           </Text>
         )}
-        <Text as="p">{film.overview || "No overview in this snapshot."}</Text>
+        <Text as="p">{film.overview || "No overview available."}</Text>
         <dl class={classes.metadata()}>
           <div>
             <Text as="dt" size="caption" tone="muted">
@@ -131,13 +186,18 @@ export function Film(props: FilmProps) {
                   )
                 }
               />
-              <WatchGuide.UI.Options availability={availability} />
+              <WatchGuide.UI.Options
+                availability={availability}
+                source={live ? "live" : "snapshot"}
+              />
             </Stack>
           </Section>
           <Cast.UI.Rail members={film.cast} />
           <Trailers.UI.Videos videos={film.trailers} />
           <Text as="p" size="caption" tone="muted">
-            Film metadata and portraits from TMDB. Snapshot {offline.retrieved}.
+            {live
+              ? "Live film metadata and portraits from TMDB."
+              : `Film metadata and portraits from TMDB. Snapshot ${offline.retrieved}.`}
           </Text>
         </Stack>
       </Page>

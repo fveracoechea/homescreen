@@ -8,6 +8,7 @@
   ],
   "type": "module",
   "scripts": {
+    "media-api:live-contracts": "bun --no-env-file packages/tooling/src/media-api/live-contracts.ts",
     "app-server:start": "bun --no-env-file apps/server/src/bootstrap.ts",
     "media-api:generate": "bun packages/tooling/src/media-api/generate.ts",
     "media-api:check": "bun packages/tooling/src/media-api/generate.ts --check",

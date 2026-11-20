@@ -16,7 +16,7 @@ export function Videos(props: VideosProps) {
     <Section title="Videos" headingId="videos-heading">
       <Stack>
         {videos.length === 0 ? (
-          <Text as="p">No official YouTube trailers in this snapshot.</Text>
+          <Text as="p">No official YouTube trailers available.</Text>
         ) : (
           <Carousel aria-label="Official trailers">
             {videos.map((video) => (

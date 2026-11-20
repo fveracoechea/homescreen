@@ -1,0 +1,110 @@
+import { z } from "zod";
+import {
+  catalogItem,
+  filmOutput,
+  liveAvailability,
+} from "@homescreen/contracts/media-catalog/schemas";
+import type {
+  FilmResponse,
+  CreditsResponse,
+  VideosResponse,
+  ProvidersResponse,
+} from "@homescreen/contracts/media-catalog/generated/schemas";
+
+type CardInput = Pick<
+  z.output<typeof FilmResponse>,
+  "id" | "title" | "overview" | "release_date" | "backdrop_path" | "poster_path"
+>;
+
+export function image(path: string | null | undefined, size: "w780" | "w500" | "w185") {
+  return path && /^\/[A-Za-z0-9]+\.(jpg|png|webp)$/.test(path)
+    ? `https://image.tmdb.org/t/p/${size}${path}`
+    : null;
+}
+
+export function card(input: CardInput) {
+  return catalogItem.parse({
+    id: input.id,
+    title: input.title,
+    overview: input.overview ?? "",
+    year: input.release_date?.slice(0, 4) ?? "",
+    artwork: image(input.backdrop_path, "w780"),
+    poster: image(input.poster_path, "w500"),
+  });
+}
+
+interface DetailInput {
+  film: z.output<typeof FilmResponse>;
+  credits: z.output<typeof CreditsResponse>;
+  videos: z.output<typeof VideosResponse>;
+  providers: z.output<typeof ProvidersResponse>;
+  region: "US" | "GB" | "CA";
+}
+
+export function detail(input: DetailInput) {
+  const { film, credits, videos, providers, region } = input;
+  const listings = providers.results?.[region];
+  const availability = listings
+    ? liveAvailability.parse({
+        link: listings.link,
+        flatrate: providersFor(listings.flatrate),
+        rent: providersFor(listings.rent),
+        buy: providersFor(listings.buy),
+        free: providersFor(listings.free),
+        ads: providersFor(listings.ads),
+      })
+    : null;
+  return filmOutput.parse({
+    source: "live",
+    region,
+    availability,
+    film: {
+      ...card(film),
+      runtime: film.runtime ?? 0,
+      status: film.status ?? "Not listed",
+      tagline: film.tagline ?? "",
+      releaseDate: film.release_date ?? "",
+      rating: film.vote_average ?? 0,
+      votes: film.vote_count ?? 0,
+      genres: (film.genres ?? []).flatMap((genre) => (genre.name ? [genre.name] : [])),
+      languages: (film.spoken_languages ?? []).flatMap((language) =>
+        language.english_name ? [language.english_name] : [],
+      ),
+      directors: (credits.crew ?? []).flatMap((person) =>
+        person.job === "Director" && person.name ? [person.name] : [],
+      ),
+      cast: (credits.cast ?? [])
+        .filter((person) => person.id && person.name)
+        .slice(0, 20)
+        .map((person) => ({
+          id: person.id,
+          name: person.name,
+          character: person.character ?? "",
+          portrait: image(person.profile_path, "w185"),
+        })),
+      trailers: (videos.results ?? [])
+        .filter(
+          (video) =>
+            video.site === "YouTube" &&
+            video.type === "Trailer" &&
+            video.official &&
+            /^[A-Za-z0-9_-]{11}$/.test(video.key ?? ""),
+        )
+        .slice(0, 10)
+        .map((video) => ({ key: video.key, name: video.name ?? "Trailer" })),
+    },
+  });
+}
+
+interface ProviderInput {
+  provider_id?: number | undefined;
+  provider_name?: string | undefined;
+  logo_path?: string | null | undefined;
+}
+function providersFor(providers: ProviderInput[] | undefined) {
+  return (providers ?? []).map((provider) => ({
+    id: provider.provider_id,
+    name: provider.provider_name,
+    logo: image(provider.logo_path, "w185"),
+  }));
+}

@@ -49,7 +49,7 @@ test("an empty cast keeps its heading and explains the missing snapshot credits"
   try {
     render(<Cast.UI.Rail members={[]} />, root);
     expect(root.querySelector("h2")?.textContent).toBe("Cast");
-    expect(root.textContent).toContain("No cast in this snapshot.");
+    expect(root.textContent).toContain("No cast available.");
     expect(root.querySelectorAll('ol, [data-nav-row="cast"]')).toHaveLength(0);
   } finally {
     render(null, root);

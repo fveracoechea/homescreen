@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./media": "./src/media.ts",
+    "./media-catalog": "./src/modules/media-catalog/main.ts",
+    "./tmdb-env": "./src/tmdb-env.server.ts",
     "./testing/tls": "./src/testing-tls.ts",
     "./main": "./src/main.ts",
     "./bootstrap": "./src/bootstrap.ts",

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Recorded 2026-11-15 from the existing companion-security documentation. Amended 2026-11-17: allow one explicitly configured synthetic local action. Amended 2026-11-18: permit sanitized request metadata logging.
+Accepted. Recorded 2026-11-15 from the existing companion-security documentation. Amended 2026-11-17: allow one explicitly configured synthetic local action. Amended 2026-11-18: permit sanitized request metadata logging. Amended 2026-11-19: permit opt-in loopback public TMDB catalog reads with server-only credentials.
 
 ## Context
 
@@ -12,7 +12,9 @@ An internal TCP listener also let local clients bypass outer admission limits.
 
 ## Decision
 
-Keep preparation loopback-only and synthetic, with explicit configuration and no default secrets, entities, or TLS material.
+Keep household-control preparation loopback-only and synthetic, with explicit configuration and no default secrets, entities, or TLS material.
+Local media browsing may read public TMDB metadata through a separate same-origin loopback development listener with explicitly supplied server credentials.
+This read-only catalog grants no account, household-control, LAN deployment, or device-provisioning authority.
 Use per-device bearer secrets over verified TLS, stored as digests with constant-time comparison and atomic host-owned rotation.
 Treat origin admission separately from authentication, including missing and opaque origins.
 Enforce ingress bounds through a byte-preserving TCP tunnel with private per-connection Unix endpoints.

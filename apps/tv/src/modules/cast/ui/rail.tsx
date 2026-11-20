@@ -23,7 +23,7 @@ export function Rail(props: RailProps) {
   return (
     <Section title={title} headingId="cast-heading">
       {members.length === 0 ? (
-        <Text as="p">No cast in this snapshot.</Text>
+        <Text as="p">No cast available.</Text>
       ) : (
         <Carousel aria-labelledby="cast-heading">
           {members.map((member) => (

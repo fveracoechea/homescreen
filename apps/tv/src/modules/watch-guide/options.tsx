@@ -5,6 +5,7 @@ import { Stack } from "../../components/layout";
 import { Text } from "../../components/typography";
 import snapshot from "./snapshot.json";
 import type { WatchAvailability } from "./main";
+import { logo } from "./logo";
 
 const styles = tv({
   slots: {
@@ -25,12 +26,12 @@ const categories = [
 
 interface WatchOptionsProps {
   availability: WatchAvailability | null;
+  source?: "live" | "snapshot";
 }
-const logos: Readonly<Record<string, string>> = snapshot.logos;
 
 /** Provider names describe listings, never personal entitlement or playback actions. */
 export function Options(props: WatchOptionsProps) {
-  const { availability } = props;
+  const { availability, source = "snapshot" } = props;
   const listed = categories.filter(({ key }) => availability?.[key]?.length);
   return (
     <Stack>
@@ -46,10 +47,10 @@ export function Options(props: WatchOptionsProps) {
               <ul class={classes.providers()} aria-labelledby={`watch-${key}`}>
                 {availability?.[key]?.map((provider) => (
                   <li class={classes.provider()} key={provider.id}>
-                    {provider.logo && logos[provider.logo] && (
+                    {provider.logo && logo(provider.logo) && (
                       <img
                         class={classes.logo()}
-                        src={logos[provider.logo]}
+                        src={logo(provider.logo)}
                         alt=""
                         loading="lazy"
                         onError={(event) => {
@@ -83,8 +84,9 @@ export function Options(props: WatchOptionsProps) {
         </div>
       )}
       <Text as="p" size="caption" tone="muted">
-        Availability by JustWatch via TMDB. Snapshot {snapshot.retrieved}, not live. Listings can
-        change. A subscription or separate payment may be required.
+        Availability by JustWatch via TMDB.{" "}
+        {source === "live" ? "Live listings." : `Snapshot ${snapshot.retrieved}, not live.`}{" "}
+        Listings can change. A subscription or separate payment may be required.
       </Text>
     </Stack>
   );

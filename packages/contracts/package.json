@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./media-catalog/schemas": "./src/media-catalog/schemas.ts",
+    "./media-catalog/generated/schemas": "./src/media-catalog/generated/schemas.ts",
     "./home-status/schemas": "./src/home-status/schemas.ts",
     "./media-recommendations/schemas": "./src/media-recommendations/schemas.ts"
   },

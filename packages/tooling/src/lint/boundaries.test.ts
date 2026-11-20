@@ -67,6 +67,28 @@ test("workspace imports preserve browser denial and shared contract purity witho
   ).toEqual([]);
 });
 
+test("owned media contracts allow declarative Zod constraints and proven local composition, never callbacks or parsing", () => {
+  const file = "packages/contracts/src/media-catalog/schemas.ts";
+  const source =
+    'import { z } from "zod"; const region=z.enum(["US","GB"]); const base=z.strictObject({id:z.int().positive(),image:z.url().regex(/^https:/).nullable()}); export const output=base.extend({votes:z.int().nonnegative(),region:region.default("US")});';
+  expect(boundaries.check(new Map([[file, source]]))).toEqual([]);
+  for (const invalid of [
+    source.replace("base.extend", "base.parse"),
+    source.replace('region.default("US")', "region.transform(value => fetch(value))"),
+    source.replace("const base=z.strictObject", "const base=fetch"),
+  ])
+    expect(boundaries.check(new Map([[file, invalid]])).join()).toContain("pure generated");
+  expect(
+    boundaries
+      .check(
+        new Map([
+          ["apps/tv/src/modules/discovery/probe.ts", 'const data = fetch("/media/catalog");'],
+        ]),
+      )
+      .join(),
+  ).toContain("restricted media transport");
+});
+
 test("generated TV schemas prove Zod root bindings and local declarations before composition", () => {
   const file = "apps/tv/src/modules/media-api/generated/tv-probe.generated.ts";
   const valid =
