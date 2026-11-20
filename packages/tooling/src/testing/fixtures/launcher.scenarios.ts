@@ -121,7 +121,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await waitFor(view, "document.querySelector('#apps-heading')!==null");
     expect(
       await view.evaluate(
-        "[...document.querySelectorAll('[aria-label=\"Favorite apps\"] button')].map(button=>button.getAttribute('aria-label'))",
+        "[...document.querySelectorAll('[aria-label=\"Your Apps\"] button')].map(button=>button.getAttribute('aria-label'))",
       ),
     ).toEqual(["Preview Netflix", "Preview Apple TV"]);
     await view.evaluate("history.back()");
@@ -134,7 +134,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await click(view, "nav a");
     await waitFor(view, "document.querySelector('#apps-heading')!==null");
     expect(
-      await view.evaluate("document.querySelectorAll('[aria-label=\"Favorite apps\"] li').length"),
+      await view.evaluate("document.querySelectorAll('[aria-label=\"Your Apps\"] li').length"),
     ).toBe(0);
     await view.evaluate("history.back()");
     await waitFor(view, "document.querySelector('#app-search')!==null");

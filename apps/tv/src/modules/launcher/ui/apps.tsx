@@ -1,12 +1,9 @@
 import { useState } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
-import { useLocation } from "preact-iso";
 import { tv } from "tailwind-variants";
-import { Button } from "../../../components/button";
 import { CardButton } from "../../../components/card";
 import { Carousel, CarouselItem } from "../../../components/carousel";
 import { Section } from "../../../components/section";
-import { Icon } from "../../../components/icon";
 import { favoritesFor } from "../store";
 import { demoApps } from "../demo";
 
@@ -36,7 +33,6 @@ export function Apps() {
   const store = favoritesFor(window);
   const { favorites, warning, preview } = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [notice, setNotice] = useState("");
-  const { route } = useLocation();
   const apps = preview ? demoApps : favorites;
   const message =
     notice ||
@@ -44,21 +40,8 @@ export function Apps() {
     (preview ? "Demo app list. Nothing is pinned yet; no TV is connected." : "");
   const classes = styles();
   return (
-    <Section
-      title={preview ? "Preview apps" : "Pinned apps"}
-      headingId="apps-heading"
-      actions={
-        <Button
-          variant="ghost"
-          data-nav-id="manage-favorites"
-          data-nav-row="apps-heading"
-          onClick={() => route("/favorites")}
-        >
-          <Icon name="edit" /> Edit favorites
-        </Button>
-      }
-    >
-      <Carousel size="compact" aria-label="Favorite apps">
+    <Section title="Your Apps" headingId="apps-heading">
+      <Carousel size="compact" aria-label="Your Apps">
         {apps.map((app) => {
           const demo = demoApps.find((item) => item.appId === app.appId);
           return (
@@ -81,7 +64,7 @@ export function Apps() {
           );
         })}
       </Carousel>
-      {!preview && apps.length === 0 && <p>No pinned apps. Choose apps in Edit favorites.</p>}
+      {!preview && apps.length === 0 && <p>No pinned apps. Choose apps in Settings.</p>}
       {message && <output class={classes.notice()}>{message}</output>}
     </Section>
   );

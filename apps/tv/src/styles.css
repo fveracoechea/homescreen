@@ -41,7 +41,7 @@
     --header-height: 7rem;
     --artwork-shade: linear-gradient(
       90deg,
-      rgba(16, 22, 33, 0.97) 0%,
+      var(--color-ink) 0%,
       rgba(16, 22, 33, 0.85) 25%,
       rgba(16, 22, 33, 0.55) 45%,
       rgba(16, 22, 33, 0.1) 80%

@@ -45,7 +45,7 @@ function FavoriteSettings() {
     <Page class={classes.screen()}>
       <Stack>
         <Text as="h1" size="title">
-          Edit favorite apps
+          Edit pinned apps
         </Text>
         <Launcher.UI.Favorites />
       </Stack>
@@ -70,6 +70,7 @@ function Settings(props: AppProps) {
     <Page class={classes.screen()}>
       <Stack space="section">
         <HomeControl.UI.Settings scope={statusScope} />
+        <Launcher.UI.Favorites />
         <Section title="Credits" headingId="credits-heading">
           <Discovery.UI.Credits />
         </Section>

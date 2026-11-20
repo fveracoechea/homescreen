@@ -13,7 +13,7 @@ function createStore(browser: Window) {
     try {
       const raw = browser.localStorage.getItem(key);
       if (raw === null) return { favorites: [], warning: "", preview: true };
-      if (raw.length > 65536) throw new Error("Favorites storage exceeds its limit");
+      if (raw.length > 65536) throw new Error("Pinned apps storage exceeds its limit");
       const value: unknown = JSON.parse(raw);
       return { favorites: persistedFavorites.parse(value).favorites, warning: "", preview: false };
     } catch {
@@ -21,7 +21,7 @@ function createStore(browser: Window) {
         favorites: [],
         preview: false,
         warning:
-          "Saved favorites could not be read. Starting empty; an explicit edit can replace them.",
+          "Saved pinned apps could not be read. Starting empty; an explicit edit can replace them.",
       };
     }
   }
@@ -80,8 +80,8 @@ function createStore(browser: Window) {
       if (!result.success)
         return "Display name must be 1-80 characters; App ID must be 1-256 characters without spaces or control characters.";
       if (snapshot.favorites.some((favorite) => favorite.appId === result.data.appId))
-        return "That App ID is already a favorite.";
-      if (snapshot.favorites.length >= 32) return "You can configure at most 32 favorites.";
+        return "That App ID is already pinned.";
+      if (snapshot.favorites.length >= 32) return "You can pin at most 32 apps.";
       save([...snapshot.favorites, result.data]);
       return "";
     },

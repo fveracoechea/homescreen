@@ -30,7 +30,7 @@ export async function assertCarouselSnapping(view: Bun.WebView, artifacts: strin
   });
   for (const width of [420, 1280, 1920]) {
     await view.resize(width, 1080);
-    for (const label of ["Trending this week", "Favorite apps"]) {
+    for (const label of ["Trending this week", "Your Apps"]) {
       const selector = `ol[aria-label=${JSON.stringify(label)}]`;
       const rail = `document.querySelector(${JSON.stringify(selector)})`;
       await view.evaluate(`(()=>{
@@ -198,8 +198,6 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.press("ArrowRight");
   await focused(view, "browse-films");
   await view.press("ArrowDown");
-  await focused(view, "manage-favorites");
-  await view.press("ArrowDown");
   await focused(view, JSON.stringify(["demo.netflix", "preview"]));
   await view.press("ArrowRight");
   await focused(view, JSON.stringify(["demo.youtube", "preview"]));
@@ -227,7 +225,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   ).toBe(true);
   await view.evaluate("history.back()");
   await focused(view, "trending-tv-291507");
-  await click(view, '[data-nav-id="manage-favorites"]');
+  await click(view, "nav a:nth-child(2)");
   await waitFor(view, "document.querySelector('#app-search')!==null");
   await view.evaluate("document.querySelector('#app-search').focus()");
   await focused(view, "app-search");
@@ -414,7 +412,7 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
   await focused(view, "settings");
   await view.evaluate("history.back()");
-  await waitFor(view, "document.querySelector('h1').textContent==='Edit favorite apps'");
+  await waitFor(view, "document.querySelector('h1').textContent==='Edit pinned apps'");
   await focused(view, favorite(1));
   expect(await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`)).toBe(before);
   await click(view, "nav a:nth-child(2)");
@@ -476,17 +474,15 @@ export async function assertSettingsNavigation(
   await waitFor(view, "typeof window.homeControlFixture==='object'");
   await view.click("nav a:nth-child(2)");
   await view.press("ArrowDown");
-  await focused(view, "back-to-top");
-  await view.press("ArrowUp");
-  await view.press("ArrowRight");
+  await focused(view, "app-search");
+  await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, "settings");
   fixture.state("pending");
   await view.evaluate(`window.homeControlFixture.configure(${JSON.stringify(fixture.config())})`);
   await waitFor(view, "document.querySelector('[aria-label=\"Refresh status\"]').disabled");
   await view.press("ArrowDown");
-  await focused(view, "back-to-top");
-  await view.press("ArrowUp");
-  await view.press("ArrowRight");
+  await focused(view, "app-search");
+  await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, "settings");
   fixture.state("synthetic navigation");
   fixture.release();

@@ -49,7 +49,7 @@ export function desktopAssertions({
     }
     await Bun.write(`${directory}/settings.png`, await view.screenshot());
     expect(await view.evaluate("document.body.textContent.includes('Not configured')")).toBe(true);
-    expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
+    expect(await view.evaluate("document.querySelector('#app-search')!==null")).toBe(true);
     await view.reload();
     await heading("App server settings");
     await view.evaluate("history.back()");

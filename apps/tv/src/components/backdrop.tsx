@@ -8,7 +8,8 @@ const styles = tv({
       "relative -mt-[var(--header-height)] overflow-hidden",
       "bg-[var(--color-ink)] pt-[var(--header-height)]",
     ],
-    artwork: "absolute inset-0 h-full w-full object-cover object-[65%_center]",
+    artwork: "absolute inset-y-0 right-0",
+    image: "h-full w-auto max-w-none",
     shade: "absolute inset-0 bg-[image:var(--artwork-shade)]",
     fade: "absolute inset-0 bg-[image:var(--artwork-fade)]",
     content: "relative",
@@ -27,15 +28,17 @@ export function Backdrop(props: BackdropProps) {
   return (
     <section class={classes.root({ class: className })} aria-labelledby={labelledBy}>
       {image && (
-        <MediaImage
-          src={image}
-          kind="backdrop"
-          alt=""
-          class={classes.artwork()}
-          fetchpriority="high"
-        />
+        <div class={classes.artwork()}>
+          <MediaImage
+            src={image}
+            kind="backdrop"
+            alt=""
+            class={classes.image()}
+            fetchpriority="high"
+          />
+          <div class={classes.shade()} />
+        </div>
       )}
-      <div class={classes.shade()} />
       <div class={classes.fade()} />
       <div class={classes.content()}>{children}</div>
     </section>

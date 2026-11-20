@@ -9,9 +9,21 @@ export const scenarios = [
       return {
         url: fileUrl,
         async run(view) {
-          for (const width of [420, 1280, 1920]) {
-            await view.resize(width, 780);
+          for (const width of [420, 1280, 1920, 3840]) {
+            await view.resize(width, width === 3840 ? 2160 : 780);
             await view.evaluate("document.querySelector('img').decode()");
+            expect(
+              await view.evaluate(`(()=>{
+                const image=document.querySelector('img');
+                const artwork=image.getBoundingClientRect();
+                const section=document.querySelector('section').getBoundingClientRect();
+                return Math.abs(artwork.right-section.right)<1
+                  && Math.abs(artwork.height-section.height)<1
+                  && Math.abs(
+                    artwork.width/artwork.height-image.naturalWidth/image.naturalHeight
+                  )<0.01;
+              })()`),
+            ).toBe(true);
             const screenshot = await view.screenshot();
             await Bun.write(`${artifacts}/bright-banner-${width}.png`, screenshot);
             expect(
@@ -27,12 +39,23 @@ export const scenarios = [
                   const section=document.querySelector('section').getBoundingClientRect();
                   const expected=getComputedStyle(document.documentElement)
                     .backgroundColor.match(/\\d+/g).map(Number);
-                  resolve([4,16,32].every(offset=>{
+                  const bottomBlends=[4,16,32].every(offset=>{
                     const pixel=context.getImageData(
                       Math.floor(innerWidth*0.8),Math.floor(section.bottom-offset),1,1
                     ).data;
                     return expected.every((channel,index)=>pixel[index]===channel);
-                  }));
+                  });
+                  const artwork=document.querySelector('img').getBoundingClientRect();
+                  const edgeBlends=artwork.left<=0 || [-4,0,4].every(offset=>{
+                    const pixel=context.getImageData(
+                      Math.floor(artwork.left+offset),
+                      Math.floor(section.top+section.height/2),1,1
+                    ).data;
+                    return expected.every((channel,index)=>
+                      Math.abs(pixel[index]-channel)<=2
+                    );
+                  });
+                  resolve(bottomBlends && edgeBlends);
                 };
                 image.src=${JSON.stringify(`data:image/png;base64,${Buffer.from(await screenshot.arrayBuffer()).toString("base64")}`)};
               })`),
