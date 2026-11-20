@@ -1,5 +1,19 @@
 import { expect, test } from "bun:test";
-import { card, image } from "./normalize";
+import { card, detail, image } from "./normalize";
+
+test("partial upstream scores remain absent rather than becoming zero", () => {
+  const input = { credits: {}, videos: {}, providers: {}, region: "US" as const };
+  expect(detail({ ...input, film: { id: 11, title: "Film", vote_count: 40 } }).film).toMatchObject({
+    rating: null,
+    votes: 40,
+  });
+  expect(detail({ ...input, film: { id: 11, title: "Film", vote_average: 7 } }).film).toMatchObject(
+    { rating: 7, votes: null },
+  );
+  expect(
+    detail({ ...input, film: { id: 11, title: "Film", vote_average: 0, vote_count: 40 } }).film,
+  ).toMatchObject({ rating: 0, votes: 40 });
+});
 
 test("movie artwork stays on TMDB's fixed image origin and incomplete identities fail closed", () => {
   expect(image("/poster.jpg", "w500")).toBe("https://image.tmdb.org/t/p/w500/poster.jpg");

@@ -64,8 +64,8 @@ export function detail(input: DetailInput) {
       status: film.status ?? "Not listed",
       tagline: film.tagline ?? "",
       releaseDate: film.release_date ?? "",
-      rating: film.vote_average ?? 0,
-      votes: film.vote_count ?? 0,
+      rating: film.vote_average ?? null,
+      votes: film.vote_count ?? null,
       genres: (film.genres ?? []).flatMap((genre) => (genre.name ? [genre.name] : [])),
       languages: (film.spoken_languages ?? []).flatMap((language) =>
         language.english_name ? [language.english_name] : [],

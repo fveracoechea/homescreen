@@ -1,4 +1,6 @@
 import { useLocation } from "preact-iso";
+import { useLayoutEffect, useRef } from "preact/hooks";
+import type { Ref } from "preact";
 import { tv } from "tailwind-variants";
 import { ButtonLink, Button } from "../../../components/button";
 import { DetailIntro } from "../../../components/detail-intro";
@@ -40,6 +42,19 @@ function LiveFilm(props: FilmProps) {
   const { id } = props;
   const { query } = useLocation();
   const result = MediaCatalog.useFilm({ id, region: query.region });
+  const country = useRef<HTMLDivElement>(null);
+  const focusRegion = useRef<string | null>(null);
+  useLayoutEffect(
+    function restoreCountryAfterRegionalRead() {
+      if (result.data?.region !== focusRegion.current || result.isPending) return;
+      if (document.activeElement === document.body)
+        country.current
+          ?.querySelector<HTMLElement>(`[data-nav-id="watch-region-${focusRegion.current}"]`)
+          ?.focus({ preventScroll: true });
+      focusRegion.current = null;
+    },
+    [result.data?.region, result.isPending],
+  );
   if (result.isPending)
     return (
       <Page>
@@ -76,7 +91,16 @@ function LiveFilm(props: FilmProps) {
     result.data && liveRegion
       ? { film: result.data.film, region: liveRegion, availability: result.data.availability }
       : undefined;
-  return <FilmContent details={details} source="live" />;
+  return (
+    <FilmContent
+      details={details}
+      source="live"
+      countryRef={country}
+      onRegionChange={(value) => {
+        if (country.current?.contains(document.activeElement)) focusRegion.current = value;
+      }}
+    />
+  );
 }
 
 interface FilmContentProps {
@@ -88,9 +112,18 @@ interface FilmContentProps {
         availability: LiveFilmDetails["availability"];
       };
   source: "live" | "snapshot";
+  countryRef?: Ref<HTMLDivElement>;
+  onRegionChange?: (value: string) => void;
 }
+
+function score(film: Pick<LiveFilmDetails["film"], "rating" | "votes">) {
+  return film.rating !== null && film.votes !== null && film.votes > 0
+    ? `${film.rating.toFixed(1)}/10 on TMDB (${film.votes} votes)`
+    : "No user score yet";
+}
+
 function FilmContent(props: FilmContentProps) {
-  const { details, source } = props;
+  const { details, source, countryRef, onRegionChange } = props;
   const { query, route } = useLocation();
   const live = source === "live";
   if (!details)
@@ -141,9 +174,7 @@ function FilmContent(props: FilmContentProps) {
           </Text>
         </Inline>
         <Text as="p" size="caption" tone="muted">
-          {film.votes > 0
-            ? `${film.rating.toFixed(1)}/10 on TMDB (${film.votes} votes)`
-            : "No user score yet"}
+          {score(film)}
         </Text>
         {film.tagline && (
           <Text as="p" tone="muted">
@@ -182,19 +213,22 @@ function FilmContent(props: FilmContentProps) {
         <Stack space="section">
           <Section title="Where to watch" headingId="watch-heading">
             <Stack>
-              <WatchGuide.UI.Country
-                value={region.code}
-                onChange={(value) =>
-                  route(
-                    Navigation.links.detail({
-                      path: `/movies/${film.id}`,
-                      region: value,
-                      returnTo: query.returnTo,
-                    }),
-                    true,
-                  )
-                }
-              />
+              <div ref={countryRef ?? null}>
+                <WatchGuide.UI.Country
+                  value={region.code}
+                  onChange={(value) => {
+                    onRegionChange?.(value);
+                    route(
+                      Navigation.links.detail({
+                        path: `/movies/${film.id}`,
+                        region: value,
+                        returnTo: query.returnTo,
+                      }),
+                      true,
+                    );
+                  }}
+                />
+              </div>
               <WatchGuide.UI.Options
                 availability={availability}
                 source={live ? "live" : "snapshot"}

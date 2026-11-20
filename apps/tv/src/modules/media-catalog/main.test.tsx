@@ -201,6 +201,44 @@ test("live detail pending and error recovery remains remote reachable and retrie
   }
 });
 
+test("an uncached country read restores remote focus and missing scores stay unavailable", async () => {
+  const regional = Promise.withResolvers<Response>();
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async (input: RequestInfo | URL) => {
+        const request = new Request(input);
+        return new URL(request.url).searchParams.get("region") === "GB"
+          ? regional.promise
+          : Response.json({ ...detail, film: { ...detail.film, rating: null } });
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  const fixture = await mount("/movies/11");
+  try {
+    await flush();
+    expect(fixture.root.textContent).toContain("No user score yet");
+    expect(fixture.root.textContent).not.toContain("0.0/10");
+    const country = fixture.root.querySelector<HTMLButtonElement>(
+      '[data-nav-id="watch-region-GB"]',
+    );
+    country?.focus();
+    await act(() => country?.click());
+    expect(fixture.root.textContent).toContain("Loading live movie details");
+    regional.resolve(Response.json({ ...detail, region: "GB" }));
+    await flush();
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("watch-region-GB");
+    expect(document.activeElement?.getAttribute("aria-pressed")).toBe("true");
+    fixture.browser.document.dispatchEvent(
+      new fixture.browser.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("watch-region-CA");
+  } finally {
+    await fixture.dispose();
+    wire.mockRestore();
+  }
+});
+
 test("live Home and film routes use inferred RPC reads without browser credentials and retain offline collections", async () => {
   const browser = new Window({ url: "http://127.0.0.1:3012/" });
   Object.assign(globalThis, {
