@@ -236,7 +236,7 @@ function FilmContent(props: FilmContentProps) {
             </Stack>
           </Section>
           <Cast.UI.Rail members={film.cast} />
-          <Trailers.UI.Videos videos={film.trailers} />
+          <Trailers.UI.Videos title={film.title} artwork={film.artwork} videos={film.trailers} />
           <Text as="p" size="caption" tone="muted">
             {live
               ? "Live film metadata and portraits from TMDB."

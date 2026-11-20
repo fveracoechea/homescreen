@@ -2,14 +2,16 @@ import { Carousel, CarouselItem } from "../../components/carousel";
 import { Section } from "../../components/section";
 import { Stack } from "../../components/layout";
 import { Text } from "../../components/typography";
-import { VideoLink } from "./video-link";
+import { VideoCard } from "./video-card";
 
 interface VideosProps {
+  title: string;
+  artwork: string | null;
   videos: readonly { key: string; name: string }[];
 }
 
 export function Videos(props: VideosProps) {
-  const { videos } = props;
+  const { title, artwork, videos } = props;
   return (
     <Section title="Videos" headingId="videos-heading">
       <Stack>
@@ -19,12 +21,13 @@ export function Videos(props: VideosProps) {
           <Carousel aria-label="Official trailers">
             {videos.map((video) => (
               <CarouselItem key={video.key}>
-                <Stack space="tight">
-                  <Text as="h3" size="cardTitle">
-                    {video.name}
-                  </Text>
-                  <VideoLink video={video} navId={`video-${video.key}`} row="videos" />
-                </Stack>
+                <VideoCard
+                  title={title}
+                  artwork={artwork}
+                  video={video}
+                  navId={`video-${video.key}`}
+                  row="videos"
+                />
               </CarouselItem>
             ))}
           </Carousel>

@@ -130,7 +130,7 @@ export function Show(props: ShowProps) {
             </Stack>
           </Section>
           <Cast.UI.Rail members={show.cast} title="Series cast" />
-          <Trailers.UI.Videos videos={show.trailers} />
+          <Trailers.UI.Videos title={show.title} artwork={show.artwork} videos={show.trailers} />
           <Text as="p" size="caption" tone="muted">
             Series metadata and aggregate cast credits from TMDB. Snapshot {offline.retrieved}.
           </Text>

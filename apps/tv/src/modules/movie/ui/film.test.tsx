@@ -54,6 +54,10 @@ test("home film links navigate through preact-iso to full offline details and ba
       root.querySelector<HTMLAnchorElement>('[data-nav-id="featured-details"]')?.click(),
     );
     expect(root.querySelector("#film-title")?.textContent).toBe("Dune: Part Two");
+    const trailer = root.querySelector<HTMLAnchorElement>('[data-nav-row="videos"]');
+    expect(trailer?.querySelector("img")?.getAttribute("src")).toContain("/media/");
+    expect(trailer?.getAttribute("href")).toStartWith("https://www.youtube.com/watch?v=");
+    expect(trailer?.closest("ol")?.getAttribute("aria-label")).toBe("Official trailers");
   } finally {
     await fixture.dispose();
   }
