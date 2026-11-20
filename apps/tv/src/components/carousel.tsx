@@ -19,7 +19,7 @@ export const carouselImageSizes = {
 
 const carousel = tv({
   base: [
-    "-mx-2 grid grid-flow-col list-none gap-5 overflow-x-auto px-2 pb-3 pt-6",
+    "-mx-2 grid grid-flow-col list-none gap-5 overflow-x-auto px-2 py-6",
     "snap-x snap-mandatory scroll-px-2 [scrollbar-width:none]",
     "[&::-webkit-scrollbar]:hidden",
   ],
@@ -44,7 +44,7 @@ const carousel = tv({
 const item = tv({ base: "min-w-0 shrink-0 snap-start" });
 const scrollThumb = tv({
   base: [
-    "pointer-events-none absolute left-0 top-0 h-1 rounded-full",
+    "pointer-events-none absolute bottom-0 left-0 h-1 rounded-full",
     "bg-[var(--color-border)] opacity-0",
     "group-focus-within:opacity-100 motion-safe:transition-opacity",
   ],

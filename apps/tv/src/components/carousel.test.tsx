@@ -26,12 +26,15 @@ test("a carousel composes a labelled native list with snapping items and caller 
     expect(list?.classList.contains("snap-x")).toBe(true);
     expect(list?.classList.contains("snap-mandatory")).toBe(true);
     expect(list?.classList.contains("gap-8")).toBe(true);
+    expect(list?.classList.contains("py-6")).toBe(true);
     expect(root.querySelectorAll("ol > li")).toHaveLength(2);
     expect(root.querySelectorAll(".overflow-x-auto")).toHaveLength(1);
     expect(root.querySelector("ol")?.classList.contains("[scrollbar-width:none]")).toBe(true);
     const thumb = root.querySelector('[aria-hidden="true"]');
     if (!thumb) throw new Error("Missing scroll thumb");
     expect(thumb.classList.contains("pointer-events-none")).toBe(true);
+    expect(thumb.classList.contains("bottom-0")).toBe(true);
+    expect(thumb.classList.contains("top-0")).toBe(false);
     expect(thumb.classList.contains("group-focus-within:opacity-100")).toBe(true);
     expect(root.querySelector("li")?.classList.contains("snap-start")).toBe(true);
     expect(root.querySelector("li")?.classList.contains("shrink-0")).toBe(true);
