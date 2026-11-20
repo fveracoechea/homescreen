@@ -54,7 +54,12 @@ export async function assertStatus(
       "document.querySelector('meta[http-equiv=\"Content-Security-Policy\"]').content",
     ),
   ).toContain("script-src 'self'");
-  expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
+  expect(
+    await view.evaluate(
+      "document.querySelectorAll('[aria-labelledby=\"settings-title\"] input').length",
+    ),
+  ).toBe(0);
+  expect(await view.evaluate("document.querySelector('#app-search')!==null")).toBe(true);
   expect(
     await view.evaluate("document.querySelector('section button').getAttribute('aria-label')"),
   ).toBe("Refresh status");
