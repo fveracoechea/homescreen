@@ -43,13 +43,12 @@ test("home film links navigate through preact-iso to full offline details and ba
     expect(root.querySelectorAll('[data-nav-row="cast"]')).toHaveLength(10);
     expect(root.querySelector('[data-nav-row="cast"]')?.tagName).toBe("ARTICLE");
     expect(root.querySelector('[data-nav-row="cast"] button')).toBeNull();
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("back-to-films");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+    expect(root.querySelector('[data-nav-id="back-to-films"]') === null).toBe(true);
     expect(window.location.pathname).toBe("/desktop/index.html");
-    await act(() =>
-      root.querySelector<HTMLAnchorElement>('[data-nav-id="back-to-films"]')?.click(),
-    );
+    await act(() => root.querySelector<HTMLAnchorElement>('[data-nav-id="overview"]')?.click());
     expect(root.querySelector("h1")?.textContent).toBe("Dune: Part Two");
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("trending-movie-1368337");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
     await act(() =>
       root.querySelector<HTMLAnchorElement>('[data-nav-id="featured-details"]')?.click(),
     );
@@ -64,9 +63,14 @@ test("home film links navigate through preact-iso to full offline details and ba
 });
 
 test("movie deep links show US listings without a country selector or external options footer", async () => {
-  const fixture = await mount("/movies/693134?region=GB");
+  const home = "/?trending=week&popular=streaming";
+  const fixture = await mount(`/movies/693134?region=GB&returnTo=${encodeURIComponent(home)}`);
   const { root } = fixture;
   try {
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+    expect(root.querySelector("nav a")?.getAttribute("href")).toBe(
+      `file:///desktop/index.html?route=${encodeURIComponent(home)}`,
+    );
     expect(root.querySelector("#watch-heading")?.textContent).toBe("Where to watch in the US");
     expect(root.querySelector('[data-nav-row="watch-region"]')).toBeNull();
     expect(root.querySelector('[aria-labelledby="watch-rent"]')?.textContent).toContain(
@@ -96,9 +100,8 @@ test("unknown and malformed film links offer a useful return", async () => {
     const fixture = await mount(route);
     try {
       expect(fixture.root.querySelector("h1")?.textContent).toBe("Film not found");
-      expect(fixture.root.querySelector('[data-nav-id="back-to-films"]')?.textContent).toContain(
-        "Back to films",
-      );
+      expect(fixture.root.querySelector('[data-nav-id="back-to-films"]') === null).toBe(true);
+      expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
     } finally {
       await fixture.dispose();
     }

@@ -4,12 +4,13 @@ import { ownFocus } from "../focus";
 
 interface ScopeProps {
   path: string;
+  entryFocus?: string | undefined;
   class?: string;
   children: ComponentChildren;
 }
 
 export function Scope(props: ScopeProps) {
-  const { path, class: className, children } = props;
+  const { path, entryFocus, class: className, children } = props;
   const root = useRef<HTMLDivElement>(null);
   const owner = useRef<ReturnType<typeof ownFocus> | null>(null);
   useLayoutEffect(function subscribeToScopedFocus() {
@@ -22,9 +23,9 @@ export function Scope(props: ScopeProps) {
   }, []);
   useLayoutEffect(
     function restoreCommittedRouteFocus() {
-      owner.current?.route(path);
+      owner.current?.route(path, entryFocus);
     },
-    [path],
+    [path, entryFocus],
   );
   return (
     <div ref={root} class={className}>

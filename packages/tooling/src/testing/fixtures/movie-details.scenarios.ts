@@ -20,7 +20,10 @@ export async function assertDetails(input: {
   expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("featured-details");
   await view.press("Enter");
   await waitFor(view, "document.querySelector('#film-title')!==null");
-  expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("back-to-films");
+  expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("overview");
+  expect(await view.evaluate("document.querySelector('[data-nav-id=back-to-films]')===null")).toBe(
+    true,
+  );
   await Bun.write(`${artifacts}/details.png`, await view.screenshot());
   await view.reload();
   await waitFor(view, "document.querySelector('#film-title')!==null");
@@ -265,6 +268,7 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
     "(()=>{history.pushState(null,'','?route=%2Fmovies%2Fbad');dispatchEvent(new PopStateEvent('popstate'))})()",
   );
   await waitFor(view, "document.querySelector('h1').textContent==='Film not found'");
-  await view.click('[data-nav-id="back-to-films"]');
+  await view.scrollTo('[data-nav-id="overview"]');
+  await view.click('[data-nav-id="overview"]');
   await waitFor(view, "document.querySelector('#featured-title')!==null");
 }

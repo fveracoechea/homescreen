@@ -59,7 +59,17 @@ export function Show(props: ShowProps) {
         titleId="show-title"
         image={show.artwork}
         poster={show.poster}
-        backHref={routeHref(Navigation.links.home({ returnTo: query.returnTo }))}
+        actions={
+          <ButtonLink
+            href={routeHref(Navigation.links.home({ returnTo: query.returnTo }))}
+            variant="ghost"
+            data-nav-id="back-to-films"
+            data-nav-row="detail-back"
+            data-nav-fallback="content"
+          >
+            <Icon name="back" /> Back to films
+          </ButtonLink>
+        }
       >
         <Inline>
           <Text as="span" size="caption">

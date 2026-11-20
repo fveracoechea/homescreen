@@ -1,0 +1,23 @@
+import { ArrowUpIcon } from "lucide-preact";
+import { Button } from "../../../components/button";
+
+export function BackToTop() {
+  return (
+    <Button
+      variant="ghost"
+      data-nav-id="back-to-top"
+      data-nav-row="page-end"
+      onClick={(event) => {
+        const doc = event.currentTarget.ownerDocument;
+        const target =
+          doc.querySelector<HTMLElement>('[data-nav-shell][aria-current="page"]') ??
+          doc.querySelector<HTMLElement>('[data-nav-fallback="shell"]');
+        target?.focus({ preventScroll: true });
+        doc.defaultView?.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      }}
+    >
+      <ArrowUpIcon class="h-5 w-5" aria-hidden="true" focusable="false" />
+      Go back to the top
+    </Button>
+  );
+}

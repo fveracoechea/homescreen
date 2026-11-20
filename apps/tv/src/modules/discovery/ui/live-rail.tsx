@@ -1,4 +1,3 @@
-import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useLocation } from "preact-iso";
 import { tv } from "tailwind-variants";
@@ -22,15 +21,51 @@ const styles = tv({
     ],
     image: "h-full w-full object-cover",
     copy: "space-y-1 px-1 pt-4",
+    card: "motion-safe:animate-[card-reveal_320ms_ease-out]",
+    skeleton: "motion-safe:animate-pulse",
+    skeletonArtwork: "rounded-[var(--radius-card)] bg-[var(--color-panel)]",
+    skeletonTitle: "h-[1.35em] w-4/5 rounded bg-[var(--color-panel)]",
+    skeletonSubtitle: [
+      "h-[1.35em] w-1/2 rounded bg-[var(--color-panel)]",
+      "text-[length:var(--type-card-subtitle)]",
+    ],
   },
 });
 const classes = styles();
 
-interface DeferredRailProps {
-  children: ComponentChildren;
+interface LiveRailProps {
+  section: "trending" | "popular" | "trailers";
+  category: string;
+  label: string;
 }
-export function DeferredRail(props: DeferredRailProps) {
-  const { children } = props;
+
+function RailSkeleton(props: Pick<LiveRailProps, "section" | "label">) {
+  const { section, label } = props;
+  const trailers = section === "trailers";
+  return (
+    <output class="block" aria-busy="true">
+      <span class="sr-only">Loading {label.toLowerCase()}…</span>
+      <Carousel size={trailers ? "wide" : "compact"} aria-hidden="true">
+        {Array.from({ length: trailers ? 4 : 7 }, (_, index) => (
+          <CarouselItem key={index} class={classes.skeleton()}>
+            <div
+              class={classes.skeletonArtwork({
+                class: trailers ? "aspect-video" : "aspect-[2/3]",
+              })}
+            />
+            <div class={classes.copy()}>
+              <div class={classes.skeletonTitle()} />
+              <div class={classes.skeletonSubtitle()} />
+            </div>
+          </CarouselItem>
+        ))}
+      </Carousel>
+    </output>
+  );
+}
+
+export function DeferredRail(props: LiveRailProps) {
+  const { section, category, label } = props;
   const root = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   useLayoutEffect(
@@ -53,22 +88,20 @@ export function DeferredRail(props: DeferredRailProps) {
   );
   return (
     <div ref={root} onFocusCapture={() => setVisible(true)}>
-      {visible ? children : <div class={classes.placeholder()} aria-hidden="true" />}
+      {visible ? (
+        <LiveRail section={section} category={category} label={label} />
+      ) : (
+        <RailSkeleton section={section} label={label} />
+      )}
     </div>
   );
 }
 
-interface LiveRailProps {
-  section: "trending" | "popular" | "trailers";
-  category: string;
-  label: string;
-}
 export function LiveRail(props: LiveRailProps) {
   const { section, category, label } = props;
   const { url } = useLocation();
   const result = MediaCatalog.useDiscovery(discoveryQuery.parse({ section, category }));
-  if (result.isPending)
-    return <output class={classes.placeholder()}>Loading {label.toLowerCase()}…</output>;
+  if (result.isPending) return <RailSkeleton section={section} label={label} />;
   if (result.isError)
     return (
       <div class={classes.placeholder()} role="alert">
@@ -94,7 +127,7 @@ export function LiveRail(props: LiveRailProps) {
   return (
     <Carousel key={category} size={section === "trailers" ? "wide" : "compact"} aria-label={label}>
       {result.data.items.map((item) => (
-        <CarouselItem key={`${item.kind}-${item.id}`}>
+        <CarouselItem key={`${item.kind}-${item.id}`} class={classes.card()}>
           {section === "trailers" && item.trailer ? (
             <Trailers.UI.VideoCard
               title={item.title}

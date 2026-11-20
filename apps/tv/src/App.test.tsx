@@ -9,6 +9,47 @@ import { HomeControl } from "./modules/home-control/main";
 
 const client = new QueryClient();
 
+test.each(["/", "/settings", "/favorites", "/movies/693134", "/tv/213375", "/missing"])(
+  "%s has a footer button that returns focus and scroll to the top",
+  async (path) => {
+    const browser = new Window({
+      url: `file:///desktop/index.html?route=${encodeURIComponent(path)}`,
+    });
+    Object.assign(globalThis, { document: browser.document, window: browser });
+    const root = document.createElement("div");
+    document.body.append(root);
+    const scroll = spyOn(browser, "scrollTo");
+    try {
+      await act(() =>
+        render(
+          <QueryClientProvider client={client}>
+            <FileLocationProvider>
+              <App />
+            </FileLocationProvider>
+          </QueryClientProvider>,
+          root,
+        ),
+      );
+      const button = root.querySelector<HTMLButtonElement>('footer [data-nav-id="back-to-top"]');
+      const location = window.location.href;
+      expect(button?.textContent).toContain("Go back to the top");
+      button?.focus();
+      await act(() => button?.click());
+      expect(document.activeElement?.getAttribute("data-nav-id")).toBe(
+        path === "/settings" ? "settings" : "overview",
+      );
+      expect(scroll).toHaveBeenLastCalledWith({ top: 0, left: 0, behavior: "auto" });
+      expect(root.querySelectorAll("footer")).toHaveLength(1);
+      expect(window.location.href).toBe(location);
+    } finally {
+      await act(() => render(null, root));
+      client.clear();
+      scroll.mockRestore();
+      await browser.happyDOM.close();
+    }
+  },
+);
+
 test("a fresh TV home accepts directional input without Tab or pointer focus", async () => {
   const browser = new Window({ url: "file:///desktop/index.html" });
   Object.assign(globalThis, { document: browser.document, window: browser });
@@ -293,7 +334,7 @@ test("unknown routes preserve local navigation and identify the missing screen",
       "file:///desktop/index.html?route=%2Fsettings",
     );
     expect(root.querySelector("main")?.id).toBe("main");
-    expect(root.querySelector("footer") === null).toBe(true);
+    expect(root.querySelector('footer [data-nav-id="back-to-top"]') !== null).toBe(true);
   } finally {
     render(null, root);
   }

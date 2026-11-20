@@ -191,7 +191,8 @@ test("live detail pending and error recovery remains remote reachable and retrie
     fixture.browser.document.dispatchEvent(
       new fixture.browser.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
     );
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("back-to-films");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-movie-details");
+    expect(fixture.root.querySelector('[data-nav-id="back-to-films"]') === null).toBe(true);
     wire.mockImplementation(
       Object.assign(async () => Response.json(detail), { preconnect: globalThis.fetch.preconnect }),
     );

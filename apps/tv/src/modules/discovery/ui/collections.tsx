@@ -165,9 +165,7 @@ export function TrailerCollection() {
         <div id="trailers-panel" role="tabpanel" aria-labelledby={`trailers-tab-${category}`}>
           <Stack>
             {live ? (
-              <DeferredRail>
-                <LiveRail section="trailers" category={category} label="Official trailers" />
-              </DeferredRail>
+              <DeferredRail section="trailers" category={category} label="Official trailers" />
             ) : items.length === 0 ? (
               <Text as="p">No official YouTube trailers in this snapshot.</Text>
             ) : (
@@ -222,9 +220,7 @@ export function PopularCollection() {
           <Stack>
             <CategoryContext category={category} />
             {live ? (
-              <DeferredRail>
-                <LiveRail section="popular" category={category} label="Popular titles" />
-              </DeferredRail>
+              <DeferredRail section="popular" category={category} label="Popular titles" />
             ) : (
               <MediaRail key={category} category={category} row="popular" />
             )}

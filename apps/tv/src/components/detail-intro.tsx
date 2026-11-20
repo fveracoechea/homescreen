@@ -1,8 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { tv } from "tailwind-variants";
 import { Backdrop } from "./backdrop";
-import { ButtonLink } from "./button";
-import { Icon } from "./icon";
 import { Page, Stack } from "./layout";
 import { Text } from "./typography";
 import { MediaImage } from "./media-image";
@@ -24,24 +22,16 @@ interface DetailIntroProps {
   titleId: string;
   image: string | null;
   poster: string | null;
-  backHref: string;
+  actions?: ComponentChildren;
   children: ComponentChildren;
 }
 
 export function DetailIntro(props: DetailIntroProps) {
-  const { title, titleId, image, poster, backHref, children } = props;
+  const { title, titleId, image, poster, actions, children } = props;
   return (
     <Backdrop image={image} labelledBy={titleId}>
       <Page class={classes.page()}>
-        <ButtonLink
-          href={backHref}
-          variant="ghost"
-          data-nav-id="back-to-films"
-          data-nav-row="detail-back"
-          data-nav-fallback="content"
-        >
-          <Icon name="back" /> Back to films
-        </ButtonLink>
+        {actions}
         <div class={classes.layout()}>
           {poster && (
             <MediaImage

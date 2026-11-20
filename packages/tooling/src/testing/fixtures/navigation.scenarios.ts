@@ -103,11 +103,44 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
     );
     await waitFor(view, `getComputedStyle(${rail}.parentElement.firstElementChild).opacity==='0'`);
     await Bun.write(`${artifacts}/scroll-${motion}.png`, await view.screenshot());
+    await view.evaluate(`(()=>{
+      window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
+      document.querySelector('[data-nav-id=popular-tab-streaming]').focus({preventScroll:true});
+    })()`);
+    for (const row of ["trailers", "trailers-tabs", "trending"]) {
+      await view.press("ArrowUp");
+      await waitFor(
+        view,
+        `document.activeElement?.getAttribute('data-nav-row')===${JSON.stringify(row)}`,
+      );
+      await waitFor(
+        view,
+        `(()=>{
+        const section=document.activeElement.closest('section').getBoundingClientRect();
+        return section.top>=0&&section.bottom<=innerHeight;
+      })()`,
+      );
+    }
+    await Bun.write(`${artifacts}/section-up-${motion}.png`, await view.screenshot());
+    await view.evaluate(
+      "document.querySelector('[data-nav-row=popular]').focus({preventScroll:true})",
+    );
+    await view.press("ArrowDown");
+    await focused(view, "back-to-top");
+    await focusVisible(view);
+    await view.press("Enter");
+    await focused(view, "overview");
+    await waitFor(view, "scrollY===0");
+    await Bun.write(`${artifacts}/back-to-top-${motion}.png`, await view.screenshot());
   }
 }
 
 async function click(view: Bun.WebView, selector: string) {
+  await view.evaluate(
+    `document.querySelector(${JSON.stringify(selector)}).focus({preventScroll:true})`,
+  );
   await view.scrollTo(selector);
+  await focusVisible(view);
   await view.click(selector);
 }
 
@@ -150,7 +183,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await focused(view, "featured-details");
   await view.press("Enter");
   await waitFor(view, "document.querySelector('#film-title')!==null");
-  await focused(view, "back-to-films");
+  await focused(view, "overview");
   await view.evaluate("history.back()");
   await focused(view, "featured-details");
   await Bun.write(`${artifacts}/navigation-directional-start.png`, await view.screenshot());
@@ -230,7 +263,11 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
     "(()=>{const button=document.createElement('button');button.id='navigation-outside';button.textContent='Outside scope';document.body.append(button)})()",
   );
   await view.press("Tab");
+  await focused(view, "back-to-top");
+  await view.press("Tab");
   expect(await view.evaluate("document.activeElement.id")).toBe("navigation-outside");
+  await view.press("Tab", { modifiers: ["Shift"] });
+  await focused(view, "back-to-top");
   await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, favorite(0));
   await view.evaluate("document.querySelector('#navigation-outside').remove()");
@@ -320,7 +357,7 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     await view.press("ArrowDown");
     await focused(view, favorite(31));
     await view.press("ArrowDown");
-    await focused(view, favorite(31));
+    await focused(view, "back-to-top");
     await focusVisible(view);
     expect(
       await view.evaluate(
@@ -332,6 +369,9 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
       "3px",
     );
     await Bun.write(`${artifacts}/navigation-narrow-scrolled.png`, await view.screenshot());
+    await view.evaluate(
+      `Array.from(document.querySelectorAll('[data-nav-id]')).find(node=>node.dataset.navId===${JSON.stringify(favorite(31))}).focus({preventScroll:true})`,
+    );
     await external(view, ["configured.31"]);
     await focused(view, favorite(30));
     await view.press("Space");
@@ -436,11 +476,17 @@ export async function assertSettingsNavigation(
   await waitFor(view, "typeof window.homeControlFixture==='object'");
   await view.click("nav a:nth-child(2)");
   await view.press("ArrowDown");
+  await focused(view, "back-to-top");
+  await view.press("ArrowUp");
+  await view.press("ArrowRight");
   await focused(view, "settings");
   fixture.state("pending");
   await view.evaluate(`window.homeControlFixture.configure(${JSON.stringify(fixture.config())})`);
   await waitFor(view, "document.querySelector('[aria-label=\"Refresh status\"]').disabled");
   await view.press("ArrowDown");
+  await focused(view, "back-to-top");
+  await view.press("ArrowUp");
+  await view.press("ArrowRight");
   await focused(view, "settings");
   fixture.state("synthetic navigation");
   fixture.release();

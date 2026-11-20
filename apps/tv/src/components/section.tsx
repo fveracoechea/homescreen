@@ -4,8 +4,8 @@ import { Text } from "./typography";
 
 const section = tv({
   slots: {
-    root: "min-w-0 scroll-mb-16 space-y-[var(--space-inline)]",
-    heading: "flex flex-wrap items-center justify-between gap-4",
+    root: "min-w-0 space-y-[var(--space-inline)]",
+    heading: "flex flex-wrap items-center justify-start gap-x-6 gap-y-4",
   },
 });
 const styles = section();

@@ -68,7 +68,7 @@ test("an initial arrow recovers eligible content focus from the document without
   }
 });
 
-test("moving down to tabs reveals their section while keeping focus on the tab", async () => {
+test("focusing tabs or cards reveals their section and observes content resizing", async () => {
   const browser = new Window();
   const originalObserver = globalThis.ResizeObserver;
   const observe = mock();
@@ -128,10 +128,18 @@ test("moving down to tabs reveals their section while keeping focus on the tab",
     resize();
     expect(scroll).not.toHaveBeenCalled();
     tab.focus();
+    scroll.mockClear();
     tab.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     expect(document.activeElement === title).toBe(true);
     expect(titleScroll).toHaveBeenCalledTimes(1);
-    expect(scroll).not.toHaveBeenCalled();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    scroll.mockClear();
+    resize();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    scroll.mockClear();
+    title.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    expect(document.activeElement === tab).toBe(true);
+    expect(scroll).toHaveBeenCalledTimes(1);
     movie.focus();
     scroll.mockClear();
     resize();

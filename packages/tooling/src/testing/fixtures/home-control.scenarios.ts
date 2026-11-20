@@ -83,7 +83,9 @@ export async function assertStatus(
     name: { value: "Refresh status" },
   });
   await Bun.write(`${artifacts}/configured.png`, await view.screenshot());
+  await view.scrollTo("#search-only");
   await view.click("#search-only");
+  await view.scrollTo("nav a");
   await view.click("nav a");
   await view.click("nav a:nth-child(2)");
   await waitFor(view, "document.body.textContent.includes('synthetic idle')");

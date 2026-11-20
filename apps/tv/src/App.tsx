@@ -3,6 +3,7 @@ import { Page, Stack } from "./components/layout";
 import { Text } from "./components/typography";
 import { Section } from "./components/section";
 import { Icon } from "./components/icon";
+import { focusRing } from "./components/focus";
 import { tv } from "tailwind-variants";
 import { HomeControl } from "./modules/home-control/main";
 import { Discovery } from "./modules/discovery/main";
@@ -17,21 +18,24 @@ import type { StatusScope } from "./modules/home-control/main";
 
 const shell = tv({
   slots: {
-    header: [
-      "relative z-10 flex min-h-[var(--header-height)]",
-      "flex-wrap items-center justify-between gap-4 py-5",
+    header: ["relative z-10 flex min-h-[var(--header-height)]", "items-center justify-center py-5"],
+    nav: [
+      "flex items-center gap-2 rounded-full p-2",
+      "border border-[var(--color-border)] bg-[var(--color-ink)]",
+      "shadow-lg",
     ],
-    brand: "text-[length:var(--type-heading)] font-semibold tracking-tight",
-    nav: ["flex items-center gap-2 rounded-[var(--radius-card)]", "bg-[var(--color-ink)] p-1.5"],
     link: [
-      "flex min-h-[var(--control-size)] items-center gap-3",
-      "rounded-[var(--radius-control)] px-5 py-3",
-      "text-[length:var(--type-body)] text-[var(--color-muted)]",
-      "hover:text-[var(--color-text)]",
-      "aria-[current=page]:bg-[var(--color-panel)]",
-      "aria-[current=page]:text-[var(--color-text)]",
+      focusRing,
+      "flex min-h-[var(--control-size)] items-center justify-center gap-3",
+      "rounded-full px-5 py-3 sm:min-w-40 sm:px-7",
+      "text-[length:var(--type-body)] font-semibold text-[var(--color-muted)]",
+      "hover:bg-[var(--color-panel)] hover:text-[var(--color-text)]",
+      "aria-[current=page]:bg-[var(--color-text)]",
+      "aria-[current=page]:text-[var(--color-ink)]",
+      "motion-safe:transition-colors",
     ],
     screen: "py-12",
+    footer: ["flex justify-center border-t border-[var(--color-panel)]", "pb-12 pt-8"],
   },
 });
 const classes = shell();
@@ -97,7 +101,8 @@ interface AppProps {
 
 export function App(props: AppProps) {
   const { statusScope } = props;
-  const { url, path } = useLocation();
+  const { url, path, query } = useLocation();
+  const movieDetails = path.startsWith("/movies/");
   const visible = useSyncExternalStore(subscribeToVisibility, documentIsVisible);
   const prefetch = prefetchStatus.bind(null, statusScope);
   // Imperative Query prefetch covers initial/eager/search-only omissions without fetching during render.
@@ -108,15 +113,14 @@ export function App(props: AppProps) {
     [statusScope, url, visible],
   );
   return (
-    <Navigation.UI.Scope path={path}>
+    <Navigation.UI.Scope path={path} entryFocus={movieDetails ? "overview" : undefined}>
       <Page>
         <header class={classes.header()}>
-          <span class={classes.brand()}>
-            homescreen<span aria-hidden="true">.</span>
-          </span>
           <nav aria-label="Screens" class={classes.nav()}>
             <a
-              href={routeHref("/")}
+              href={routeHref(
+                Navigation.links.home({ returnTo: movieDetails ? query.returnTo : undefined }),
+              )}
               data-nav-id="overview"
               data-nav-row="shell"
               data-nav-shell=""
@@ -151,6 +155,11 @@ export function App(props: AppProps) {
           <Route default component={NotFound} />
         </Router>
       </main>
+      <Page>
+        <footer class={classes.footer()}>
+          <Navigation.UI.BackToTop />
+        </footer>
+      </Page>
     </Navigation.UI.Scope>
   );
 }

@@ -1,16 +1,13 @@
-import { useLocation } from "preact-iso";
 import { tv } from "tailwind-variants";
-import { ButtonLink, Button } from "../../../components/button";
+import { Button } from "../../../components/button";
 import { DetailIntro } from "../../../components/detail-intro";
 import { Icon } from "../../../components/icon";
 import { Inline, Page, Stack } from "../../../components/layout";
 import { Section } from "../../../components/section";
 import { Text } from "../../../components/typography";
-import { routeHref } from "../../../lib/file-location";
 import { WatchGuide } from "../../watch-guide/main";
 import { Trailers } from "../../trailers/main";
 import { offline } from "../offline";
-import { Navigation } from "../../navigation/main";
 import { Cast } from "../../cast/main";
 import { MediaCatalog, type LiveFilmDetails } from "../../media-catalog/main";
 import { formatDate, formatLanguage, formatUsd } from "../../../lib/format";
@@ -60,13 +57,6 @@ function LiveFilm(props: FilmProps) {
           >
             Retry movie details
           </Button>
-          <ButtonLink
-            href={routeHref("/")}
-            data-nav-id="back-to-films"
-            data-nav-row="detail-recovery"
-          >
-            Back to films
-          </ButtonLink>
         </Stack>
       </Page>
     );
@@ -91,7 +81,6 @@ function score(film: Pick<LiveFilmDetails["film"], "rating" | "votes">) {
 
 function FilmContent(props: FilmContentProps) {
   const { details, source } = props;
-  const { query } = useLocation();
   const live = source === "live";
   if (!details)
     return (
@@ -101,16 +90,6 @@ function FilmContent(props: FilmContentProps) {
             Film not found
           </Text>
           <Text as="p">This film is not in the offline selection.</Text>
-          <div>
-            <ButtonLink
-              href={routeHref("/")}
-              data-nav-id="back-to-films"
-              data-nav-row="detail-back"
-              data-nav-fallback="content"
-            >
-              <Icon name="back" /> Back to films
-            </ButtonLink>
-          </div>
         </Stack>
       </Page>
     );
@@ -122,7 +101,6 @@ function FilmContent(props: FilmContentProps) {
         titleId="film-title"
         image={film.artwork}
         poster={film.poster}
-        backHref={routeHref(Navigation.links.home({ returnTo: query.returnTo }))}
       >
         <Inline>
           <Text as="span" size="caption">

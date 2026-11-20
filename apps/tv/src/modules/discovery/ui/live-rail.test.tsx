@@ -83,6 +83,11 @@ test("home loads rows on visibility, fetches only the changed category, and reus
         root,
       ),
     );
+    expect(root.querySelector("#trending-panel output .aspect-\\[2\\/3\\]") !== null).toBe(true);
+    expect(root.querySelectorAll('#trending-panel [aria-hidden="true"] > li')).toHaveLength(7);
+    expect(root.querySelector("#trailers-panel output .aspect-video") !== null).toBe(true);
+    expect(root.querySelectorAll('#trailers-panel [aria-hidden="true"] > li')).toHaveLength(4);
+    expect(root.querySelector("#popular-panel output [data-nav-id]")).toBeNull();
     await flush();
     expect(requests.map((url) => url.searchParams.get("section"))).toEqual(["trending"]);
     expect(root.querySelector("#featured-title")?.textContent).toBe("today");
@@ -101,6 +106,8 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     expect(requests.at(-1)?.searchParams.get("category")).toBe("rent");
     expect(root.querySelector("#popular-panel")?.textContent).toContain("rent");
     expect(root.querySelector("#trending-panel")?.textContent).toContain("today");
+    expect(root.querySelector("#trending-panel output")).toBeNull();
+    expect(root.querySelectorAll('#trending-panel li[class*="card-reveal"]')).toHaveLength(1);
     await act(() => root.querySelector<HTMLButtonElement>("#popular-tab-streaming")?.click());
     await flush();
     expect(requests).toHaveLength(4);

@@ -47,13 +47,14 @@ function controls(root: HTMLElement) {
 }
 
 function reveal(node: HTMLElement) {
-  const section = node.getAttribute("role") === "tab" ? node.closest("section") : null;
-  (section ?? node).scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
-}
-
-function move(node: HTMLElement) {
-  node.focus({ preventScroll: true });
-  if (node.ownerDocument.activeElement === node) reveal(node);
+  const section = node.closest("section");
+  const options: ScrollIntoViewOptions = {
+    block: "nearest",
+    inline: "nearest",
+    behavior: "auto",
+  };
+  if (node.getAttribute("role") !== "tab" || !section) node.scrollIntoView(options);
+  section?.scrollIntoView(options);
 }
 
 function nativeKey(event: KeyboardEvent, root: HTMLElement) {
@@ -104,25 +105,26 @@ export function ownFocus(root: HTMLElement) {
   let lastContent: HTMLElement | undefined;
   let historyReturn = false;
   let pointer = false;
-  let focusedTab: HTMLElement | undefined;
+  let focusedControl: HTMLElement | undefined;
   let observedSection: HTMLElement | null = null;
   const observer =
     typeof ResizeObserver === "undefined"
       ? null
       : new ResizeObserver(() => {
-          if (focusedTab && doc.activeElement === focusedTab) reveal(focusedTab);
+          if (focusedControl && doc.activeElement === focusedControl) reveal(focusedControl);
         });
 
   function record() {
     const targets = controls(root);
     const active = targets.find((target) => target.node === doc.activeElement);
-    focusedTab = active?.node.getAttribute("role") === "tab" ? active.node : undefined;
-    const section = focusedTab?.closest("section") ?? null;
+    focusedControl = active?.node;
+    const section = focusedControl?.closest("section") ?? null;
     if (section !== observedSection) {
       observer?.disconnect();
       observedSection = section;
       if (section) observer?.observe(section);
     }
+    if (focusedControl) reveal(focusedControl);
     if (!active || active.shell || path === undefined) return;
     lastContent = active.node;
     memory.set(path, {
@@ -151,12 +153,12 @@ export function ownFocus(root: HTMLElement) {
         fallback(targets, path === undefined ? undefined : memory.get(path)) ?? targets[0];
       if (!target) return;
       event.preventDefault();
-      move(target.node);
+      target.node.focus({ preventScroll: true });
       return;
     }
     event.preventDefault();
     const next = destination(targets, origin, key);
-    if (next) move(next.node);
+    next?.node.focus({ preventScroll: true });
   }
   function pointerdown() {
     pointer = true;
@@ -165,36 +167,43 @@ export function ownFocus(root: HTMLElement) {
     historyReturn = true;
     pointer = false;
   }
+  function restoreRouteFocus(targets: readonly Control[], initial: boolean, nextPath: string) {
+    const lost =
+      lastContent !== undefined && !lastContent.isConnected && doc.activeElement === doc.body;
+    const active = targets.find((target) => target.node === doc.activeElement);
+    const shouldRestore = historyReturn || (lost && !active?.shell);
+    if (!initial && pointer && !historyReturn)
+      doc.defaultView?.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    if (!initial && !pointer && shouldRestore) {
+      const target = fallback(targets, memory.get(nextPath));
+      target?.node.focus({ preventScroll: true });
+    }
+  }
   doc.addEventListener("keydown", keydown);
   root.addEventListener("focusin", record);
   root.addEventListener("pointerdown", pointerdown);
   view.addEventListener("popstate", popstate);
   return {
-    route(nextPath: string) {
+    route(nextPath: string, entryFocus?: string) {
       if (path === nextPath) {
         historyReturn = false;
         return;
       }
       const initial = path === undefined;
-      const lost =
-        lastContent !== undefined && !lastContent.isConnected && doc.activeElement === doc.body;
       path = nextPath;
       const targets = controls(root);
-      const active = targets.find((target) => target.node === doc.activeElement);
-      const shouldRestore = historyReturn || (lost && !active?.shell);
-      if (!initial && pointer && !historyReturn)
+      const entry = targets.find((target) => target.id === entryFocus);
+      if (entry && !historyReturn) {
         view.scrollTo({ top: 0, left: 0, behavior: "auto" });
-      if (!initial && !pointer && shouldRestore) {
-        const target = fallback(targets, memory.get(path));
-        if (target) move(target.node);
-      }
+        entry.node.focus({ preventScroll: true });
+      } else restoreRouteFocus(targets, initial, nextPath);
       historyReturn = false;
       pointer = false;
       record();
     },
     dispose() {
       observer?.disconnect();
-      focusedTab = undefined;
+      focusedControl = undefined;
       doc.removeEventListener("keydown", keydown);
       root.removeEventListener("focusin", record);
       root.removeEventListener("pointerdown", pointerdown);

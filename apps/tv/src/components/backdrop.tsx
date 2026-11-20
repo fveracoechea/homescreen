@@ -4,7 +4,10 @@ import { MediaImage } from "./media-image";
 
 const styles = tv({
   slots: {
-    root: ["relative -mt-[var(--header-height)] overflow-hidden", "pt-[var(--header-height)]"],
+    root: [
+      "relative -mt-[var(--header-height)] overflow-hidden",
+      "bg-[var(--color-ink)] pt-[var(--header-height)]",
+    ],
     artwork: "absolute inset-0 h-full w-full object-cover object-[65%_center]",
     shade: "absolute inset-0 bg-[image:var(--artwork-shade)]",
     fade: "absolute inset-0 bg-[image:var(--artwork-fade)]",
