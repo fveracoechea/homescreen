@@ -26,7 +26,9 @@ test("typography preserves semantic headings independently of their visual scale
   );
   expect(root.querySelector("h1")?.textContent).toBe("My home");
   expect(root.querySelector("h1")?.id).toBe("home");
+  expect(root.querySelector("h1")?.classList.contains("leading-[1.15]")).toBe(true);
   expect(root.querySelector("h2")?.textContent).toBe("Films");
+  expect(root.querySelector("h2")?.classList.contains("leading-tight")).toBe(true);
   expect(root.querySelector("h3")?.textContent).toBe("Arrival");
   expect(root.querySelector("h3")?.classList.contains("text-[length:var(--type-body)]")).toBe(true);
 });
@@ -43,7 +45,9 @@ test("body defaults and muted captions use shared type and color tokens", () => 
   );
   expect(root.querySelector("p")?.textContent).toBe("A local selection.");
   expect(root.querySelector("p")?.classList.contains("text-[length:var(--type-body)]")).toBe(true);
+  expect(root.querySelector("p")?.classList.contains("leading-[1.4]")).toBe(true);
   expect(root.querySelector("span")?.classList.contains("text-[var(--color-muted)]")).toBe(true);
+  expect(root.querySelector("span")?.classList.contains("leading-[1.35]")).toBe(true);
   expect(root.querySelector("span")?.textContent).toBe("2024");
 });
 

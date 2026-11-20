@@ -16,7 +16,7 @@ const styles = tv({
       "flex aspect-[1.85] items-center justify-center p-4",
       "text-[length:var(--type-heading)] font-semibold tracking-tight",
     ],
-    name: "mt-3 block text-[length:var(--type-caption)]",
+    name: "mt-3 block text-[length:var(--type-card-title)]",
     notice: "min-h-[1.5em] text-[length:var(--type-caption)]",
   },
   variants: {
