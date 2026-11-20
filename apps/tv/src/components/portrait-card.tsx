@@ -5,7 +5,7 @@ import { Text } from "./typography";
 
 const styles = tv({
   slots: {
-    card: "rounded-[var(--radius-card)] pb-3 [scroll-margin:0]",
+    card: "scroll-m-0 scroll-mb-16 rounded-[var(--radius-card)] pb-3",
     portrait: [
       "relative mb-4 flex aspect-[2/3] items-center justify-center",
       "overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-panel)]",
