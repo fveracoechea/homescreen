@@ -38,6 +38,10 @@ export function Apps() {
   const [notice, setNotice] = useState("");
   const { route } = useLocation();
   const apps = preview ? demoApps : favorites;
+  const message =
+    notice ||
+    warning ||
+    (preview ? "Demo app list. Nothing is pinned yet; no TV is connected." : "");
   const classes = styles();
   return (
     <Section
@@ -78,13 +82,7 @@ export function Apps() {
         })}
       </Carousel>
       {!preview && apps.length === 0 && <p>No pinned apps. Choose apps in Edit favorites.</p>}
-      <output class={classes.notice()}>
-        {notice ||
-          warning ||
-          (preview
-            ? "Demo app list. Nothing is pinned yet; no TV is connected."
-            : "Saved on this device. TV launch is not available in this preview.")}
-      </output>
+      {message && <output class={classes.notice()}>{message}</output>}
     </Section>
   );
 }

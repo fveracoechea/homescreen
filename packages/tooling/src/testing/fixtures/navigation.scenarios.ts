@@ -24,13 +24,13 @@ async function focusVisible(view: Bun.WebView) {
 }
 
 export async function assertCarouselSnapping(view: Bun.WebView, artifacts: string) {
-  await waitFor(view, "document.querySelector('[data-nav-id=film-693134]')!==null");
+  await waitFor(view, "document.querySelector('[data-nav-id=trending-movie-1368337]')!==null");
   await view.cdp("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: "reduce" }],
   });
   for (const width of [420, 1280, 1920]) {
     await view.resize(width, 1080);
-    for (const label of ["Films to explore", "Favorite apps"]) {
+    for (const label of ["Trending this week", "Favorite apps"]) {
       const selector = `ol[aria-label=${JSON.stringify(label)}]`;
       const rail = `document.querySelector(${JSON.stringify(selector)})`;
       await view.evaluate(`(()=>{
@@ -58,7 +58,7 @@ export async function assertCarouselSnapping(view: Bun.WebView, artifacts: strin
 }
 
 export async function assertScrolling(view: Bun.WebView, artifacts: string) {
-  await waitFor(view, "document.querySelector('[data-nav-id=film-1184918]')!==null");
+  await waitFor(view, "document.querySelector('[data-nav-id=trending-tv-213375]')!==null");
   for (const motion of ["no-preference", "reduce"]) {
     await view.cdp("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: motion }],
@@ -69,26 +69,39 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
     );
     expect(
       await view.evaluate(
-        "getComputedStyle(document.querySelector('ol[aria-label=\"Films to explore\"]')).scrollBehavior",
+        "getComputedStyle(document.querySelector('ol[aria-label=\"Trending this week\"]')).scrollBehavior",
       ),
     ).toBe(behavior);
     const immediate = await view.evaluate(`(()=>{
-      const rail=document.querySelector('ol[aria-label="Films to explore"]');
+      const rail=document.querySelector('ol[aria-label="Trending this week"]');
       window.scrollTo({top:0,behavior:'instant'});
       rail.scrollTo({left:0,behavior:'instant'});
-      document.querySelector('[data-nav-id=film-1184918]').focus({preventScroll:true});
+      document.querySelector('[data-nav-id=trending-tv-213375]').focus({preventScroll:true});
       document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
       return {page:scrollY>0,carousel:rail.scrollLeft>0};
     })()`);
     expect(immediate).toEqual({ page: motion === "reduce", carousel: motion === "reduce" });
-    await focused(view, "film-120467");
+    await focused(view, "trending-tv-291507");
     await focusVisible(view);
     expect(await view.evaluate("scrollY>0")).toBe(true);
     expect(
       await view.evaluate(
-        "document.querySelector('ol[aria-label=\"Films to explore\"]').scrollLeft>0",
+        "document.querySelector('ol[aria-label=\"Trending this week\"]').scrollLeft>0",
       ),
     ).toBe(true);
+    const rail = "document.querySelector('ol[aria-label=\"Trending this week\"]')";
+    await waitFor(view, `getComputedStyle(${rail}.parentElement.firstElementChild).opacity==='1'`);
+    expect(await view.evaluate(`getComputedStyle(${rail}).scrollbarWidth`)).toBe("none");
+    expect(
+      await view.evaluate(`${rail}.parentElement.querySelectorAll('.overflow-x-auto').length`),
+    ).toBe(1);
+    expect(
+      await view.evaluate(`getComputedStyle(${rail}.parentElement.firstElementChild).transform`),
+    ).not.toBe("none");
+    await view.evaluate(
+      "document.querySelector('[data-nav-id=settings]').focus({preventScroll:true})",
+    );
+    await waitFor(view, `getComputedStyle(${rail}.parentElement.firstElementChild).opacity==='0'`);
     await Bun.write(`${artifacts}/scroll-${motion}.png`, await view.screenshot());
   }
 }
@@ -159,10 +172,10 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await focused(view, JSON.stringify(["demo.youtube", "preview"]));
   await view.press("ArrowDown");
   await focused(view, "trending-movie-1368337");
-  await view.evaluate("document.querySelector('[data-nav-id=film-693134]').focus()");
-  await focused(view, "film-693134");
+  await view.evaluate("document.querySelector('[data-nav-id=trending-movie-1368337]').focus()");
+  await focused(view, "trending-movie-1368337");
   for (let index = 0; index < 5; index += 1) await view.press("ArrowRight");
-  await focused(view, "film-120467");
+  await focused(view, "trending-tv-291507");
   await focusVisible(view);
   expect(
     await view.evaluate(
@@ -171,7 +184,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   ).toBe(true);
   await Bun.write(`${artifacts}/navigation-film-rail.png`, await view.screenshot());
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('h1').textContent==='The Grand Budapest Hotel'");
+  await waitFor(view, "document.querySelector('h1').textContent==='The Body'");
   await focused(view, "back-to-films");
   await focusVisible(view);
   expect(
@@ -180,7 +193,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
     ),
   ).toBe(true);
   await view.evaluate("history.back()");
-  await focused(view, "film-120467");
+  await focused(view, "trending-tv-291507");
   await click(view, '[data-nav-id="manage-favorites"]');
   await waitFor(view, "document.querySelector('#app-search')!==null");
   await view.evaluate("document.querySelector('#app-search').focus()");

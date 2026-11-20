@@ -10,6 +10,11 @@ const operations = [
   ["/3/movie/{movie_id}/credits", "Credits"],
   ["/3/movie/{movie_id}/videos", "Videos"],
   ["/3/movie/{movie_id}/watch/providers", "Providers"],
+  ["/3/trending/all/{time_window}", "TrendingMedia"],
+  ["/3/discover/movie", "DiscoverMovies"],
+  ["/3/movie/now_playing", "NowPlaying"],
+  ["/3/tv/on_the_air", "OnTv"],
+  ["/3/tv/{series_id}/videos", "TvVideos"],
 ] as const;
 
 function project(value: unknown): unknown {
@@ -27,6 +32,13 @@ function correctProperties(result: Record<string, unknown>) {
   // TMDB returns null for absent artwork and collections, unlike its example-derived schema.
   if (result.properties && typeof result.properties === "object") {
     const properties = z.record(z.string(), z.unknown()).parse(result.properties);
+    if (properties.vote_average) properties.vote_average = { type: "number" };
+    if (properties.first_air_date) properties.adult = { type: "boolean" };
+    // Mixed trending examples only describe movies, but the feed also returns TV names and dates.
+    if (properties.media_type && properties.title) {
+      properties.name = { type: "string" };
+      properties.first_air_date = { type: "string" };
+    }
     if (
       Object.keys(properties).length > 0 &&
       Object.keys(properties).every((key) => /^[A-Z]{2}$/.test(key))

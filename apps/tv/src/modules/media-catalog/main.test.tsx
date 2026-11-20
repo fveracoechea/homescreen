@@ -17,6 +17,7 @@ const movie = {
   artwork: null,
   poster: null,
 };
+const discoveryMovie = { ...movie, kind: "movie", trailer: null } as const;
 const detail: LiveFilmDetails = {
   source: "live",
   region: "US",
@@ -128,7 +129,7 @@ test("typed selectors project observer values without changing validated cache e
 
 test("failed live refresh hides the retained hero and remote navigation reaches rail retry", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(async () => Response.json({ source: "live", items: [movie] }), {
+    Object.assign(async () => Response.json({ source: "live", items: [discoveryMovie] }), {
       preconnect: globalThis.fetch.preconnect,
     }),
   );
@@ -137,20 +138,23 @@ test("failed live refresh hides the retained hero and remote navigation reaches 
     await flush();
     expect(fixture.root.querySelector("#featured-title")?.textContent).toBe(movie.title);
     wire.mockRejectedValue(new Error("upstream unavailable"));
-    await client.refetchQueries({ queryKey: LiveMedia.catalog({ category: "trending" }).queryKey });
+    await client.refetchQueries({
+      queryKey: LiveMedia.discovery({ section: "trending", category: "today" }).queryKey,
+    });
     await flush();
     expect(
-      client.getQueryData(LiveMedia.catalog({ category: "trending" }).queryKey)?.items,
-    ).toEqual([movie]);
+      client.getQueryData(LiveMedia.discovery({ section: "trending", category: "today" }).queryKey)
+        ?.items,
+    ).toEqual([discoveryMovie]);
     expect(fixture.root.querySelector("#featured-title") === null).toBe(true);
-    expect(fixture.root.textContent).toContain("Live movies are unavailable");
+    expect(fixture.root.textContent).toContain("Trending titles are unavailable");
     fixture.root.querySelector<HTMLElement>(":focus")?.blur();
     fixture.browser.document.dispatchEvent(
       new fixture.browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
     );
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-trending");
     wire.mockImplementation(
-      Object.assign(async () => Response.json({ source: "live", items: [movie] }), {
+      Object.assign(async () => Response.json({ source: "live", items: [discoveryMovie] }), {
         preconnect: globalThis.fetch.preconnect,
       }),
     );
@@ -239,7 +243,7 @@ test("an uncached country read restores remote focus and missing scores stay una
   }
 });
 
-test("live Home and film routes use inferred RPC reads without browser credentials and retain offline collections", async () => {
+test("live Home and film routes use inferred RPC reads without browser credentials", async () => {
   const browser = new Window({ url: "http://127.0.0.1:3012/" });
   Object.assign(globalThis, {
     window: browser,
@@ -258,7 +262,7 @@ test("live Home and film routes use inferred RPC reads without browser credentia
         return Response.json(
           new URL(request.url).pathname.endsWith("/11")
             ? detail
-            : { source: "live", items: [movie] },
+            : { source: "live", items: [discoveryMovie] },
         );
       },
       { preconnect: globalThis.fetch.preconnect },
@@ -267,8 +271,9 @@ test("live Home and film routes use inferred RPC reads without browser credentia
   const root = document.createElement("div");
   document.body.append(root);
   try {
-    await client.fetchQuery(LiveMedia.catalog({ category: "trending" }));
-    await client.fetchQuery(LiveMedia.catalog({ category: "popular" }));
+    await client.fetchQuery(LiveMedia.discovery({ section: "trending", category: "today" }));
+    await client.fetchQuery(LiveMedia.discovery({ section: "trailers", category: "popular" }));
+    await client.fetchQuery(LiveMedia.discovery({ section: "popular", category: "streaming" }));
     await act(() =>
       render(
         <QueryClientProvider client={client}>
@@ -280,7 +285,7 @@ test("live Home and film routes use inferred RPC reads without browser credentia
       ),
     );
     expect(root.querySelector("h1")?.textContent).toBe("A live film");
-    expect(root.textContent).toContain("other collections below remain offline previews");
+    expect(root.textContent).not.toContain("Live titles from TMDB");
     const link = root.querySelector<HTMLAnchorElement>('[data-nav-id="trending-movie-11"]');
     expect(link).not.toBeNull();
     await act(async () => {
@@ -294,7 +299,7 @@ test("live Home and film routes use inferred RPC reads without browser credentia
       "https://www.youtube.com/watch?v=AbCdEfGhI_1",
     );
     expect(root.textContent).toContain("Live listings.");
-    expect(requests.length).toBe(3);
+    expect(requests.length).toBe(4);
     expect(
       requests.every(
         (request) =>
@@ -303,7 +308,7 @@ test("live Home and film routes use inferred RPC reads without browser credentia
           !request.headers.has("authorization"),
       ),
     ).toBe(true);
-    expect(credentials).toEqual(["omit", "omit", "omit"]);
+    expect(credentials).toEqual(["omit", "omit", "omit", "omit"]);
   } finally {
     await act(() => render(null, root));
     client.clear();

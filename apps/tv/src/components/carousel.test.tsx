@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { render } from "preact";
+import { createRef, render } from "preact";
 import { Window } from "happy-dom";
 import { Carousel, CarouselItem } from "./carousel";
 
@@ -27,6 +27,12 @@ test("a carousel composes a labelled native list with snapping items and caller 
     expect(list?.classList.contains("snap-mandatory")).toBe(true);
     expect(list?.classList.contains("gap-8")).toBe(true);
     expect(root.querySelectorAll("ol > li")).toHaveLength(2);
+    expect(root.querySelectorAll(".overflow-x-auto")).toHaveLength(1);
+    expect(root.querySelector("ol")?.classList.contains("[scrollbar-width:none]")).toBe(true);
+    const thumb = root.querySelector('[aria-hidden="true"]');
+    if (!thumb) throw new Error("Missing scroll thumb");
+    expect(thumb.classList.contains("pointer-events-none")).toBe(true);
+    expect(thumb.classList.contains("group-focus-within:opacity-100")).toBe(true);
     expect(root.querySelector("li")?.classList.contains("snap-start")).toBe(true);
     expect(root.querySelector("li")?.classList.contains("shrink-0")).toBe(true);
     expect(root.querySelector("li")?.classList.contains("w-48")).toBe(true);
@@ -34,5 +40,50 @@ test("a carousel composes a labelled native list with snapping items and caller 
     expect(root.querySelector("a")?.getAttribute("href")).toBe("#film");
   } finally {
     render(null, root);
+  }
+});
+
+test("the thumb follows native scroll geometry without changing the scroll position", () => {
+  const browser = new Window();
+  Object.assign(globalThis, { window: browser, document: browser.document });
+  const root = document.createElement("div");
+  const ref = createRef<HTMLOListElement>();
+  document.body.append(root);
+  try {
+    render(
+      <Carousel ref={ref} aria-label="Native rail">
+        <CarouselItem>First</CarouselItem>
+        <CarouselItem>Second</CarouselItem>
+      </Carousel>,
+      root,
+    );
+    const rail = ref.current;
+    const container = rail?.parentElement;
+    const thumb = container?.querySelector<HTMLElement>('[aria-hidden="true"]');
+    if (!rail || !container || !thumb) throw new Error("Missing carousel elements");
+    Object.defineProperties(rail, {
+      clientWidth: { value: 400 },
+      scrollWidth: { value: 1600, configurable: true },
+    });
+    Object.defineProperty(container, "clientWidth", { value: 400 });
+    rail.scrollLeft = 600;
+    rail.dispatchEvent(new window.Event("scroll"));
+    expect(thumb.style.width).toBe("100px");
+    expect(thumb.style.transform).toBe("translateX(150px)");
+    expect(thumb.hidden).toBe(false);
+    expect(rail.scrollLeft).toBe(600);
+    rail.scrollLeft = 1800;
+    rail.dispatchEvent(new window.Event("scroll"));
+    expect(thumb.style.transform).toBe("translateX(300px)");
+    rail.scrollLeft = -100;
+    rail.dispatchEvent(new window.Event("scroll"));
+    expect(thumb.style.transform).toBe("translateX(0px)");
+    Object.defineProperty(rail, "scrollWidth", { value: 400 });
+    rail.dispatchEvent(new window.Event("scroll"));
+    expect(thumb.hidden).toBe(true);
+    expect(thumb.style.width).toBe("400px");
+  } finally {
+    render(null, root);
+    expect(ref.current).toBeNull();
   }
 });

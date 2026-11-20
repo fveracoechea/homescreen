@@ -1,10 +1,12 @@
 import type { ComponentProps } from "preact";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { tv, type VariantProps } from "tailwind-variants";
 
 const carousel = tv({
   base: [
-    "-mx-2 grid grid-flow-col list-none gap-5 overflow-x-auto px-2 py-3",
-    "snap-x snap-mandatory scroll-px-2 [scrollbar-width:thin]",
+    "-mx-2 grid grid-flow-col list-none gap-5 overflow-x-auto px-2 pb-3 pt-6",
+    "snap-x snap-mandatory scroll-px-2 [scrollbar-width:none]",
+    "[&::-webkit-scrollbar]:hidden",
   ],
   variants: {
     size: {
@@ -24,6 +26,13 @@ const carousel = tv({
   defaultVariants: { size: "wide" },
 });
 const item = tv({ base: "min-w-0 shrink-0 snap-start" });
+const scrollThumb = tv({
+  base: [
+    "pointer-events-none absolute left-0 top-0 h-1 rounded-full",
+    "bg-[var(--color-border)] opacity-0",
+    "group-focus-within:opacity-100 motion-safe:transition-opacity",
+  ],
+});
 
 interface CarouselProps
   extends Omit<ComponentProps<"ol">, "class" | "className">, VariantProps<typeof carousel> {
@@ -35,8 +44,53 @@ interface CarouselItemProps extends Omit<ComponentProps<"li">, "class" | "classN
 
 /** Native scrolling and snapping; callers compose semantic cards and focus targets. */
 export function Carousel(props: CarouselProps) {
-  const { size, class: className, ...rest } = props;
-  return <ol {...rest} class={carousel({ size, class: className })} />;
+  const { size, class: className, ref, children, ...rest } = props;
+  const root = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const thumb = useRef<HTMLDivElement>(null);
+  useLayoutEffect(
+    function observeNativeScrolling() {
+      const rail = list.current;
+      const indicator = thumb.current;
+      const container = root.current;
+      if (!rail || !indicator || !container) return;
+      const elements = { rail, indicator, container };
+      function measure() {
+        const { rail, indicator, container } = elements;
+        const range = rail.scrollWidth - rail.clientWidth;
+        const width = (container.clientWidth * rail.clientWidth) / rail.scrollWidth;
+        const progress = range > 0 ? Math.max(0, Math.min(1, rail.scrollLeft / range)) : 0;
+        indicator.style.width = `${width}px`;
+        indicator.style.transform = `translateX(${progress * (container.clientWidth - width)}px)`;
+        indicator.hidden = range <= 0;
+      }
+      measure();
+      const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+      observer?.observe(rail);
+      rail.addEventListener("scroll", measure, { passive: true });
+      return () => {
+        observer?.disconnect();
+        rail.removeEventListener("scroll", measure);
+      };
+    },
+    [children],
+  );
+  return (
+    <div ref={root} class="group relative min-w-0">
+      <div ref={thumb} class={scrollThumb()} aria-hidden="true" />
+      <ol
+        {...rest}
+        ref={(element) => {
+          list.current = element;
+          if (typeof ref === "function") ref(element);
+          else if (ref) ref.current = element;
+        }}
+        class={carousel({ size, class: className })}
+      >
+        {children}
+      </ol>
+    </div>
+  );
 }
 
 export function CarouselItem(props: CarouselItemProps) {

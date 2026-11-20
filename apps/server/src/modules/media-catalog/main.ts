@@ -6,10 +6,13 @@ import {
   filmParams,
   filmQuery,
   filmOutput,
+  discoveryQuery,
+  discoveryOutput,
 } from "@homescreen/contracts/media-catalog/schemas";
 import { fetchSchema } from "../../lib/fetch-schema";
 import { Http } from "../http/main";
 import { card, detail } from "./normalize";
+import { discovery } from "./discovery";
 
 interface Settings {
   token: string;
@@ -62,6 +65,16 @@ export const MediaCatalog = {
       return structuredClone(value);
     }
     return {
+      discovery(input: z.input<typeof discoveryQuery> & { signal: AbortSignal }) {
+        const { signal, ...filters } = input;
+        const query = discoveryQuery.parse(filters);
+        return read(`discovery:${JSON.stringify(query)}`, signal, discoveryOutput, () =>
+          discovery(client, {
+            ...query,
+            signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+          }),
+        );
+      },
       catalog(input: CatalogInput) {
         const { category } = catalogQuery.parse({ category: input.category });
         return read(`catalog:${category}`, input.signal, catalogOutput, async () => {

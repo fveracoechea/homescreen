@@ -7,6 +7,8 @@ import {
   filmOutput,
   filmQuery,
   filmParams,
+  discoveryQuery,
+  discoveryOutput,
 } from "@homescreen/contracts/media-catalog/schemas";
 import type { z } from "zod";
 import { transport } from "./transport";
@@ -14,6 +16,7 @@ import { transport } from "./transport";
 const client = hc<MediaAppType>("/", { fetch: transport });
 export type LiveFilmDetails = z.output<typeof filmOutput>;
 export type LiveMovieCard = z.output<typeof catalogOutput>["items"][number];
+export type DiscoveryItem = z.output<typeof discoveryOutput>["items"][number];
 type CatalogData = z.output<typeof catalogOutput>;
 function enabled() {
   return (
@@ -72,4 +75,29 @@ function useFilm<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
   return useQuery(film(input));
 }
 
-export const MediaCatalog = { enabled, catalog, film, useCatalog, useFilm };
+function discovery(input: z.input<typeof discoveryQuery>) {
+  const query = discoveryQuery.parse(input);
+  return queryOptions({
+    queryKey: ["live-media", "discovery", query],
+    queryFn: async ({ signal }) => {
+      const response = await client.media.discovery.$get({ query }, { init: { signal } });
+      return discoveryOutput.parse(await response.json());
+    },
+    enabled: enabled(),
+    staleTime: 120000,
+    retry: false,
+  });
+}
+function useDiscovery(input: z.input<typeof discoveryQuery>) {
+  return useQuery(discovery(input));
+}
+
+export const MediaCatalog = {
+  enabled,
+  catalog,
+  film,
+  useCatalog,
+  useFilm,
+  discovery,
+  useDiscovery,
+};

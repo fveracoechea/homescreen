@@ -12,20 +12,25 @@ import { useCategory } from "../category-state";
 import { useLocation } from "preact-iso";
 import { Navigation } from "../../navigation/main";
 import { MediaCatalog } from "../../media-catalog/main";
-import { Button } from "../../../components/button";
+import { DeferredRail, LiveRail } from "./live-rail";
 
 const styles = tv({
   slots: {
-    image: "aspect-video w-full rounded-[var(--radius-card)] object-cover",
+    image: "aspect-[2/3] w-full rounded-[var(--radius-card)] object-cover",
     copy: "space-y-1 px-1 pt-4",
   },
 });
 const classes = styles();
+const trendingTabs = [
+  { value: "today", label: "Today" },
+  { value: "week", label: "This week" },
+];
 const trailerTabs = [
   { value: "popular", label: "Popular" },
   { value: "streaming", label: "Streaming" },
   { value: "tv", label: "On TV" },
   { value: "rent", label: "For rent" },
+  { value: "theaters", label: "In theaters" },
 ];
 const popularTabs = [
   { value: "streaming", label: "Streaming" },
@@ -60,7 +65,10 @@ function MediaRail(props: MediaRailProps) {
   const { category, row } = props;
   const { url } = useLocation();
   return (
-    <Carousel aria-label={row === "trending" ? "Trending this week" : "Popular titles"}>
+    <Carousel
+      size="compact"
+      aria-label={row === "trending" ? "Trending this week" : "Popular titles"}
+    >
       {catalog.items({ category }).map((item) => (
         <CarouselItem key={`${item.kind}-${item.id}`}>
           <CardLink
@@ -69,16 +77,14 @@ function MediaRail(props: MediaRailProps) {
             data-nav-id={`${row}-${item.kind}-${item.id}`}
             data-nav-row={row}
           >
-            {item.artwork && (
-              <img class={classes.image()} src={item.artwork} alt="" loading="lazy" />
-            )}
+            {item.poster && <img class={classes.image()} src={item.poster} alt="" loading="lazy" />}
             <span class="sr-only">{item.title}</span>
           </CardLink>
           <div class={classes.copy()}>
-            <Text as="h3" size="body">
+            <Text as="h3" size="cardTitle">
               {item.title}
             </Text>
-            <Text as="p" size="caption" tone="muted">
+            <Text as="p" size="cardSubtitle" tone="muted">
               {item.kind === "tv" ? "TV series" : "Movie"} / {item.year || "Date not listed"}
             </Text>
           </div>
@@ -88,76 +94,33 @@ function MediaRail(props: MediaRailProps) {
   );
 }
 
-interface LiveMoviesProps {
-  category: "trending" | "popular";
-  row: string;
-}
-export function LiveMovies(props: LiveMoviesProps) {
-  const { category, row } = props;
-  const { url } = useLocation();
-  const result = MediaCatalog.useCatalog({ category });
-  if (result.isPending) return <output>Loading live movies…</output>;
-  if (result.isError)
-    return (
-      <div role="alert">
-        Live movies are unavailable.{" "}
-        <Button
-          data-nav-id={`retry-${row}`}
-          data-nav-row={row}
-          data-nav-fallback="content"
-          onClick={() => {
-            result.refetch().catch(() => {});
-          }}
-        >
-          Retry movies
-        </Button>
-      </div>
-    );
-  return (
-    <Stack>
-      <Text as="p" size="caption" tone="muted">
-        Live movie data from TMDB.
-      </Text>
-      {result.data.items.length === 0 ? (
-        <p>No movies found.</p>
-      ) : (
-        <Carousel aria-label={category === "trending" ? "Trending this week" : "Popular movies"}>
-          {result.data.items.map((item) => (
-            <CarouselItem key={item.id}>
-              <CardLink
-                href={routeHref(
-                  Navigation.links.detail({ path: `/movies/${item.id}`, returnTo: url }),
-                )}
-                aria-label={`Explore ${item.title}`}
-                data-nav-id={`${row}-movie-${item.id}`}
-                data-nav-row={row}
-              >
-                {item.artwork && (
-                  <img class={classes.image()} src={item.artwork} alt="" loading="lazy" />
-                )}
-                <span class="sr-only">{item.title}</span>
-              </CardLink>
-              <div class={classes.copy()}>
-                <Text as="h3" size="body">
-                  {item.title}
-                </Text>
-                <Text as="p" size="caption" tone="muted">
-                  Movie / {item.year || "Date not listed"}
-                </Text>
-              </div>
-            </CarouselItem>
-          ))}
-        </Carousel>
-      )}
-    </Stack>
-  );
-}
-
 export function Trending() {
+  const live = MediaCatalog.enabled();
+  const { value: category, select } = useCategory({
+    name: "trending",
+    fallback: "today",
+    options: trendingTabs,
+  });
   return (
-    <Section title="Trending this week" headingId="trending-heading">
-      {MediaCatalog.enabled() ? (
-        <LiveMovies category="trending" row="trending" />
+    <Section
+      title={live ? "Trending" : "Trending this week"}
+      headingId="trending-heading"
+      actions={
+        live && (
+          <Tabs
+            id="trending"
+            label="Trending period"
+            options={trendingTabs}
+            value={category}
+            onSelect={select}
+          />
+        )
+      }
+    >
+      {live ? (
+        <div id="trending-panel" role="tabpanel" aria-labelledby={`trending-tab-${category}`}>
+          <LiveRail section="trending" category={category} label="Trending titles" />
+        </div>
       ) : (
         <MediaRail category="trending" row="trending" />
       )}
@@ -166,6 +129,7 @@ export function Trending() {
 }
 
 export function TrailerCollection() {
+  const live = MediaCatalog.enabled();
   const { value: category, select: setCategory } = useCategory({
     name: "trailers",
     fallback: "popular",
@@ -173,8 +137,10 @@ export function TrailerCollection() {
   });
   const items = catalog.items({ category }).filter((item) => item.trailers.length > 0);
   return (
-    <Section title="Trailers" headingId="trailers-heading">
-      <Stack>
+    <Section
+      title="Latest trailers"
+      headingId="trailers-heading"
+      actions={
         <Tabs
           id="trailers"
           label="Trailer categories"
@@ -182,27 +148,26 @@ export function TrailerCollection() {
           value={category}
           onSelect={setCategory}
         />
+      }
+    >
+      <Stack>
         <div id="trailers-panel" role="tabpanel" aria-labelledby={`trailers-tab-${category}`}>
           <Stack>
-            <CategoryContext category={category} />
-            {items.length === 0 ? (
+            {live ? (
+              <DeferredRail>
+                <LiveRail section="trailers" category={category} label="Official trailers" />
+              </DeferredRail>
+            ) : items.length === 0 ? (
               <Text as="p">No official YouTube trailers in this snapshot.</Text>
             ) : (
-              <Carousel aria-label="Official trailers">
+              <Carousel key={category} aria-label="Official trailers">
                 {items.map((item) => (
                   <CarouselItem key={`${item.kind}-${item.id}`}>
                     <Stack space="tight">
-                      {item.artwork && (
-                        <img class={classes.image()} src={item.artwork} alt="" loading="lazy" />
-                      )}
-                      <Text as="h3" size="body">
-                        {item.title}
-                      </Text>
-                      <Text as="p" size="caption" tone="muted">
-                        {item.kind === "tv" ? "TV series" : "Movie"} / {item.trailers[0]?.name}
-                      </Text>
                       {item.trailers[0] && (
-                        <Trailers.UI.VideoLink
+                        <Trailers.UI.VideoCard
+                          title={item.title}
+                          artwork={item.artwork}
                           video={item.trailers[0]}
                           navId={`trailer-${item.kind}-${item.id}`}
                           row="trailers"
@@ -215,23 +180,23 @@ export function TrailerCollection() {
             )}
           </Stack>
         </div>
-        <Text as="p" size="caption" tone="muted">
-          YouTube links open in a new tab. Native TV app handoff is not connected.
-        </Text>
       </Stack>
     </Section>
   );
 }
 
 export function PopularCollection() {
+  const live = MediaCatalog.enabled();
   const { value: category, select: setCategory } = useCategory({
     name: "popular",
     fallback: "streaming",
     options: popularTabs,
   });
   return (
-    <Section title="What's popular" headingId="popular-heading">
-      <Stack>
+    <Section
+      title="What's popular"
+      headingId="popular-heading"
+      actions={
         <Tabs
           id="popular"
           label="Popular categories"
@@ -239,10 +204,19 @@ export function PopularCollection() {
           value={category}
           onSelect={setCategory}
         />
+      }
+    >
+      <Stack>
         <div id="popular-panel" role="tabpanel" aria-labelledby={`popular-tab-${category}`}>
           <Stack>
             <CategoryContext category={category} />
-            <MediaRail category={category} row="popular" />
+            {live ? (
+              <DeferredRail>
+                <LiveRail section="popular" category={category} label="Popular titles" />
+              </DeferredRail>
+            ) : (
+              <MediaRail key={category} category={category} row="popular" />
+            )}
           </Stack>
         </div>
       </Stack>

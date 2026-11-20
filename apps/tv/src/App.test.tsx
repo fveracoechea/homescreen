@@ -35,6 +35,7 @@ test("a fresh TV home accepts directional input without Tab or pointer focus", a
       ),
     );
     expect(document.activeElement === document.body).toBe(true);
+    expect(root.textContent).not.toContain("not endorsed or certified by TMDB");
     expect(press("ArrowDown")).toBe(true);
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("featured-details");
     expect(press("ArrowRight")).toBe(true);
@@ -81,6 +82,9 @@ test("configured settings show the synthetic response and refresh without blocki
       await new Promise((resolve) => setTimeout(resolve, 40));
     });
     expect(root.textContent).toContain("synthetic idle");
+    expect(root.querySelector('[aria-labelledby="credits-heading"]')?.textContent).toContain(
+      "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    );
     expect(root.textContent).toContain("Configured synthetic entity");
     expect(requests).toBe(1);
     await act(async () => {
@@ -289,9 +293,7 @@ test("unknown routes preserve local navigation and identify the missing screen",
       "file:///desktop/index.html?route=%2Fsettings",
     );
     expect(root.querySelector("main")?.id).toBe("main");
-    expect(root.querySelector("footer")?.textContent).toBe(
-      "Desktop preview. TV integration is not available.",
-    );
+    expect(root.querySelector("footer") === null).toBe(true);
   } finally {
     render(null, root);
   }

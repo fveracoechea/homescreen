@@ -143,15 +143,15 @@ export async function assertDetails(input: {
   await view.evaluate("history.back()");
   await waitFor(view, "document.querySelector('#featured-title')!==null");
   expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("featured-details");
-  await view.scrollTo('[data-nav-id="film-693134"]');
-  await view.evaluate("document.querySelector('[data-nav-id=film-693134]').focus()");
+  await view.scrollTo('[data-nav-id="trending-movie-1368337"]');
+  await view.evaluate("document.querySelector('[data-nav-id=trending-movie-1368337]').focus()");
   for (let index = 0; index < 5; index += 1) await view.press("ArrowRight");
-  expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("film-120467");
+  expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("trending-tv-291507");
   await Bun.write(`${artifacts}/home-rail.png`, await view.screenshot());
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('#film-title')!==null");
+  await waitFor(view, "document.querySelector('#show-title')!==null");
   await view.evaluate("history.back()");
-  await waitFor(view, "document.activeElement.dataset.navId==='film-120467'");
+  await waitFor(view, "document.activeElement.dataset.navId==='trending-tv-291507'");
   await Bun.write(
     `${artifacts}/native-scroll.json`,
     JSON.stringify({
@@ -197,7 +197,7 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
   await view.click("#trailers-tab-tv");
   await waitFor(
     view,
-    "document.querySelector('#trailers-panel').textContent.includes('TV series')",
+    "document.querySelector('#trailers-panel').textContent.includes('The Simpsons')",
   );
   expect(
     await view.evaluate(

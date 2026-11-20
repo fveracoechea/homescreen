@@ -33,6 +33,8 @@ export const TrendingResponse = zod.object({
         video: zod.boolean().optional(),
         vote_average: zod.number().optional(),
         vote_count: zod.int().optional(),
+        name: zod.string().optional(),
+        first_air_date: zod.string().optional(),
       }),
     )
     .optional(),
@@ -308,6 +310,292 @@ export const ProvidersResponse = zod.object({
             }),
           )
           .optional(),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * Get the trending movies, TV shows and people.
+ * @summary All
+ */
+export const TrendingMediaParams = zod.strictObject({
+  time_window: zod.enum(["day", "week"]),
+});
+
+export const TrendingMediaQueryParams = zod.strictObject({
+  language: zod.string().optional().describe("`ISO-639-1`-`ISO-3166-1` code"),
+});
+
+export const TrendingMediaResponse = zod.object({
+  page: zod.int().optional(),
+  results: zod
+    .array(
+      zod.object({
+        adult: zod.boolean().optional(),
+        backdrop_path: zod.union([zod.string(), zod.null()]).optional(),
+        id: zod.int().optional(),
+        title: zod.string().optional(),
+        original_language: zod.string().optional(),
+        original_title: zod.string().optional(),
+        overview: zod.string().optional(),
+        poster_path: zod.union([zod.string(), zod.null()]).optional(),
+        media_type: zod.string().optional(),
+        genre_ids: zod.array(zod.int()).optional(),
+        popularity: zod.number().optional(),
+        release_date: zod.string().optional(),
+        video: zod.boolean().optional(),
+        vote_average: zod.number().optional(),
+        vote_count: zod.int().optional(),
+        name: zod.string().optional(),
+        first_air_date: zod.string().optional(),
+      }),
+    )
+    .optional(),
+  total_pages: zod.int().optional(),
+  total_results: zod.int().optional(),
+});
+
+/**
+ * Find movies using over 30 filters and sort options.
+ * @summary Movie
+ */
+export const DiscoverMoviesQueryParams = zod.strictObject({
+  certification: zod.string().optional().describe("use in conjunction with `region`"),
+  "certification.gte": zod.string().optional().describe("use in conjunction with `region`"),
+  "certification.lte": zod.string().optional().describe("use in conjunction with `region`"),
+  certification_country: zod
+    .string()
+    .optional()
+    .describe(
+      "use in conjunction with the `certification`, `certification.gte` and `certification.lte` filters",
+    ),
+  include_adult: zod.boolean().optional(),
+  include_video: zod.boolean().optional(),
+  language: zod.string().optional(),
+  page: zod.int().optional(),
+  primary_release_year: zod.int().optional(),
+  "primary_release_date.gte": zod.iso.date().optional(),
+  "primary_release_date.lte": zod.iso.date().optional(),
+  region: zod.string().optional(),
+  "release_date.gte": zod.iso.date().optional(),
+  "release_date.lte": zod.iso.date().optional(),
+  sort_by: zod
+    .enum([
+      "original_title.asc",
+      "original_title.desc",
+      "popularity.asc",
+      "popularity.desc",
+      "revenue.asc",
+      "revenue.desc",
+      "primary_release_date.asc",
+      "title.asc",
+      "title.desc",
+      "primary_release_date.desc",
+      "vote_average.asc",
+      "vote_average.desc",
+      "vote_count.asc",
+      "vote_count.desc",
+    ])
+    .optional(),
+  "vote_average.gte": zod.number().optional(),
+  "vote_average.lte": zod.number().optional(),
+  "vote_count.gte": zod.number().optional(),
+  "vote_count.lte": zod.number().optional(),
+  watch_region: zod
+    .string()
+    .optional()
+    .describe(
+      "use in conjunction with `with_watch_monetization_types ` or `with_watch_providers `",
+    ),
+  with_cast: zod
+    .string()
+    .optional()
+    .describe("can be a comma (`AND`) or pipe (`OR`) separated query"),
+  with_companies: zod
+    .string()
+    .optional()
+    .describe("can be a comma (`AND`) or pipe (`OR`) separated query"),
+  with_crew: zod
+    .string()
+    .optional()
+    .describe("can be a comma (`AND`) or pipe (`OR`) separated query"),
+  with_genres: zod
+    .string()
+    .optional()
+    .describe("can be a comma (`AND`) or pipe (`OR`) separated query"),
+  with_keywords: zod
+    .string()
+    .optional()
+    .describe("can be a comma (`AND`) or pipe (`OR`) separated query"),
+  with_origin_country: zod.string().optional(),
+  with_original_language: zod.string().optional(),
+  with_people: zod
+    .string()
+    .optional()
+    .describe("can be a comma (`AND`) or pipe (`OR`) separated query"),
+  with_release_type: zod
+    .int()
+    .optional()
+    .describe(
+      "possible values are: [1, 2, 3, 4, 5, 6] can be a comma (`AND`) or pipe (`OR`) separated query, can be used in conjunction with `region`",
+    ),
+  "with_runtime.gte": zod.int().optional(),
+  "with_runtime.lte": zod.int().optional(),
+  with_watch_monetization_types: zod
+    .string()
+    .optional()
+    .describe(
+      "possible values are: [flatrate, free, ads, rent, buy] use in conjunction with `watch_region`, can be a comma (`AND`) or pipe (`OR`) separated query",
+    ),
+  with_watch_providers: zod
+    .string()
+    .optional()
+    .describe(
+      "use in conjunction with `watch_region`, can be a comma (`AND`) or pipe (`OR`) separated query",
+    ),
+  without_companies: zod.string().optional(),
+  without_genres: zod.string().optional(),
+  without_keywords: zod.string().optional(),
+  without_watch_providers: zod.string().optional(),
+  year: zod.int().optional(),
+});
+
+export const DiscoverMoviesResponse = zod.object({
+  page: zod.int().optional(),
+  results: zod
+    .array(
+      zod.object({
+        adult: zod.boolean().optional(),
+        backdrop_path: zod.union([zod.string(), zod.null()]).optional(),
+        genre_ids: zod.array(zod.int()).optional(),
+        id: zod.int().optional(),
+        original_language: zod.string().optional(),
+        original_title: zod.string().optional(),
+        overview: zod.string().optional(),
+        popularity: zod.number().optional(),
+        poster_path: zod.union([zod.string(), zod.null()]).optional(),
+        release_date: zod.string().optional(),
+        title: zod.string().optional(),
+        video: zod.boolean().optional(),
+        vote_average: zod.number().optional(),
+        vote_count: zod.int().optional(),
+      }),
+    )
+    .optional(),
+  total_pages: zod.int().optional(),
+  total_results: zod.int().optional(),
+});
+
+/**
+ * Get a list of movies that are currently in theatres.
+ * @summary Now Playing
+ */
+export const NowPlayingQueryParams = zod.strictObject({
+  language: zod.string().optional(),
+  page: zod.int().optional(),
+  region: zod.string().optional().describe("ISO-3166-1 code"),
+});
+
+export const NowPlayingResponse = zod.object({
+  dates: zod
+    .object({
+      maximum: zod.string().optional(),
+      minimum: zod.string().optional(),
+    })
+    .optional(),
+  page: zod.int().optional(),
+  results: zod
+    .array(
+      zod.object({
+        adult: zod.boolean().optional(),
+        backdrop_path: zod.union([zod.string(), zod.null()]).optional(),
+        genre_ids: zod.array(zod.int()).optional(),
+        id: zod.int().optional(),
+        original_language: zod.string().optional(),
+        original_title: zod.string().optional(),
+        overview: zod.string().optional(),
+        popularity: zod.number().optional(),
+        poster_path: zod.union([zod.string(), zod.null()]).optional(),
+        release_date: zod.string().optional(),
+        title: zod.string().optional(),
+        video: zod.boolean().optional(),
+        vote_average: zod.number().optional(),
+        vote_count: zod.int().optional(),
+      }),
+    )
+    .optional(),
+  total_pages: zod.int().optional(),
+  total_results: zod.int().optional(),
+});
+
+/**
+ * Get a list of TV shows that air in the next 7 days.
+ * @summary On The Air
+ */
+export const OnTvQueryParams = zod.strictObject({
+  language: zod.string().optional(),
+  page: zod.int().optional(),
+  timezone: zod.string().optional(),
+});
+
+export const OnTvResponse = zod.object({
+  page: zod.int().optional(),
+  results: zod
+    .array(
+      zod.object({
+        backdrop_path: zod.union([zod.string(), zod.null()]).optional(),
+        first_air_date: zod.string().optional(),
+        genre_ids: zod.array(zod.int()).optional(),
+        id: zod.int().optional(),
+        name: zod.string().optional(),
+        origin_country: zod.array(zod.string()).optional(),
+        original_language: zod.string().optional(),
+        original_name: zod.string().optional(),
+        overview: zod.string().optional(),
+        popularity: zod.number().optional(),
+        poster_path: zod.union([zod.string(), zod.null()]).optional(),
+        vote_average: zod.number().optional(),
+        vote_count: zod.int().optional(),
+        adult: zod.boolean().optional(),
+      }),
+    )
+    .optional(),
+  total_pages: zod.int().optional(),
+  total_results: zod.int().optional(),
+});
+
+/**
+ * Get the videos that belong to a TV show.
+ * @summary Videos
+ */
+export const TvVideosParams = zod.strictObject({
+  series_id: zod.int(),
+});
+
+export const TvVideosQueryParams = zod.strictObject({
+  include_video_language: zod
+    .string()
+    .optional()
+    .describe("filter the list results by language, supports more than one value by using a comma"),
+  language: zod.string().optional(),
+});
+
+export const TvVideosResponse = zod.object({
+  id: zod.int().optional(),
+  results: zod
+    .array(
+      zod.object({
+        iso_639_1: zod.string().optional(),
+        iso_3166_1: zod.string().optional(),
+        name: zod.string().optional(),
+        key: zod.string().optional(),
+        site: zod.string().optional(),
+        size: zod.int().optional(),
+        type: zod.string().optional(),
+        official: zod.boolean().optional(),
+        published_at: zod.string().optional(),
+        id: zod.string().optional(),
       }),
     )
     .optional(),

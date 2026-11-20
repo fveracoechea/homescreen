@@ -28,7 +28,9 @@ test("home categories change captured titles and trailers, preserve their URL, a
     const popularTrailers = root.querySelector("#trailers-panel")?.textContent;
     await act(() => root.querySelector<HTMLButtonElement>("#trailers-tab-tv")?.click());
     expect(root.querySelector("#trailers-panel")?.textContent).not.toBe(popularTrailers);
-    expect(root.querySelector("#trailers-panel")?.textContent).toContain("TV series");
+    expect(root.querySelector("#trailers-panel")?.textContent).toContain("The Simpsons");
+    expect(root.querySelectorAll("#trailers-panel a svg").length).toBeGreaterThan(0);
+    expect(root.querySelector("#trailers-panel button")).toBeNull();
     expect(root.querySelector("#trailers-panel a")?.getAttribute("href")).toStartWith(
       "https://www.youtube.com/watch?v=",
     );

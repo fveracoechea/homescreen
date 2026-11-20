@@ -15,9 +15,37 @@ import {
   VideosResponse,
   ProvidersParams,
   ProvidersResponse,
+  TrendingMediaParams,
+  TrendingMediaQueryParams,
+  TrendingMediaResponse,
+  DiscoverMoviesQueryParams,
+  DiscoverMoviesResponse,
+  NowPlayingQueryParams,
+  NowPlayingResponse,
+  OnTvQueryParams,
+  OnTvResponse,
+  TvVideosParams,
+  TvVideosQueryParams,
+  TvVideosResponse,
 } from "@homescreen/contracts/media-catalog/generated/schemas";
 
 export const mediaRoutes = {
+  "@get/3/trending/all/:time_window": {
+    params: TrendingMediaParams,
+    query: TrendingMediaQueryParams,
+    output: TrendingMediaResponse,
+  },
+  "@get/3/discover/movie": {
+    query: DiscoverMoviesQueryParams,
+    output: DiscoverMoviesResponse,
+  },
+  "@get/3/movie/now_playing": { query: NowPlayingQueryParams, output: NowPlayingResponse },
+  "@get/3/tv/on_the_air": { query: OnTvQueryParams, output: OnTvResponse },
+  "@get/3/tv/:series_id/videos": {
+    params: TvVideosParams,
+    query: TvVideosQueryParams,
+    output: TvVideosResponse,
+  },
   "@get/3/trending/movie/:time_window": {
     params: TrendingParams,
     query: TrendingQueryParams,

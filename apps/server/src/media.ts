@@ -1,7 +1,12 @@
 import { Hono } from "hono";
 import { logger } from "hono/logger";
 import { validator } from "hono/validator";
-import { catalogQuery, filmParams, filmQuery } from "@homescreen/contracts/media-catalog/schemas";
+import {
+  catalogQuery,
+  filmParams,
+  filmQuery,
+  discoveryQuery,
+} from "@homescreen/contracts/media-catalog/schemas";
 import type { MediaCatalog } from "./modules/media-catalog/main";
 
 export interface MediaBindings {
@@ -12,6 +17,20 @@ export const mediaApp = new Hono<{ Bindings: MediaBindings }>()
   .basePath("/media")
   .use(logger((message) => console.log(message.replace(/[?#]\S*/g, ""))))
   .onError((_error, context) => context.json({ error: "Movie data is unavailable" }, 503))
+  .get(
+    "/discovery",
+    validator("query", (value, context) => {
+      const parsed = discoveryQuery.safeParse(value);
+      return parsed.success ? parsed.data : context.json({ error: "Invalid discovery query" }, 400);
+    }),
+    async (context) =>
+      context.json(
+        await context.env.media.discovery({
+          ...context.req.valid("query"),
+          signal: context.req.raw.signal,
+        }),
+      ),
+  )
   .get(
     "/catalog",
     validator("query", (value, context) => {

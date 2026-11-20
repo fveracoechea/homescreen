@@ -22,7 +22,7 @@
     --space-tight: 0.75rem;
     --space-inline: 1rem;
     --space-stack: 1.5rem;
-    --space-section: 3rem;
+    --space-section: 4rem;
     --focus-width: 3px;
     --focus-offset: 5px;
     --page-gutter: clamp(1.5rem, 4.5vw, 5.5rem);
@@ -42,6 +42,8 @@
     );
     --type-caption: clamp(0.9rem, 1.05vw, 1.25rem);
     --type-body: clamp(1rem, 1.25vw, 1.5rem);
+    --type-card-title: clamp(0.9rem, 1.05vw, 1.25rem);
+    --type-card-subtitle: clamp(0.8rem, 0.9vw, 1rem);
     --type-heading: clamp(1.35rem, 1.7vw, 2rem);
     --type-title: clamp(2rem, 2.8vw, 3.5rem);
     --type-display: clamp(3rem, 5.8vw, 7rem);

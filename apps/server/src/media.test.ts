@@ -21,6 +21,9 @@ test("the actual movie route tree validates query and IDs before upstream work a
       "/media/catalog?api_key=secret",
       "/media/movies/0",
       "/media/movies/11?region=XX",
+      "/media/discovery?section=popular&category=today",
+      "/media/discovery?section=trending&category=today&api_key=secret",
+      "/media/discovery?section=popular&category=rent&region=XX",
     ])
       expect((await mediaApp.request(path, {}, bindings)).status).toBe(400);
     expect(calls).toBe(0);

@@ -20,7 +20,7 @@ export function Videos(props: VideosProps) {
             {videos.map((video) => (
               <CarouselItem key={video.key}>
                 <Stack space="tight">
-                  <Text as="h3" size="body">
+                  <Text as="h3" size="cardTitle">
                     {video.name}
                   </Text>
                   <VideoLink video={video} navId={`video-${video.key}`} row="videos" />
@@ -29,9 +29,6 @@ export function Videos(props: VideosProps) {
             ))}
           </Carousel>
         )}
-        <Text as="p" size="caption" tone="muted">
-          YouTube links open in a new tab. Native TV app handoff is not connected.
-        </Text>
       </Stack>
     </Section>
   );

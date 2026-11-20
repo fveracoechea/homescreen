@@ -7,7 +7,7 @@ export async function transport(input: RequestInfo | URL, init?: RequestInit) {
   if (
     url.origin !== location.origin ||
     request.method !== "GET" ||
-    !/^\/media\/(catalog|movies\/[1-9]\d{0,8})$/.test(url.pathname)
+    !/^\/media\/(catalog|discovery|movies\/[1-9]\d{0,8})$/.test(url.pathname)
   )
     throw new Error("Invalid movie request");
   const controller = new AbortController();

@@ -1,16 +1,12 @@
-import { useRef } from "preact/hooks";
 import { tv } from "tailwind-variants";
 import { Button, ButtonLink } from "../../../components/button";
-import { CardLink } from "../../../components/card";
-import { Carousel, CarouselItem } from "../../../components/carousel";
 import { Icon } from "../../../components/icon";
 import { Inline, Page, Stack } from "../../../components/layout";
-import { Section } from "../../../components/section";
 import { Text } from "../../../components/typography";
 import { Launcher } from "../../launcher/main";
 import { Movie } from "../../movie/main";
 import { routeHref } from "../../../lib/file-location";
-import { Trending, TrailerCollection, PopularCollection, LiveMovies } from "./collections";
+import { Trending, TrailerCollection, PopularCollection } from "./collections";
 import { catalog } from "../catalog";
 import { useLocation } from "preact-iso";
 import { Navigation } from "../../navigation/main";
@@ -30,10 +26,6 @@ const styles = tv({
     title: "max-w-[32rem]",
     description: "max-w-[41ch] line-clamp-3",
     shelves: "relative -mt-6 pb-10",
-    movieImage: ["aspect-video w-full rounded-[var(--radius-card)] object-cover"],
-    movieAction: "scroll-mb-28",
-    movieCopy: "space-y-1 px-1 pt-4",
-    attribution: "py-10",
   },
 });
 const classes = styles();
@@ -48,9 +40,17 @@ export function Home() {
 }
 
 function LiveHome() {
-  const movies = MediaCatalog.useCatalog({ category: "trending" });
+  const movies = MediaCatalog.useDiscovery({
+    section: "trending",
+    category: "today",
+  });
   return (
-    <HomeContent selected={movies.isError ? undefined : movies.data?.items[0]} source="live" />
+    <HomeContent
+      selected={
+        movies.isError ? undefined : movies.data?.items.find((item) => item.kind === "movie")
+      }
+      source="live"
+    />
   );
 }
 
@@ -61,7 +61,6 @@ interface HomeContentProps {
 function HomeContent(props: HomeContentProps) {
   const { selected, source } = props;
   const { url } = useLocation();
-  const firstFilm = useRef<HTMLAnchorElement>(null);
   const live = source === "live";
   return (
     <>
@@ -120,7 +119,9 @@ function HomeContent(props: HomeContentProps) {
                   variant="secondary"
                   data-nav-id="browse-films"
                   data-nav-row="featured"
-                  onClick={() => firstFilm.current?.focus()}
+                  onClick={() =>
+                    document.querySelector<HTMLElement>('[data-nav-row="trending"]')?.focus()
+                  }
                 >
                   Browse films
                 </Button>
@@ -132,72 +133,15 @@ function HomeContent(props: HomeContentProps) {
       <Page class={classes.shelves()}>
         <Stack space="section">
           <Launcher.UI.Apps />
-          {live && (
+          {!live && (
             <Text as="p" size="caption" tone="muted">
-              Live Trending and popular movies. Movie details include live cast, trailers and
-              regional watch listings. The other collections below remain offline previews.
+              TMDB snapshot, captured {catalog.retrieved}. Availability categories use{" "}
+              {catalog.country.name}.
             </Text>
           )}
-          <Text as="p" size="caption" tone="muted">
-            TMDB snapshot, captured {catalog.retrieved}. Availability categories use{" "}
-            {catalog.country.name}.
-          </Text>
           <Trending />
-          {live && (
-            <Section title="Popular movies" headingId="live-popular-heading">
-              <LiveMovies category="popular" row="live-popular" />
-            </Section>
-          )}
           <TrailerCollection />
           <PopularCollection />
-          <Section
-            title="Make a night of it"
-            headingId="films-heading"
-            actions={
-              <Text as="span" size="caption" tone="muted">
-                A few films worth a look
-              </Text>
-            }
-          >
-            <Carousel aria-label="Films to explore">
-              {Movie.offline.films.slice(0, 6).map((movie) => (
-                <CarouselItem key={movie.id}>
-                  <CardLink
-                    href={routeHref(
-                      Navigation.links.detail({ path: `/movies/${movie.id}`, returnTo: url }),
-                    )}
-                    class={classes.movieAction()}
-                    ref={movie.id === featured?.id ? firstFilm : null}
-                    aria-label={`Explore ${movie.title}`}
-                    data-nav-id={`film-${movie.id}`}
-                    data-nav-row="films"
-                  >
-                    <img src={movie.artwork} alt="" loading="lazy" class={classes.movieImage()} />
-                    <span class="sr-only">{movie.title}</span>
-                  </CardLink>
-                  <div class={classes.movieCopy()}>
-                    <Text as="h3" size="body">
-                      {movie.title}
-                    </Text>
-                    <Text as="p" size="caption" tone="muted">
-                      {movie.year} / {movie.genre}
-                    </Text>
-                  </div>
-                </CarouselItem>
-              ))}
-            </Carousel>
-          </Section>
-          <div class={classes.attribution()}>
-            <Text as="p" size="caption" tone="muted">
-              Film metadata and artwork from TMDB. Snapshot {Movie.offline.artworkRetrieved}.
-            </Text>
-            <Text as="p" size="caption" tone="muted">
-              {live
-                ? "Snapshot shelves are not live recommendations."
-                : "An offline selection, not live recommendations."}{" "}
-              No streaming service is connected.
-            </Text>
-          </div>
         </Stack>
       </Page>
     </>

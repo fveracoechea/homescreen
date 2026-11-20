@@ -21,7 +21,7 @@ export function startDev(port = 3001, mediaPort = 3002) {
         return new Response("Request denied", { status: 403 });
       if (request.method !== "GET" || request.body)
         return new Response("Method not allowed", { status: 405 });
-      if (/^\/media\/(config$|catalog$|movies(?:\/|$))/.test(path))
+      if (/^\/media\/(config$|catalog$|discovery$|movies(?:\/|$))/.test(path))
         return movie(path + url.search, request.signal);
       if (path === "/" || path === "/index.html") {
         const config = await movie("/media/config", request.signal);

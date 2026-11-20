@@ -13,6 +13,8 @@ const text = tv({
       heading: "text-[length:var(--type-heading)] font-semibold leading-snug",
       body: "max-w-[55ch] text-[length:var(--type-body)] leading-relaxed",
       caption: "text-[length:var(--type-caption)] leading-relaxed",
+      cardTitle: "text-[length:var(--type-card-title)] leading-[1.3]",
+      cardSubtitle: "text-[length:var(--type-card-subtitle)] leading-[1.35]",
     },
     tone: {
       default: "text-[var(--color-text)]",

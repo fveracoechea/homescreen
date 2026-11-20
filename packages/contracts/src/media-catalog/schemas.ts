@@ -39,6 +39,31 @@ export const catalogOutput = z.strictObject({
   source: z.literal("live"),
   items: z.array(catalogItem).max(20),
 });
+export const discoveryQuery = z.discriminatedUnion("section", [
+  z.strictObject({
+    section: z.literal("trending"),
+    category: z.enum(["today", "week"]),
+    region: region.default("US"),
+  }),
+  z.strictObject({
+    section: z.literal("trailers"),
+    category: z.enum(["popular", "streaming", "tv", "rent", "theaters"]),
+    region: region.default("US"),
+  }),
+  z.strictObject({
+    section: z.literal("popular"),
+    category: z.enum(["streaming", "tv", "rent", "theaters"]),
+    region: region.default("US"),
+  }),
+]);
+export const discoveryItem = catalogItem.extend({
+  kind: z.enum(["movie", "tv"]),
+  trailer: trailer.nullable(),
+});
+export const discoveryOutput = z.strictObject({
+  source: z.literal("live"),
+  items: z.array(discoveryItem).max(20),
+});
 export const filmOutput = z.strictObject({
   source: z.literal("live"),
   film: catalogItem.extend({

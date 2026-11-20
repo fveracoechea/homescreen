@@ -2,12 +2,13 @@ import { tv } from "tailwind-variants";
 
 const styles = tv({
   slots: {
-    list: "flex flex-wrap gap-2",
+    list: ["flex max-w-full flex-wrap rounded-full p-1", "border border-[var(--color-border)]"],
     tab: [
-      "min-h-[var(--control-size)] rounded-[var(--radius-control)] px-5 py-3",
-      "border border-[var(--color-border)] text-[length:var(--type-body)]",
+      "min-h-[var(--control-size)] rounded-full px-5 py-2",
+      "text-[length:var(--type-caption)] font-semibold",
+      "motion-safe:transition-colors motion-safe:duration-200",
       "aria-selected:bg-[var(--color-text)] aria-selected:text-[var(--color-ink)]",
-      "hover:bg-[var(--color-panel-hover)]",
+      "aria-[selected=false]:hover:bg-[var(--color-panel-hover)]",
     ],
   },
 });

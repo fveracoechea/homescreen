@@ -1,6 +1,7 @@
 import { Route, Router, useLocation } from "preact-iso";
 import { Page, Stack } from "./components/layout";
 import { Text } from "./components/typography";
+import { Section } from "./components/section";
 import { Icon } from "./components/icon";
 import { tv } from "tailwind-variants";
 import { HomeControl } from "./modules/home-control/main";
@@ -31,7 +32,6 @@ const shell = tv({
       "aria-[current=page]:text-[var(--color-text)]",
     ],
     screen: "py-12",
-    footer: "pb-8 text-[length:var(--type-caption)] text-[var(--color-muted)]",
   },
 });
 const classes = shell();
@@ -66,6 +66,9 @@ function Settings(props: AppProps) {
     <Page class={classes.screen()}>
       <Stack space="section">
         <HomeControl.UI.Settings scope={statusScope} />
+        <Section title="Credits" headingId="credits-heading">
+          <Discovery.UI.Credits />
+        </Section>
       </Stack>
     </Page>
   );
@@ -148,10 +151,6 @@ export function App(props: AppProps) {
           <Route default component={NotFound} />
         </Router>
       </main>
-      <Page>
-        <Discovery.UI.Credits />
-        <footer class={classes.footer()}>Desktop preview. TV integration is not available.</footer>
-      </Page>
     </Navigation.UI.Scope>
   );
 }

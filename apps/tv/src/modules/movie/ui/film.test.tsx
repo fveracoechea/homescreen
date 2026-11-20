@@ -34,11 +34,11 @@ test("home film links navigate through preact-iso to full offline details and ba
   const fixture = await mount();
   const { root } = fixture;
   try {
-    const arrival = root.querySelector<HTMLAnchorElement>('[data-nav-id="film-329865"]');
+    const arrival = root.querySelector<HTMLAnchorElement>('[data-nav-id="trending-movie-1368337"]');
     arrival?.focus();
     await act(() => arrival?.click());
-    expect(root.querySelector("h1")?.textContent).toBe("Arrival");
-    expect(root.textContent).toContain("Denis Villeneuve");
+    expect(root.querySelector("h1")?.textContent).toBe("The Odyssey");
+    expect(root.textContent).toContain("Christopher Nolan");
     expect(root.textContent).toContain("Where to watch");
     expect(root.querySelectorAll('[data-nav-row="cast"]')).toHaveLength(10);
     expect(root.querySelector('[data-nav-row="cast"]')?.tagName).toBe("ARTICLE");
@@ -49,7 +49,7 @@ test("home film links navigate through preact-iso to full offline details and ba
       root.querySelector<HTMLAnchorElement>('[data-nav-id="back-to-films"]')?.click(),
     );
     expect(root.querySelector("h1")?.textContent).toBe("Dune: Part Two");
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("film-329865");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("trending-movie-1368337");
     await act(() =>
       root.querySelector<HTMLAnchorElement>('[data-nav-id="featured-details"]')?.click(),
     );

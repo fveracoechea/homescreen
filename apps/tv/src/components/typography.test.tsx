@@ -46,3 +46,25 @@ test("body defaults and muted captions use shared type and color tokens", () => 
   expect(root.querySelector("span")?.classList.contains("text-[var(--color-muted)]")).toBe(true);
   expect(root.querySelector("span")?.textContent).toBe("2024");
 });
+
+test("card titles and subtitles use smaller scales with tighter line heights", () => {
+  render(
+    <>
+      <Text as="h3" size="cardTitle">
+        The Odyssey
+      </Text>
+      <Text as="p" size="cardSubtitle" tone="muted">
+        Movie / 2026
+      </Text>
+    </>,
+    root,
+  );
+  expect(root.querySelector("h3")?.classList.contains("text-[length:var(--type-card-title)]")).toBe(
+    true,
+  );
+  expect(root.querySelector("h3")?.classList.contains("leading-[1.3]")).toBe(true);
+  expect(
+    root.querySelector("p")?.classList.contains("text-[length:var(--type-card-subtitle)]"),
+  ).toBe(true);
+  expect(root.querySelector("p")?.classList.contains("leading-[1.35]")).toBe(true);
+});
