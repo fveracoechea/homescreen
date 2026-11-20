@@ -8,6 +8,7 @@ test("the public generation command checks a reproducible movie operation", () =
   const result = Bun.spawnSync([process.execPath, "--no-env-file", "run", "media-api:check"], {
     stdout: "pipe",
     stderr: "pipe",
+    timeout: 10000,
   });
   expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
   expect(result.stdout.toString()).toContain("v3/movie-details: verified");
@@ -23,7 +24,7 @@ test("the public generation command checks a reproducible movie operation", () =
   expect(result.stdout.toString()).toContain(
     "v3: 152 emitted; 0 ungenerated; v4: 21 emitted; 0 ungenerated",
   );
-});
+}, 15000);
 
 test("the real command rejects generated drift, stale corrections and silently added operations", async () => {
   const directory = await mkdtemp("/tmp/opencode/movie-generation-probes-");

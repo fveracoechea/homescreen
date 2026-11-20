@@ -168,6 +168,8 @@ export async function assertDetails(input: {
 }
 
 export async function assertCollections(view: Bun.WebView, artifacts: string) {
+  const popularVisible =
+    "(()=>{const r=document.querySelector('#popular-heading').closest('section').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()";
   await waitFor(view, "document.querySelector('#popular-panel')!==null");
   await view.resize(1280, 800);
   await view.cdp("Emulation.setEmulatedMedia", {
@@ -196,8 +198,8 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
     );
   }
   await view.click("#popular-tab-streaming");
+  await waitFor(view, popularVisible);
   const streaming = await view.evaluate("document.querySelector('#popular-panel').textContent");
-  await view.scrollTo("#popular-tab-rent");
   await view.click("#popular-tab-rent");
   await waitFor(
     view,
@@ -206,8 +208,10 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
   expect(await view.evaluate("document.querySelector('#popular-panel').textContent")).not.toBe(
     streaming,
   );
+  await waitFor(view, popularVisible);
   await view.click("#popular-tab-tv");
   await waitFor(view, "document.querySelector('#popular-panel').textContent.includes('TV series')");
+  await waitFor(view, popularVisible);
   await view.scrollTo('[data-nav-row="popular"]');
   await view.click('[data-nav-row="popular"]');
   await waitFor(view, "document.querySelector('#show-title')!==null");

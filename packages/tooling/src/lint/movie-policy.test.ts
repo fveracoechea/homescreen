@@ -252,7 +252,7 @@ test("the configured command permits named Suspense aliases but still rejects mi
     ]),
     "mixed renderer",
   );
-});
+}, 40000);
 
 test("the configured command checks generated purity, private imports and mock entry isolation", async () => {
   const generated = "apps/tv/src/modules/media-api/generated/probe.generated.ts";

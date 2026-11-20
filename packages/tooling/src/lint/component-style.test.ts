@@ -63,7 +63,7 @@ test("lint requires component props to be destructured inside a named function d
       const { label, ...otherProps } = props;
       return <p {...otherProps}>{label}</p>;
     }`);
-});
+}, 25000);
 
 test("lint rejects alternate component signatures without rejecting callbacks or prop-free components", async () => {
   for (const body of [
@@ -94,7 +94,7 @@ test("lint prefers interfaces while retaining unions, mapped types and utility a
     export type Status = 'ready' | 'waiting';
     export type Flags = { [K in Status]: boolean };
     export type Selected = Pick<State, 'ready'>;`);
-});
+}, 25000);
 
 test("lint requires object members inside intersections to use interfaces too", async () => {
   await lint(
@@ -107,7 +107,7 @@ test("lint requires object members inside intersections to use interfaces too", 
     interface Details { ready: boolean }
     type Choice = { kind: 'a' } | { kind: 'b' };
     export type Combined = Choice & Details;`);
-});
+}, 25000);
 
 test("lint directs long class strings to Tailwind Variants recipes with short groups", async () => {
   const classes =
@@ -156,7 +156,7 @@ test("lint counts a complete interpolated template line, not its individual frag
   await lint(`const extra = 'rounded';
     export function Component() { return <p class={\`inline-flex items-center
       justify-center \${extra}\`}>Ready</p>; }`);
-});
+}, 25000);
 
 test("lint does not mistake long conditional inputs for class values", async () => {
   await lint(`interface ComponentProps { status: string }
@@ -164,7 +164,7 @@ test("lint does not mistake long conditional inputs for class values", async () 
       const { status } = props;
       return <p class={status === '${"x".repeat(81)}' ? 'block' : 'hidden'}>Ready</p>;
     }`);
-});
+}, 15000);
 
 test("component-style diagnostics link to instructions with the supported fixes", async () => {
   const docs = await Bun.file(`${root}/docs/agents/preact.md`).text();

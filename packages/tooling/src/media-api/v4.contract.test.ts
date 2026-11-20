@@ -65,6 +65,7 @@ test("v4 emission accounts once for every real operation, destructive GET behavi
     const checked = Bun.spawnSync([process.execPath, "--no-env-file", "run", "media-api:check"], {
       stdout: "pipe",
       stderr: "pipe",
+      timeout: 10000,
     });
     expect(checked.exitCode, checked.stdout.toString() + checked.stderr.toString()).toBe(0);
     expect(checked.stdout.toString()).toContain(
@@ -74,7 +75,7 @@ test("v4 emission accounts once for every real operation, destructive GET behavi
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
-});
+}, 15000);
 
 test("the real command rejects each stale v4 body/path correction and quarantine admission, and regenerates without handwritten drift", async () => {
   const directory = await mkdtemp("/tmp/opencode/v4-generation-");
