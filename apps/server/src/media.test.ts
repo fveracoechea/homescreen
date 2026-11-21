@@ -112,3 +112,64 @@ test("movie routes forward validated reads and reuse the runtime's category and 
     await upstream.stop(true);
   }
 });
+
+test("movie route validation failures never seed caches or disclose listener credentials", async () => {
+  const tokens: (string | null)[] = [];
+  let malformed = true;
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const token = request.headers.get("authorization");
+      tokens.push(token);
+      return Response.json({
+        results: [
+          {
+            id: 11,
+            title: token === "Bearer first-listener-canary" ? "First" : "Second",
+            // Normalization does not consume this field; generated validation must still reject it.
+            vote_count: malformed ? "invalid" : 42,
+            backdrop_path: null,
+            future_upstream_field: true,
+          },
+        ],
+      });
+    },
+  });
+  try {
+    const first = {
+      media: Object.freeze({
+        token: "first-listener-canary",
+        origin: upstream.url.origin,
+      }),
+    };
+    const second = {
+      media: Object.freeze({
+        token: "second-listener-canary",
+        origin: upstream.url.origin,
+      }),
+    };
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const failed = await mediaApp.request("/media/catalog", {}, first);
+      expect(failed.status).toBe(503);
+      expect(await failed.json()).toEqual({ error: "Movie data is unavailable" });
+    }
+    expect(tokens).toHaveLength(2);
+    malformed = false;
+    const recovered = await mediaApp.request("/media/catalog", {}, first);
+    expect(recovered.status).toBe(200);
+    expect(await recovered.json()).toMatchObject({ items: [{ title: "First", artwork: null }] });
+    const isolated = await mediaApp.request("/media/catalog", {}, second);
+    expect(isolated.status).toBe(200);
+    expect(await isolated.json()).toMatchObject({ items: [{ title: "Second" }] });
+    expect((await mediaApp.request("/media/catalog", {}, first)).status).toBe(200);
+    expect(tokens).toEqual([
+      "Bearer first-listener-canary",
+      "Bearer first-listener-canary",
+      "Bearer first-listener-canary",
+      "Bearer second-listener-canary",
+    ]);
+  } finally {
+    await upstream.stop(true);
+  }
+});

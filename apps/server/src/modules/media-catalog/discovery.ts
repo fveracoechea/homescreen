@@ -1,23 +1,22 @@
-import { createFetch } from "@better-fetch/fetch";
 import { z } from "zod";
 import {
   discoveryItem,
   discoveryOutput,
   discoveryQuery,
 } from "@homescreen/contracts/media-catalog/schemas";
-import { fetchSchema } from "../../lib/fetch-schema";
+import { Tmdb } from "../tmdb/main";
+import type { TmdbSettings } from "../tmdb/main";
 import { card } from "./normalize";
 
 interface DiscoveryRequest {
   signal: AbortSignal;
 }
 type DiscoveryInput = z.output<typeof discoveryQuery> & DiscoveryRequest;
-type MediaClient = ReturnType<typeof createFetch<{ schema: typeof fetchSchema; throw: true }>>;
 
-async function trending(client: MediaClient, input: DiscoveryInput) {
+async function trending(settings: TmdbSettings, input: DiscoveryInput) {
   const { category, signal } = input;
   const entries: z.output<typeof discoveryItem>[] = [];
-  const data = await client("@get/3/trending/all/:time_window", {
+  const data = await Tmdb.request(settings, "@get/3/trending/all/:time_window", {
     params: { time_window: category === "today" ? "day" : "week" },
     query: { language: "en-US" },
     signal,
@@ -39,11 +38,11 @@ async function trending(client: MediaClient, input: DiscoveryInput) {
   return entries.slice(0, 20);
 }
 
-async function television(client: MediaClient, input: DiscoveryInput) {
+async function television(settings: TmdbSettings, input: DiscoveryInput) {
   const { signal } = input;
   const query = { language: "en-US", page: 1 };
   const entries: z.output<typeof discoveryItem>[] = [];
-  const data = await client("@get/3/tv/on_the_air", { query, signal });
+  const data = await Tmdb.request(settings, "@get/3/tv/on_the_air", { query, signal });
   if (!data.results) throw new Error("Missing TV results");
   for (const item of data.results) {
     if (item.adult) continue;
@@ -56,16 +55,19 @@ async function television(client: MediaClient, input: DiscoveryInput) {
   return entries.slice(0, 20);
 }
 
-async function movies(client: MediaClient, input: DiscoveryInput) {
+async function movies(settings: TmdbSettings, input: DiscoveryInput) {
   const { category, region, signal } = input;
   const query = { language: "en-US", page: 1 };
   const entries: z.output<typeof discoveryItem>[] = [];
   const data =
     category === "popular"
-      ? await client("@get/3/movie/popular", { query, signal })
+      ? await Tmdb.request(settings, "@get/3/movie/popular", { query, signal })
       : category === "theaters"
-        ? await client("@get/3/movie/now_playing", { query: { ...query, region }, signal })
-        : await client("@get/3/discover/movie", {
+        ? await Tmdb.request(settings, "@get/3/movie/now_playing", {
+            query: { ...query, region },
+            signal,
+          })
+        : await Tmdb.request(settings, "@get/3/discover/movie", {
             query: {
               ...query,
               sort_by: "popularity.desc",
@@ -82,14 +84,14 @@ async function movies(client: MediaClient, input: DiscoveryInput) {
   return entries.slice(0, 20);
 }
 
-export async function discovery(client: MediaClient, input: DiscoveryInput) {
+export async function discovery(settings: TmdbSettings, input: DiscoveryInput) {
   const { section, category, signal } = input;
   const items =
     section === "trending"
-      ? await trending(client, input)
+      ? await trending(settings, input)
       : category === "tv"
-        ? await television(client, input)
-        : await movies(client, input);
+        ? await television(settings, input)
+        : await movies(settings, input);
   if (section !== "trailers") return discoveryOutput.parse({ source: "live", items });
 
   // Bound video fan-out to four requests at once, without fetching full title details.
@@ -98,12 +100,12 @@ export async function discovery(client: MediaClient, input: DiscoveryInput) {
       items.slice(start, start + 4).map(async (item) => {
         const data =
           item.kind === "tv"
-            ? await client("@get/3/tv/:series_id/videos", {
+            ? await Tmdb.request(settings, "@get/3/tv/:series_id/videos", {
                 params: { series_id: item.id },
                 query: { language: "en-US" },
                 signal,
               })
-            : await client("@get/3/movie/:movie_id/videos", {
+            : await Tmdb.request(settings, "@get/3/movie/:movie_id/videos", {
                 params: { movie_id: item.id },
                 query: { language: "en-US" },
                 signal,
