@@ -7,10 +7,10 @@ import {
   filmQuery,
   discoveryQuery,
 } from "@homescreen/contracts/media-catalog/schemas";
-import type { MediaCatalog } from "./modules/media-catalog/main";
+import { MediaCatalog, type MediaSettings } from "./modules/media-catalog/main";
 
 export interface MediaBindings {
-  media: ReturnType<typeof MediaCatalog.create>;
+  media: MediaSettings;
 }
 
 export const mediaApp = new Hono<{ Bindings: MediaBindings }>()
@@ -25,7 +25,8 @@ export const mediaApp = new Hono<{ Bindings: MediaBindings }>()
     }),
     async (context) =>
       context.json(
-        await context.env.media.discovery({
+        await MediaCatalog.discovery({
+          settings: context.env.media,
           ...context.req.valid("query"),
           signal: context.req.raw.signal,
         }),
@@ -39,7 +40,8 @@ export const mediaApp = new Hono<{ Bindings: MediaBindings }>()
     }),
     async (context) =>
       context.json(
-        await context.env.media.catalog({
+        await MediaCatalog.catalog({
+          settings: context.env.media,
           ...context.req.valid("query"),
           signal: context.req.raw.signal,
         }),
@@ -57,7 +59,8 @@ export const mediaApp = new Hono<{ Bindings: MediaBindings }>()
     }),
     async (context) =>
       context.json(
-        await context.env.media.film({
+        await MediaCatalog.film({
+          settings: context.env.media,
           ...context.req.valid("param"),
           ...context.req.valid("query"),
           signal: context.req.raw.signal,

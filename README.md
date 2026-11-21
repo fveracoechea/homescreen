@@ -196,7 +196,9 @@ No wildcard credentialed CORS, discovery, generic mutation or credential-managem
 
 The host API is `startServer(Config.parse({ host }))`, which returns `server.url`, `server.port`, `server.stop()` and `replaceCredentials(input)`.
 In-process callers use the native `app.request(path, options, bindings)` or `app.fetch(request, bindings)` with their own `createBindings(Config.parse(input))`.
-Each bindings object owns its configured upstream clients, credentials and recommendation generations.
+Each bindings object owns its runtime settings, credentials and recommendation generations.
+HomeStatus and Actions expose imported operations; immutable runtime settings own their private reusable upstream transports.
+MediaCatalog exposes imported reads, with a private bounded cache and prepared client per media listener's immutable settings.
 Clients reuse one static backend fetch schema; request signals and action submission state remain local to each call.
 The browser uses Hono RPC with bounded transport and shared runtime response validation, not a second fetch schema.
 Installation and `typecheck` build the public RPC declarations; `bun --no-env-file run server:types` rebuilds them explicitly.

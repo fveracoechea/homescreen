@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { developmentConfig } from "@homescreen/contracts/media-catalog/schemas";
 import { mediaApp } from "./media";
-import { MediaCatalog } from "./modules/media-catalog/main";
 import { createTmdbEnv } from "./tmdb-env.server";
 
 export function startMediaDev(port = 3002) {
@@ -9,7 +8,7 @@ export function startMediaDev(port = 3002) {
   const configured =
     process.env.TMDB_API_ACCESS_TOKEN !== undefined || process.env.TMDB_API_KEY !== undefined;
   const media = configured
-    ? MediaCatalog.create({ token: createTmdbEnv().TMDB_API_ACCESS_TOKEN })
+    ? Object.freeze({ token: createTmdbEnv().TMDB_API_ACCESS_TOKEN })
     : undefined;
   const server: Bun.Server<undefined> = Bun.serve({
     hostname: "127.0.0.1",
