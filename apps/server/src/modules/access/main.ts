@@ -1,20 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
 import { Config } from "../config/main";
-import type { HostSettings } from "../config/main";
 import { listen } from "./listener";
 import type { ListenInput } from "./listener";
+import type { AccessInput, AccessState } from "./state";
 
-interface AccessInput extends Pick<HostSettings, "credentials" | "origins"> {
-  readPaths?: readonly string[];
-  actionPath?: "/actions/synthetic-press";
-}
-
-export interface AccessState {
-  credentials: HostSettings["credentials"];
-  readonly origins: ReadonlySet<string>;
-  readonly readPaths: ReadonlySet<string>;
-  readonly actionPath: AccessInput["actionPath"];
-}
+export type { AccessState } from "./state";
 
 interface AdmissionInput {
   state: AccessState;
