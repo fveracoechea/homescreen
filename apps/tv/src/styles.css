@@ -29,7 +29,7 @@
     --color-error: #ffb4ab;
     --color-play-overlay: rgba(16, 22, 33, 0.65);
     --radius-control: 0.65rem;
-    --radius-card: 0.9rem;
+    --radius-card: 4px;
     --space-tight: 0.75rem;
     --space-inline: 1rem;
     --space-stack: 1.5rem;

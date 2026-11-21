@@ -20,16 +20,17 @@ test("a carousel composes a labelled native list with snapping items and caller 
       root,
     );
     const list = root.querySelector("ol");
-    expect(list?.getAttribute("aria-label")).toBe("Cast");
-    expect(list?.id).toBe("cast");
-    expect(list?.classList.contains("overflow-x-auto")).toBe(true);
-    expect(list?.classList.contains("snap-x")).toBe(true);
-    expect(list?.classList.contains("snap-mandatory")).toBe(true);
-    expect(list?.classList.contains("gap-8")).toBe(true);
-    expect(list?.classList.contains("py-6")).toBe(true);
+    if (!list) throw new Error("Missing carousel list");
+    expect(list.getAttribute("aria-label")).toBe("Cast");
+    expect(list.id).toBe("cast");
+    expect(list.classList.contains("overflow-x-auto")).toBe(true);
+    expect(list.classList.contains("snap-x")).toBe(true);
+    expect(list.classList.contains("snap-mandatory")).toBe(true);
+    expect(list.classList.contains("gap-8")).toBe(true);
+    expect(list.classList.contains("py-6")).toBe(true);
     expect(root.querySelectorAll("ol > li")).toHaveLength(2);
     expect(root.querySelectorAll(".overflow-x-auto")).toHaveLength(1);
-    expect(root.querySelector("ol")?.classList.contains("[scrollbar-width:none]")).toBe(true);
+    expect(list.classList.contains("[scrollbar-width:none]")).toBe(true);
     const thumb = root.querySelector('[aria-hidden="true"]');
     if (!thumb) throw new Error("Missing scroll thumb");
     expect(thumb.classList.contains("pointer-events-none")).toBe(true);

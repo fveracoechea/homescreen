@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { createRef, render } from "preact";
-import { Button } from "./button";
+import { Button, ButtonLink } from "./button";
 
 const browser = new Window();
 Object.assign(globalThis, { document: browser.document, window: browser });
@@ -86,7 +86,7 @@ test("native attributes and typed variants compose without losing caller content
     "min-h-[var(--control-size)]",
     "items-center",
     "justify-center",
-    "rounded-[var(--radius-control)]",
+    "rounded-full",
     "border",
     "px-6",
     "py-3",
@@ -105,4 +105,11 @@ test("native attributes and typed variants compose without losing caller content
     "text-[var(--color-text)]",
   ])
     expect(button?.classList.contains(name)).toBe(true);
+});
+
+test("button links share the fully rounded action shape", () => {
+  render(<ButtonLink href="/settings">Open settings</ButtonLink>, root);
+  const link = root.querySelector("a");
+  expect(link?.getAttribute("href")).toBe("/settings");
+  expect(link?.classList.contains("rounded-full")).toBe(true);
 });

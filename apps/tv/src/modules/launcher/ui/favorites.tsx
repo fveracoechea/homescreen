@@ -23,7 +23,7 @@ const styles = tv({
     name: "min-w-0 break-words",
     icon: [
       "flex h-14 w-14 shrink-0 items-center justify-center",
-      "rounded-[var(--radius-control)] bg-[var(--color-ink)]",
+      "rounded-[var(--radius-card)] bg-[var(--color-ink)]",
     ],
     controls: "flex flex-wrap gap-2",
     iconButton: "px-4",
