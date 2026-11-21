@@ -6,7 +6,11 @@ beforeEach(() => {
   spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
       (input: string | URL | Request, init?: RequestInit) => {
-        if (new URL(input instanceof Request ? input.url : String(input)).hostname !== "127.0.0.1")
+        if (
+          !["127.0.0.1", "[::1]"].includes(
+            new URL(input instanceof Request ? input.url : String(input)).hostname,
+          )
+        )
           throw new Error("Unexpected external fixture request");
         return realFetch(input, init);
       },
@@ -237,6 +241,8 @@ test("TMDB recommendation execution requires synthetic policy and validates gene
         "Invalid media origin",
       ],
       [settings, "live-account", "Invalid TMDB request"],
+      [settings, "prefix-synthetic-account", "Invalid TMDB request"],
+      [settings, "synthetic-account/other", "Invalid TMDB request"],
     ] as const) {
       await Promise.resolve(
         expect(
@@ -253,6 +259,32 @@ test("TMDB recommendation execution requires synthetic policy and validates gene
       ).rejects.toThrow(),
     );
     expect(requests).toHaveLength(1);
+  } finally {
+    await upstream.stop(true);
+  }
+});
+
+test("catalog reads retain their larger body allowance independently of recommendation bounds", async () => {
+  const title = "a".repeat(20000);
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => Response.json({ results: [{ id: 12, title }] }),
+  });
+  try {
+    const settings = { token: "synthetic-token", origin: upstream.url.origin };
+    expect(await Tmdb.request(settings, "@get/3/movie/popular", { query: {} })).toEqual({
+      results: [{ id: 12, title }],
+    });
+    await Promise.resolve(
+      expect(
+        invoke(
+          { ...settings, recommendations: { totalMs: 100, bodyMs: 50, maxBytes: 1024 } },
+          "@get/4/account/:account_object_id/movie/recommendations",
+          { params: { account_object_id: "synthetic-account" }, query: {} },
+        ),
+      ).rejects.toThrow("TMDB request failed"),
+    );
   } finally {
     await upstream.stop(true);
   }

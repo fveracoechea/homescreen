@@ -27,11 +27,15 @@ afterAll(async () => {
 
 async function fixture(
   handler: (request: Request) => Response | Promise<Response>,
-  options: { trustedUpstream?: boolean; bodyMs?: number } = {},
+  options: {
+    trustedUpstream?: boolean;
+    bodyMs?: number;
+    upstreamHostname?: "127.0.0.1" | "::1";
+  } = {},
 ) {
   let calls = 0;
   const upstream = Bun.serve({
-    hostname: "127.0.0.1",
+    hostname: options.upstreamHostname ?? "127.0.0.1",
     port: 0,
     ...(options.trustedUpstream ? { tls } : {}),
     fetch(request) {
@@ -124,6 +128,15 @@ test("the running Hono server validates authenticated recommendation success and
 
 test("the configured recommendation upstream uses its explicit certificate trust", async () => {
   const f = await fixture(() => Response.json({ page: 1 }), { trustedUpstream: true });
+  expect(await (await f.request()).json()).toEqual({
+    availability: "available",
+    data: { page: 1 },
+  });
+  expect(f.calls()).toBe(1);
+});
+
+test("the authenticated route retains synthetic numeric IPv6 loopback upstream support", async () => {
+  const f = await fixture(() => Response.json({ page: 1 }), { upstreamHostname: "::1" });
   expect(await (await f.request()).json()).toEqual({
     availability: "available",
     data: { page: 1 },
