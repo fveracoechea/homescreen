@@ -32,9 +32,15 @@ test("the actual movie route tree validates query and IDs before upstream work a
       ],
       ["/media/discovery?section=popular&category=rent&region=XX", "Invalid discovery query"],
     ] as const) {
+      const before = messages.length;
       const response = await mediaApp.request(path, {}, bindings);
       expect(response.status).toBe(400);
       await Promise.resolve(expect(response.json()).resolves.toEqual({ error }));
+      const metadata = messages.slice(before).join("\n");
+      const fields = metadata.split(/\s+/);
+      expect(fields).toContain("GET");
+      expect(fields).toContain(new URL(path, "https://media.test").pathname);
+      expect(metadata).toContain("400");
     }
     expect(messages.join("\n")).not.toContain("query-secret-canary");
     expect(calls).toBe(0);
