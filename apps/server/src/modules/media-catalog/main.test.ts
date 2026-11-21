@@ -34,27 +34,98 @@ test("runtime settings reuse cached catalog reads without crossing credentials",
   try {
     const settings = Object.freeze({ origin: upstream.url.origin, token: "first-token" });
     const signal = new AbortController().signal;
-    expect(
-      (await MediaCatalog.catalog({ settings, category: "trending", signal })).items[0]?.title,
-    ).toBe("First catalog");
-    expect(
-      (await MediaCatalog.catalog({ settings, category: "trending", signal })).items[0]?.title,
-    ).toBe("First catalog");
+    await Promise.resolve(
+      expect(
+        MediaCatalog.catalog({ settings, category: "trending", signal }),
+      ).resolves.toMatchObject({
+        source: "live",
+        items: [{ id: 11, title: "First catalog" }],
+      }),
+    );
+    await Promise.resolve(
+      expect(
+        MediaCatalog.catalog({ settings, category: "trending", signal }),
+      ).resolves.toMatchObject({
+        source: "live",
+        items: [{ id: 11, title: "First catalog" }],
+      }),
+    );
     expect(tokens).toEqual(["Bearer first-token"]);
-    expect(
-      (
-        await MediaCatalog.catalog({
+    await Promise.resolve(
+      expect(
+        MediaCatalog.catalog({
           settings: Object.freeze({ origin: upstream.url.origin, token: "second-token" }),
           category: "trending",
           signal,
-        })
-      ).items[0]?.title,
-    ).toBe("Second catalog");
+        }),
+      ).resolves.toMatchObject({ source: "live", items: [{ id: 11, title: "Second catalog" }] }),
+    );
     expect(tokens).toEqual(["Bearer first-token", "Bearer second-token"]);
   } finally {
     await upstream.stop(true);
   }
 });
+
+test.each(["trending", "popular"] as const)(
+  "%s catalogs return the first twenty non-adult films from larger upstream pages",
+  async (category) => {
+    const upstream = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch() {
+        return Response.json({
+          results: [
+            { id: 99, title: "Excluded adult film", adult: true },
+            ...Array.from({ length: 25 }, (_, index) => ({
+              id: index + 1,
+              title: `Film ${index + 1}`,
+            })),
+          ],
+        });
+      },
+    });
+    try {
+      await Promise.resolve(
+        expect(
+          MediaCatalog.catalog({
+            settings: Object.freeze({
+              origin: upstream.url.origin,
+              token: "bounded-catalog-token",
+            }),
+            category,
+            signal: new AbortController().signal,
+          }),
+        ).resolves.toMatchObject({
+          source: "live",
+          items: [
+            { id: 1 },
+            { id: 2 },
+            { id: 3 },
+            { id: 4 },
+            { id: 5 },
+            { id: 6 },
+            { id: 7 },
+            { id: 8 },
+            { id: 9 },
+            { id: 10 },
+            { id: 11 },
+            { id: 12 },
+            { id: 13 },
+            { id: 14 },
+            { id: 15 },
+            { id: 16 },
+            { id: 17 },
+            { id: 18 },
+            { id: 19 },
+            { id: 20 },
+          ],
+        }),
+      );
+    } finally {
+      await upstream.stop(true);
+    }
+  },
+);
 
 test("homepage feeds select public endpoints, separate cached categories and bound trailer fan-out", async () => {
   const requests: URL[] = [];
@@ -132,16 +203,21 @@ test("homepage feeds select public endpoints, separate cached categories and bou
   try {
     const settings = Object.freeze({ origin: upstream.url.origin, token: "synthetic-token" });
     const signal = new AbortController().signal;
-    const today = await MediaCatalog.discovery({
+    const today = MediaCatalog.discovery({
       settings,
       section: "trending",
       category: "today",
       signal,
     });
-    expect(today.items.map((item) => [item.title, item.kind, item.year])).toEqual([
-      ["Film", "movie", ""],
-      ["Series", "tv", "2026"],
-    ]);
+    await Promise.resolve(
+      expect(today).resolves.toMatchObject({
+        source: "live",
+        items: [
+          { title: "Film", kind: "movie", year: "" },
+          { title: "Series", kind: "tv", year: "2026" },
+        ],
+      }),
+    );
     await MediaCatalog.discovery({ settings, section: "trending", category: "today", signal });
     expect(requests).toHaveLength(1);
     await MediaCatalog.discovery({ settings, section: "trending", category: "week", signal });
@@ -307,10 +383,25 @@ test("live movie reads use only approved GET operations, normalize nulls, and ca
       (await MediaCatalog.catalog({ settings, category: "trending", signal })).items,
     ).toHaveLength(1);
     expect(requests).toHaveLength(1);
-    await MediaCatalog.catalog({ settings, category: "popular", signal });
+    await Promise.resolve(
+      expect(
+        MediaCatalog.catalog({ settings, category: "popular", signal }),
+      ).resolves.toMatchObject({
+        source: "live",
+        items: [{ id: 11, title: "A real wire film" }],
+      }),
+    );
     expect(requests).toHaveLength(2);
     expect(requests.at(-1)?.path).toBe("/3/movie/popular?language=en-US&page=1");
-    const details = await MediaCatalog.film({ settings, id: "11", region: "US", signal });
+    const film = MediaCatalog.film({ settings, id: "11", region: "US", signal });
+    await Promise.resolve(
+      expect(film).resolves.toMatchObject({
+        source: "live",
+        film: { id: 11, title: "A real wire film" },
+        region: "US",
+      }),
+    );
+    const details = await film;
     expect(details.film.cast[0]?.portrait).toBeNull();
     expect(details.film.directors).toEqual(["Director"]);
     expect(details.film.budget).toBe(200000000);
@@ -530,6 +621,69 @@ test("cancellation during an upstream read rejects it without filling the runtim
   }
 });
 
+test("discovery cancellation closes its upstream request and does not cache the interrupted feed", async () => {
+  const requested = Promise.withResolvers<void>();
+  const cancelled = Promise.withResolvers<string>();
+  const release = Promise.withResolvers<void>();
+  let calls = 0;
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(incoming) {
+      calls += 1;
+      incoming.signal.addEventListener("abort", () => cancelled.resolve("cancelled"), {
+        once: true,
+      });
+      requested.resolve();
+      await release.promise;
+      return Response.json({
+        results: [{ id: 11, title: "Uninterrupted feed", media_type: "movie" }],
+      });
+    },
+  });
+  try {
+    const settings = Object.freeze({
+      origin: upstream.url.origin,
+      token: "discovery-cancel-token",
+    });
+    const controller = new AbortController();
+    const read = MediaCatalog.discovery({
+      settings,
+      section: "trending",
+      category: "today",
+      signal: controller.signal,
+    });
+    const result = read.catch((error: unknown) => error);
+    await requested.promise;
+    controller.abort();
+    try {
+      expect(await Promise.race([cancelled.promise, Bun.sleep(200).then(() => "still open")])).toBe(
+        "cancelled",
+      );
+    } finally {
+      release.resolve();
+      expect(await result).toBeInstanceOf(Error);
+    }
+    await Promise.resolve(
+      expect(
+        MediaCatalog.discovery({
+          settings,
+          section: "trending",
+          category: "today",
+          signal: new AbortController().signal,
+        }),
+      ).resolves.toMatchObject({
+        source: "live",
+        items: [{ id: 11, title: "Uninterrupted feed" }],
+      }),
+    );
+    expect(calls).toBe(2);
+  } finally {
+    release.resolve();
+    await upstream.stop(true);
+  }
+});
+
 test("the default media origin uses server authorization and validates its public response", async () => {
   const requests: Request[] = [];
   spyOn(globalThis, "fetch").mockImplementation(
@@ -543,12 +697,15 @@ test("the default media origin uses server authorization and validates its publi
       { preconnect: realFetch.preconnect },
     ),
   );
-  const result = await MediaCatalog.catalog({
-    settings: Object.freeze({ token: "default-origin-token" }),
-    category: "trending",
-    signal: new AbortController().signal,
-  });
-  expect(result.items[0]?.title).toBe("Public catalog");
+  await Promise.resolve(
+    expect(
+      MediaCatalog.catalog({
+        settings: Object.freeze({ token: "default-origin-token" }),
+        category: "trending",
+        signal: new AbortController().signal,
+      }),
+    ).resolves.toMatchObject({ source: "live", items: [{ id: 11, title: "Public catalog" }] }),
+  );
   expect(requests).toHaveLength(1);
   expect(requests[0]?.url).toBe("https://api.themoviedb.org/3/trending/movie/week?language=en-US");
   expect(requests[0]?.headers.get("authorization")).toBe("Bearer default-origin-token");

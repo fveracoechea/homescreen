@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { Actions } from "./main";
+import { certificate } from "../access/security.fixture";
 
 const servers: Bun.Server<undefined>[] = [];
 afterEach(async () => {
@@ -39,17 +40,56 @@ test("direct execution uses only the validated synthetic operation and credentia
     expect(await incoming.json()).toEqual({ entity_id: "input_button.synthetic_primary" });
     return Response.json([]);
   });
-  expect(
-    await Actions.execute({ settings: f.settings, request: request(), isCurrent: () => true }),
-  ).toEqual({
-    outcome: "accepted",
-  });
+  await Promise.resolve(
+    expect(
+      Actions.execute({ settings: f.settings, request: request(), isCurrent: () => true }),
+    ).resolves.toEqual({
+      outcome: "accepted",
+    }),
+  );
   expect(
     await Actions.execute({ settings: f.settings, request: request(), isCurrent: () => true }),
   ).toEqual({
     outcome: "accepted",
   });
   expect(f.calls()).toBe(2);
+});
+
+test("execution submits over configured TLS trust without accepting an untrusted peer", async () => {
+  const tls = await certificate();
+  const requests: string[] = [];
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    tls,
+    async fetch(incoming) {
+      requests.push(incoming.headers.get("authorization") ?? "");
+      expect(await incoming.json()).toEqual({ entity_id: "input_button.synthetic_primary" });
+      return Response.json([]);
+    },
+  });
+  servers.push(upstream);
+  const settings = Actions.parseConfig({
+    origin: upstream.url.origin,
+    token: "synthetic-action-upstream-secret",
+    entity: "input_button.synthetic_primary",
+  });
+  await Promise.resolve(
+    expect(
+      Actions.execute({ settings, request: request(), isCurrent: () => true }),
+    ).resolves.toEqual({ outcome: "unknown" }),
+  );
+  expect(requests).toEqual([]);
+  await Promise.resolve(
+    expect(
+      Actions.execute({
+        settings: { ...settings, ca: tls.cert },
+        request: request(),
+        isCurrent: () => true,
+      }),
+    ).resolves.toEqual({ outcome: "accepted" }),
+  );
+  expect(requests).toEqual(["Bearer synthetic-action-upstream-secret"]);
 });
 
 test("the capability rejects revoked, cancelled and invalid requests before submission", async () => {

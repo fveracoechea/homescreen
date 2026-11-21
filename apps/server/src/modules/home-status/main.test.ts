@@ -21,9 +21,11 @@ test.each(["unknown", "unavailable"])(
       entities: { primary: "sensor.synthetic_primary" },
       upstream: { origin: server.url.origin, token: "u".repeat(32), totalMs: 100, bodyMs: 50 },
     };
-    expect(await HomeStatus.read({ settings, key: "primary" })).toEqual({
-      availability: "unavailable",
-    });
+    await Promise.resolve(
+      expect(HomeStatus.read({ settings, key: "primary" })).resolves.toEqual({
+        availability: "unavailable",
+      }),
+    );
   },
 );
 
@@ -135,4 +137,30 @@ test("concurrent runtimes keep their origins, synthetic mappings and credentials
     { availability: "available", state: "off" },
     { availability: "available", state: "on" },
   ]);
+});
+
+test("the public status client reads the configured key with only its own credential", async () => {
+  const requests: { path: string; token: string | null }[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(incoming) {
+      requests.push({
+        path: new URL(incoming.url).pathname,
+        token: incoming.headers.get("authorization"),
+      });
+      return Response.json({ availability: "available", state: "on" });
+    },
+  });
+  servers.push(server);
+  const read = HomeStatus.client({ origin: server.url.origin, token: "synthetic-client-token" });
+  await Promise.resolve(
+    expect(
+      read({
+        route: "@get/status/:key",
+        options: { params: { key: "primary" }, query: {} },
+      }),
+    ).resolves.toEqual({ availability: "available", state: "on" }),
+  );
+  expect(requests).toEqual([{ path: "/status/primary", token: "Bearer synthetic-client-token" }]);
 });

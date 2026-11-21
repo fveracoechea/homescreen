@@ -1,8 +1,12 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { mediaApp } from "./media";
 
 test("the actual movie route tree validates query and IDs before upstream work and sanitizes failures", async () => {
   let calls = 0;
+  const messages: string[] = [];
+  const logger = spyOn(console, "log").mockImplementation((message) =>
+    messages.push(String(message)),
+  );
   const upstream = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -15,16 +19,24 @@ test("the actual movie route tree validates query and IDs before upstream work a
     const bindings = {
       media: Object.freeze({ token: "synthetic-token", origin: upstream.url.origin }),
     };
-    for (const path of [
-      "/media/catalog?category=evil",
-      "/media/catalog?api_key=secret",
-      "/media/movies/0",
-      "/media/movies/11?region=XX",
-      "/media/discovery?section=popular&category=today",
-      "/media/discovery?section=trending&category=today&api_key=secret",
-      "/media/discovery?section=popular&category=rent&region=XX",
-    ])
-      expect((await mediaApp.request(path, {}, bindings)).status).toBe(400);
+    for (const [path, error] of [
+      ["/media/catalog?category=evil", "Invalid catalog query"],
+      ["/media/catalog?api_key=query-secret-canary", "Invalid catalog query"],
+      ["/media/movies/0", "Invalid film"],
+      ["/media/movies/11?region=XX", "Invalid region"],
+      ["/media/movies/11?api_key=query-secret-canary", "Invalid region"],
+      ["/media/discovery?section=popular&category=today", "Invalid discovery query"],
+      [
+        "/media/discovery?section=trending&category=today&api_key=query-secret-canary",
+        "Invalid discovery query",
+      ],
+      ["/media/discovery?section=popular&category=rent&region=XX", "Invalid discovery query"],
+    ] as const) {
+      const response = await mediaApp.request(path, {}, bindings);
+      expect(response.status).toBe(400);
+      await Promise.resolve(expect(response.json()).resolves.toEqual({ error }));
+    }
+    expect(messages.join("\n")).not.toContain("query-secret-canary");
     expect(calls).toBe(0);
     expect((await mediaApp.request("/media/catalog", { method: "POST" }, bindings)).status).toBe(
       404,
@@ -34,6 +46,7 @@ test("the actual movie route tree validates query and IDs before upstream work a
     expect(await failed.json()).toEqual({ error: "Movie data is unavailable" });
     expect(calls).toBe(1);
   } finally {
+    logger.mockRestore();
     await upstream.stop(true);
   }
 });

@@ -16,11 +16,19 @@ afterEach(() => {
 });
 
 test("the movie development listener reports offline mode without exposing household routes or files", async () => {
-  const server = startMediaDev(0);
+  let server!: ReturnType<typeof startMediaDev>;
+  expect(() => {
+    server = startMediaDev(0);
+  }).not.toThrow();
   try {
-    expect(await (await fetch(new URL("media/config", server.url))).json()).toEqual({
-      live: false,
-    });
+    expect(server?.url).toBeInstanceOf(URL);
+    const config = fetch(new URL("media/config", server.url));
+    await Promise.resolve(expect(config).resolves.toMatchObject({ status: 200 }));
+    await Promise.resolve(
+      expect((await config).json()).resolves.toEqual({
+        live: false,
+      }),
+    );
     for (const path of ["/", "/.env", "/status/primary", "/health", "/media/catalog"])
       expect((await fetch(new URL(path, server.url))).status).toBe(404);
     expect(
@@ -35,7 +43,29 @@ test("the movie development listener reports offline mode without exposing house
     ).toBe(403);
     expect((await fetch(new URL("media/config", server.url), { method: "POST" })).status).toBe(405);
   } finally {
-    await server.stop(true);
+    await server?.stop(true);
+  }
+});
+
+test("the development listener serves offline configuration on an explicitly selected port", async () => {
+  const reservation = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => new Response(),
+  });
+  const port = reservation.port;
+  await reservation.stop(true);
+  let server!: ReturnType<typeof startMediaDev>;
+  expect(() => {
+    server = startMediaDev(port);
+  }).not.toThrow();
+  try {
+    expect(server.port).toBe(port);
+    const response = await fetch(new URL("media/config", server.url));
+    expect(response.status).toBe(200);
+    await Promise.resolve(expect(response.json()).resolves.toEqual({ live: false }));
+  } finally {
+    await server?.stop(true);
   }
 });
 
@@ -114,7 +144,15 @@ test("configured movie listeners keep independent cached reads and server-only c
   }
 });
 
-test("partial TMDB configuration fails before opening the movie listener", () => {
-  process.env.TMDB_API_KEY = "synthetic-partial-key";
-  expect(() => startMediaDev(0)).toThrow("TMDB_API_ACCESS_TOKEN");
-});
+test.each([
+  ["TMDB_API_KEY", "TMDB_API_ACCESS_TOKEN"],
+  ["TMDB_API_ACCESS_TOKEN", "TMDB_API_KEY"],
+] as const)(
+  "partial TMDB configuration with only %s fails without exposing its value",
+  (present, missing) => {
+    process.env[present] = "synthetic-partial-secret-canary";
+    expect(() => startMediaDev(0)).toThrow(
+      new RegExp(`^Invalid app-server environment: ${missing}$`),
+    );
+  },
+);
