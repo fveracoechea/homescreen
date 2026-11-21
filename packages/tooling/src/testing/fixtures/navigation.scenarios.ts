@@ -401,6 +401,9 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
 }
 
 export async function assertHistory(view: Bun.WebView, artifacts: string) {
+  await view.cdp("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
   await seed(view, 3);
   await view.evaluate(
     `Array.from(document.querySelectorAll('[data-nav-id]')).find(node=>node.dataset.navId===${JSON.stringify(favorite(0))}).focus()`,

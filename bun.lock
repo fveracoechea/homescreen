@@ -18,6 +18,7 @@
       "devDependencies": {
         "@homescreen/tsconfig": "workspace:*",
         "@types/bun": "catalog:",
+        "msw": "catalog:",
         "typescript7": "catalog:",
       },
     },

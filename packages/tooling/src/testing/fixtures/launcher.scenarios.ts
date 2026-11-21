@@ -14,8 +14,14 @@ async function waitFor(view: Bun.WebView, expression: string) {
 }
 
 async function click(view: Bun.WebView, selector: string) {
+  await view.evaluate(
+    `document.querySelector(${JSON.stringify(selector)}).focus({preventScroll:true})`,
+  );
+  await view.evaluate(
+    "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
+  );
   await view.scrollTo(selector);
-  await view.click(selector);
+  await view.click(selector, { timeout: 2500 });
 }
 
 async function focus(view: Bun.WebView, label: string) {
@@ -50,6 +56,9 @@ export async function assertIsolatedFavorites(view: Bun.WebView) {
 }
 
 export async function assertFavorites(view: Bun.WebView, artifacts: string) {
+  await view.cdp("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
   await assertIsolatedFavorites(view);
   const requests: string[] = [];
   function request(event: Event) {
@@ -155,6 +164,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await waitFor(view, `${names}.includes('Living room')`);
     await click(view, "#app-search");
     await view.type("net");
+    await waitFor(view, `${available}.length===0`);
     expect(await view.evaluate(available)).toEqual([]);
     await click(view, '[aria-label="Unpin Living room"]');
     await focus(view, "Pin Netflix");

@@ -87,6 +87,16 @@ export function removeDefaults(value: unknown): unknown {
   );
 }
 
+export function validateResponseModelIdentities(
+  corrections: readonly z.output<typeof familyCorrectionSchema>[],
+  operationIds: ReadonlySet<string>,
+) {
+  for (const correction of corrections)
+    for (const { operationId } of correction.responseModels)
+      if (!operationIds.has(operationId))
+        throw new Error(`Stale catalog response correction identity: ${operationId}`);
+}
+
 export function correctFamilyOperation(
   operation: Record<string, unknown>,
   original: string,
@@ -202,11 +212,13 @@ export async function correctedV3() {
       ),
     );
   }
+  const operationIds = new Set<string>();
   for (const methods of Object.values(document.paths)) {
     for (const [method, rawOperation] of Object.entries(methods)) {
       if (!/^(get|post|put|patch|delete)$/.test(method)) continue;
       const operation = z.record(z.string(), z.unknown()).parse(rawOperation);
       const original = z.string().parse(operation.operationId);
+      operationIds.add(original);
       for (const correction of corrections) {
         // Empty-success accounting belongs to the allocating family.
         const applicable =
@@ -222,6 +234,7 @@ export async function correctedV3() {
       methods[method] = operation;
     }
   }
+  validateResponseModelIdentities(corrections, operationIds);
   return document;
 }
 

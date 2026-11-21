@@ -17,7 +17,17 @@ export function desktopAssertions({
   async function heading(text: string) {
     await waitFor(`document.querySelector('h1')?.textContent===${JSON.stringify(text)}`);
   }
+  async function clickNavigation(selector: string) {
+    await view.evaluate(
+      `document.querySelector(${JSON.stringify(selector)}).focus({preventScroll:true})`,
+    );
+    await view.scrollTo(selector);
+    await view.click(selector, { timeout: 2500 });
+  }
   async function product() {
+    await view.cdp("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+    });
     const initial = new URL(url).searchParams.get("route");
     await heading(
       initial === "/settings"
@@ -41,10 +51,10 @@ export function desktopAssertions({
     } else {
       await view.reload();
       await heading(initial === "/settings" ? "App server settings" : "Screen not found");
-      await view.click("nav a");
+      await clickNavigation("nav a");
       await heading("Dune: Part Two");
       expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
-      await view.click("nav a:nth-child(2)");
+      await clickNavigation("nav a:nth-child(2)");
       await heading("App server settings");
     }
     await Bun.write(`${directory}/settings.png`, await view.screenshot());
@@ -56,9 +66,9 @@ export function desktopAssertions({
     await heading("Dune: Part Two");
     await view.evaluate("history.forward()");
     await heading("App server settings");
-    await view.click("nav a");
+    await clickNavigation("nav a");
     await heading("Dune: Part Two");
-    await view.click("nav a:nth-child(2)");
+    await clickNavigation("nav a:nth-child(2)");
     await heading("App server settings");
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
     expect(requests).toEqual([]);

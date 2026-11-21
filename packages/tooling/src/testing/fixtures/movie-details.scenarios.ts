@@ -285,9 +285,14 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('#film-title')!==null");
   expect(
     await view.evaluate(
-      "document.body.textContent.includes('Post Production')&&document.body.textContent.includes('No user score yet')&&document.body.textContent.includes('No listed options for this region.')",
+      "document.body.textContent.includes('Post Production')&&document.body.textContent.includes('No user score yet')",
     ),
   ).toBe(true);
+  expect(
+    await view.evaluate(
+      "document.querySelector('#watch-heading').closest('section').querySelector('h3').textContent",
+    ),
+  ).toBe("No watch options yet");
   expect(await view.evaluate("document.querySelector('[data-nav-id=watch-source]')===null")).toBe(
     true,
   );

@@ -44,16 +44,13 @@ test("the real command rejects generated drift, stale corrections and silently a
       ...Array.from(new Bun.Glob("apps/tv/src/modules/media-api/generated/*.{ts,json}").scanSync()),
     ])
       await Bun.write(`${directory}/${path}`, Bun.file(path));
-    function check(diagnostic?: string, args: string[] = []) {
-      const child = Bun.spawnSync(
-        [process.execPath, "--no-env-file", "run", "media-api:check", ...args],
-        {
-          cwd: directory,
-          stdout: "pipe",
-          stderr: "pipe",
-          timeout: 30000,
-        },
-      );
+    function check(diagnostic?: string, args: string[] = [], command = "media-api:check") {
+      const child = Bun.spawnSync([process.execPath, "--no-env-file", "run", command, ...args], {
+        cwd: directory,
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: 30000,
+      });
       const output = child.stdout.toString() + child.stderr.toString();
       expect(child.exitCode, output).toBe(diagnostic ? 1 : 0);
       if (diagnostic) expect(output).toContain(diagnostic);
@@ -91,7 +88,9 @@ test("the real command rejects generated drift, stale corrections and silently a
     const movieCorrections = z
       .object({
         parameterCorrections: z.array(z.object({ expected: z.unknown() }).passthrough()),
-        responseModels: z.array(z.object({ expectedSha256: z.string() }).passthrough()),
+        responseModels: z.array(
+          z.object({ operationId: z.string(), expectedSha256: z.string() }).passthrough(),
+        ),
       })
       .passthrough()
       .parse(await Bun.file(movieCorrectionsPath).json());
@@ -104,10 +103,51 @@ test("the real command rejects generated drift, stale corrections and silently a
     const firstModel = movieCorrections.responseModels[0];
     if (!firstModel) throw new Error("Missing catalog response correction");
     firstParameter.expected = { type: "integer", format: "int32" };
+    const originalModelHash = firstModel.expectedSha256;
     firstModel.expectedSha256 = "stale-original";
     await Bun.write(`${directory}/${movieCorrectionsPath}`, JSON.stringify(movieCorrections));
     check("Stale catalog response correction");
     await Bun.write(`${directory}/${movieCorrectionsPath}`, Bun.file(movieCorrectionsPath));
+    const unknownModel = z
+      .object({ responseModels: z.array(z.record(z.string(), z.unknown())) })
+      .passthrough()
+      .parse(await Bun.file(movieCorrectionsPath).json());
+    unknownModel.responseModels.push({
+      operationId: "unknown-movie-response",
+      expectedSha256: "stale-original",
+      evidence: "Synthetic stale correction identity probe",
+    });
+    await Bun.write(`${directory}/${movieCorrectionsPath}`, JSON.stringify(unknownModel));
+    check("Stale catalog response correction identity: unknown-movie-response");
+    check(
+      "Stale catalog response correction identity: unknown-movie-response",
+      ["--check"],
+      "media-api:live-contracts",
+    );
+    await Bun.write(`${directory}/${movieCorrectionsPath}`, Bun.file(movieCorrectionsPath));
+    const detailsModel = movieCorrections.responseModels.find(
+      (correction) => correction.operationId === "movie-details",
+    );
+    if (!detailsModel) throw new Error("Missing separately emitted movie response correction");
+    firstModel.expectedSha256 = originalModelHash;
+    detailsModel.expectedSha256 = "stale-details";
+    await Bun.write(`${directory}/${movieCorrectionsPath}`, JSON.stringify(movieCorrections));
+    check("Stale catalog response correction: movie-details");
+    await Bun.write(`${directory}/${movieCorrectionsPath}`, Bun.file(movieCorrectionsPath));
+    const v4CorrectionsPath = "packages/tooling/src/media-api/pinned/v4-corrections.json";
+    const v4Corrections = z
+      .record(z.string(), z.unknown())
+      .parse(await Bun.file(v4CorrectionsPath).json());
+    v4Corrections.responseModels = [
+      {
+        operationId: "unknown-v4-response",
+        expectedSha256: "stale-original",
+        evidence: "Synthetic stale correction identity probe outside the v3 projection",
+      },
+    ];
+    await Bun.write(`${directory}/${v4CorrectionsPath}`, JSON.stringify(v4Corrections));
+    check("Stale catalog response correction identity: unknown-v4-response");
+    await Bun.write(`${directory}/${v4CorrectionsPath}`, Bun.file(v4CorrectionsPath));
     const movieLedgerPath = "packages/tooling/src/media-api/pinned/movie-ledger.json";
     const movieLedger = z
       .object({ runnable: z.array(z.string()) })

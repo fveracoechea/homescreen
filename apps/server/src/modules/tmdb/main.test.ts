@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { getResponse, http, HttpResponse } from "msw";
 import { Tmdb } from "./main";
 
 const realFetch = globalThis.fetch;
@@ -150,17 +151,25 @@ test("TMDB scopes credentials and preserves generated params, query and optional
 
 test("TMDB permits its fixed live origin through a fail-closed HTTP fixture", async () => {
   const urls: string[] = [];
+  const handlers = [
+    http.get("https://api.themoviedb.org/3/movie/popular", ({ request }) => {
+      if (
+        request.url !== "https://api.themoviedb.org/3/movie/popular" ||
+        request.headers.get("authorization") !== "Bearer fixture-token"
+      )
+        return;
+      return HttpResponse.json({ results: [] });
+    }),
+  ];
   spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
-      (input: string | URL | Request) => {
-        const request = input instanceof Request ? input : new Request(String(input));
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const request =
+          input instanceof Request ? new Request(input, init) : new Request(String(input), init);
         urls.push(request.url);
-        if (
-          request.url !== "https://api.themoviedb.org/3/movie/popular" ||
-          request.headers.get("authorization") !== "Bearer fixture-token"
-        )
-          throw new Error("Unmatched fixture request");
-        return Promise.resolve(Response.json({ results: [] }));
+        const response = await getResponse(handlers, request);
+        if (!response) throw new Error("Unmatched fixture request");
+        return response;
       },
       { preconnect: realFetch.preconnect },
     ),
@@ -173,6 +182,24 @@ test("TMDB permits its fixed live origin through a fail-closed HTTP fixture", as
     ).resolves.toEqual({ results: [] }),
   );
   expect(urls).toEqual(["https://api.themoviedb.org/3/movie/popular"]);
+  await Promise.resolve(
+    expect(
+      Tmdb.request({ token: "unmatched-token" }, "@get/3/movie/popular", { query: {} }),
+    ).rejects.toThrow("TMDB request failed"),
+  );
+  await Promise.resolve(
+    expect(
+      Tmdb.request({ token: "fixture-token" }, "@get/3/trending/movie/:time_window", {
+        params: { time_window: "week" },
+        query: {},
+      }),
+    ).rejects.toThrow("TMDB request failed"),
+  );
+  expect(urls).toEqual([
+    "https://api.themoviedb.org/3/movie/popular",
+    "https://api.themoviedb.org/3/movie/popular",
+    "https://api.themoviedb.org/3/trending/movie/week",
+  ]);
 });
 
 test("TMDB sanitizes malformed upstream failures and composes cancellation", async () => {

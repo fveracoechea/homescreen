@@ -2,7 +2,12 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { generate } from "orval";
 import { z } from "zod";
-import { correctFamilyOperation, correctedV3, familyCorrectionSchema } from "./operation-model";
+import {
+  correctFamilyOperation,
+  correctedV3,
+  familyCorrectionSchema,
+  validateResponseModelIdentities,
+} from "./operation-model";
 import { generateLiveContracts } from "./live-contracts";
 
 const operation = "movieDetails";
@@ -521,7 +526,12 @@ function validateFamilyLedger(
   operationIds: ReadonlySet<string>,
   runnable: ReadonlySet<string>,
   corrections: z.output<typeof familyCorrectionSchema>,
+  family: string,
 ) {
+  validateResponseModelIdentities(
+    [corrections],
+    new Set([...operationIds, ...(family === "movie" ? ["movie-details"] : [])]),
+  );
   for (const name of [
     ...runnable,
     ...corrections.operations,
@@ -626,7 +636,7 @@ async function familyArtifacts(temp: string, family: string) {
   if (ledger.length !== manifest.expectedOperations)
     throw new Error(`Unreported ${family} operation inventory`);
   const operationIds = new Set(ledger.map((entry) => entry.operationId));
-  validateFamilyLedger(operationIds, runnable, corrections);
+  validateFamilyLedger(operationIds, runnable, corrections, family);
   await generate({
     input: { target: { ...document, paths } },
     output: {
