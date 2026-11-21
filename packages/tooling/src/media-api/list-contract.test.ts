@@ -11,6 +11,8 @@ test("actual generated optional bodies and declared lowercase headers preserve c
       "package.json",
       ".oxfmtrc.json",
       "packages/tooling/src/media-api/generate.ts",
+      "packages/tooling/src/media-api/operation-model.ts",
+      "packages/tooling/src/media-api/live-contracts.ts",
       "apps/tv/src/modules/media-api/schemas.ts",
       ...Array.from(new Bun.Glob("packages/tooling/src/media-api/pinned/*").scanSync()),
     ])

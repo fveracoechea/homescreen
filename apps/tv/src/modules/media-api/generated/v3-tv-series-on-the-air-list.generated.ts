@@ -18,7 +18,7 @@ export const V3TvSeriesOnTheAirListResponse = zod.object({
   results: zod
     .array(
       zod.object({
-        backdrop_path: zod.string().optional(),
+        backdrop_path: zod.union([zod.string(), zod.null()]).optional(),
         first_air_date: zod.string().optional(),
         genre_ids: zod.array(zod.int()).optional(),
         id: zod.int().optional(),
@@ -28,9 +28,10 @@ export const V3TvSeriesOnTheAirListResponse = zod.object({
         original_name: zod.string().optional(),
         overview: zod.string().optional(),
         popularity: zod.number().optional(),
-        poster_path: zod.string().optional(),
-        vote_average: zod.int().optional(),
+        poster_path: zod.union([zod.string(), zod.null()]).optional(),
+        vote_average: zod.number().optional(),
         vote_count: zod.int().optional(),
+        adult: zod.boolean().optional(),
       }),
     )
     .optional(),

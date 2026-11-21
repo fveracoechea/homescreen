@@ -79,6 +79,7 @@ import {useSuspenseQuery} from "@tanstack/preact-query";
 import {createFetch,createSchema} from "@better-fetch/fetch";
 import {movieFetch} from "../../../apps/tv/src/development/movie-http";
 import {http,HttpResponse} from "msw/http";
+import {mediaRoutes} from "@homescreen/contracts/media-catalog/generated/schemas";
 export function useConsumer(){const titles:string[]=useSuspenseQuery(Movie.$.discover({sort_by:"vote_average.desc",with_genres:"12|18",with_release_type:"2|3",select:Movie.selectors.catalogTitles})).data;const ids:number[]|undefined=useSuspenseQuery(Movie.$.search({query:"fight club"})).data.results?.[0]?.genre_ids;return {titles,ids};}
 const api=MediaApi.create({fetch:movieFetch([http.get("https://api.themoviedb.org/3/search/movie",()=>HttpResponse.json({results:[{title:"Fight Club",poster_path:null}]}))])});
 const found=await api.searchMovies({query:{query:"fight club",page:2}});
@@ -87,6 +88,11 @@ if(poster!==null)throw new Error("search output");
 const generated=createFetch({baseURL:"https://api.themoviedb.org",schema:createSchema(MediaSchemas.movieAddRating,{strict:true}),throw:true,retry:0,customFetchImpl:movieFetch([http.post("https://api.themoviedb.org/3/movie/11/rating",async({request})=>{const body:unknown=await request.json();if(JSON.stringify(body)!==JSON.stringify({value:8.5}))throw new Error("body");return HttpResponse.json({status_code:1});})])});
 const rating=await generated("@post/3/movie/:movie_id/rating",{params:{movie_id:11},query:{},body:{value:8.5},headers:{authorization:"Bearer synthetic-central"}});
 if(rating.status_code!==1)throw new Error("rating output");
+const server=createFetch({baseURL:"https://api.themoviedb.org",schema:createSchema(mediaRoutes,{strict:true}),throw:true,retry:0,customFetchImpl:movieFetch([http.get("https://api.themoviedb.org/3/discover/movie",({request})=>{if(new URL(request.url).searchParams.get("with_release_type")!=="2|3")throw new Error("release type");return HttpResponse.json({results:[{poster_path:null,vote_average:8.5}]});})])});
+const discovered=await server("@get/3/discover/movie",{query:{with_release_type:"2|3"}});
+const artwork:string|null|undefined=discovered.results?.[0]?.poster_path;
+const ratingValue:number|undefined=discovered.results?.[0]?.vote_average;
+if(artwork!==null||ratingValue!==8.5)throw new Error("validated server response");
 export const optional:Parameters<typeof api.addMovieRating>[0]={id:11,body:undefined,scope:"synthetic"};
 console.log("generated movie consumer executed");`;
     await Bun.write(`${directory}/packages/tooling/src/consumer.ts`, source);
@@ -127,6 +133,9 @@ console.log("generated movie consumer executed");`;
       "Movie.$.addRating({id:11});",
       "MediaSchemas.searchMulti;",
       "const appended:string=found.appended;",
+      'server("@get/3/discover/movie",{query:{with_release_type:2}});',
+      'server("@get/3/unapproved",{});',
+      "const requiredRating:number=discovered.results?.[0]?.vote_average;",
     ];
     await Bun.write(
       `${directory}/packages/tooling/src/consumer.ts`,

@@ -4,6 +4,43 @@
     "reason": "The pinned movie-add-rating Request Example contains a numeric value property. Remove RAW_BODY without strengthening unspecified body/property requiredness, bounds, or nullability. Search response nullability follows its pinned Result example. Response defaults are removed only after raw-document hash validation."
   },
   "operations": ["movie-add-rating"],
+  "responseModels": [
+    {
+      "operationId": "discover-movie",
+      "expectedSha256": "cfb9e9367165186b613cbf358f3877e652e3c0e3dcbf5617702364e2443f2fe3",
+      "evidence": "https://developer.themoviedb.org/reference/discover-movie: decimal ratings and absent artwork are valid; preserve optional fields."
+    },
+    {
+      "operationId": "movie-now-playing-list",
+      "expectedSha256": "b8cc933de609944ce275cec95ee77f7ae0f363f97330f3632ebf1a726afd65dc",
+      "evidence": "https://developer.themoviedb.org/reference/movie-now-playing-list: decimal ratings and absent artwork are valid."
+    },
+    {
+      "operationId": "movie-popular-list",
+      "expectedSha256": "2b8cfbac03ae1d69240a4b76a77d851141e9da66a47a99e85054969d8490ffb9",
+      "evidence": "https://developer.themoviedb.org/reference/movie-popular-list: decimal ratings and absent artwork are valid."
+    },
+    {
+      "operationId": "movie-details",
+      "expectedSha256": "c9d33faf0b37331256e49cab5bfa7a60231533264a6f41a5783f208d2ce8fded",
+      "evidence": "https://developer.themoviedb.org/reference/movie-details: absent artwork, collection, homepage and IMDb ID may be null; ratings may be fractional."
+    },
+    {
+      "operationId": "movie-credits",
+      "expectedSha256": "2858df005dae51d1ee638f271e4bb2a590cad692597c30220ceddef858cc5543",
+      "evidence": "Pinned Result cast/crew profile_path null contradicts string schemas; https://developer.themoviedb.org/reference/movie-credits."
+    },
+    {
+      "operationId": "movie-videos",
+      "expectedSha256": "c361b7f452dfff7e50c7e59e95be88c639e39e2d2d9ba03df2c95c18555552bd",
+      "evidence": "https://developer.themoviedb.org/reference/movie-videos: retain existing read projection and optionality."
+    },
+    {
+      "operationId": "movie-watch-providers",
+      "expectedSha256": "4f0aed552896077a540f9ba83437867103c939b0a6a51638e7ff2f3c5a982c72",
+      "evidence": "https://developer.themoviedb.org/reference/movie-watch-providers: results is a country-keyed dictionary with flatrate, rent, buy, ads and free provider groups; logos may be absent."
+    }
+  ],
   "parameterCorrections": [
     {
       "operationId": "discover-movie",
@@ -49,10 +86,10 @@
     }
   ],
   "quarantines": {
+    "movie-credits": "Nullable profile_path is corrected by the shared response model and approved for server reads. Inventory execution remains quarantined pending its own verified consumer; schema emission does not expand execution permission.",
     "changes-movie-list": "Pinned Result adult null contradicts boolean schema.",
     "discover-tv": "Pinned Result decimal vote_average and null backdrop_path contradict integer/string schemas.",
     "movie-upcoming-list": "Pinned Result decimal vote_average contradicts integer schema.",
-    "movie-credits": "Pinned Result cast/crew profile_path null contradicts string schemas.",
     "movie-images": "Pinned Result poster iso_639_1 null contradicts string schema.",
     "movie-reviews": "Pinned Result author avatar_path null contradicts string schema.",
     "movie-similar": "Pinned Result image paths null contradict string schemas.",

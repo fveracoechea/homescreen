@@ -7,6 +7,18 @@
     ],
     "reason": "Documented JSON requests carry a numeric value, not a RAW_BODY wrapper. Preserve unspecified body/property requiredness, bounds and nullability. Response defaults are removed under ADR-0008 after checking the immutable raw document hash. Other schemas remain source-faithful, including opaque fields. No appended-response guarantees are inferred."
   },
+  "responseModels": [
+    {
+      "operationId": "tv-series-on-the-air-list",
+      "expectedSha256": "39cdf9823a3935c04f3476a6d945054a91d95235af9989dd520824883cc42a75",
+      "evidence": "https://developer.themoviedb.org/reference/tv-series-on-the-air-list: decimal ratings, adult flags and absent artwork are valid; preserve optional fields."
+    },
+    {
+      "operationId": "tv-series-videos",
+      "expectedSha256": "fcba467f1037cbe5e963d5e9c7da604ca13f4ab1c495911b5279d32860631608",
+      "evidence": "https://developer.themoviedb.org/reference/tv-series-videos: retain existing read projection and optionality."
+    }
+  ],
   "operations": ["tv-series-add-rating", "tv-episode-add-rating"],
   "responseCorrections": [
     {

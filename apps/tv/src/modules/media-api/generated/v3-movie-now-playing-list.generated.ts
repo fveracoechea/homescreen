@@ -25,14 +25,14 @@ export const V3MovieNowPlayingListResponse = zod.object({
     .array(
       zod.object({
         adult: zod.boolean().optional(),
-        backdrop_path: zod.string().optional(),
+        backdrop_path: zod.union([zod.string(), zod.null()]).optional(),
         genre_ids: zod.array(zod.int()).optional(),
         id: zod.int().optional(),
         original_language: zod.string().optional(),
         original_title: zod.string().optional(),
         overview: zod.string().optional(),
         popularity: zod.number().optional(),
-        poster_path: zod.string().optional(),
+        poster_path: zod.union([zod.string(), zod.null()]).optional(),
         release_date: zod.string().optional(),
         title: zod.string().optional(),
         video: zod.boolean().optional(),

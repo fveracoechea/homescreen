@@ -477,7 +477,7 @@
     "behavior": "read",
     "status": "runnable",
     "unresolved": null,
-    "corrections": ["response-defaults", "query:with_release_type"],
+    "corrections": ["response-defaults", "catalog-response-model", "query:with_release_type"],
     "registrationArtifact": "v3-discover-movie.generated.ts"
   },
   {
@@ -698,7 +698,7 @@
     "behavior": "read",
     "status": "deferred-runtime",
     "unresolved": null,
-    "corrections": ["response-defaults"],
+    "corrections": ["response-defaults", "catalog-response-model"],
     "registrationArtifact": "v3-movie-now-playing-list.generated.ts"
   },
   {
@@ -711,7 +711,7 @@
     "behavior": "read",
     "status": "deferred-runtime",
     "unresolved": null,
-    "corrections": ["response-defaults"],
+    "corrections": ["response-defaults", "catalog-response-model"],
     "registrationArtifact": "v3-movie-popular-list.generated.ts"
   },
   {
@@ -800,8 +800,8 @@
     "artifact": "v3-movie-credits.generated.ts",
     "behavior": "read",
     "status": "quarantined",
-    "unresolved": "Pinned Result cast/crew profile_path null contradicts string schemas.",
-    "corrections": ["response-defaults"],
+    "unresolved": "Nullable profile_path is corrected by the shared response model and approved for server reads. Inventory execution remains quarantined pending its own verified consumer; schema emission does not expand execution permission.",
+    "corrections": ["response-defaults", "catalog-response-model"],
     "registrationArtifact": "v3-movie-credits.generated.ts"
   },
   {
@@ -944,7 +944,7 @@
     "behavior": "read",
     "status": "deferred-runtime",
     "unresolved": null,
-    "corrections": ["response-defaults"],
+    "corrections": ["response-defaults", "catalog-response-model"],
     "registrationArtifact": "v3-movie-videos.generated.ts"
   },
   {
@@ -957,7 +957,7 @@
     "behavior": "read",
     "status": "deferred-runtime",
     "unresolved": null,
-    "corrections": ["response-defaults"],
+    "corrections": ["response-defaults", "catalog-response-model"],
     "registrationArtifact": "v3-movie-watch-providers.generated.ts"
   },
   {
@@ -1286,7 +1286,7 @@
     "behavior": "read",
     "status": "deferred-runtime",
     "unresolved": null,
-    "corrections": ["response-defaults"],
+    "corrections": ["response-defaults", "catalog-response-model"],
     "registrationArtifact": "v3-trending-all.generated.ts"
   },
   {
@@ -1299,7 +1299,7 @@
     "behavior": "read",
     "status": "deferred-runtime",
     "unresolved": null,
-    "corrections": ["response-defaults"],
+    "corrections": ["response-defaults", "catalog-response-model"],
     "registrationArtifact": "v3-trending-movies.generated.ts"
   },
   {
@@ -1351,7 +1351,7 @@
     "behavior": "read",
     "status": "quarantined",
     "unresolved": "Pinned Result has decimal vote_average and null backdrop_path; schema integer/string.",
-    "corrections": ["response-defaults"],
+    "corrections": ["response-defaults", "catalog-response-model"],
     "registrationArtifact": "v3-tv-series-on-the-air-list.generated.ts"
   },
   {
@@ -1628,7 +1628,7 @@
     "behavior": "read",
     "status": "deferred-runtime",
     "unresolved": null,
-    "corrections": ["response-defaults"],
+    "corrections": ["response-defaults", "catalog-response-model"],
     "registrationArtifact": "v3-tv-series-videos.generated.ts"
   },
   {

@@ -2,6 +2,7 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { generate } from "orval";
 import { z } from "zod";
+import { correctedV3, removeDefaults } from "./operation-model";
 
 const operations = [
   ["/3/trending/movie/{time_window}", "Trending"],
@@ -17,72 +18,39 @@ const operations = [
   ["/3/tv/{series_id}/videos", "TvVideos"],
 ] as const;
 
-function project(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(project);
-  if (value === null || typeof value !== "object") return value;
-  const record = z.record(z.string(), z.unknown()).parse(value);
-  const result: Record<string, unknown> = {};
-  for (const [key, child] of Object.entries(record)) {
-    if (key !== "default" && key !== "example" && key !== "examples") result[key] = project(child);
-  }
-  return correctProperties(result);
-}
-
-function correctProperties(result: Record<string, unknown>) {
-  // TMDB returns null for absent artwork and collections, unlike its example-derived schema.
-  if (result.properties && typeof result.properties === "object") {
-    const properties = z.record(z.string(), z.unknown()).parse(result.properties);
-    if (properties.vote_average) properties.vote_average = { type: "number" };
-    if (properties.first_air_date) properties.adult = { type: "boolean" };
-    // Mixed trending examples only describe movies, but the feed also returns TV names and dates.
-    if (properties.media_type && properties.title) {
-      properties.name = { type: "string" };
-      properties.first_air_date = { type: "string" };
-    }
-    if (
-      Object.keys(properties).length > 0 &&
-      Object.keys(properties).every((key) => /^[A-Z]{2}$/.test(key))
-    ) {
-      const countryProperties: Record<string, unknown> = {};
-      for (const country of Object.values(properties)) {
-        const parsed = z.object({ properties: z.record(z.string(), z.unknown()) }).parse(country);
-        Object.assign(countryProperties, parsed.properties);
-      }
-      // The pinned examples omit free listings; all monetization groups use the same provider shape.
-      countryProperties.free = structuredClone(countryProperties.ads);
-      result.additionalProperties = { type: "object", properties: countryProperties };
-      delete result.properties;
-      return result;
-    }
-    for (const key of [
-      "backdrop_path",
-      "poster_path",
-      "profile_path",
-      "logo_path",
-      "belongs_to_collection",
-      "imdb_id",
-      "homepage",
-    ])
-      if (properties[key]) properties[key] = { anyOf: [properties[key], { type: "null" }] };
-    result.properties = properties;
-  }
-  return result;
-}
-
-export async function generateLiveContracts(check = false) {
-  const raw = await Bun.file("packages/tooling/src/media-api/pinned/v3.openapi").text();
-  if (
-    new Bun.CryptoHasher("sha256").update(raw).digest("hex") !==
-    "1c709375fe994e58c5a35aba7c9abfa7f28aa7103ed6c2052ea5ab0b62af081b"
-  )
-    throw new Error("Pinned TMDB document changed");
-  const source = z.object({ paths: z.record(z.string(), z.unknown()) }).parse(JSON.parse(raw));
+export async function generateLiveContracts(
+  check = false,
+  inventory?: ReadonlyMap<string, Record<string, unknown>>,
+) {
+  const source = await correctedV3();
   const paths: Record<string, unknown> = {};
+  const registrations: string[] = [];
   for (const [path, name] of operations) {
     const operation = z
       .object({ get: z.record(z.string(), z.unknown()) })
       .parse(source.paths[path]);
-    paths[path] = { get: { ...projectOperation(operation.get), operationId: name } };
+    const projected = z.record(z.string(), z.unknown()).parse(structuredClone(operation.get));
+    // Server callers supply explicit policy; inventory consumers retain upstream request defaults.
+    projected.parameters = removeDefaults(projected.parameters);
+    if (inventory) {
+      const candidate = inventory.get(path);
+      if (
+        !candidate ||
+        !Bun.deepEquals(contractProjection(candidate), contractProjection(projected))
+      )
+        throw new Error(`Overlapping TMDB contract disagreement: ${path}`);
+    }
+    paths[path] = { get: { ...projected, operationId: name } };
+    const parameters = z.array(z.object({ in: z.string() })).parse(projected.parameters ?? []);
+    const fields = [];
+    if (parameters.some((parameter) => parameter.in === "path"))
+      fields.push(`params: ${name}Params`);
+    if (parameters.some((parameter) => parameter.in === "query"))
+      fields.push(`query: ${name}QueryParams`);
+    fields.push(`output: ${name}Response`);
+    registrations.push(
+      `"${`@get${path.replace(/\{([^}]+)\}/g, ":$1")}`}" : { ${fields.join(", ")} }`,
+    );
   }
   await mkdir("/tmp/opencode", { recursive: true });
   const directory = await mkdtemp("/tmp/opencode/live-contracts-");
@@ -110,7 +78,7 @@ export async function generateLiveContracts(check = false) {
       },
     });
     const output = "packages/contracts/src/media-catalog/generated/schemas.ts";
-    const generated = `// Generated by packages/tooling/src/media-api/live-contracts.ts.\n${await Bun.file(`${directory}/upstream.generated.ts`).text()}`;
+    const generated = `// Generated by packages/tooling/src/media-api/live-contracts.ts.\n${await Bun.file(`${directory}/upstream.generated.ts`).text()}\nexport const mediaRoutes = { ${registrations.join(",\n")} };\n`;
     const formatted = Bun.spawnSync(
       [
         process.execPath,
@@ -130,8 +98,12 @@ export async function generateLiveContracts(check = false) {
   }
 }
 
-function projectOperation(operation: Record<string, unknown>) {
-  return z.record(z.string(), z.unknown()).parse(project(operation));
+function contractProjection(operation: Record<string, unknown>) {
+  return {
+    parameters: removeDefaults(operation.parameters),
+    responses: operation.responses,
+    requestBody: operation.requestBody,
+  };
 }
 
 if (import.meta.main) await generateLiveContracts(process.argv.includes("--check"));

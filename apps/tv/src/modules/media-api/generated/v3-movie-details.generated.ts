@@ -20,14 +20,17 @@ export const MovieDetailsQueryParams = zod.strictObject({
 
 export const MovieDetailsResponse = zod.object({
   adult: zod.boolean().optional(),
-  backdrop_path: zod.string().optional(),
+  backdrop_path: zod.union([zod.string(), zod.null()]).optional(),
   belongs_to_collection: zod
-    .object({
-      id: zod.int().optional(),
-      name: zod.string().optional(),
-      poster_path: zod.string().optional(),
-      backdrop_path: zod.string().optional(),
-    })
+    .union([
+      zod.object({
+        id: zod.int().optional(),
+        name: zod.string().optional(),
+        poster_path: zod.union([zod.string(), zod.null()]).optional(),
+        backdrop_path: zod.union([zod.string(), zod.null()]).optional(),
+      }),
+      zod.null(),
+    ])
     .optional(),
   budget: zod.int().optional(),
   genres: zod
@@ -38,20 +41,20 @@ export const MovieDetailsResponse = zod.object({
       }),
     )
     .optional(),
-  homepage: zod.string().optional(),
+  homepage: zod.union([zod.string(), zod.null()]).optional(),
   id: zod.int().optional(),
-  imdb_id: zod.string().optional(),
+  imdb_id: zod.union([zod.string(), zod.null()]).optional(),
   origin_country: zod.array(zod.string()).optional(),
   original_language: zod.string().optional(),
   original_title: zod.string().optional(),
   overview: zod.string().optional(),
   popularity: zod.number().optional(),
-  poster_path: zod.string().optional(),
+  poster_path: zod.union([zod.string(), zod.null()]).optional(),
   production_companies: zod
     .array(
       zod.object({
         id: zod.int().optional(),
-        logo_path: zod.string().optional(),
+        logo_path: zod.union([zod.string(), zod.null()]).optional(),
         name: zod.string().optional(),
         origin_country: zod.string().optional(),
       }),

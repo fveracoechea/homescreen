@@ -435,7 +435,7 @@ export const DiscoverMoviesQueryParams = zod.strictObject({
     .optional()
     .describe("can be a comma (`AND`) or pipe (`OR`) separated query"),
   with_release_type: zod
-    .int()
+    .string()
     .optional()
     .describe(
       "possible values are: [1, 2, 3, 4, 5, 6] can be a comma (`AND`) or pipe (`OR`) separated query, can be used in conjunction with `region`",
@@ -600,3 +600,37 @@ export const TvVideosResponse = zod.object({
     )
     .optional(),
 });
+
+export const mediaRoutes = {
+  "@get/3/trending/movie/:time_window": {
+    params: TrendingParams,
+    query: TrendingQueryParams,
+    output: TrendingResponse,
+  },
+  "@get/3/movie/popular": { query: PopularQueryParams, output: PopularResponse },
+  "@get/3/movie/:movie_id": { params: FilmParams, query: FilmQueryParams, output: FilmResponse },
+  "@get/3/movie/:movie_id/credits": {
+    params: CreditsParams,
+    query: CreditsQueryParams,
+    output: CreditsResponse,
+  },
+  "@get/3/movie/:movie_id/videos": {
+    params: VideosParams,
+    query: VideosQueryParams,
+    output: VideosResponse,
+  },
+  "@get/3/movie/:movie_id/watch/providers": { params: ProvidersParams, output: ProvidersResponse },
+  "@get/3/trending/all/:time_window": {
+    params: TrendingMediaParams,
+    query: TrendingMediaQueryParams,
+    output: TrendingMediaResponse,
+  },
+  "@get/3/discover/movie": { query: DiscoverMoviesQueryParams, output: DiscoverMoviesResponse },
+  "@get/3/movie/now_playing": { query: NowPlayingQueryParams, output: NowPlayingResponse },
+  "@get/3/tv/on_the_air": { query: OnTvQueryParams, output: OnTvResponse },
+  "@get/3/tv/:series_id/videos": {
+    params: TvVideosParams,
+    query: TvVideosQueryParams,
+    output: TvVideosResponse,
+  },
+};

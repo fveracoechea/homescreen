@@ -1,5 +1,17 @@
 {
   "operations": [],
+  "responseModels": [
+    {
+      "operationId": "trending-all",
+      "expectedSha256": "f9a987461c183752b6d9e2b20cb950b07d5982e9b38f7cd8c99e6ba142d99e48",
+      "evidence": "https://developer.themoviedb.org/reference/trending-all: mixed movie/TV results include name and first_air_date, decimal ratings and nullable artwork."
+    },
+    {
+      "operationId": "trending-movies",
+      "expectedSha256": "3e57b4ce719856330219448b360801a26aa47f9dfe595250b13e57b94e1c35ab",
+      "evidence": "https://developer.themoviedb.org/reference/trending-movies: decimal ratings and absent artwork are valid."
+    }
+  ],
   "expectedBody": null,
   "body": {},
   "responseCorrections": [],

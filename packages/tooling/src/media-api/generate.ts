@@ -2,6 +2,8 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { generate } from "orval";
 import { z } from "zod";
+import { correctFamilyOperation, correctedV3, familyCorrectionSchema } from "./operation-model";
+import { generateLiveContracts } from "./live-contracts";
 
 const operation = "movieDetails";
 const directory = "apps/tv/src/modules/media-api/generated";
@@ -72,6 +74,7 @@ async function run(check: boolean) {
   const [route, item] = entries[0] ?? [];
   if (route !== "/3/movie/{movie_id}" || item?.get.operationId !== "movie-details")
     throw new Error("Pinned operation identity changed");
+  item.get = z.record(z.string(), z.unknown()).parse((await correctedV3()).paths[route]?.get);
   item.get.operationId = operation;
   item.get.tags = ["v3-movie-details"];
   const temp = await mkdtemp("/tmp/opencode/movie-generation-");
@@ -114,6 +117,13 @@ async function run(check: boolean) {
     aggregateArtifacts(artifacts, account.artifacts);
     const v4 = await familyArtifacts(temp, "v4");
     aggregateArtifacts(artifacts, v4.artifacts);
+    const overlapping = new Map([
+      [route, item.get],
+      ...tv.operations,
+      ...movie.operations,
+      ...account.operations,
+    ]);
+    await generateLiveContracts(check, overlapping);
     const inventory = await validatePinnedArtifacts(artifacts, [
       ...tv.ledger,
       ...movie.ledger,
@@ -477,161 +487,6 @@ async function listsArtifacts(temp: string) {
   return artifacts;
 }
 
-const familyCorrectionSchema = z.object({
-  operations: z.array(z.string()),
-  expectedBody: z.unknown(),
-  body: z.record(z.string(), z.unknown()),
-  responseCorrections: z.array(
-    z.object({
-      operationId: z.string(),
-      pointer: z.string(),
-      expected: z.unknown(),
-      replacement: z.unknown(),
-      evidence: z.string(),
-    }),
-  ),
-  quarantines: z.record(z.string(), z.string()),
-  parameterListCorrections: z
-    .array(
-      z.object({
-        operationId: z.string(),
-        expected: z.null(),
-        replacement: z.array(z.record(z.string(), z.unknown())),
-        evidence: z.string().min(1),
-      }),
-    )
-    .default([]),
-  parameterCorrections: z
-    .array(
-      z.object({
-        operationId: z.string(),
-        name: z.string(),
-        expected: z.unknown(),
-        replacement: z.record(z.string(), z.unknown()),
-        evidence: z.string(),
-      }),
-    )
-    .default([]),
-  bodyCorrections: z
-    .array(
-      z.object({
-        operationId: z.string(),
-        expected: z.unknown(),
-        replacement: z.record(z.string(), z.unknown()),
-        evidence: z.string().min(1),
-        pointer: z.string().optional(),
-      }),
-    )
-    .default([]),
-});
-
-function replaceExpected(
-  document: Record<string, unknown>,
-  parts: string[],
-  expected: unknown,
-  replacement: unknown,
-): void {
-  const [key, ...remaining] = parts;
-  if (!key) throw new Error("Invalid family correction pointer");
-  if (remaining.length === 0) {
-    if (JSON.stringify(document[key]) !== JSON.stringify(expected))
-      throw new Error(`Stale family response correction: ${key}`);
-    document[key] = replacement;
-    return;
-  }
-  const child = z.record(z.string(), z.unknown()).parse(document[key]);
-  replaceExpected(child, remaining, expected, replacement);
-  document[key] = child;
-}
-
-function removeResponseDefaults(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(removeResponseDefaults);
-  if (value === null || typeof value !== "object") return value;
-  const object = z.record(z.string(), z.unknown()).parse(value);
-  return Object.fromEntries(
-    Object.entries(object)
-      .filter(([key]) => key !== "default")
-      .map(([key, child]) => [key, removeResponseDefaults(child)]),
-  );
-}
-
-function correctFamilyOperation(
-  operation: Record<string, unknown>,
-  original: string,
-  corrections: z.output<typeof familyCorrectionSchema>,
-) {
-  correctMissingParameters(operation, original, corrections);
-  for (const correction of corrections.bodyCorrections) {
-    if (correction.operationId !== original) continue;
-    replaceExpected(
-      operation,
-      correction.pointer
-        ? correction.pointer
-            .slice(1)
-            .split("/")
-            .map((part) => part.replaceAll("~1", "/").replaceAll("~0", "~"))
-        : ["requestBody"],
-      correction.expected,
-      correction.replacement,
-    );
-  }
-  for (const correction of corrections.parameterCorrections) {
-    if (correction.operationId !== original) continue;
-    const parameters = z.array(z.record(z.string(), z.unknown())).parse(operation.parameters);
-    const parameter = parameters.find((entry) => entry.name === correction.name);
-    if (!parameter || JSON.stringify(parameter.schema) !== JSON.stringify(correction.expected))
-      throw new Error(`Stale family parameter correction: ${original}/${correction.name}`);
-    parameter.schema = correction.replacement;
-    operation.parameters = parameters;
-  }
-  if (corrections.operations.includes(original)) {
-    if (JSON.stringify(operation.requestBody) !== JSON.stringify(corrections.expectedBody))
-      throw new Error(`Stale family body correction: ${original}`);
-    operation.requestBody = corrections.body;
-  }
-  for (const correction of corrections.responseCorrections) {
-    if (correction.operationId !== original) continue;
-    replaceExpected(
-      operation,
-      correction.pointer
-        .slice(1)
-        .split("/")
-        .map((part) => part.replaceAll("~1", "/").replaceAll("~0", "~")),
-      correction.expected,
-      correction.replacement,
-    );
-  }
-  operation.responses = removeResponseDefaults(operation.responses);
-  validateEmptySuccess(operation.responses, original, corrections.quarantines);
-}
-
-function correctMissingParameters(
-  operation: Record<string, unknown>,
-  original: string,
-  corrections: z.output<typeof familyCorrectionSchema>,
-) {
-  for (const correction of corrections.parameterListCorrections) {
-    if (correction.operationId !== original) continue;
-    if (operation.parameters !== undefined)
-      throw new Error(`Stale missing-path correction: ${original}`);
-    operation.parameters = correction.replacement;
-  }
-}
-
-function validateEmptySuccess(raw: unknown, original: string, quarantines: Record<string, string>) {
-  const responses = z
-    .record(
-      z.string(),
-      z.object({ content: z.record(z.string(), z.unknown()).optional() }).passthrough(),
-    )
-    .parse(raw);
-  const empty = Object.entries(responses).some(
-    ([status, response]) => /^2\d\d$/.test(status) && !response.content?.["application/json"],
-  );
-  if (empty && !quarantines[original])
-    throw new Error(`Untracked empty success contract: ${original}`);
-}
-
 function familyIdentity(
   raw: unknown,
   version: string,
@@ -745,6 +600,9 @@ async function familyArtifacts(temp: string, family: string) {
         unresolved: corrections.quarantines[original] ?? null,
         corrections: [
           "response-defaults",
+          ...corrections.responseModels
+            .filter((correction) => correction.operationId === original)
+            .map(() => "catalog-response-model"),
           ...corrections.operations.filter((id) => id === original).map(() => "rating-body"),
           ...corrections.bodyCorrections
             .filter((correction) => correction.operationId === original)
@@ -812,6 +670,14 @@ async function familyArtifacts(temp: string, family: string) {
   );
   return {
     artifacts,
+    operations: Object.entries(paths).reduce<[string, Record<string, unknown>][]>(
+      (entries, [route, methods]) => {
+        if (methods.get)
+          entries.push([route, z.record(z.string(), z.unknown()).parse(methods.get)]);
+        return entries;
+      },
+      [],
+    ),
     ledger: ledger.map((entry) => ({ ...entry, registrationArtifact: entry.artifact })),
   };
 }

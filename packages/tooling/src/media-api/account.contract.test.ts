@@ -12,6 +12,10 @@ test("the real command completes v3 once, preserves inherited artifacts and chec
       "package.json",
       ".oxfmtrc.json",
       "packages/tooling/src/media-api/generate.ts",
+      "packages/tooling/src/media-api/operation-model.ts",
+      "packages/tooling/src/media-api/live-contracts.ts",
+      "packages/contracts/src/media-catalog/generated/schemas.ts",
+      "packages/contracts/src/media-recommendations/schemas.ts",
       "apps/tv/src/modules/media-api/schemas.ts",
       "apps/tv/src/modules/media-api/main.ts",
       ...Array.from(
@@ -100,6 +104,10 @@ test("documented empty successes require a tracked quarantine and cannot gain ru
       "package.json",
       ".oxfmtrc.json",
       "packages/tooling/src/media-api/generate.ts",
+      "packages/tooling/src/media-api/operation-model.ts",
+      "packages/tooling/src/media-api/live-contracts.ts",
+      "packages/contracts/src/media-catalog/generated/schemas.ts",
+      "packages/contracts/src/media-recommendations/schemas.ts",
       "apps/tv/src/modules/media-api/schemas.ts",
       ...Array.from(
         new Bun.Glob("packages/tooling/src/media-api/pinned/*.{json,openapi}").scanSync(),

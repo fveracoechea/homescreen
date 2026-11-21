@@ -8,7 +8,7 @@ test("the public generation command checks a reproducible movie operation", () =
   const result = Bun.spawnSync([process.execPath, "--no-env-file", "run", "media-api:check"], {
     stdout: "pipe",
     stderr: "pipe",
-    timeout: 10000,
+    timeout: 30000,
   });
   expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
   expect(result.stdout.toString()).toContain("v3/movie-details: verified");
@@ -24,7 +24,7 @@ test("the public generation command checks a reproducible movie operation", () =
   expect(result.stdout.toString()).toContain(
     "v3: 152 emitted; 0 ungenerated; v4: 21 emitted; 0 ungenerated",
   );
-}, 15000);
+}, 35000);
 
 test("the real command rejects generated drift, stale corrections and silently added operations", async () => {
   const directory = await mkdtemp("/tmp/opencode/movie-generation-probes-");
@@ -34,6 +34,10 @@ test("the real command rejects generated drift, stale corrections and silently a
       "package.json",
       ".oxfmtrc.json",
       "packages/tooling/src/media-api/generate.ts",
+      "packages/tooling/src/media-api/operation-model.ts",
+      "packages/tooling/src/media-api/live-contracts.ts",
+      "packages/contracts/src/media-catalog/generated/schemas.ts",
+      "packages/contracts/src/media-recommendations/schemas.ts",
       "apps/tv/src/modules/media-api/schemas.ts",
       ...Array.from(new Bun.Glob("packages/tooling/src/media-api/pinned/*.json").scanSync()),
       ...Array.from(new Bun.Glob("packages/tooling/src/media-api/pinned/*.openapi").scanSync()),
@@ -47,7 +51,7 @@ test("the real command rejects generated drift, stale corrections and silently a
           cwd: directory,
           stdout: "pipe",
           stderr: "pipe",
-          timeout: 10000,
+          timeout: 30000,
         },
       );
       const output = child.stdout.toString() + child.stderr.toString();
@@ -55,9 +59,40 @@ test("the real command rejects generated drift, stale corrections and silently a
       if (diagnostic) expect(output).toContain(diagnostic);
     }
     check();
+    const sourcePath = "packages/tooling/src/media-api/pinned/v3.openapi";
+    const source = z
+      .object({
+        paths: z.record(z.string(), z.record(z.string(), z.unknown())),
+      })
+      .passthrough()
+      .parse(await Bun.file(sourcePath).json());
+    const discovery = z
+      .object({
+        parameters: z.array(
+          z
+            .object({
+              name: z.string(),
+              schema: z.record(z.string(), z.unknown()),
+            })
+            .passthrough(),
+        ),
+      })
+      .passthrough()
+      .parse(source.paths["/3/discover/movie"]?.get);
+    const sort = discovery.parameters.find((parameter) => parameter.name === "sort_by");
+    if (!sort) throw new Error("Missing sort parameter");
+    sort.schema = { type: "number" };
+    const methods = source.paths["/3/discover/movie"];
+    if (!methods) throw new Error("Missing discovery route");
+    methods.get = discovery;
+    await Bun.write(`${directory}/disagreement.openapi`, JSON.stringify(source));
+    check("Overlapping TMDB contract disagreement", ["--movie-contract", "disagreement.openapi"]);
     const movieCorrectionsPath = "packages/tooling/src/media-api/pinned/movie-corrections.json";
     const movieCorrections = z
-      .object({ parameterCorrections: z.array(z.object({ expected: z.unknown() }).passthrough()) })
+      .object({
+        parameterCorrections: z.array(z.object({ expected: z.unknown() }).passthrough()),
+        responseModels: z.array(z.object({ expectedSha256: z.string() }).passthrough()),
+      })
       .passthrough()
       .parse(await Bun.file(movieCorrectionsPath).json());
     const firstParameter = movieCorrections.parameterCorrections[0];
@@ -65,6 +100,13 @@ test("the real command rejects generated drift, stale corrections and silently a
     firstParameter.expected = { type: "stale" };
     await Bun.write(`${directory}/${movieCorrectionsPath}`, JSON.stringify(movieCorrections));
     check("Stale family parameter correction");
+    await Bun.write(`${directory}/${movieCorrectionsPath}`, Bun.file(movieCorrectionsPath));
+    const firstModel = movieCorrections.responseModels[0];
+    if (!firstModel) throw new Error("Missing catalog response correction");
+    firstParameter.expected = { type: "integer", format: "int32" };
+    firstModel.expectedSha256 = "stale-original";
+    await Bun.write(`${directory}/${movieCorrectionsPath}`, JSON.stringify(movieCorrections));
+    check("Stale catalog response correction");
     await Bun.write(`${directory}/${movieCorrectionsPath}`, Bun.file(movieCorrectionsPath));
     const movieLedgerPath = "packages/tooling/src/media-api/pinned/movie-ledger.json";
     const movieLedger = z
@@ -158,4 +200,4 @@ test("the real command rejects generated drift, stale corrections and silently a
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
-}, 40000);
+}, 180000);

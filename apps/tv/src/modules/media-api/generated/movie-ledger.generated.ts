@@ -22,7 +22,7 @@ export const movieLedger = [
     behavior: "read",
     status: "runnable",
     unresolved: null,
-    corrections: ["response-defaults", "query:with_release_type"],
+    corrections: ["response-defaults", "catalog-response-model", "query:with_release_type"],
   },
   {
     identity: "v3-discover-tv",
@@ -47,7 +47,7 @@ export const movieLedger = [
     behavior: "read",
     status: "deferred-runtime",
     unresolved: null,
-    corrections: ["response-defaults"],
+    corrections: ["response-defaults", "catalog-response-model"],
   },
   {
     identity: "v3-movie-popular-list",
@@ -59,7 +59,7 @@ export const movieLedger = [
     behavior: "read",
     status: "deferred-runtime",
     unresolved: null,
-    corrections: ["response-defaults"],
+    corrections: ["response-defaults", "catalog-response-model"],
   },
   {
     identity: "v3-movie-top-rated-list",
@@ -130,8 +130,9 @@ export const movieLedger = [
     artifact: "v3-movie-credits.generated.ts",
     behavior: "read",
     status: "quarantined",
-    unresolved: "Pinned Result cast/crew profile_path null contradicts string schemas.",
-    corrections: ["response-defaults"],
+    unresolved:
+      "Nullable profile_path is corrected by the shared response model and approved for server reads. Inventory execution remains quarantined pending its own verified consumer; schema emission does not expand execution permission.",
+    corrections: ["response-defaults", "catalog-response-model"],
   },
   {
     identity: "v3-movie-external-ids",
@@ -263,7 +264,7 @@ export const movieLedger = [
     behavior: "read",
     status: "deferred-runtime",
     unresolved: null,
-    corrections: ["response-defaults"],
+    corrections: ["response-defaults", "catalog-response-model"],
   },
   {
     identity: "v3-movie-watch-providers",
@@ -275,7 +276,7 @@ export const movieLedger = [
     behavior: "read",
     status: "deferred-runtime",
     unresolved: null,
-    corrections: ["response-defaults"],
+    corrections: ["response-defaults", "catalog-response-model"],
   },
   {
     identity: "v3-movie-add-rating",

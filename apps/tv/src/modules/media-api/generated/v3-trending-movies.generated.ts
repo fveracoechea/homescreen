@@ -25,13 +25,13 @@ export const V3TrendingMoviesResponse = zod.object({
     .array(
       zod.object({
         adult: zod.boolean().optional(),
-        backdrop_path: zod.string().optional(),
+        backdrop_path: zod.union([zod.string(), zod.null()]).optional(),
         id: zod.int().optional(),
         title: zod.string().optional(),
         original_language: zod.string().optional(),
         original_title: zod.string().optional(),
         overview: zod.string().optional(),
-        poster_path: zod.string().optional(),
+        poster_path: zod.union([zod.string(), zod.null()]).optional(),
         media_type: zod.string().optional(),
         genre_ids: zod.array(zod.int()).optional(),
         popularity: zod.number().optional(),
@@ -39,6 +39,8 @@ export const V3TrendingMoviesResponse = zod.object({
         video: zod.boolean().optional(),
         vote_average: zod.number().optional(),
         vote_count: zod.int().optional(),
+        name: zod.string().optional(),
+        first_air_date: zod.string().optional(),
       }),
     )
     .optional(),

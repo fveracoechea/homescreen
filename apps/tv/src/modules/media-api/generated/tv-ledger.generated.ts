@@ -36,7 +36,7 @@ export const tvLedger = [
     status: "quarantined",
     unresolved:
       "Pinned Result has decimal vote_average and null backdrop_path; schema integer/string.",
-    corrections: ["response-defaults"],
+    corrections: ["response-defaults", "catalog-response-model"],
   },
   {
     identity: "v3-tv-series-popular-list",
@@ -295,7 +295,7 @@ export const tvLedger = [
     behavior: "read",
     status: "deferred-runtime",
     unresolved: null,
-    corrections: ["response-defaults"],
+    corrections: ["response-defaults", "catalog-response-model"],
   },
   {
     identity: "v3-tv-series-watch-providers",

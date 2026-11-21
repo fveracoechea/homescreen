@@ -788,7 +788,7 @@ export const accountLedger = [
     behavior: "read",
     status: "deferred-runtime",
     unresolved: null,
-    corrections: ["response-defaults"],
+    corrections: ["response-defaults", "catalog-response-model"],
   },
   {
     identity: "v3-trending-movies",
@@ -800,7 +800,7 @@ export const accountLedger = [
     behavior: "read",
     status: "deferred-runtime",
     unresolved: null,
-    corrections: ["response-defaults"],
+    corrections: ["response-defaults", "catalog-response-model"],
   },
   {
     identity: "v3-trending-people",
