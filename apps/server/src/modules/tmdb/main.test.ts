@@ -273,9 +273,11 @@ test("catalog reads retain their larger body allowance independently of recommen
   });
   try {
     const settings = { token: "synthetic-token", origin: upstream.url.origin };
-    expect(await Tmdb.request(settings, "@get/3/movie/popular", { query: {} })).toEqual({
-      results: [{ id: 12, title }],
-    });
+    await Promise.resolve(
+      expect(Tmdb.request(settings, "@get/3/movie/popular", { query: {} })).resolves.toEqual({
+        results: [{ id: 12, title }],
+      }),
+    );
     await Promise.resolve(
       expect(
         invoke(
