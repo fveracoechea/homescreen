@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
-import { createFetch } from "@better-fetch/fetch";
-import { fetchSchema } from "../../lib/fetch-schema";
+import { createFetch, createSchema } from "@better-fetch/fetch";
+import { healthRoutes } from "./schemas";
 
 test("the health wire contract infers known-route output and rejects extra or invalid response fields", async () => {
   let response: unknown = { availability: "available", version: 1 };
   const client = createFetch({
     baseURL: "https://synthetic.invalid",
-    schema: fetchSchema,
+    schema: createSchema(healthRoutes, { strict: true }),
     throw: true,
     retry: 0,
     customFetchImpl: async () => Response.json(response),

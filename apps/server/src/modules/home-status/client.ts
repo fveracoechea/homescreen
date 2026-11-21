@@ -1,5 +1,4 @@
-import { createFetch } from "@better-fetch/fetch";
-import { fetchSchema } from "../../lib/fetch-schema";
+import { createFetch, createSchema } from "@better-fetch/fetch";
 import type { InferOptions } from "@better-fetch/fetch";
 import { z } from "zod";
 import { Http } from "../http/main";
@@ -40,7 +39,7 @@ export function createStatusClient(input: StatusClientInput) {
     throw new Error("Invalid HTTP configuration");
   const client = createFetch({
     baseURL: config.origin,
-    schema: fetchSchema,
+    schema: createSchema(statusRoutes, { strict: true }),
     throw: true,
     retry: 0,
     customFetchImpl: Http.createTransport(config),

@@ -1,9 +1,8 @@
-import { createFetch } from "@better-fetch/fetch";
-import { fetchSchema } from "../../lib/fetch-schema";
+import { createFetch, createSchema } from "@better-fetch/fetch";
 import type { z } from "zod";
 import { Http } from "../http/main";
 import { config, type ActionSettings } from "./config";
-import { actionOutput, actionRequest, pressInput } from "./schemas";
+import { actionOutput, actionRequest, pressInput, pressRoutes } from "./schemas";
 
 export type { ActionSettings } from "./config";
 
@@ -14,7 +13,7 @@ export interface ActionInput {
 }
 
 const client = createFetch({
-  schema: fetchSchema,
+  schema: createSchema(pressRoutes, { strict: true }),
   throw: true,
   retry: 0,
 });

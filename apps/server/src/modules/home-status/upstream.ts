@@ -1,5 +1,5 @@
-import { createFetch } from "@better-fetch/fetch";
-import { fetchSchema } from "../../lib/fetch-schema";
+import { createFetch, createSchema } from "@better-fetch/fetch";
+import { upstreamRoutes } from "./schemas";
 import { Http } from "../http/main";
 import type { HostSettings } from "../config/main";
 
@@ -10,7 +10,7 @@ interface UpstreamInput {
 }
 
 const client = createFetch({
-  schema: fetchSchema,
+  schema: createSchema(upstreamRoutes, { strict: true }),
   // Stryker disable next-line BooleanLiteral: The bounded transport already rejects HTTP errors; this also preserves the inferred success-only return type.
   throw: true,
   retry: 0,

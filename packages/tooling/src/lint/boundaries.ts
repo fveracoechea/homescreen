@@ -718,6 +718,161 @@ function publicValue(declaration: ts.VariableDeclaration): string {
   return "<non-object>";
 }
 
+type RegistrationSource = "tmdb" | "other";
+
+function registrationSource(dependency: string): RegistrationSource | undefined {
+  if (
+    dependency === "packages/contracts/src/media-catalog/generated/schemas.ts" ||
+    dependency === "packages/contracts/src/media-recommendations/schemas.ts" ||
+    dependency === "apps/server/src/modules/media-catalog/schemas.ts"
+  )
+    return "tmdb";
+  if (dependency.endsWith("/schemas.ts")) return "other";
+  return undefined;
+}
+
+function registrationBindings(
+  bindings: ts.NamedImportBindings,
+  dependency: string,
+  origins: Map<string, RegistrationSource>,
+  constructors: Map<string, string>,
+) {
+  const origin = registrationSource(dependency);
+  if (ts.isNamedImports(bindings))
+    for (const binding of bindings.elements) {
+      if (binding.isTypeOnly) continue;
+      if (origin) origins.set(binding.name.text, origin);
+      if (dependency === "@better-fetch/fetch")
+        constructors.set(binding.name.text, (binding.propertyName ?? binding.name).text);
+      if (
+        dependency === "apps/server/src/modules/http/main.ts" &&
+        (binding.propertyName ?? binding.name).text === "Http"
+      )
+        constructors.set(`${binding.name.text}.createTransport`, "createTransport");
+    }
+  if (ts.isNamespaceImport(bindings)) {
+    if (origin) origins.set(bindings.name.text, origin);
+    if (dependency === "@better-fetch/fetch")
+      for (const member of ["createFetch", "createSchema"])
+        constructors.set(`${bindings.name.text}.${member}`, member);
+  }
+}
+
+function serverRegistrations(
+  file: string,
+  source: ts.SourceFile,
+  files: ReadonlyMap<string, string>,
+) {
+  const origins = new Map<string, RegistrationSource>();
+  const scopes = new Map<ts.Node, Map<string, ts.Expression>>();
+  const constructors = new Map<string, string>();
+  function index(node: ts.Node): void {
+    if (ts.isSourceFile(node) || ts.isBlock(node)) {
+      const initializers = new Map<string, ts.Expression>();
+      for (const statement of node.statements)
+        if (ts.isVariableStatement(statement))
+          for (const declaration of statement.declarationList.declarations)
+            if (ts.isIdentifier(declaration.name) && declaration.initializer)
+              initializers.set(declaration.name.text, declaration.initializer);
+      scopes.set(node, initializers);
+    }
+    ts.forEachChild(node, index);
+  }
+  index(source);
+  function initializerFor(node: ts.Identifier) {
+    let parent: ts.Node | undefined = node.parent;
+    while (parent) {
+      const initializer = scopes.get(parent)?.get(node.text);
+      if (initializer) return initializer;
+      parent = parent.parent;
+    }
+    return undefined;
+  }
+  for (const statement of source.statements) {
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier) ||
+      statement.importClause?.isTypeOnly
+    )
+      continue;
+    const dependency = target(file, statement.moduleSpecifier.text, files);
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings) continue;
+    registrationBindings(bindings, dependency, origins, constructors);
+  }
+  function sources(node: ts.Node, seen = new Set<ts.Expression>()): Set<RegistrationSource> {
+    const found = new Set<RegistrationSource>();
+    function visit(current: ts.Node): void {
+      if (ts.isStringLiteralLike(current)) {
+        if (
+          /^https?:\/\/api\.themoviedb\.org(?:\/|$)/.test(current.text) ||
+          /^@(get|post)\/[34]\//.test(current.text)
+        )
+          found.add("tmdb");
+        if (
+          /^@(get|post)\/(status|health|actions|recommendations|media|api)(?:\/|$)/.test(
+            current.text,
+          )
+        )
+          found.add("other");
+      }
+      if (ts.isIdentifier(current)) {
+        const initializer = initializerFor(current);
+        const origin = !initializer && origins.get(current.text);
+        if (origin) found.add(origin);
+        if (initializer && !seen.has(initializer)) {
+          seen.add(initializer);
+          for (const value of sources(initializer, seen)) found.add(value);
+        }
+      }
+      ts.forEachChild(current, visit);
+    }
+    visit(node);
+    return found;
+  }
+  return { constructors, sources };
+}
+
+function serverOwnershipErrors(
+  file: string,
+  source: ts.SourceFile,
+  files: ReadonlyMap<string, string>,
+) {
+  if (!file.startsWith("apps/server/src/") || /\.test\.tsx?$/.test(file)) return [];
+  const { constructors, sources } = serverRegistrations(file, source, files);
+  const errors: string[] = [];
+  function mixed(node: ts.Node) {
+    const origins = sources(node);
+    return origins.has("tmdb") && origins.has("other");
+  }
+  function visit(node: ts.Node): void {
+    if (ts.isObjectLiteralExpression(node) && node.properties.some(ts.isSpreadAssignment)) {
+      if (mixed(node))
+        errors.push(
+          `${file}: mixed-source TMDB registry; keep upstream and owned contracts separate`,
+        );
+    }
+    if (ts.isCallExpression(node)) {
+      const constructor = constructors.get(node.expression.getText());
+      const argument = node.arguments[0];
+      const origins = argument && sources(argument);
+      if (constructor === "createSchema" && argument && mixed(argument))
+        errors.push(
+          `${file}: mixed-source TMDB registry; keep upstream and owned contracts separate`,
+        );
+      if (
+        (constructor === "createFetch" || constructor === "createTransport") &&
+        origins?.has("tmdb") &&
+        file !== "apps/server/src/modules/tmdb/main.ts"
+      )
+        errors.push(`${file}: TMDB execution belongs to Tmdb`);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  return errors;
+}
+
 function check(files: ReadonlyMap<string, string>): string[] {
   const errors: string[] = [];
   const graph = new Map<string, string[]>();
@@ -727,6 +882,7 @@ function check(files: ReadonlyMap<string, string>): string[] {
     errors.push(...edgeErrors(file, dependencies));
     errors.push(...submoduleErrors(file, dependencies, files));
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    errors.push(...serverOwnershipErrors(file, source, files));
     errors.push(...rpcImportErrors(file, source, files));
     errors.push(
       ...generatedErrors(file, text, dependencies, verifiedSchemaImports(file, source, files)),
