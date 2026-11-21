@@ -37,26 +37,32 @@ test("the typecheck entry checks executable browser fixtures but not invalid dat
       "apps/server/src/probe.test.ts",
       "apps/server/src/rpc.ts",
     ]) {
+      let rpc = "";
+      if (source.endsWith("/rpc.ts")) {
+        for await (const file of new Bun.Glob("apps/server/src/**/*.ts").scan())
+          if (!file.endsWith(".test.ts")) await Bun.write(`${directory}/${file}`, Bun.file(file));
+        rpc = await Bun.file(source).text();
+      }
       for (const [value, exit] of [
         ["'valid'", 0],
         ["123", 1],
       ] as const) {
-        await Bun.write(`${directory}/${source}`, `export const value: string = ${value};`);
+        await Bun.write(`${directory}/${source}`, `${rpc}export const value: string = ${value};`);
         const child = Bun.spawnSync(
           [process.execPath, "--no-env-file", `${import.meta.dir}/typecheck.ts`],
           {
             cwd: directory,
             stdout: "pipe",
             stderr: "pipe",
-            timeout: 3000,
+            timeout: 15000,
           },
         );
         expect(child.exitCode, child.stdout.toString() + child.stderr.toString()).toBe(exit);
         if (exit) expect(child.stdout.toString()).toContain(source);
       }
-      await Bun.write(`${directory}/${source}`, "export const value = 'valid';");
+      await Bun.write(`${directory}/${source}`, `${rpc}export const value = 'valid';`);
     }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
-});
+}, 30000);

@@ -490,9 +490,139 @@ function publicEntryErrors(file: string, text: string): string[] {
     .join("");
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const values = source.statements.flatMap(publicExports);
-  return values.length === 1 && values[0] === expected
-    ? []
-    : [`${file}: export only the ${expected} interface object and necessary types`];
+  const errors =
+    values.length === 1 && values[0] === expected
+      ? []
+      : [`${file}: export only the ${expected} interface object and necessary types`];
+  if (file.startsWith("apps/server/")) errors.push(...publicBehaviorErrors(file, source, expected));
+  return errors;
+}
+
+type Operation =
+  | ts.FunctionDeclaration
+  | ts.FunctionExpression
+  | ts.ArrowFunction
+  | ts.MethodDeclaration;
+
+function expressionValue(node: ts.Expression): ts.Expression {
+  if (
+    ts.isParenthesizedExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isAsExpression(node)
+  )
+    return expressionValue(node.expression);
+  return node;
+}
+
+function operationValue(node: ts.Node): node is Operation {
+  return (
+    ts.isFunctionDeclaration(node) ||
+    ts.isFunctionExpression(node) ||
+    ts.isArrowFunction(node) ||
+    ts.isMethodDeclaration(node)
+  );
+}
+
+function localOperations(root: ts.Node) {
+  const operations = new Map<string, Operation>();
+  function visit(node: ts.Node): void {
+    if (ts.isFunctionDeclaration(node) && node.name) operations.set(node.name.text, node);
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      const value = expressionValue(node.initializer);
+      if (operationValue(value)) operations.set(node.name.text, value);
+    }
+    if (!ts.isFunctionLike(node)) ts.forEachChild(node, visit);
+  }
+  ts.forEachChild(root, visit);
+  return operations;
+}
+
+function behaviorExpression(
+  node: ts.Expression,
+  functions: ReadonlyMap<string, Operation>,
+): boolean {
+  const value = expressionValue(node);
+  if (operationValue(value)) return true;
+  if (ts.isIdentifier(value)) return functions.has(value.text);
+  if (!ts.isObjectLiteralExpression(value)) return false;
+  return value.properties.some((property) => {
+    if (property.name && ts.isComputedPropertyName(property.name)) return false;
+    if (ts.isMethodDeclaration(property)) return true;
+    if (ts.isShorthandPropertyAssignment(property)) return functions.has(property.name.text);
+    if (!ts.isPropertyAssignment(property)) return false;
+    const member = expressionValue(property.initializer);
+    return operationValue(member) || (ts.isIdentifier(member) && functions.has(member.text));
+  });
+}
+
+function returnsBehavior(operation: Operation, outer: ReadonlyMap<string, Operation>): boolean {
+  const body = operation.body;
+  if (!body) return false;
+  const functions = new Map([...outer, ...localOperations(body)]);
+  if (!ts.isBlock(body)) return behaviorExpression(body, functions);
+  let found = false;
+  function visit(node: ts.Node): void {
+    if (ts.isFunctionLike(node)) return;
+    if (ts.isReturnStatement(node) && node.expression)
+      found ||= behaviorExpression(node.expression, functions);
+    ts.forEachChild(node, visit);
+  }
+  visit(body);
+  return found;
+}
+
+const behaviorAdapters = new Set([
+  "apps/server/src/modules/http/main.ts:createTransport",
+  "apps/server/src/modules/home-status/main.ts:client",
+  "apps/server/src/modules/access/main.ts:listen",
+]);
+
+function memberOperation(
+  property: ts.ObjectLiteralElementLike,
+  functions: ReadonlyMap<string, Operation>,
+) {
+  const value = ts.isPropertyAssignment(property)
+    ? expressionValue(property.initializer)
+    : ts.isShorthandPropertyAssignment(property)
+      ? functions.get(property.name.text)
+      : property;
+  const operation = value && ts.isIdentifier(value) ? functions.get(value.text) : value;
+  return operation && operationValue(operation) ? operation : undefined;
+}
+
+function objectBehaviorErrors(
+  file: string,
+  name: string,
+  object: ts.ObjectLiteralExpression,
+  functions: ReadonlyMap<string, Operation>,
+) {
+  const errors: string[] = [];
+  for (const property of object.properties) {
+    if (!property.name || ts.isComputedPropertyName(property.name)) continue;
+    const member = property.name.getText().replace(/^["']|["']$/g, "");
+    if (behaviorAdapters.has(`${file}:${member}`)) continue;
+    const operation = memberOperation(property, functions);
+    if (operation && returnsBehavior(operation, functions))
+      errors.push(
+        `${file}: ${name}.${member} returns behavior; expose an operation over runtime data instead`,
+      );
+  }
+  return errors;
+}
+
+function publicBehaviorErrors(file: string, source: ts.SourceFile, name: string): string[] {
+  const functions = localOperations(source);
+  const errors: string[] = [];
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement) || !publicExports(statement).includes(name)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (!declaration.initializer) continue;
+      const object = expressionValue(declaration.initializer);
+      if (!ts.isObjectLiteralExpression(object)) continue;
+      errors.push(...objectBehaviorErrors(file, name, object, functions));
+    }
+  }
+  return errors;
 }
 
 function typeOnlyDeclaration(statement: ts.ImportDeclaration | ts.ExportDeclaration) {
