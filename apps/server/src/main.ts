@@ -5,6 +5,7 @@ import { logger } from "hono/logger";
 import type { Bindings } from "./bindings";
 import { statusOutput, statusQuery } from "@homescreen/contracts/home-status/schemas";
 import { healthOutput } from "./modules/health/schemas";
+import { HomeStatus } from "./modules/home-status/main";
 
 // Hono's default query inference widens a never-valued record to arbitrary strings.
 const noQuery: MiddlewareHandler<
@@ -33,7 +34,8 @@ export const app = new Hono<{ Bindings: Bindings }>()
     context.json(healthOutput.parse({ availability: "available", version: 1 }), 200),
   )
   .get("/status/primary", noQuery, async (context) => {
-    const status = await context.env.status.read({
+    const status = await HomeStatus.read({
+      settings: context.env.settings.host,
       key: "primary",
       signal: context.req.raw.signal,
     });

@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 
-test("native Hono bindings reuse one schema and startup clients without sharing upstream credentials", async () => {
+test("native Hono reads reuse schema-backed clients without sharing upstream credentials", async () => {
   const library = await import("@better-fetch/fetch");
   const schemas = spyOn(library, "createSchema");
   const clients = spyOn(library, "createFetch");
@@ -71,7 +71,7 @@ test("native Hono bindings reuse one schema and startup clients without sharing 
     const first = fixture("first");
     const second = fixture("second");
     expect(schemas).toHaveBeenCalledTimes(1);
-    expect(clients).toHaveBeenCalledTimes(6);
+    const initialClients = clients.mock.calls.length;
     for (let round = 0; round < 2; round++) {
       await Promise.all(
         [first, second].map(async (scope) => {
@@ -97,7 +97,7 @@ test("native Hono bindings reuse one schema and startup clients without sharing 
       );
     }
     expect(schemas).toHaveBeenCalledTimes(1);
-    expect(clients).toHaveBeenCalledTimes(6);
+    expect(clients).toHaveBeenCalledTimes(initialClients);
     for (const scope of [first, second]) {
       expect(scope.requests).toHaveLength(5);
       expect(scope.requests).toContainEqual({
