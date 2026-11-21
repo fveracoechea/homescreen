@@ -8,6 +8,7 @@ import { healthOutput } from "./modules/health/schemas";
 import { HomeStatus } from "./modules/home-status/main";
 import { Actions } from "./modules/actions/main";
 import { Access } from "./modules/access/main";
+import { Recommendations } from "./modules/recommendations/main";
 
 // Hono's default query inference widens a never-valued record to arbitrary strings.
 const noQuery: MiddlewareHandler<
@@ -44,7 +45,7 @@ export const app = new Hono<{ Bindings: Bindings }>()
     return context.json(statusOutput.parse(status), 200);
   })
   .get("/recommendations/movies", noQuery, async (context) => {
-    const recommendations = await context.env.recommendations.read({
+    const recommendations = await Recommendations.read(context.env.recommendations, {
       request: context.req.raw,
       isCurrent: () => Access.admit(context.env.access, context.req.raw).status === 200,
     });

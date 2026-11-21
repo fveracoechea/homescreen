@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Recorded 2026-11-15 from the existing companion-security documentation. Amended 2026-11-17: allow one explicitly configured synthetic local action. Amended 2026-11-18: permit sanitized request metadata logging. Amended 2026-11-19: permit opt-in loopback public TMDB catalog reads with server-only credentials.
+Accepted. Recorded 2026-11-15 from the existing companion-security documentation. Amended 2026-11-17: allow one explicitly configured synthetic local action. Amended 2026-11-18: permit sanitized request metadata logging. Amended 2026-11-19: permit opt-in loopback public TMDB catalog reads with server-only credentials. Amended 2026-11-21: clarify recommendation retirement on credential rotation.
 
 ## Context
 
@@ -29,7 +29,8 @@ Log request methods, paths, statuses and duration through Hono's logger, without
 ## Consequences
 
 Deployment still requires owner-approved addressing, trust, key storage, credential storage, and delivery.
-Revocation blocks future admissions, not authenticated in-flight reads.
+Revocation blocks future admissions, not authenticated in-flight status reads.
+Credential rotation also retires recommendation caches and cancels in-flight recommendation reads, so restoring a bearer cannot recover old results.
 For actions, revocation also blocks submissions that have not crossed the upstream submission boundary; it cannot undo an existing submission.
 Synthetic action configuration grants no household action authority and does not establish physical readiness.
 Private socket permissions exclude other OS accounts, not malicious code under the same account.

@@ -25,11 +25,15 @@ afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-async function fixture(handler: (request: Request) => Response | Promise<Response>) {
+async function fixture(
+  handler: (request: Request) => Response | Promise<Response>,
+  options: { trustedUpstream?: boolean; bodyMs?: number } = {},
+) {
   let calls = 0;
   const upstream = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
+    ...(options.trustedUpstream ? { tls } : {}),
     fetch(request) {
       calls++;
       return handler(request);
@@ -56,11 +60,14 @@ async function fixture(handler: (request: Request) => Response | Promise<Respons
         TMDB_API_KEY: "synthetic-tmdb-key",
       },
       totalMs: 300,
-      bodyMs: 100,
+      bodyMs: options.bodyMs ?? 100,
       maxBytes: 2048,
+      ...(options.trustedUpstream ? { ca } : {}),
     },
   };
-  const service = await startServer(Config.parse(settings));
+  const starting = Promise.resolve().then(() => startServer(Config.parse(settings)));
+  expect(await starting.catch(() => undefined)).toBeDefined();
+  const service = await starting;
   servers.push(service.server);
   const request = (path = "/recommendations/movies", headers: HeadersInit = { authorization }) =>
     fetch(new URL(path, service.server.url), {
@@ -73,11 +80,14 @@ async function fixture(handler: (request: Request) => Response | Promise<Respons
 }
 
 test("the running Hono server validates authenticated recommendation success and cache reuse over trusted TLS", async () => {
+  const requests: { path: string; query: string; authorization: string | null }[] = [];
   const f = await fixture((request) => {
-    expect(new URL(request.url).pathname).toBe(
-      "/4/account/synthetic-account/movie/recommendations",
-    );
-    expect(request.headers.get("authorization")).toBe("Bearer synthetic-tmdb-token");
+    const url = new URL(request.url);
+    requests.push({
+      path: url.pathname,
+      query: url.search,
+      authorization: request.headers.get("authorization"),
+    });
     return Response.json({ results: [{ id: 12, title: "Synthetic film" }], unknown: "discard" });
   });
   expect((await f.request(undefined, {})).status).toBe(401);
@@ -90,6 +100,13 @@ test("the running Hono server validates authenticated recommendation success and
       data: { results: [{ id: 12, title: "Synthetic film" }] },
     });
   }
+  expect(requests).toEqual([
+    {
+      path: "/4/account/synthetic-account/movie/recommendations",
+      query: "?page=1&language=en-US",
+      authorization: "Bearer synthetic-tmdb-token",
+    },
+  ]);
   expect(f.calls()).toBe(1);
   for (const path of [
     "/recommendations/movies?account=other",
@@ -103,6 +120,15 @@ test("the running Hono server validates authenticated recommendation success and
     availability: "available",
     version: 1,
   });
+});
+
+test("the configured recommendation upstream uses its explicit certificate trust", async () => {
+  const f = await fixture(() => Response.json({ page: 1 }), { trustedUpstream: true });
+  expect(await (await f.request()).json()).toEqual({
+    availability: "available",
+    data: { page: 1 },
+  });
+  expect(f.calls()).toBe(1);
 });
 
 test.each([
@@ -144,17 +170,22 @@ test.each([
 test("client disconnect cancels the actual recommendation upstream body without caching it", async () => {
   const started = Promise.withResolvers<void>();
   const cancelled = Promise.withResolvers<string>();
-  const f = await fixture((request) => {
-    request.signal.addEventListener("abort", () => cancelled.resolve("cancelled"), { once: true });
-    started.resolve();
-    return new Response(
-      new ReadableStream({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode("{"));
-        },
-      }),
-    );
-  });
+  const f = await fixture(
+    (request) => {
+      request.signal.addEventListener("abort", () => cancelled.resolve("cancelled"), {
+        once: true,
+      });
+      started.resolve();
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("{"));
+          },
+        }),
+      );
+    },
+    { bodyMs: 300 },
+  );
   const controller = new AbortController();
   const pending = fetch(new URL("/recommendations/movies", f.service.server.url), {
     headers: { authorization },
@@ -185,16 +216,18 @@ test("actual server credential generations retire cached data even when the same
     data: { page: 1 },
   });
   expect(f.calls()).toBe(1);
-  f.service.replaceCredentials([
-    {
-      id: "other",
-      sha256: new Bun.CryptoHasher("sha256")
-        .update("synthetic-other-client-secret-0123")
-        .digest("hex"),
-    },
-  ]);
+  expect(() =>
+    f.service.replaceCredentials([
+      {
+        id: "other",
+        sha256: new Bun.CryptoHasher("sha256")
+          .update("synthetic-other-client-secret-0123")
+          .digest("hex"),
+      },
+    ]),
+  ).not.toThrow();
   expect((await f.request()).status).toBe(401);
-  f.service.replaceCredentials(f.settings.host.credentials);
+  expect(() => f.service.replaceCredentials(f.settings.host.credentials)).not.toThrow();
   expect(await (await f.request()).json()).toEqual({
     availability: "available",
     data: { page: 2 },
@@ -222,15 +255,17 @@ test("rotation aborts old socket work and late completion cannot enter the resto
   const old = f.request();
   await started.promise;
   expect(() => f.service.replaceCredentials([])).toThrow();
-  f.service.replaceCredentials([
-    {
-      id: "other",
-      sha256: new Bun.CryptoHasher("sha256")
-        .update("synthetic-other-client-secret-0123")
-        .digest("hex"),
-    },
-  ]);
-  f.service.replaceCredentials(f.settings.host.credentials);
+  expect(() =>
+    f.service.replaceCredentials([
+      {
+        id: "other",
+        sha256: new Bun.CryptoHasher("sha256")
+          .update("synthetic-other-client-secret-0123")
+          .digest("hex"),
+      },
+    ]),
+  ).not.toThrow();
+  expect(() => f.service.replaceCredentials(f.settings.host.credentials)).not.toThrow();
   expect(await (await old).json()).toEqual({ availability: "unavailable" });
   expect(await Promise.race([cancelled.promise, Bun.sleep(200).then(() => "not cancelled")])).toBe(
     "cancelled",

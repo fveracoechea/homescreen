@@ -15,15 +15,20 @@ interface CacheWriteInput {
   value: z.output<typeof recommendationOutput>;
 }
 
-function scope(input: RecommendationSettings | undefined) {
-  const controller = new AbortController();
-  if (input === undefined)
-    return {
-      read: async () => recommendationOutput.parse({ availability: "unavailable" }),
-      dispose: () => controller.abort(),
-    };
-  const settings = input;
-  const client = createFetch({
+interface Generation {
+  readonly controller: AbortController;
+  readonly cache: Map<string, { expires: number; value: z.output<typeof recommendationOutput> }>;
+}
+
+export interface RecommendationState {
+  readonly source:
+    | { settings: RecommendationSettings; client: ReturnType<typeof createClient> }
+    | undefined;
+  generation: Generation;
+}
+
+function createClient(settings: RecommendationSettings) {
+  return createFetch({
     baseURL: settings.origin,
     schema: fetchSchema,
     throw: true,
@@ -38,25 +43,53 @@ function scope(input: RecommendationSettings | undefined) {
       ...(settings.ca ? { ca: settings.ca } : {}),
     }),
   });
-  const cache = new Map<
-    string,
-    { expires: number; value: z.output<typeof recommendationOutput> }
-  >();
+}
 
-  function remember(input: CacheWriteInput) {
-    const { key, value } = input;
-    cache.delete(key);
-    if (cache.size >= settings.capacity) {
-      const oldest = cache.keys().next().value;
-      if (oldest !== undefined) cache.delete(oldest);
-    }
-    cache.set(key, {
-      expires: Date.now() + settings.ttlMs,
-      value: recommendationOutput.parse(value),
-    });
+function remember(
+  settings: RecommendationSettings,
+  cache: Generation["cache"],
+  input: CacheWriteInput,
+) {
+  const { key, value } = input;
+  cache.delete(key);
+  if (cache.size >= settings.capacity) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
   }
+  cache.set(key, {
+    expires: Date.now() + settings.ttlMs,
+    value: recommendationOutput.parse(value),
+  });
+}
 
-  async function read(input: RecommendationInput): Promise<z.output<typeof recommendationOutput>> {
+function includesSecret(settings: RecommendationSettings, request: Request, serialized: string) {
+  const clientSecret = request.headers.get("authorization")?.split(".").at(-1);
+  const secrets = [
+    settings.credentials.TMDB_API_ACCESS_TOKEN,
+    settings.credentials.TMDB_API_KEY,
+    settings.accountId,
+    settings.origin,
+    clientSecret,
+  ];
+  return secrets.some(
+    (secret) => secret && serialized.includes(JSON.stringify(secret).slice(1, -1)),
+  );
+}
+
+export const Recommendations = {
+  prepare(settings: RecommendationSettings | undefined): RecommendationState {
+    return {
+      source: settings === undefined ? undefined : { settings, client: createClient(settings) },
+      generation: { controller: new AbortController(), cache: new Map() },
+    };
+  },
+  async read(
+    state: RecommendationState,
+    input: RecommendationInput,
+  ): Promise<z.output<typeof recommendationOutput>> {
+    if (state.source === undefined) return { availability: "unavailable" };
+    const { settings, client } = state.source;
+    const { controller, cache } = state.generation;
     const { request, isCurrent } = input;
     try {
       if (request.signal.aborted || controller.signal.aborted || !isCurrent()) throw new Error();
@@ -74,53 +107,17 @@ function scope(input: RecommendationSettings | undefined) {
       });
       if (!isCurrent() || request.signal.aborted || controller.signal.aborted) throw new Error();
       const value = recommendationOutput.parse({ availability: "available", data });
-      const serialized = JSON.stringify(value);
-      const clientSecret = request.headers.get("authorization")?.split(".").at(-1);
-      const secrets = [
-        settings.credentials.TMDB_API_ACCESS_TOKEN,
-        settings.credentials.TMDB_API_KEY,
-        settings.accountId,
-        settings.origin,
-        clientSecret,
-      ];
-      if (
-        secrets.some((secret) => secret && serialized.includes(JSON.stringify(secret).slice(1, -1)))
-      )
-        throw new Error();
-      remember({ key, value });
+      if (includesSecret(settings, request, JSON.stringify(value))) throw new Error();
+      remember(settings, cache, { key, value });
       return value;
     } catch {
       return { availability: "unavailable" };
     }
-  }
-  return {
-    read,
-    dispose: () => {
-      controller.abort();
-      cache.clear();
-    },
-  };
-}
-
-export const Recommendations = {
-  /** Cache and cancellation generations belong to this configuration, never the process. */
-  create(input: RecommendationSettings | undefined) {
-    let settings = input;
-    let active = scope(settings);
-    function replace(input: unknown) {
-      const parsed = input === undefined ? undefined : config.parse(input);
-      const next = scope(parsed);
-      active.dispose();
-      active = next;
-      settings = parsed;
-    }
-    return {
-      read(input: RecommendationInput) {
-        return active.read(input);
-      },
-      replace,
-      retire: () => replace(settings),
-    };
+  },
+  retire(state: RecommendationState) {
+    state.generation.controller.abort();
+    state.generation.cache.clear();
+    state.generation = { controller: new AbortController(), cache: new Map() };
   },
   parseConfig(input: unknown) {
     return config.parse(input);

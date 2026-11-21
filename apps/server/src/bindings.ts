@@ -6,7 +6,7 @@ export type Bindings = ReturnType<typeof createBindings>;
 
 /** Each listener or in-process caller owns independent credentials and cache generations. */
 export function createBindings(settings: Settings) {
-  const recommendations = Recommendations.create(settings.recommendations);
+  const recommendations = Recommendations.prepare(settings.recommendations);
   const access = Access.prepare({
     ...settings.host,
     readPaths: ["/health", "/status/primary", "/recommendations/movies"],
@@ -21,5 +21,5 @@ export function createBindings(settings: Settings) {
 
 export function replaceCredentials(bindings: Bindings, input: unknown) {
   Access.replaceCredentials(bindings.access, input);
-  bindings.recommendations.retire();
+  Recommendations.retire(bindings.recommendations);
 }
