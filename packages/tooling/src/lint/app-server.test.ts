@@ -3,6 +3,97 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { boundaries } from "./boundaries";
 
+test("historical public server factory snapshots are rejected, including renamed factories", async () => {
+  for (const [module, name] of [
+    ["home-status", "HomeStatus"],
+    ["actions", "Actions"],
+    ["media-catalog", "MediaCatalog"],
+    ["access", "Access"],
+    ["recommendations", "Recommendations"],
+  ]) {
+    const snapshot = await Bun.file(
+      `${import.meta.dir}/fixtures/server-factories/${module}.ts`,
+    ).text();
+    const file = `apps/server/src/modules/${module}/main.ts`;
+    for (const member of ["create", "prepare"]) {
+      const source = snapshot.replace("  create(", `  ${member}(`);
+      expect(boundaries.check(new Map([[file, source]]))).toEqual([
+        `${file}: ${name}.${member} returns behavior; expose an operation over runtime data instead`,
+      ]);
+    }
+  }
+});
+
+test("public server operations reject direct behavior returns independently of operation names", () => {
+  for (const operation of [
+    "prepare() { return { read() {} }; }",
+    "prepare() { return { execute: () => {} }; }",
+    "prepare() { function admit() {} return { admit }; }",
+    "prepare() { const admit = function() {}; return { admit }; }",
+    "prepare() { const admit = () => {}; return { admit }; }",
+    "prepare: () => ({ read() {} })",
+    "prepare() { return () => {}; }",
+  ]) {
+    const file = "apps/server/src/modules/probe/main.ts";
+    expect(
+      boundaries.check(new Map([[file, `export const Probe = { ${operation} };`]])).join(),
+    ).toContain("Probe.prepare returns behavior");
+  }
+  expect(
+    boundaries
+      .check(
+        new Map([
+          [
+            "apps/server/src/modules/probe/main.ts",
+            "function prepare() { return { read() {} }; } export const Probe = { prepare };",
+          ],
+        ]),
+      )
+      .join(),
+  ).toContain("Probe.prepare returns behavior");
+});
+
+test("server return analysis is shallow, operation-local and preserves injection and adapters", async () => {
+  for (const operation of [
+    "prepare() { return { status: 200, headers: new Headers() }; }",
+    "prepare(read: () => string) { return { value: read() }; }",
+    "prepare(client: { read(): string }) { return { source: { client } }; }",
+    "prepare() { [1].map(() => { return { read() {} }; }); return { value: 1 }; }",
+    "prepare() { function privateFactory() { return { read() {} }; } return privateFactory(); }",
+    "prepare() { const facade = { read() {} }; return facade; }",
+    "prepare() { return { ...facade }; }",
+    "prepare() { return { [key]: () => {} }; }",
+  ])
+    expect(
+      boundaries.check(
+        new Map([
+          ["apps/server/src/modules/probe/main.ts", `export const Probe = { ${operation} };`],
+        ]),
+      ),
+    ).toEqual([]);
+  const current = new Map<string, string>();
+  for await (const file of new Bun.Glob("apps/server/src/modules/*/main.ts").scan())
+    current.set(file, await Bun.file(file).text());
+  expect(boundaries.check(current)).toEqual([]);
+  for (const [module, name, member] of [
+    ["http", "Http", "createTransport"],
+    ["home-status", "HomeStatus", "client"],
+    ["access", "Access", "listen"],
+  ]) {
+    const file = `apps/server/src/modules/${module}/main.ts`;
+    expect(
+      boundaries.check(
+        new Map([[file, `export const ${name} = { ${member}() { return () => {}; } };`]]),
+      ),
+    ).toEqual([]);
+    expect(
+      boundaries.check(
+        new Map([[file, `export const ${name} = { prepare() { return () => {}; } };`]]),
+      ),
+    ).not.toEqual([]);
+  }
+});
+
 test("app server capabilities share one host runtime and browser crossings remain schema-only", () => {
   for (const [entry, source] of [
     ["modules/access/main.ts", "export const Access = {};"],

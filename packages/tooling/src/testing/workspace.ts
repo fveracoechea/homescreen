@@ -33,6 +33,7 @@ export const WorkspaceFixture = {
       "packages/tooling/src/lint/test-plugin.ts",
       "packages/tooling/src/command.ts",
       "packages/tooling/src/server-types.ts",
+      "packages/tooling/src/server-types-consumer.ts",
       "packages/tooling/src/testing/workspace.ts",
     ])
       await Bun.write(`${destination}/${file}`, Bun.file(`${root}/${file}`));

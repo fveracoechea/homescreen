@@ -319,6 +319,15 @@ test("real lint rejects direct and transitive boundary breaks and file cycles", 
     [
       new Map([
         [
+          "apps/server/src/modules/home-status/main.ts",
+          "export const HomeStatus = { prepare() { return { async read() { return Promise.resolve({ availability: 'unavailable' }); } }; } };",
+        ],
+      ]),
+      "HomeStatus.prepare returns behavior",
+    ],
+    [
+      new Map([
+        [
           "apps/tv/src/modules/launcher/main.ts",
           "export const Launcher = {}; const secret = 1; export { secret };",
         ],
