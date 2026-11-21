@@ -40,8 +40,6 @@
     "zod": "catalog:"
   },
   "intent": {
-    "skills": [
-      "@tanstack/*"
-    ]
+    "skills": []
   }
 }

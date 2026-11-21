@@ -12,6 +12,7 @@ Use the repository’s installed Intent. If it is unavailable, report the missin
 Before editing files for a substantial task:
 
 - Run `bun --no-env-file run intent list` from the workspace root to see available local skills.
+- An empty list with "no skill sources are permitted" is intentional and supported: continue without dependency guidance. A selection reported as "not discovered" is unavailable guidance, not successful discovery; report it without downloading a replacement.
 - If a listed skill matches the task, run `bun --no-env-file run intent load <package>#<skill>` before changing files.
 - Use the loaded `SKILL.md` guidance while making the change.
 - Multiple matches: prefer the most specific local skill for the package or concern you are changing; load additional skills only when the task spans multiple packages or concerns.
