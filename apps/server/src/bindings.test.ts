@@ -1,9 +1,11 @@
 import { expect, spyOn, test } from "bun:test";
 
-test("native Hono reads reuse schema-backed clients without sharing upstream credentials", async () => {
+test("native Hono operations reuse clients and transports without sharing upstream credentials", async () => {
   const library = await import("@better-fetch/fetch");
   const schemas = spyOn(library, "createSchema");
   const clients = spyOn(library, "createFetch");
+  const { Http } = await import("./modules/http/main");
+  const transports = spyOn(Http, "createTransport");
   const servers: Bun.Server<undefined>[] = [];
   try {
     const { app } = await import("./main");
@@ -72,6 +74,7 @@ test("native Hono reads reuse schema-backed clients without sharing upstream cre
     const second = fixture("second");
     expect(schemas).toHaveBeenCalledTimes(1);
     const initialClients = clients.mock.calls.length;
+    const initialTransports = transports.mock.calls.length;
     for (let round = 0; round < 2; round++) {
       await Promise.all(
         [first, second].map(async (scope) => {
@@ -95,6 +98,7 @@ test("native Hono reads reuse schema-backed clients without sharing upstream cre
           });
         }),
       );
+      expect(transports).toHaveBeenCalledTimes(initialTransports + 4);
     }
     expect(schemas).toHaveBeenCalledTimes(1);
     expect(clients).toHaveBeenCalledTimes(initialClients);
@@ -116,6 +120,7 @@ test("native Hono reads reuse schema-backed clients without sharing upstream cre
   } finally {
     schemas.mockRestore();
     clients.mockRestore();
+    transports.mockRestore();
     for (const server of servers) await server.stop(true);
   }
 });

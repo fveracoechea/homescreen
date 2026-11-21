@@ -6,6 +6,7 @@ import type { Bindings } from "./bindings";
 import { statusOutput, statusQuery } from "@homescreen/contracts/home-status/schemas";
 import { healthOutput } from "./modules/health/schemas";
 import { HomeStatus } from "./modules/home-status/main";
+import { Actions } from "./modules/actions/main";
 
 // Hono's default query inference widens a never-valued record to arbitrary strings.
 const noQuery: MiddlewareHandler<
@@ -49,7 +50,8 @@ export const app = new Hono<{ Bindings: Bindings }>()
     return context.json(recommendations, 200);
   })
   .post("/actions/synthetic-press", noQuery, async (context) => {
-    const action = await context.env.actions.execute({
+    const action = await Actions.execute({
+      settings: context.env.settings.action,
       request: context.req.raw,
       isCurrent: () => context.env.access.admit(context.req.raw).status === 200,
     });
