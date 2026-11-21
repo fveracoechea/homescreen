@@ -38,11 +38,7 @@ export function Options(props: WatchOptionsProps) {
   return (
     <Stack>
       {listed.length === 0 ? (
-        <EmptyState
-          icon={<MonitorPlayIcon strokeWidth={1.5} />}
-          title="No watch options yet"
-          description="No listed options for this region."
-        />
+        <EmptyState icon={<MonitorPlayIcon strokeWidth={1.5} />} title="No watch options yet" />
       ) : (
         <div class={classes.groups()}>
           {listed.map(({ key, label }) => (

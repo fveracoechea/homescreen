@@ -10,7 +10,7 @@ const styles = tv({
       "px-8 py-10 text-center",
     ],
     icon: "text-[var(--color-muted)] [&>svg]:h-12 [&>svg]:w-12",
-    copy: "max-w-[32ch] space-y-3",
+    copy: "max-w-[32ch]",
   },
 });
 const classes = styles();
@@ -18,22 +18,18 @@ const classes = styles();
 interface EmptyStateProps {
   icon: ComponentChildren;
   title: string;
-  description: string;
 }
 
 export function EmptyState(props: EmptyStateProps) {
-  const { icon, title, description } = props;
+  const { icon, title } = props;
   return (
     <div class={classes.root()}>
       <div class={classes.icon()} aria-hidden="true">
         {icon}
       </div>
       <div class={classes.copy()}>
-        <Text as="h3" size="heading">
+        <Text as="h3" size="body" tone="muted">
           {title}
-        </Text>
-        <Text as="p" tone="muted">
-          {description}
         </Text>
       </div>
     </div>
