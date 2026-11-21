@@ -1,7 +1,8 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { app } from "./main";
-import { createBindings } from "./bindings";
+import { createBindings, replaceCredentials } from "./bindings";
 import { Config } from "./modules/config/main";
+import { Access } from "./modules/access/main";
 
 const secret = "synthetic-client-secret-0123456789";
 const authorization = `Bearer fixture.${secret}`;
@@ -50,10 +51,6 @@ test("Hono recommendation registration shares admission and validates output wit
     bindings,
   );
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({
-    availability: "available",
-    data: { results: [{ id: 12 }] },
-  });
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(response.headers.get("access-control-allow-origin")).toBe("null");
   for (const [path, options, status] of [
@@ -73,6 +70,10 @@ test("Hono recommendation registration shares admission and validates output wit
   ] as const)
     expect((await app.request(path, options, bindings)).status).toBe(status);
   expect(calls).toBe(1);
+  return expect(response.json()).resolves.toEqual({
+    availability: "available",
+    data: { results: [{ id: 12 }] },
+  });
 });
 
 test("unconfigured recommendations are section unavailable without requiring TMDB secrets", async () => {
@@ -88,6 +89,58 @@ test("unconfigured recommendations are section unavailable without requiring TMD
     availability: "available",
     version: 1,
   });
+});
+
+test("rotation after admission blocks a stale bearer before recommendation work starts", async () => {
+  let calls = 0;
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      calls++;
+      return Response.json({ page: 1 });
+    },
+  });
+  servers.push(upstream);
+  const bindings = createBindings(
+    Config.parse({
+      host,
+      recommendations: {
+        origin: upstream.url.origin,
+        accountId: "synthetic-account",
+        credentials: { TMDB_API_ACCESS_TOKEN: "synthetic-token", TMDB_API_KEY: "synthetic-key" },
+      },
+    }),
+  );
+  const admitted = Promise.withResolvers<void>();
+  const admit = Access.admit.bind(Access);
+  const admission = spyOn(Access, "admit").mockImplementation((state, request) => {
+    const result = admit(state, request);
+    if (result.status === 200) admitted.resolve();
+    return result;
+  });
+  try {
+    const pending = app.request(
+      "/recommendations/movies",
+      { headers: { authorization } },
+      bindings,
+    );
+    await admitted.promise;
+    replaceCredentials(bindings, [
+      {
+        id: "next",
+        sha256: new Bun.CryptoHasher("sha256")
+          .update("synthetic-other-client-secret-0123")
+          .digest("hex"),
+      },
+    ]);
+    const response = await pending;
+    expect(response.status).toBe(200);
+    expect(calls).toBe(0);
+    return expect(response.json()).resolves.toEqual({ availability: "unavailable" });
+  } finally {
+    admission.mockRestore();
+  }
 });
 
 test("credential replacement retires cached and in-flight recommendation generations even for restored identical bearers", async () => {
@@ -119,16 +172,15 @@ test("credential replacement retires cached and in-flight recommendation generat
       },
     }),
   );
-  const { replaceCredentials } = bindings;
   const read = async (): Promise<unknown> =>
     (await app.request("/recommendations/movies", { headers: { authorization } }, bindings)).json();
   expect(await read()).toEqual({ availability: "available", data: { page: 1 } });
-  expect(() => replaceCredentials([])).toThrow();
+  expect(() => replaceCredentials(bindings, [])).toThrow();
   hold = true;
   await Bun.sleep(5);
   const old = read();
   await started.promise;
-  replaceCredentials([
+  replaceCredentials(bindings, [
     {
       id: "next",
       sha256: new Bun.CryptoHasher("sha256")
@@ -136,7 +188,7 @@ test("credential replacement retires cached and in-flight recommendation generat
         .digest("hex"),
     },
   ]);
-  replaceCredentials(host.credentials);
+  replaceCredentials(bindings, host.credentials);
   hold = false;
   page = 2;
   release.resolve();

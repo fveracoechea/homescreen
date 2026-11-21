@@ -1,6 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { app } from "./main";
-import { createBindings } from "./bindings";
+import { createBindings, replaceCredentials } from "./bindings";
+import { Access } from "./modules/access/main";
 import { Config } from "./modules/config/main";
 
 const secret = "synthetic-client-secret-0123456789";
@@ -125,9 +126,9 @@ test("credential revocation prevents pending submission but cannot undo an admit
     { id: "next", sha256: new Bun.CryptoHasher("sha256").update(next).digest("hex") },
   ];
   const admitted = Promise.withResolvers<void>();
-  const admit = bindings.access.admit;
-  const admission = spyOn(bindings.access, "admit").mockImplementation((request) => {
-    const result = admit(request);
+  const admit = Access.admit.bind(Access);
+  const admission = spyOn(Access, "admit").mockImplementation((state, request) => {
+    const result = admit(state, request);
     if (result.status === 200) admitted.resolve();
     return result;
   });
@@ -141,19 +142,23 @@ test("credential revocation prevents pending submission but cannot undo an admit
   );
   await admitted.promise;
   admission.mockRestore();
-  bindings.replaceCredentials(credentials);
+  replaceCredentials(bindings, credentials);
   expect(await (await pending).json()).toEqual({ outcome: "not_submitted" });
   expect(calls).toBe(0);
-  const submitted = app.request(
-    "/actions/synthetic-press",
-    {
-      method: "POST",
-      headers: { authorization: `Bearer next.${next}` },
-    },
-    bindings,
+  const submitted = Promise.resolve(
+    app.request(
+      "/actions/synthetic-press",
+      {
+        method: "POST",
+        headers: { authorization: `Bearer next.${next}` },
+      },
+      bindings,
+    ),
   );
-  await started.promise;
-  bindings.replaceCredentials(host.credentials);
+  expect(await Promise.race([started.promise.then(() => true), submitted.then(() => false)])).toBe(
+    true,
+  );
+  replaceCredentials(bindings, host.credentials);
   release.resolve();
   expect(await (await submitted).json()).toEqual({ outcome: "accepted" });
   expect(calls).toBe(1);
@@ -285,7 +290,7 @@ test("concurrent Hono operations keep startup settings, credentials and submissi
   ]);
   try {
     await started.promise;
-    first.bindings.replaceCredentials([
+    replaceCredentials(first.bindings, [
       {
         id: "rotated",
         sha256: new Bun.CryptoHasher("sha256")

@@ -7,6 +7,7 @@ import { statusOutput, statusQuery } from "@homescreen/contracts/home-status/sch
 import { healthOutput } from "./modules/health/schemas";
 import { HomeStatus } from "./modules/home-status/main";
 import { Actions } from "./modules/actions/main";
+import { Access } from "./modules/access/main";
 
 // Hono's default query inference widens a never-valued record to arbitrary strings.
 const noQuery: MiddlewareHandler<
@@ -20,7 +21,7 @@ export const app = new Hono<{ Bindings: Bindings }>()
   // Hono includes query values in its path text; they are not request metadata.
   .use(logger((message) => console.log(message.replace(/[?#]\S*/g, ""))))
   .use("*", async (context, next) => {
-    const admission = context.env.access.admit(context.req.raw);
+    const admission = Access.admit(context.env.access, context.req.raw);
     for (const [name, value] of admission.headers) context.header(name, value);
     if (admission.status !== 200)
       return admission.status === 204
@@ -45,7 +46,7 @@ export const app = new Hono<{ Bindings: Bindings }>()
   .get("/recommendations/movies", noQuery, async (context) => {
     const recommendations = await context.env.recommendations.read({
       request: context.req.raw,
-      isCurrent: () => context.env.access.admit(context.req.raw).status === 200,
+      isCurrent: () => Access.admit(context.env.access, context.req.raw).status === 200,
     });
     return context.json(recommendations, 200);
   })
@@ -53,7 +54,7 @@ export const app = new Hono<{ Bindings: Bindings }>()
     const action = await Actions.execute({
       settings: context.env.settings.action,
       request: context.req.raw,
-      isCurrent: () => context.env.access.admit(context.req.raw).status === 200,
+      isCurrent: () => Access.admit(context.env.access, context.req.raw).status === 200,
     });
     return context.json(action, 200);
   });

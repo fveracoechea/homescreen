@@ -1,5 +1,5 @@
 import { app } from "./main";
-import { createBindings } from "./bindings";
+import { createBindings, replaceCredentials } from "./bindings";
 import { Config } from "./modules/config/main";
 import type { Settings } from "./modules/config/main";
 import { Access } from "./modules/access/main";
@@ -13,7 +13,7 @@ export async function startServer(settings: Settings) {
     dispatch: (incoming, outgoing) =>
       dispatch({ fetch: (request) => app.fetch(request, bindings), incoming, outgoing }),
   });
-  return { server, replaceCredentials: bindings.replaceCredentials };
+  return { server, replaceCredentials: (input: unknown) => replaceCredentials(bindings, input) };
 }
 
 if (import.meta.main) {

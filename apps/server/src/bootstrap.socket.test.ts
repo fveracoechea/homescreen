@@ -366,6 +366,22 @@ test("atomic credential rotation revokes both routes and invalid replacement kee
   expect(f.calls()).toBe(1);
 });
 
+test("live listeners own independent credentials even when started from the same provisioned bearer", async () => {
+  const first = await fixture(() => Response.json({ state: "on" }));
+  const second = await fixture(() => Response.json({ state: "off" }));
+  const nextSecret = "synthetic-rotated-secret-0123456789";
+  first.service.replaceCredentials([
+    { id: "rotated", sha256: new Bun.CryptoHasher("sha256").update(nextSecret).digest("hex") },
+  ]);
+  const next = { authorization: `Bearer rotated.${nextSecret}` };
+  expect((await first.request("/health")).status).toBe(401);
+  expect((await first.request("/health", next)).status).toBe(200);
+  expect((await second.request("/health")).status).toBe(200);
+  expect((await second.request("/health", next)).status).toBe(401);
+  expect(first.calls()).toBe(0);
+  expect(second.calls()).toBe(0);
+});
+
 test.each([
   () => new Response("synthetic-secret-canary", { status: 503 }),
   () => new Response("{malformed-json-canary", { headers: { "content-type": "application/json" } }),

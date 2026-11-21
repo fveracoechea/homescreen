@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { app } from "./main";
-import { createBindings } from "./bindings";
+import { createBindings, replaceCredentials } from "./bindings";
 import { Config } from "./modules/config/main";
 
 const secret = "synthetic-client-secret-0123456789";
@@ -29,12 +29,37 @@ test("health reports only authenticated service availability and protocol versio
   );
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
-  expect(await response.json()).toEqual({ availability: "available", version: 1 });
+  return expect(response.json()).resolves.toEqual({ availability: "available", version: 1 });
+});
+
+test("route preflight grants only the exact read policy without authenticating or reading upstream", async () => {
+  const bindings = createBindings(Config.parse({ host: settings }));
+  const response = await app.request(
+    "/health",
+    {
+      method: "OPTIONS",
+      headers: {
+        origin: "null",
+        "access-control-request-method": "GET",
+        "access-control-request-headers": "Authorization",
+      },
+    },
+    bindings,
+  );
+  expect(response.status).toBe(204);
+  expect(await response.text()).toBe("");
+  expect(response.headers.get("access-control-allow-origin")).toBe("null");
+  expect(response.headers.get("access-control-allow-methods")).toBe("GET");
+  expect(response.headers.get("access-control-allow-headers")).toBe("Authorization");
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(response.headers.get("vary")).toBe("Origin");
+  expect((await app.request("/health", { headers: { origin: "null" } }, bindings)).status).toBe(
+    401,
+  );
 });
 
 test("all Hono reads share fixed-route, method, origin, body and authentication admission", async () => {
   const bindings = createBindings(Config.parse({ host: settings }));
-  const { replaceCredentials } = bindings;
   for (const path of ["/health", "/status/primary"]) {
     for (const [options, status] of [
       [{}, 401],
@@ -59,11 +84,11 @@ test("all Hono reads share fixed-route, method, origin, body and authentication 
   const old = { authorization: `Bearer fixture.${secret}` };
   const nextSecret = "synthetic-rotated-secret-0123456789";
   const next = { authorization: `Bearer next.${nextSecret}`, origin: "null" };
-  replaceCredentials([
+  replaceCredentials(bindings, [
     { id: "next", sha256: new Bun.CryptoHasher("sha256").update(nextSecret).digest("hex") },
   ]);
   expect((await app.request("/health", { headers: old }, bindings)).status).toBe(401);
-  expect(() => replaceCredentials([{ id: "invalid", sha256: "canary" }])).toThrow(
+  expect(() => replaceCredentials(bindings, [{ id: "invalid", sha256: "canary" }])).toThrow(
     "Invalid app server host configuration",
   );
   const response = await app.request("/health", { headers: next }, bindings);
