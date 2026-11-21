@@ -17,6 +17,9 @@ const runtime:number|undefined = film.runtime;
 await Tmdb.request(settings,"@get/3/discover/movie",{query:{with_release_type:"2|3"}});
 const providers = await Tmdb.request(settings,"@get/3/movie/:movie_id/watch/providers",{params:{movie_id:11}});
 const link:string|undefined = providers.results?.GB?.link;
+const synthetic = {token:"consumer-token",origin:"http://127.0.0.1:1234",recommendations:{totalMs:500,bodyMs:200,maxBytes:16384}};
+const recommended = await Tmdb.request(synthetic,"@get/4/account/:account_object_id/movie/recommendations",{params:{account_object_id:"synthetic-account"},query:{}});
+const recommendedId:number|undefined = recommended.results?.[0]?.id;
 `;
     await Bun.write(`${directory}/apps/server/src/consumer.ts`, source);
     const valid = TestConsumer.compile({ directory });
@@ -33,6 +36,10 @@ const link:string|undefined = providers.results?.GB?.link;
       "const guaranteed:number = popular.results[0].id;",
       "const invented:string = film.missing;",
       "const nonNull:string = popular.results?.[0]?.poster_path;",
+      'await Tmdb.request(synthetic,"@get/4/account/:account_object_id/movie/recommendations",{params:{account_object_id:1},query:{}});',
+      'await Tmdb.request(synthetic,"@get/4/account/:account_object_id/movie/recommendations",{params:{account_object_id:"synthetic-account"},query:{page:"1"}});',
+      'await Tmdb.request(synthetic,"@get/4/account/:account_object_id/movie/recommendations",{params:{account_object_id:"synthetic-account"},query:{},retry:2});',
+      "const guaranteedRecommendation:number = recommended.results[0].id;",
     ];
     await Bun.write(
       `${directory}/apps/server/src/consumer.ts`,

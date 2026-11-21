@@ -1,15 +1,23 @@
 import { createFetch, createSchema } from "@better-fetch/fetch";
 import type { Schema } from "@better-fetch/fetch";
 import { mediaRoutes } from "@homescreen/contracts/media-catalog/generated/schemas";
+import { v4AccountMovieRecommendations } from "@homescreen/contracts/media-recommendations/schemas";
 import { z } from "zod";
 import { Http } from "../http/main";
 
 export interface TmdbSettings {
   readonly token: string;
   readonly origin?: string;
+  readonly recommendations?: {
+    readonly totalMs: number;
+    readonly bodyMs: number;
+    readonly maxBytes: number;
+    readonly ca?: string;
+  };
 }
 
-type Routes = typeof mediaRoutes;
+const routes = { ...mediaRoutes, ...v4AccountMovieRecommendations };
+type Routes = typeof routes;
 type Route = keyof Routes;
 interface Cancellation {
   signal?: AbortSignal;
@@ -21,12 +29,22 @@ type RequestOptions<R extends Route> = {
 } & Cancellation;
 
 // Dynamic execution stays unknown; the public signature derives input and parsed output below.
-const schema: Schema = createSchema(mediaRoutes, { strict: true });
+const schema: Schema = createSchema(routes, { strict: true });
 
 function configure(settings: TmdbSettings) {
   const token = z.string().min(1).parse(settings.token);
   const origin = settings.origin ?? "https://api.themoviedb.org";
-  if (origin !== "https://api.themoviedb.org" && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
+  const policy = settings.recommendations;
+  const url = new URL(origin);
+  const syntheticOrigin =
+    url.origin === origin &&
+    ["127.0.0.1", "[::1]"].includes(url.hostname) &&
+    ["http:", "https:"].includes(url.protocol);
+  if (
+    policy
+      ? !syntheticOrigin
+      : origin !== "https://api.themoviedb.org" && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)
+  )
     throw new Error("Invalid media origin");
   const $tmdb = createFetch({
     baseURL: origin,
@@ -36,9 +54,15 @@ function configure(settings: TmdbSettings) {
     headers: { authorization: `Bearer ${token}` },
     customFetchImpl: Http.createTransport({
       origin,
-      totalMs: 5000,
-      bodyMs: 3000,
-      maxSuccessBytes: 1048576,
+      ...(policy
+        ? {
+            totalMs: policy.totalMs,
+            bodyMs: policy.bodyMs,
+            maxSuccessBytes: policy.maxBytes,
+            maxErrorBytes: 512,
+            ...(policy.ca ? { ca: policy.ca } : {}),
+          }
+        : { totalMs: 5000, bodyMs: 3000, maxSuccessBytes: 1048576 }),
     }),
   });
   return $tmdb;
@@ -46,14 +70,9 @@ function configure(settings: TmdbSettings) {
 
 const clients = new WeakMap<TmdbSettings, ReturnType<typeof configure>>();
 
-function request<R extends Route>(
-  settings: TmdbSettings,
-  route: R,
-  options: RequestOptions<R>,
-): Promise<z.output<Routes[R]["output"]>>;
-async function request(settings: TmdbSettings, route: Route, options: unknown): Promise<unknown> {
-  if (!Object.hasOwn(mediaRoutes, route)) throw new Error("Invalid TMDB request");
-  const registration = mediaRoutes[route];
+function parseRequest(settings: TmdbSettings, route: Route, options: unknown) {
+  if (!Object.hasOwn(routes, route)) throw new Error("Invalid TMDB request");
+  const registration = routes[route];
   const parsed = z
     .strictObject({
       params: z.record(z.string(), z.unknown()).optional(),
@@ -67,12 +86,30 @@ async function request(settings: TmdbSettings, route: Route, options: unknown): 
     (Object.hasOwn(parsed.data, "query") && !("query" in registration))
   )
     throw new Error("Invalid TMDB request");
+  if (
+    Object.hasOwn(v4AccountMovieRecommendations, route) &&
+    (!settings.recommendations ||
+      !z
+        .string()
+        .regex(/^synthetic-[A-Za-z0-9_-]{1,64}$/)
+        .safeParse(parsed.data.params?.account_object_id).success)
+  )
+    throw new Error("Invalid TMDB request");
+  return parsed.data;
+}
+
+function request<R extends Route>(
+  settings: TmdbSettings,
+  route: R,
+  options: RequestOptions<R>,
+): Promise<z.output<Routes[R]["output"]>>;
+async function request(settings: TmdbSettings, route: Route, options: unknown): Promise<unknown> {
+  const { signal, params, query } = parseRequest(settings, route, options);
   let $tmdb = clients.get(settings);
   if (!$tmdb) {
     $tmdb = configure(settings);
     clients.set(settings, $tmdb);
   }
-  const { signal, params, query } = parsed.data;
   const template: string = route;
   try {
     const data: unknown = await $tmdb(template, {

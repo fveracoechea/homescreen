@@ -131,6 +131,33 @@ test("the configured recommendation upstream uses its explicit certificate trust
   expect(f.calls()).toBe(1);
 });
 
+test("matching listener configurations keep recommendation caches and retirement isolated", async () => {
+  const f = await fixture(() => Response.json({ page: f.calls() }));
+  const second = await startServer(Config.parse(f.settings));
+  servers.push(second.server);
+  const readSecond = async () =>
+    (
+      await fetch(new URL("/recommendations/movies", second.server.url), {
+        headers: { authorization },
+        tls: { ca },
+        proxy: false,
+        signal: AbortSignal.timeout(2000),
+      })
+    ).json();
+  expect(await (await f.request()).json()).toEqual({
+    availability: "available",
+    data: { page: 1 },
+  });
+  expect(await readSecond()).toEqual({ availability: "available", data: { page: 2 } });
+  f.service.replaceCredentials(f.settings.host.credentials);
+  expect(await (await f.request()).json()).toEqual({
+    availability: "available",
+    data: { page: 3 },
+  });
+  expect(await readSecond()).toEqual({ availability: "available", data: { page: 2 } });
+  expect(f.calls()).toBe(3);
+});
+
 test.each([
   () => new Response("synthetic-tmdb-token", { status: 503 }),
   () => new Response("{secret-malformed", { headers: { "content-type": "application/json" } }),

@@ -1,7 +1,5 @@
-import { createFetch } from "@better-fetch/fetch";
-import { fetchSchema } from "../../lib/fetch-schema";
 import type { z } from "zod";
-import { Http } from "../http/main";
+import { Tmdb, type TmdbSettings } from "../tmdb/main";
 import { config, type RecommendationSettings } from "./config";
 import { recommendationOutput, recommendationRequest } from "./schemas";
 
@@ -21,28 +19,8 @@ interface Generation {
 }
 
 export interface RecommendationState {
-  readonly source:
-    | { settings: RecommendationSettings; client: ReturnType<typeof createClient> }
-    | undefined;
+  readonly source: { settings: RecommendationSettings; tmdb: TmdbSettings } | undefined;
   generation: Generation;
-}
-
-function createClient(settings: RecommendationSettings) {
-  return createFetch({
-    baseURL: settings.origin,
-    schema: fetchSchema,
-    throw: true,
-    retry: 0,
-    headers: { authorization: `Bearer ${settings.credentials.TMDB_API_ACCESS_TOKEN}` },
-    customFetchImpl: Http.createTransport({
-      origin: settings.origin,
-      totalMs: settings.totalMs,
-      bodyMs: settings.bodyMs,
-      maxSuccessBytes: settings.maxBytes,
-      maxErrorBytes: 512,
-      ...(settings.ca ? { ca: settings.ca } : {}),
-    }),
-  });
 }
 
 function remember(
@@ -79,7 +57,22 @@ function includesSecret(settings: RecommendationSettings, request: Request, seri
 export const Recommendations = {
   prepare(settings: RecommendationSettings | undefined): RecommendationState {
     return {
-      source: settings === undefined ? undefined : { settings, client: createClient(settings) },
+      source:
+        settings === undefined
+          ? undefined
+          : {
+              settings,
+              tmdb: Object.freeze({
+                origin: settings.origin,
+                token: settings.credentials.TMDB_API_ACCESS_TOKEN,
+                recommendations: Object.freeze({
+                  totalMs: settings.totalMs,
+                  bodyMs: settings.bodyMs,
+                  maxBytes: settings.maxBytes,
+                  ...(settings.ca ? { ca: settings.ca } : {}),
+                }),
+              }),
+            },
       generation: { controller: new AbortController(), cache: new Map() },
     };
   },
@@ -88,7 +81,7 @@ export const Recommendations = {
     input: RecommendationInput,
   ): Promise<z.output<typeof recommendationOutput>> {
     if (state.source === undefined) return { availability: "unavailable" };
-    const { settings, client } = state.source;
+    const { settings, tmdb } = state.source;
     const { controller, cache } = state.generation;
     const { request, isCurrent } = input;
     try {
@@ -100,11 +93,15 @@ export const Recommendations = {
       const cached = cache.get(key);
       if (cached && cached.expires > Date.now() && isCurrent())
         return recommendationOutput.parse(cached.value);
-      const data = await client("@get/4/account/:account_object_id/movie/recommendations", {
-        params: { account_object_id: settings.accountId },
-        query: { page: 1, language: "en-US" },
-        signal: AbortSignal.any([request.signal, controller.signal]),
-      });
+      const data = await Tmdb.request(
+        tmdb,
+        "@get/4/account/:account_object_id/movie/recommendations",
+        {
+          params: { account_object_id: settings.accountId },
+          query: { page: 1, language: "en-US" },
+          signal: AbortSignal.any([request.signal, controller.signal]),
+        },
+      );
       if (!isCurrent() || request.signal.aborted || controller.signal.aborted) throw new Error();
       const value = recommendationOutput.parse({ availability: "available", data });
       if (includesSecret(settings, request, JSON.stringify(value))) throw new Error();

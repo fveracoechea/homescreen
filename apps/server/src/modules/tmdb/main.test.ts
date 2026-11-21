@@ -198,3 +198,62 @@ test("TMDB sanitizes malformed upstream failures and composes cancellation", asy
     await upstream.stop(true);
   }
 });
+
+test("TMDB recommendation execution requires synthetic policy and validates generated requests", async () => {
+  const requests: string[] = [];
+  const upstream = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      requests.push(request.url);
+      return Response.json({ results: [{ id: 12 }], unrelated: true });
+    },
+  });
+  try {
+    const settings = {
+      token: "synthetic-token",
+      origin: upstream.url.origin,
+      recommendations: { totalMs: 100, bodyMs: 50, maxBytes: 1024 },
+    };
+    const route = "@get/4/account/:account_object_id/movie/recommendations";
+    expect(
+      await invoke(settings, route, {
+        params: { account_object_id: "synthetic-account" },
+        query: {},
+      }),
+    ).toEqual({ results: [{ id: 12 }] });
+    expect(requests).toEqual([
+      `${upstream.url.origin}/4/account/synthetic-account/movie/recommendations?page=1&language=en-US`,
+    ]);
+    for (const [configuration, account, error] of [
+      [
+        { token: settings.token, origin: settings.origin },
+        "synthetic-account",
+        "Invalid TMDB request",
+      ],
+      [
+        { ...settings, origin: "https://api.themoviedb.org" },
+        "synthetic-account",
+        "Invalid media origin",
+      ],
+      [settings, "live-account", "Invalid TMDB request"],
+    ] as const) {
+      await Promise.resolve(
+        expect(
+          invoke(configuration, route, { params: { account_object_id: account }, query: {} }),
+        ).rejects.toThrow(error),
+      );
+    }
+    await Promise.resolve(
+      expect(
+        invoke(settings, route, {
+          params: { account_object_id: "synthetic-account" },
+          query: { page: "invalid" },
+        }),
+      ).rejects.toThrow(),
+    );
+    expect(requests).toHaveLength(1);
+  } finally {
+    await upstream.stop(true);
+  }
+});
