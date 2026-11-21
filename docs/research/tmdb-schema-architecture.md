@@ -1,9 +1,22 @@
 # TMDB schema architecture research
 
-Research only, not an approved architecture decision.
+Historical research, not current implementation guidance.
 Checked against Orval 8.48.0 source and the repository's installed packages on 2026-11-15.
 This research installed no dependencies and changed no runtime implementation.
-The repository's installed Intent reported no intent-enabled packages.
+At that date, the repository's installed Intent reported no intent-enabled packages.
+
+For current ownership and verification, read [TMDB ownership](../../README.md#tmdb-ownership) and [media contract verification](../../README.md#media-contract-verification).
+The approved implementation spec is [issue #60](https://github.com/fveracoechea/homescreen/issues/60).
+[ADR-0008](../adr/0008-generate-schema-first-media-contracts.md) and [ADR-0009](../adr/0009-inject-msw-at-the-http-seam.md) record the accepted schema and mock policies.
+
+The remaining sections preserve the dated evidence and proposals, including options that were not adopted.
+Dependency claims below describe the research checkout, not today's installation.
+Orval and MSW now belong to the [tooling workspace manifest](../../packages/tooling/package.json).
+Resolve shared versions through the [root catalog](../../package.json), rather than copying this snapshot's versions.
+The old `tools/` and `src/` locations predate the workspace split.
+Current generation lives under `packages/tooling/src/media-api/`; the complete inventory stays under `apps/tv/src/modules/media-api/`.
+Server execution belongs to `Tmdb`, not the proposed browser `MediaApi` transport.
+Account-flow proposals below do not authorize live Recommendations traffic.
 
 ## Confirmed planning inputs
 
@@ -38,7 +51,7 @@ The adapter therefore needs a pinned naming contract and generation tests, not a
 ## Repository constraints
 
 - Installed versions are Better Fetch 1.3.3, Zod 4.6.7, Preact Query 5.107.1, Preact 11.2.0, and Bun 1.4.4.
-  Orval and MSW are not installed. [Package manifest](../../package.json)
+  Orval and MSW were not installed in the research checkout. [Current tooling manifest](../../packages/tooling/package.json)
 - Boundary types must come from schemas.
   Do not generate React hooks or add independent handwritten response interfaces. [Coding standards](../../CODING_STANDARDS.md)
 - Feature imports use `main.ts` or `schemas.ts` entry points.
@@ -53,7 +66,7 @@ The adapter therefore needs a pinned naming contract and generation tests, not a
   It permits only `useSyncExternalStore` from Preact compat. [ADR-0004](../adr/0004-build-the-desktop-preview-for-fixed-file-loading.md)
 - The installed native Preact package has no root `Suspense` export.
   A named `Suspense` import from `preact/compat` needs a narrow ADR and boundary-guard update.
-  This does not justify React APIs or a compat renderer alias. [Boundary guard](../../tools/lint/boundaries.ts)
+  This does not justify React APIs or a compat renderer alias. [Current boundary guard](../../packages/tooling/src/lint/boundaries.ts)
 
 ## TMDB source quality
 
@@ -173,7 +186,7 @@ Source `additionalProperties` affects whether Orval emits ordinary, strict, or l
 Do not copy a server-side query-coercion example into this outbound client.
 Better Fetch accepts numeric params and query values before serializing them.
 Zod coercion widens input types and can hide invalid caller data.
-In particular, JavaScript boolean coercion treats the string `"false"` as true. [Better Fetch serializer](../../node_modules/@better-fetch/fetch/dist/index.js) [Zod coercion][zod-api]
+In particular, JavaScript boolean coercion treats the string `"false"` as true. [Better Fetch serializer][better-source] [Zod coercion][zod-api]
 
 Orval turns schema `default` values into Zod defaults.
 Those defaults affect runtime parsed values and can make `z.input` and `z.output` differ.
@@ -186,7 +199,7 @@ Normalize defaults before building the feature query key, then send the same eff
 Otherwise `{}` and `{ page: 1 }` can create different cache entries for the same effective request.
 A query validator containing only optional fields is still an object validator.
 Better Fetch requires a `query` option unless the validator itself accepts `undefined`; either pass `{}` or deliberately generate an optional wrapper.
-Do not confuse optional fields with an optional options object. [Installed inference](../../node_modules/@better-fetch/fetch/dist/index.d.ts)
+Do not confuse optional fields with an optional options object. [Version-pinned inference][better-types]
 
 With `generateEachHttpStatus: false`, Orval selects `200`, then `2XX`/`2xx`, then another 2xx status excluding `204`/`205`, then `204`/`205`.
 It does not generate a union of every documented success response by default.
@@ -239,7 +252,7 @@ It is useful for auditing routes, not a complete Better Fetch schema adapter. [M
 Installed declarations support Standard Schema validators for `input`, `params`, `query`, `headers`, and `output`.
 They infer request types from each schema's input and response types from its output.
 This is compatible in principle with both classic Zod 4 and Zod Mini through Standard Schema.
-Verify the final generated variant with the installed compiler and runtime. [Installed declarations](../../node_modules/@better-fetch/fetch/dist/index.d.ts) [Fetch schema docs][better-schema]
+Verify the final generated variant with the installed compiler and runtime. [Version-pinned declarations][better-types] [Fetch schema docs][better-schema]
 
 - `createSchema(routes, { strict: true })` constrains route keys at compile time.
   It does not reject an unknown route at runtime; the installed plugin continues without a matching schema.
@@ -261,9 +274,10 @@ Verify the final generated variant with the installed compiler and runtime. [Ins
   Orval can emit `zod.void()`, whereas Better Fetch parses successful response text before output validation.
   Do not assume an empty wire body becomes `undefined`.
 
-These limits follow the installed [types](../../node_modules/@better-fetch/fetch/dist/index.d.ts) and [implementation](../../node_modules/@better-fetch/fetch/dist/index.js).
-The same published artifacts are available as [version-pinned types][better-types] and [runtime source][better-source].
-The existing [home-control client](../../src/modules/home-control/client.ts) already separates a restricted public call from the underlying Better Fetch client.
+These limits follow the research installation's types and implementation.
+Those published artifacts remain available as [version-pinned types][better-types] and [runtime source][better-source].
+The then-existing `src/modules/home-control/client.ts` separated a restricted public call from the underlying Better Fetch client.
+That pre-workspace location is retired; current server TMDB execution is linked in the ownership guidance above.
 Reuse that ownership principle, not its status-specific restrictions.
 
 ## Feature query options and authentication

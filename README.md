@@ -61,6 +61,50 @@ Use `BUN_CHROME_PATH` to select the browser.
 Browser tests use disposable profiles and trust stores, with security checks enabled.
 Secret-free diagnostics remain outside Git in the printed `/tmp/opencode/homescreen-browser-*` directory.
 
+### TMDB ownership
+
+Read this section before changing TMDB generation, server execution, or feature cache policy.
+[Issue #60](https://github.com/fveracoechea/homescreen/issues/60) is the approved implementation spec.
+The earlier [schema architecture research](docs/research/tmdb-schema-architecture.md) preserves historical evidence, not current instructions.
+
+- [Generation tooling](packages/tooling/src/media-api/generate.ts) owns the complete Orval-generated inventory under [MediaApi](apps/tv/src/modules/media-api/generated/).
+  Pinned sources, provenance, evidenced corrections, and coverage ledgers live in [the tooling inputs](packages/tooling/src/media-api/pinned/).
+  [The operation model](packages/tooling/src/media-api/operation-model.ts) applies corrections with original-value or hash assertions.
+  Inventory and approved server projections share this correction implementation, including documented string syntax for `with_release_type`.
+- [Server projection tooling](packages/tooling/src/media-api/live-contracts.ts) emits Zod request/response contracts and Better Fetch registrations into [shared catalog contracts](packages/contracts/src/media-catalog/generated/schemas.ts).
+  It derives registrations from corrected operation metadata, without parsing generated TypeScript or generating HTTP functions.
+  The complete generator also owns the [shared recommendation output](packages/contracts/src/media-recommendations/schemas.ts).
+  These shared contracts remain pure; generation code never enters runtime modules.
+- [Tmdb](apps/server/src/modules/tmdb/main.ts) owns server-side TMDB execution through its private schema-backed `$tmdb` client.
+  Feature callers use `Tmdb.request` with generated templates and schema-derived inputs and parsed outputs.
+  Each immutable settings identity owns a configured client within its credential and transport-policy scope, not a process-global singleton.
+  Runtime guards reject unsupported templates and execution-policy overrides before transport.
+  Tmdb reuses [bounded HTTP](apps/server/src/modules/http/main.ts); validation, authentication, and transport controls stay private.
+- [MediaCatalog](apps/server/src/modules/media-catalog/main.ts) owns normalization, secret checks, and its bounded listener-local cache.
+  [Recommendations](apps/server/src/modules/recommendations/main.ts) owns admission-sensitive availability, bearer-partitioned caching, cancellation, and generation retirement.
+  Sharing execution does not combine these caches or change their policies.
+  Browser feature Query policy stays with handwritten data sources; browser app-server calls retain Hono RPC and runtime validation.
+
+Complete inventory emission is not execution permission.
+Generated ledgers distinguish runnable registrations, quarantines, and emitted-deferred contracts.
+Corrected movie credits are approved for server reads but remain quarantined for inventory execution pending a verified inventory consumer.
+Unresolved operations and destructive GETs do not become executable through inventory generation.
+Server execution uses only its approved registrations, independently of the broader synthetic MediaApi inventory.
+Live public catalog reads do not authorize live account recommendations.
+[Synthetic recommendation configuration](#cached-synthetic-recommendations) still requires numeric-loopback origins and `synthetic-` account identities.
+
+[ADR-0008](docs/adr/0008-generate-schema-first-media-contracts.md) requires schema inference, evidenced corrections, source-faithful optional fields, and acceptance of unrelated response additions.
+Response defaults never invent missing upstream data.
+Inventory request defaults remain source-faithful; the server projection removes them because feature callers supply explicit policy.
+[ADR-0005](docs/adr/0005-share-strict-status-schemas-over-bounded-http.md) preserves bounded transport and strict owned wire contracts.
+[ADR-0009](docs/adr/0009-inject-msw-at-the-http-seam.md) keeps mock execution deterministic and fail-closed, without claiming live or physical-TV acceptance.
+
+Use [media contract verification](#media-contract-verification) for generation and drift checks.
+The existing check also compares overlapping inventory/server contracts after the explicit request-default projection.
+Stale corrections fail instead of silently applying to changed inputs.
+The [server ownership checker](packages/tooling/src/lint/boundaries.ts) rejects mixed-source registries and TMDB client construction outside Tmdb.
+Its [ownership fixtures](packages/tooling/src/lint/boundaries.ownership.test.ts) exercise the real lint command.
+
 ### Media contract verification
 
 Use the pinned shell and disable automatic environment-file loading.
@@ -77,7 +121,8 @@ nix develop --no-update-lock-file --command bun --no-env-file run coverage
 
 Start with a clean committed checkout; generation and checking must leave the full tracked status unchanged.
 The command requires all 152 v3 and 21 real v4 identities and separately records the excluded v4 `POST /` placeholder.
-Current totals are 173 emitted, 19 runnable through synthetic tested public registrations, 37 quarantined, 117 emitted-deferred, and zero ungenerated.
+Consult the generated inventory and check output for current runnable, quarantined, and emitted-deferred counts.
+These classifications describe inventory registrations, not the server execution allowlist.
 Generated authentication schemas do not provide login or provisioning.
 `DELETE /4/{list_id}` remains source-faithful and quarantined; no destructive route is guessed.
 Raw snapshots and provenance remain immutable; current classification lives in generated ledgers and the complete inventory.
@@ -130,8 +175,9 @@ Both credentials stay on the server; the browser receives only public metadata a
 The build disables environment injection, and the development server never serves `.env` or arbitrary checkout files.
 This local public-catalog mode does not expose household control or establish LAN/physical-TV readiness; see ADR-0006.
 
-Run `bun run media-api:live-contracts` to regenerate the six read-only upstream contracts from the pinned v3 source.
-Their separate projection accepts nullable artwork and arbitrary provider-country keys without inventing response defaults.
+The catalog projection command regenerates the approved read contracts from the corrected pinned v3 source.
+See [TMDB ownership](#tmdb-ownership) for the shared correction model and [media contract verification](#media-contract-verification) for checks.
+The projection accepts nullable artwork and arbitrary provider-country keys without inventing response defaults.
 
 ## Mutation checks
 
@@ -198,8 +244,9 @@ The host API is `startServer(Config.parse({ host }))`, which returns `server.url
 In-process callers use the native `app.request(path, options, bindings)` or `app.fetch(request, bindings)` with their own `createBindings(Config.parse(input))`.
 Each bindings object owns its runtime settings, credentials and recommendation generations.
 HomeStatus and Actions expose imported operations; immutable runtime settings own their private reusable upstream transports.
-MediaCatalog exposes imported reads, with a private bounded cache and prepared client per media listener's immutable settings.
-Clients reuse one static backend fetch schema; request signals and action submission state remain local to each call.
+MediaCatalog exposes imported reads, with a private bounded cache per media listener's immutable settings.
+Tmdb owns its configured TMDB client; household upstreams and owned wire contracts keep separate registrations.
+Request signals and action submission state remain local to each call.
 The browser uses Hono RPC with bounded transport and shared runtime response validation, not a second fetch schema.
 Installation and `typecheck` build the public RPC declarations; `bun --no-env-file run server:types` rebuilds them explicitly.
 The `@homescreen/server/rpc` export is type-only and contains the inferred chained route type, with no browser import of server implementation.
