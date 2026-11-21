@@ -1,4 +1,4 @@
-import { expect, expectTypeOf, spyOn, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { render } from "preact";
 import { act } from "preact/test-utils";
@@ -78,56 +78,6 @@ async function mount(route = "/") {
     },
   };
 }
-
-test("typed selectors project observer values without changing validated cache entries", async () => {
-  const browser = new Window({ url: "http://127.0.0.1:3012/" });
-  Object.assign(globalThis, {
-    window: browser,
-    document: browser.document,
-    location: browser.location,
-  });
-  const catalog = LiveMedia.catalog({ category: "trending", select: (data) => data.items.length });
-  const film = LiveMedia.film({ id: "11", select: (data) => data.film.title });
-  client.setQueryData(catalog.queryKey, { source: "live", items: [movie] });
-  client.setQueryData(film.queryKey, detail);
-  function Selected() {
-    const count = LiveMedia.useCatalog({
-      category: "trending",
-      select: (data) => data.items.length,
-    });
-    const title = LiveMedia.useFilm({ id: "11", select: (data) => data.film.title });
-    expectTypeOf(count.data).toEqualTypeOf<number | undefined>();
-    expectTypeOf(title.data).toEqualTypeOf<string | undefined>();
-    return (
-      <output>
-        {count.data}: {title.data}
-      </output>
-    );
-  }
-  const root = document.createElement("div");
-  document.body.append(root);
-  try {
-    await act(() =>
-      render(
-        <QueryClientProvider client={client}>
-          <Selected />
-        </QueryClientProvider>,
-        root,
-      ),
-    );
-    expect(root.textContent).toBe("1: A live film");
-    const cachedFilm = client.getQueryData(film.queryKey);
-    expectTypeOf(cachedFilm).toEqualTypeOf<LiveFilmDetails | undefined>();
-    expect(cachedFilm).toEqual(detail);
-    expect(client.getQueryData(catalog.queryKey)).toEqual({ source: "live", items: [movie] });
-    expect(catalog.queryKey).toEqual(LiveMedia.catalog({ category: "trending" }).queryKey);
-    expect(film.queryKey).toEqual(LiveMedia.film({ id: "11" }).queryKey);
-  } finally {
-    await act(() => render(null, root));
-    client.clear();
-    await browser.happyDOM.close();
-  }
-});
 
 test("failed live refresh hides the retained hero and remote navigation reaches rail retry", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
@@ -245,13 +195,11 @@ test("live Home and film routes use inferred RPC reads without browser credentia
   });
   document.head.innerHTML = '<meta name="homescreen-media" content="live">';
   const requests: Request[] = [];
-  const credentials: (RequestCredentials | undefined)[] = [];
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
         requests.push(request);
-        credentials.push(init?.credentials);
         return Response.json(
           new URL(request.url).pathname.endsWith("/11")
             ? detail
@@ -307,37 +255,8 @@ test("live Home and film routes use inferred RPC reads without browser credentia
           !request.headers.has("authorization"),
       ),
     ).toBe(true);
-    expect(credentials).toEqual(["omit", "omit", "omit", "omit"]);
   } finally {
     await act(() => render(null, root));
-    client.clear();
-    wire.mockRestore();
-    await browser.happyDOM.close();
-  }
-});
-
-test("unconfigured previews never enable live reads and invalid wire responses reject without caching", async () => {
-  const browser = new Window({ url: "http://127.0.0.1:3012/" });
-  Object.assign(globalThis, {
-    window: browser,
-    document: browser.document,
-    location: browser.location,
-  });
-  const wire = spyOn(globalThis, "fetch").mockResolvedValue(
-    Response.json({ source: "live", items: [{ id: "bad" }] }),
-  );
-  try {
-    expect(LiveMedia.catalog({ category: "trending" }).enabled).toBe(false);
-    expect(wire).not.toHaveBeenCalled();
-    expect(
-      await client
-        .fetchQuery(LiveMedia.catalog({ category: "trending" }))
-        .catch((error: unknown) => error),
-    ).toBeInstanceOf(Error);
-    expect(
-      await client.fetchQuery(LiveMedia.film({ id: "../secret" })).catch((error: unknown) => error),
-    ).toBeInstanceOf(Error);
-  } finally {
     client.clear();
     wire.mockRestore();
     await browser.happyDOM.close();

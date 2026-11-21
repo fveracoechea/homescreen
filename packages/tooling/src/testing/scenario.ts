@@ -59,7 +59,6 @@ export async function loadScenarios(paths: readonly string[]) {
       .object({ scenarios: z.array(declaration).min(1).max(128) })
       .parse(imported);
     for (const scenario of declarations.scenarios) {
-      // Stryker disable next-line StringLiteral: Any non-host selector uses the same browser-path validator.
       await validateFixturePath(scenario.source, "browser");
       if (names.has(scenario.name)) throw new Error(`Duplicate browser scenario: ${scenario.name}`);
       if (scenarios.length >= 128) throw new Error("Browser scenario limit exceeded");

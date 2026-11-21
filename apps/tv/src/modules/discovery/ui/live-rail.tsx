@@ -1,13 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useLocation } from "preact-iso";
 import { tv } from "tailwind-variants";
-import { discoveryQuery } from "@homescreen/contracts/media-catalog/schemas";
 import { Button } from "../../../components/button";
 import { CardLink } from "../../../components/card";
 import { Carousel, CarouselItem, carouselImageSizes } from "../../../components/carousel";
 import { Text } from "../../../components/typography";
 import { routeHref } from "../../../lib/file-location";
-import { MediaCatalog } from "../../media-catalog/main";
+import { MediaCatalog, type DiscoveryQuery } from "../../media-catalog/main";
 import { Navigation } from "../../navigation/main";
 import { Trailers } from "../../trailers/main";
 import { MediaImage } from "../../../components/media-image";
@@ -35,7 +34,7 @@ const classes = styles();
 
 interface LiveRailProps {
   section: "trending" | "popular" | "trailers";
-  category: string;
+  category: DiscoveryQuery["category"];
   label: string;
 }
 
@@ -100,7 +99,7 @@ export function DeferredRail(props: LiveRailProps) {
 export function LiveRail(props: LiveRailProps) {
   const { section, category, label } = props;
   const { url } = useLocation();
-  const result = MediaCatalog.useDiscovery(discoveryQuery.parse({ section, category }));
+  const result = MediaCatalog.useDiscovery({ section, category });
   if (result.isPending) return <RailSkeleton section={section} label={label} />;
   if (result.isError)
     return (

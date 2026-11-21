@@ -1,63 +1,81 @@
-import { Hono, type MiddlewareHandler } from "hono";
-import type { z } from "zod";
-import { validator } from "hono/validator";
+import { Hono } from "hono";
 import { logger } from "hono/logger";
-import type { Bindings } from "./bindings";
-import { statusOutput, statusQuery } from "@homescreen/contracts/home-status/schemas";
-import { healthOutput } from "./modules/health/schemas";
-import { HomeStatus } from "./modules/home-status/main";
-import { Actions } from "./modules/actions/main";
-import { Access } from "./modules/access/main";
-import { Recommendations } from "./modules/recommendations/main";
+import { validator } from "hono/validator";
+import {
+  catalogQuery,
+  filmParams,
+  filmQuery,
+  discoveryQuery,
+} from "@homescreen/contracts/media-catalog/schemas";
+import { MediaCatalog } from "./modules/media-catalog/main";
+import { Env } from "./env";
 
-// Hono's default query inference widens a never-valued record to arbitrary strings.
-const noQuery: MiddlewareHandler<
-  { Bindings: Bindings },
-  string,
-  { in: { query: z.input<typeof statusQuery> }; out: { query: z.output<typeof statusQuery> } }
-> = validator("query", (value) => statusQuery.parse(value));
-
-// A default export with fetch makes Bun open an additional, unbounded HTTP listener.
-export const app = new Hono<{ Bindings: Bindings }>()
-  // Hono includes query values in its path text; they are not request metadata.
+export const mediaApp = new Hono()
+  .basePath("/media")
   .use(logger((message) => console.log(message.replace(/[?#]\S*/g, ""))))
-  .use("*", async (context, next) => {
-    const admission = Access.admit(context.env.access, context.req.raw);
-    for (const [name, value] of admission.headers) context.header(name, value);
-    if (admission.status !== 200)
-      return admission.status === 204
-        ? context.body(null, 204)
-        : context.text("Request denied", admission.status);
+  .use(async (context, next) => {
     await next();
+    context.header("cache-control", "no-store");
+    context.header("x-content-type-options", "nosniff");
   })
-  .onError((_error, context) =>
-    context.text("Request failed", 500, { "cache-control": "no-store" }),
+  .onError((_error, context) => context.json({ error: "Movie data is unavailable" }, 503))
+  .get("/config", (context) => context.json({ live: Boolean(Env.TMDB_API_ACCESS_TOKEN) }))
+  .get(
+    "/discovery",
+    validator("query", (value, context) => {
+      const parsed = discoveryQuery.safeParse(value);
+      return parsed.success ? parsed.data : context.json({ error: "Invalid discovery query" }, 400);
+    }),
+    async (context) =>
+      context.json(
+        await MediaCatalog.discovery({
+          ...context.req.valid("query"),
+          signal: context.req.raw.signal,
+        }),
+      ),
   )
-  .get("/health", noQuery, (context) =>
-    context.json(healthOutput.parse({ availability: "available", version: 1 }), 200),
+  .get(
+    "/catalog",
+    validator("query", (value, context) => {
+      const parsed = catalogQuery.safeParse(value);
+      return parsed.success ? parsed.data : context.json({ error: "Invalid catalog query" }, 400);
+    }),
+    async (context) =>
+      context.json(
+        await MediaCatalog.catalog({
+          ...context.req.valid("query"),
+          signal: context.req.raw.signal,
+        }),
+      ),
   )
-  .get("/status/primary", noQuery, async (context) => {
-    const status = await HomeStatus.read({
-      settings: context.env.settings.host,
-      key: "primary",
-      signal: context.req.raw.signal,
-    });
-    return context.json(statusOutput.parse(status), 200);
-  })
-  .get("/recommendations/movies", noQuery, async (context) => {
-    const recommendations = await Recommendations.read(context.env.recommendations, {
-      request: context.req.raw,
-      isCurrent: () => Access.admit(context.env.access, context.req.raw).status === 200,
-    });
-    return context.json(recommendations, 200);
-  })
-  .post("/actions/synthetic-press", noQuery, async (context) => {
-    const action = await Actions.execute({
-      settings: context.env.settings.action,
-      request: context.req.raw,
-      isCurrent: () => Access.admit(context.env.access, context.req.raw).status === 200,
-    });
-    return context.json(action, 200);
-  });
+  .get(
+    "/movies/:id",
+    validator("param", (value, context) => {
+      const parsed = filmParams.safeParse(value);
+      return parsed.success ? parsed.data : context.json({ error: "Invalid film" }, 400);
+    }),
+    validator("query", (value, context) => {
+      const parsed = filmQuery.safeParse(value);
+      return parsed.success ? parsed.data : context.json({ error: "Invalid region" }, 400);
+    }),
+    async (context) =>
+      context.json(
+        await MediaCatalog.film({
+          ...context.req.valid("param"),
+          ...context.req.valid("query"),
+          signal: context.req.raw.signal,
+        }),
+      ),
+  );
 
-export type AppType = typeof app;
+export type MediaAppType = typeof mediaApp;
+
+if (import.meta.main) {
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: Number(Bun.env.MEDIA_PORT ?? 3002),
+    maxRequestBodySize: 0,
+    fetch: mediaApp.fetch,
+  });
+  console.log(`Movie API: ${server.url.href}`);
+}

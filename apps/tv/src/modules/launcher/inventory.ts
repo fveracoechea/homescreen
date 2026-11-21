@@ -1,21 +1,9 @@
-import { z } from "zod";
-import { configuredFavorite, type Favorite } from "./policy";
+import { parseFavorite, type Favorite } from "./policy";
 import { demoApps } from "./demo";
 
-const inventoryOutput = z.discriminatedUnion("availability", [
-  z.strictObject({
-    availability: z.literal("available"),
-    apps: z
-      .array(configuredFavorite)
-      .max(512)
-      .refine((apps) => new Set(apps.map((app) => app.appId)).size === apps.length),
-  }),
-  z.strictObject({ availability: z.literal("unsupported") }),
-  z.strictObject({ availability: z.literal("unconfigured") }),
-  z.strictObject({ availability: z.literal("denied") }),
-]);
-
-type InventoryOutput = z.infer<typeof inventoryOutput>;
+type InventoryOutput =
+  | { availability: "available"; apps: Favorite[] }
+  | { availability: "unsupported" | "unconfigured" | "denied" };
 export type InventoryState =
   | InventoryOutput
   | { availability: "preview"; apps: readonly Favorite[] }
@@ -37,7 +25,29 @@ export const Inventory = {
     signal.throwIfAborted();
     const result = await reader.read({ signal });
     signal.throwIfAborted();
-    return inventoryOutput.parse(result);
+    if (!result || typeof result !== "object" || !("availability" in result))
+      throw new Error("Invalid TV app list");
+    if (result.availability === "available") {
+      if (
+        Object.keys(result).length !== 2 ||
+        !("apps" in result) ||
+        !Array.isArray(result.apps) ||
+        result.apps.length > 512
+      )
+        throw new Error("Invalid TV app list");
+      const apps = result.apps.map(parseFavorite);
+      if (new Set(apps.map((app) => app.appId)).size !== apps.length)
+        throw new Error("Duplicate TV app");
+      return { availability: "available", apps };
+    }
+    if (
+      Object.keys(result).length === 1 &&
+      (result.availability === "unsupported" ||
+        result.availability === "unconfigured" ||
+        result.availability === "denied")
+    )
+      return { availability: result.availability };
+    throw new Error("Invalid TV app list");
   },
   available(input: { inventory: InventoryState; favorites: readonly Favorite[]; search: string }) {
     const { inventory, favorites, search } = input;

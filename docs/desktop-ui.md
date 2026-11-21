@@ -58,15 +58,13 @@ Run the owned isolated tests and full bundled browser suite:
 bun run test apps/tv/src/modules/launcher/main.test.tsx apps/tv/src/modules/launcher/policy.test.ts apps/tv/src/modules/launcher/store.test.ts apps/tv/src/modules/launcher/ui/favorites.test.tsx apps/tv/src/App.test.tsx
 nix develop --no-update-lock-file --command bun run test:browser
 nix develop --no-update-lock-file --command bun run quality
-bun run mutate apps/tv/src/modules/launcher/policy.ts apps/tv/src/modules/launcher/store.ts apps/tv/src/modules/launcher/ui/favorites.tsx apps/tv/src/modules/launcher/main.ts apps/tv/src/App.tsx
 ```
 
 `launcher-favorites` uses the real bundled production bootstrap, Query provider, App and fixed-file Router composition while browser networking is offline.
 It exercises native input, add/validation/remove/reorder, concrete focus, same-profile reload, route return, recovery and denied/quota storage boundaries.
 `launcher-isolated` verifies a separate scenario profile starts empty.
 The suite retains reordered, recovery and unsaved screenshots outside Git.
-Browser focus assertions are not Bun mutation coverage.
-Mutation outcomes and any incomplete cases belong in the PR evidence, not a global score claim.
+Browser focus assertions establish desktop behavior, not physical remote behavior.
 
 Native #8/#9, installed-ID verification, actual launch/return and physical Back remain open.
 Spatial navigation, device permissions, package/security/deployment, real credentials, real HA actions, remote acceptance and final visual design remain unverified.

@@ -1,8 +1,6 @@
-import { z } from "zod";
 import snapshot from "./selection-snapshot.json";
 import { WatchGuide, type WatchAvailability } from "../watch-guide/main";
 
-const identifier = z.string().regex(/^[1-9]\d*$/);
 interface Lookup {
   id: string | undefined;
   region?: string | undefined;
@@ -13,7 +11,7 @@ export const offline = {
   retrieved: snapshot.retrieved,
   find(input: Lookup) {
     const { id, region: code } = input;
-    if (!identifier.safeParse(id).success) return;
+    if (!id || !/^[1-9]\d*$/.test(id)) return;
     const show = snapshot.shows.find((entry) => String(entry.id) === id);
     const region = WatchGuide.region({ code });
     if (!show || !region) return;

@@ -3,7 +3,6 @@ import { useLayoutEffect } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
 import { LocationProvider } from "preact-iso";
 
-// Stryker disable next-line StringLiteral: The browser ignores History's legacy title argument; state and URL remain tested.
 const legacyHistoryTitle = "";
 
 function logicalUrl(raw: string): string {

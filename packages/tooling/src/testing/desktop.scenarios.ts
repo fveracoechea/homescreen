@@ -30,11 +30,7 @@ export function desktopAssertions({
     });
     const initial = new URL(url).searchParams.get("route");
     await heading(
-      initial === "/settings"
-        ? "App server settings"
-        : initial
-          ? "Screen not found"
-          : "Dune: Part Two",
+      initial === "/settings" ? "Settings" : initial ? "Screen not found" : "Dune: Part Two",
     );
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
     if (!initial) {
@@ -47,29 +43,28 @@ export function desktopAssertions({
         "solid",
       );
       await view.press("Enter");
-      await heading("App server settings");
+      await heading("Settings");
     } else {
       await view.reload();
-      await heading(initial === "/settings" ? "App server settings" : "Screen not found");
+      await heading(initial === "/settings" ? "Settings" : "Screen not found");
       await clickNavigation("nav a");
       await heading("Dune: Part Two");
       expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
       await clickNavigation("nav a:nth-child(2)");
-      await heading("App server settings");
+      await heading("Settings");
     }
     await Bun.write(`${directory}/settings.png`, await view.screenshot());
-    expect(await view.evaluate("document.body.textContent.includes('Not configured')")).toBe(true);
     expect(await view.evaluate("document.querySelector('#app-search')!==null")).toBe(true);
     await view.reload();
-    await heading("App server settings");
+    await heading("Settings");
     await view.evaluate("history.back()");
     await heading("Dune: Part Two");
     await view.evaluate("history.forward()");
-    await heading("App server settings");
+    await heading("Settings");
     await clickNavigation("nav a");
     await heading("Dune: Part Two");
     await clickNavigation("nav a:nth-child(2)");
-    await heading("App server settings");
+    await heading("Settings");
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
     expect(requests).toEqual([]);
   }
@@ -159,54 +154,5 @@ export function desktopAssertions({
     expect(await view.evaluate("document.activeElement?.id")).not.toBe("icon-busy");
     await Bun.write(`${directory}/icon-button.png`, await view.screenshot());
   }
-  async function compatibility() {
-    await heading("Router compatibility");
-    await waitFor("document.querySelector('#query')?.textContent==='synthetic'");
-    expect(await view.evaluate("document.querySelector('#stable').textContent")).toBe("true:0");
-    expect(await view.evaluate("document.querySelector('#fetch-schema').textContent")).toBe(
-      "function",
-    );
-    expect(await view.evaluate("document.querySelector('#callbacks').textContent")).toBe("");
-    await view.click("aside button");
-    await waitFor("document.querySelector('#stable').textContent==='true:1'");
-    await view.click("a");
-    await waitFor("document.querySelector('#callbacks').textContent.includes('start:/slow')");
-    await view.click("main > button");
-    await waitFor("document.querySelector('h2')?.textContent==='Resolved test route'");
-    expect(await view.evaluate("document.querySelector('#callbacks').textContent")).toBe(
-      "start:/slow;change:/slow;",
-    );
-    await view.click("#ready");
-    await waitFor("document.querySelector('h2')?.textContent==='Ready test route'");
-    const before = await view.evaluate("document.querySelector('#callbacks').textContent");
-    await view.click("main > button:nth-of-type(2)");
-    await waitFor("document.querySelector('#location').textContent==='/ready?search=only'");
-    expect(await view.evaluate("document.querySelector('#callbacks').textContent")).toBe(before);
-    expect(requests).toEqual([]);
-  }
-  async function storage(write: boolean) {
-    expect(await view.evaluate("isSecureContext")).toBe(true);
-    expect(await view.evaluate("document.title")).toBe("Disposable HTTPS fixture");
-    expect(await view.evaluate("document.cookie")).toBe("");
-    expect(await view.evaluate("localStorage.getItem('isolation')")).toBeNull();
-    expect(await view.evaluate("indexedDB.databases().then(d=>d.map(x=>x.name))")).toEqual([]);
-    if (write) {
-      await view.evaluate(
-        "(()=>{document.cookie='isolation=written; SameSite=Strict';localStorage.setItem('isolation','written')})()",
-      );
-      await view.evaluate(
-        "new Promise((resolve,reject)=>{const r=indexedDB.open('isolation',1);r.onupgradeneeded=()=>r.result.createObjectStore('values');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result;const t=db.transaction('values','readwrite');t.objectStore('values').put('written','key');t.oncomplete=()=>{db.close();resolve(true)}}})",
-      );
-      expect(await view.evaluate("document.cookie")).toContain("isolation=written");
-      expect(await view.evaluate("localStorage.getItem('isolation')")).toBe("written");
-      expect(await view.evaluate("indexedDB.databases().then(d=>d.map(x=>x.name))")).toEqual([
-        "isolation",
-      ]);
-    } else {
-      expect(await view.evaluate("document.cookie")).toBe("");
-      expect(await view.evaluate("localStorage.getItem('isolation')")).toBeNull();
-      expect(await view.evaluate("indexedDB.databases().then(d=>d.map(x=>x.name))")).toEqual([]);
-    }
-  }
-  return { product, button, compatibility, storage };
+  return { product, button };
 }

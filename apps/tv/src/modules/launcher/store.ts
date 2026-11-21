@@ -1,4 +1,4 @@
-import { configuredFavorite, persistedFavorites, type Favorite } from "./policy";
+import { parseFavorite, parseFavorites, type Favorite } from "./policy";
 
 const key = "homescreen.launcher.favorites";
 
@@ -15,7 +15,7 @@ function createStore(browser: Window) {
       if (raw === null) return { favorites: [], warning: "", preview: true };
       if (raw.length > 65536) throw new Error("Pinned apps storage exceeds its limit");
       const value: unknown = JSON.parse(raw);
-      return { favorites: persistedFavorites.parse(value).favorites, warning: "", preview: false };
+      return { favorites: parseFavorites(value).favorites, warning: "", preview: false };
     } catch {
       return {
         favorites: [],
@@ -51,10 +51,7 @@ function createStore(browser: Window) {
   function save(favorites: readonly Favorite[]) {
     let warning = "";
     try {
-      browser.localStorage.setItem(
-        key,
-        JSON.stringify(persistedFavorites.parse({ version: 1, favorites })),
-      );
+      browser.localStorage.setItem(key, JSON.stringify(parseFavorites({ version: 1, favorites })));
     } catch {
       warning = "Changes are not saved. Editing still works; the next edit will retry saving.";
     }
@@ -76,13 +73,16 @@ function createStore(browser: Window) {
       };
     },
     add(input: Favorite) {
-      const result = configuredFavorite.safeParse(input);
-      if (!result.success)
+      let favorite: Favorite;
+      try {
+        favorite = parseFavorite(input);
+      } catch {
         return "Display name must be 1-80 characters; App ID must be 1-256 characters without spaces or control characters.";
-      if (snapshot.favorites.some((favorite) => favorite.appId === result.data.appId))
+      }
+      if (snapshot.favorites.some((entry) => entry.appId === favorite.appId))
         return "That App ID is already pinned.";
       if (snapshot.favorites.length >= 32) return "You can pin at most 32 apps.";
-      save([...snapshot.favorites, result.data]);
+      save([...snapshot.favorites, favorite]);
       return "";
     },
     remove(appId: string) {

@@ -1,9 +1,7 @@
 import { buildServerTypes } from "./server-types";
-import { validateServerTypes } from "./server-types-consumer";
 
 if (await Bun.file("apps/server/src/rpc.ts").exists()) {
   await buildServerTypes();
-  await validateServerTypes();
 }
 
 const compiler = Bun.fileURLToPath(

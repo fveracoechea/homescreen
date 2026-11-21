@@ -1,298 +1,133 @@
 import { z } from "zod";
+import { defineTransformer } from "orval";
 
-export const familyCorrectionSchema = z.object({
-  operations: z.array(z.string()),
-  expectedBody: z.unknown(),
-  body: z.record(z.string(), z.unknown()),
-  responseCorrections: z.array(
-    z.object({
-      operationId: z.string(),
-      pointer: z.string(),
-      expected: z.unknown(),
-      replacement: z.unknown(),
-      evidence: z.string().min(1),
-    }),
-  ),
-  quarantines: z.record(z.string(), z.string()),
-  responseModels: z
-    .array(
-      z.object({
-        operationId: z.string(),
-        expectedSha256: z.string(),
-        evidence: z.string().min(1),
-      }),
-    )
-    .default([]),
-  parameterListCorrections: z
-    .array(
-      z.object({
-        operationId: z.string(),
-        expected: z.null(),
-        replacement: z.array(z.record(z.string(), z.unknown())),
-        evidence: z.string().min(1),
-      }),
-    )
-    .default([]),
-  parameterCorrections: z
-    .array(
-      z.object({
-        operationId: z.string(),
-        name: z.string(),
-        expected: z.unknown(),
-        replacement: z.record(z.string(), z.unknown()),
-        evidence: z.string().min(1),
-      }),
-    )
-    .default([]),
-  bodyCorrections: z
-    .array(
-      z.object({
-        operationId: z.string(),
-        expected: z.unknown(),
-        replacement: z.record(z.string(), z.unknown()),
-        evidence: z.string().min(1),
-        pointer: z.string().optional(),
-      }),
-    )
-    .default([]),
-});
+const object = z.record(z.string(), z.unknown());
 
-function replaceExpected(
-  document: Record<string, unknown>,
-  parts: string[],
-  expected: unknown,
-  replacement: unknown,
-): void {
-  const [key, ...remaining] = parts;
-  if (!key) throw new Error("Invalid family correction pointer");
-  if (remaining.length === 0) {
-    if (JSON.stringify(document[key]) !== JSON.stringify(expected))
-      throw new Error(`Stale family response correction: ${key}`);
-    document[key] = structuredClone(replacement);
-    return;
-  }
-  const child = z.record(z.string(), z.unknown()).parse(document[key]);
-  replaceExpected(child, remaining, expected, replacement);
-  document[key] = child;
-}
-
-export function removeDefaults(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(removeDefaults);
-  if (value === null || typeof value !== "object") return value;
-  const object = z.record(z.string(), z.unknown()).parse(value);
-  return Object.fromEntries(
-    Object.entries(object)
-      .filter(([key]) => key !== "default")
-      .map(([key, child]) => [key, removeDefaults(child)]),
-  );
-}
-
-export function validateResponseModelIdentities(
-  corrections: readonly z.output<typeof familyCorrectionSchema>[],
-  operationIds: ReadonlySet<string>,
-) {
-  for (const correction of corrections)
-    for (const { operationId } of correction.responseModels)
-      if (!operationIds.has(operationId))
-        throw new Error(`Stale catalog response correction identity: ${operationId}`);
-}
-
-export function correctFamilyOperation(
-  operation: Record<string, unknown>,
-  original: string,
-  corrections: z.output<typeof familyCorrectionSchema>,
-) {
-  for (const correction of corrections.responseModels) {
-    if (correction.operationId !== original) continue;
-    const hash = new Bun.CryptoHasher("sha256")
-      .update(JSON.stringify(operation.responses))
-      .digest("hex");
-    if (hash !== correction.expectedSha256)
-      throw new Error(`Stale catalog response correction: ${original}`);
-    operation.responses = correctReadResponse(operation.responses);
-  }
-  for (const correction of corrections.parameterListCorrections) {
-    if (correction.operationId !== original) continue;
-    if (operation.parameters !== undefined)
-      throw new Error(`Stale missing-path correction: ${original}`);
-    operation.parameters = structuredClone(correction.replacement);
-  }
-  for (const correction of corrections.bodyCorrections) {
-    if (correction.operationId !== original) continue;
-    replaceExpected(
-      operation,
-      correction.pointer ? pointerParts(correction.pointer) : ["requestBody"],
-      correction.expected,
-      correction.replacement,
-    );
-  }
-  correctParameters(operation, original, corrections);
-  if (corrections.operations.includes(original)) {
-    if (JSON.stringify(operation.requestBody) !== JSON.stringify(corrections.expectedBody))
-      throw new Error(`Stale family body correction: ${original}`);
-    operation.requestBody = structuredClone(corrections.body);
-  }
-  for (const correction of corrections.responseCorrections) {
-    if (correction.operationId !== original) continue;
-    replaceExpected(
-      operation,
-      pointerParts(correction.pointer),
-      correction.expected,
-      correction.replacement,
-    );
-  }
-  operation.responses = removeDefaults(operation.responses);
-  validateEmptySuccess(operation.responses, original, corrections.quarantines);
-}
-
-function correctParameters(
-  operation: Record<string, unknown>,
-  original: string,
-  corrections: z.output<typeof familyCorrectionSchema>,
-) {
-  for (const correction of corrections.parameterCorrections) {
-    if (correction.operationId !== original) continue;
-    const parameters = z.array(z.record(z.string(), z.unknown())).parse(operation.parameters);
-    const parameter = parameters.find((entry) => entry.name === correction.name);
-    if (!parameter || JSON.stringify(parameter.schema) !== JSON.stringify(correction.expected))
-      throw new Error(`Stale family parameter correction: ${original}/${correction.name}`);
-    parameter.schema = structuredClone(correction.replacement);
-    operation.parameters = parameters;
-  }
-}
-
-function validateEmptySuccess(raw: unknown, original: string, quarantines: Record<string, string>) {
-  const responses = z
-    .record(
-      z.string(),
-      z
-        .object({
-          content: z.record(z.string(), z.unknown()).optional(),
-        })
-        .passthrough(),
-    )
-    .parse(raw);
-  const empty = Object.entries(responses).some(
-    ([status, response]) => /^2\d\d$/.test(status) && !response.content?.["application/json"],
-  );
-  if (empty && !quarantines[original])
-    throw new Error(`Untracked empty success contract: ${original}`);
-}
-
-function pointerParts(pointer: string) {
-  return pointer
-    .slice(1)
-    .split("/")
-    .map((part) => part.replaceAll("~1", "/").replaceAll("~0", "~"));
-}
-
-export async function correctedV3() {
-  const raw = await Bun.file("packages/tooling/src/media-api/pinned/v3.openapi").text();
-  const provenance = z
-    .object({
-      documents: z.array(z.object({ version: z.string(), sha256: z.string() })),
-    })
-    .parse(await Bun.file("packages/tooling/src/media-api/pinned/raw-provenance.json").json());
-  if (
-    new Bun.CryptoHasher("sha256").update(raw).digest("hex") !==
-    provenance.documents.find((entry) => entry.version === "v3")?.sha256
-  )
-    throw new Error("Pinned TMDB document changed");
+export const transformDocument = defineTransformer((spec) => {
   const document = z
-    .object({
+    .looseObject({
       paths: z.record(z.string(), z.record(z.string(), z.unknown())),
     })
-    .passthrough()
-    .parse(JSON.parse(raw));
-  const corrections = [];
-  for (const family of ["movie", "tv", "account"]) {
-    corrections.push(
-      familyCorrectionSchema.parse(
-        await Bun.file(`packages/tooling/src/media-api/pinned/${family}-corrections.json`).json(),
-      ),
-    );
-  }
-  const operationIds = new Set<string>();
+    .parse(spec);
   for (const methods of Object.values(document.paths)) {
-    for (const [method, rawOperation] of Object.entries(methods)) {
-      if (!/^(get|post|put|patch|delete)$/.test(method)) continue;
-      const operation = z.record(z.string(), z.unknown()).parse(rawOperation);
-      const original = z.string().parse(operation.operationId);
-      operationIds.add(original);
-      for (const correction of corrections) {
-        // Empty-success accounting belongs to the allocating family.
-        const applicable =
-          correction.responseCorrections.some((entry) => entry.operationId === original) ||
-          correction.parameterCorrections.some((entry) => entry.operationId === original) ||
-          correction.parameterListCorrections.some((entry) => entry.operationId === original) ||
-          correction.bodyCorrections.some((entry) => entry.operationId === original) ||
-          correction.responseModels.some((entry) => entry.operationId === original) ||
-          correction.operations.includes(original);
-        if (applicable) correctFamilyOperation(operation, original, correction);
-      }
-      operation.responses = removeDefaults(operation.responses);
-      methods[method] = operation;
+    for (const [method, raw] of Object.entries(methods)) {
+      if (!["get", "post", "put", "patch", "delete"].includes(method)) continue;
+      const operation = object.parse(raw);
+      if (typeof operation.operationId === "string") methods[method] = correctOperation(operation);
     }
   }
-  validateResponseModelIdentities(corrections, operationIds);
-  return document;
-}
+  return Object.assign(spec, document);
+});
+const catalogReads = new Set([
+  "movie-details",
+  "trending-movies",
+  "movie-popular-list",
+  "movie-credits",
+  "movie-videos",
+  "movie-watch-providers",
+  "trending-all",
+  "discover-movie",
+  "movie-now-playing-list",
+  "tv-series-on-the-air-list",
+  "tv-series-videos",
+]);
+const nullable = new Set([
+  "backdrop_path",
+  "poster_path",
+  "profile_path",
+  "logo_path",
+  "belongs_to_collection",
+  "imdb_id",
+  "homepage",
+]);
 
-function correctReadResponse(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(correctReadResponse);
+function responseModel(value: unknown, catalog: boolean): unknown {
+  if (Array.isArray(value)) return value.map((child) => responseModel(child, catalog));
   if (value === null || typeof value !== "object") return value;
-  const source = z.record(z.string(), z.unknown()).parse(value);
   const result: Record<string, unknown> = {};
-  for (const [key, child] of Object.entries(source)) {
-    if (key !== "example" && key !== "examples") result[key] = correctReadResponse(child);
+  for (const [key, child] of Object.entries(object.parse(value))) {
+    if (!["default", "example", "examples"].includes(key))
+      result[key] = responseModel(child, catalog);
   }
   if (!result.properties) return result;
-  return correctProperties(result);
+  return correctProperties(result, catalog);
 }
 
-function correctProperties(result: Record<string, unknown>) {
-  const properties = z.record(z.string(), z.unknown()).parse(result.properties);
-  if (properties.vote_average) properties.vote_average = { type: "number" };
-  if (properties.first_air_date) properties.adult = { type: "boolean" };
-  if (properties.media_type && properties.title) {
+function correctProperties(result: Record<string, unknown>, catalog: boolean) {
+  const properties = object.parse(result.properties);
+  // TMDB read examples allow fractional ratings and null artwork.
+  for (const [key, child] of Object.entries(properties)) {
+    if (key === "vote_average") properties[key] = { type: "number" };
+    else if (nullable.has(key)) properties[key] = { anyOf: [child, { type: "null" }] };
+  }
+  if (catalog && properties.first_air_date) properties.adult = { type: "boolean" };
+  if (catalog && properties.media_type && properties.title) {
     properties.name = { type: "string" };
     properties.first_air_date = { type: "string" };
   }
   if (
-    Object.keys(properties).length > 0 &&
+    catalog &&
+    Object.keys(properties).length &&
     Object.keys(properties).every((key) => /^[A-Z]{2}$/.test(key))
   ) {
-    result.additionalProperties = providerDictionary(properties);
+    const country: Record<string, unknown> = {};
+    for (const value of Object.values(properties))
+      Object.assign(country, object.parse(object.parse(value).properties));
+    country.free = country.ads;
+    result.additionalProperties = { type: "object", properties: country };
     delete result.properties;
-    return result;
-  }
-  for (const key of [
-    "backdrop_path",
-    "poster_path",
-    "profile_path",
-    "logo_path",
-    "belongs_to_collection",
-    "imdb_id",
-    "homepage",
-  ]) {
-    if (properties[key]) properties[key] = { anyOf: [properties[key], { type: "null" }] };
-  }
-  result.properties = properties;
+  } else result.properties = properties;
   return result;
 }
 
-function providerDictionary(properties: Record<string, unknown>) {
-  const countryProperties: Record<string, unknown> = {};
-  for (const country of Object.values(properties)) {
-    Object.assign(
-      countryProperties,
-      z
-        .object({
-          properties: z.record(z.string(), z.unknown()),
-        })
-        .parse(country).properties,
-    );
+function body(properties: Record<string, unknown>) {
+  return { content: { "application/json": { schema: { type: "object", properties } } } };
+}
+
+export function correctOperation(operation: Record<string, unknown>) {
+  const id = z.string().parse(operation.operationId);
+  const parameters = z.array(object).parse(operation.parameters ?? []);
+  for (const parameter of parameters) {
+    if (parameter.in === "header") parameter.name = z.string().parse(parameter.name).toLowerCase();
+    if (parameter.in === "path") {
+      const schema = object.parse(parameter.schema);
+      delete schema.default;
+      parameter.schema = schema;
+    }
+    if (id === "discover-movie" && parameter.name === "with_release_type")
+      parameter.schema = { type: "string" };
   }
-  countryProperties.free = structuredClone(countryProperties.ads);
-  return { type: "object", properties: countryProperties };
+  operation.parameters = parameters;
+  // https://developer.themoviedb.org/reference/movie-add-rating documents JSON, not RAW_BODY.
+  if (["movie-add-rating", "tv-series-add-rating", "tv-episode-add-rating"].includes(id))
+    operation.requestBody = body({ value: { type: "number" } });
+  if (id === "account-add-favorite")
+    operation.requestBody = body({
+      media_type: { type: "string" },
+      media_id: { type: "integer" },
+      favorite: { type: "boolean" },
+    });
+  // https://developer.themoviedb.org/v4/reference/list-add-items
+  if (id === "list-add-items" || id === "list-update-items") {
+    const properties: Record<string, unknown> = {
+      media_type: { type: "string" },
+      media_id: { type: "integer" },
+    };
+    if (id === "list-update-items") {
+      properties.comment = { type: "string" };
+      operation.parameters = [
+        {
+          name: "list_id",
+          in: "path",
+          required: true,
+          schema: { type: "integer", format: "int32" },
+        },
+      ];
+    }
+    operation.requestBody = body({
+      items: { type: "array", items: { type: "object", properties } },
+    });
+  }
+  operation.responses = responseModel(operation.responses, catalogReads.has(id));
+  return operation;
 }

@@ -1,13 +1,15 @@
 import { expect, test } from "bun:test";
-import { configuredFavorite, persistedFavorites } from "./policy";
+import { parseFavorite, parseFavorites } from "./policy";
 
 test("configured names and app IDs are trimmed, bounded text, not an installed-app catalog", () => {
-  expect(
-    configuredFavorite.safeParse({ name: " <b>App</b> ", appId: " arbitrary:id " }).data,
-  ).toEqual({ name: "<b>App</b>", appId: "arbitrary:id" });
-  expect(
-    configuredFavorite.safeParse({ name: "n".repeat(80), appId: "i".repeat(256) }).success,
-  ).toBe(true);
+  expect(parseFavorite({ name: " <b>App</b> ", appId: " arbitrary:id " })).toEqual({
+    name: "<b>App</b>",
+    appId: "arbitrary:id",
+  });
+  expect(parseFavorite({ name: "n".repeat(80), appId: "i".repeat(256) })).toEqual({
+    name: "n".repeat(80),
+    appId: "i".repeat(256),
+  });
   for (const favorite of [
     { name: " ", appId: "id" },
     { name: "App", appId: " " },
@@ -19,7 +21,7 @@ test("configured names and app IDs are trimmed, bounded text, not an installed-a
     { name: "App", appId: "id\u007f" },
     { name: "App", appId: "id", extra: true },
   ])
-    expect(configuredFavorite.safeParse(favorite).success).toBe(false);
+    expect(() => parseFavorite(favorite)).toThrow();
 });
 
 test("version one permits at most 32 unique configured favorites and rejects unknown shapes", () => {
@@ -27,8 +29,8 @@ test("version one permits at most 32 unique configured favorites and rejects unk
     name: "App",
     appId: `id.${index}`,
   }));
-  expect(persistedFavorites.safeParse({ version: 1, favorites }).success).toBe(true);
-  expect(persistedFavorites.safeParse({ version: 1, favorites: [] }).success).toBe(true);
+  expect(parseFavorites({ version: 1, favorites }).favorites).toHaveLength(32);
+  expect(parseFavorites({ version: 1, favorites: [] }).favorites).toEqual([]);
   for (const value of [
     null,
     {},
@@ -46,5 +48,5 @@ test("version one permits at most 32 unique configured favorites and rejects unk
     },
     { version: 1, favorites: [{ name: "A", appId: "" }] },
   ])
-    expect(persistedFavorites.safeParse(value).success).toBe(false);
+    expect(() => parseFavorites(value)).toThrow();
 });

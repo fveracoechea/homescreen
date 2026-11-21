@@ -122,7 +122,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await waitFor(view, `${names}.length===2`);
     expect(await view.evaluate(names)).toEqual(["Netflix", "Apple TV"]);
     await click(view, "nav a:nth-child(2)");
-    await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
+    await waitFor(view, "document.querySelector('h1').textContent==='Settings'");
     await view.evaluate("history.back()");
     await waitFor(view, "document.querySelector('#app-search')!==null");
     expect(await view.evaluate(names)).toEqual(["Netflix", "Apple TV"]);

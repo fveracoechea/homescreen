@@ -1,98 +1,196 @@
-import { expect, test } from "bun:test";
-import { app } from "./main";
-import { createBindings, replaceCredentials } from "./bindings";
-import { Config } from "./modules/config/main";
+import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { http, HttpResponse } from "msw/http";
+import { getResponse, type HttpHandler } from "msw";
 
-const secret = "synthetic-client-secret-0123456789";
-const settings = {
-  hostname: "127.0.0.1",
-  port: 0,
-  tls: { key: "synthetic", cert: "synthetic" },
-  credentials: [
-    { id: "fixture", sha256: new Bun.CryptoHasher("sha256").update(secret).digest("hex") },
-  ],
-  origins: ["null"],
-  entities: { primary: "sensor.synthetic_primary" },
-  upstream: { origin: "http://127.0.0.1:1", token: "synthetic-upstream-secret-0123456789" },
-};
+Bun.env.TMDB_API_ACCESS_TOKEN = "synthetic-test-token";
+const { mediaApp } = await import("./main");
 
-test("health reports only authenticated service availability and protocol version", async () => {
-  const bindings = createBindings(Config.parse({ host: settings }));
-  const denied = await app.request("/health", {}, bindings);
-  expect(denied.status).toBe(401);
-  expect(await denied.text()).toBe("Request denied");
-  const response = await app.fetch(
-    new Request("https://127.0.0.1/health", {
-      headers: { authorization: `Bearer fixture.${secret}` },
-    }),
-    bindings,
-  );
-  expect(response.status).toBe(200);
-  expect(response.headers.get("cache-control")).toBe("no-store");
-  return expect(response.json()).resolves.toEqual({ availability: "available", version: 1 });
-});
-
-test("route preflight grants only the exact read policy without authenticating or reading upstream", async () => {
-  const bindings = createBindings(Config.parse({ host: settings }));
-  const response = await app.request(
-    "/health",
-    {
-      method: "OPTIONS",
-      headers: {
-        origin: "null",
-        "access-control-request-method": "GET",
-        "access-control-request-headers": "Authorization",
+const handlers: HttpHandler[] = [];
+beforeEach(() => {
+  spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const request =
+          input instanceof Request ? new Request(input, init) : new Request(String(input), init);
+        const response = await getResponse(handlers, request);
+        if (!response) throw new Error("Unhandled test request");
+        return response;
       },
-    },
-    bindings,
-  );
-  expect(response.status).toBe(204);
-  expect(await response.text()).toBe("");
-  expect(response.headers.get("access-control-allow-origin")).toBe("null");
-  expect(response.headers.get("access-control-allow-methods")).toBe("GET");
-  expect(response.headers.get("access-control-allow-headers")).toBe("Authorization");
-  expect(response.headers.get("cache-control")).toBe("no-store");
-  expect(response.headers.get("vary")).toBe("Origin");
-  expect((await app.request("/health", { headers: { origin: "null" } }, bindings)).status).toBe(
-    401,
+      { preconnect: globalThis.fetch.preconnect },
+    ),
   );
 });
+afterEach(() => {
+  handlers.length = 0;
+  mock.restore();
+});
 
-test("all Hono reads share fixed-route, method, origin, body and authentication admission", async () => {
-  const bindings = createBindings(Config.parse({ host: settings }));
-  for (const path of ["/health", "/status/primary"]) {
-    for (const [options, status] of [
-      [{}, 401],
-      [{ headers: { authorization: "Bearer fixture.wrong" } }, 401],
-      [{ method: "HEAD", headers: { authorization: `Bearer fixture.${secret}` } }, 405],
-      [{ method: "POST", body: "payload" }, 413],
-      [
-        {
-          headers: { origin: "https://denied.invalid", authorization: `Bearer fixture.${secret}` },
-        },
-        403,
-      ],
-      [{ headers: { origin: "null" } }, 401],
-    ] as const) {
-      const response = await app.request(path, options, bindings);
-      expect(response.status).toBe(status);
-      expect(response.headers.get("cache-control")).toBe("no-store");
-    }
+test("invalid app queries fail before any upstream request", async () => {
+  for (const path of [
+    "/media/catalog?category=evil",
+    "/media/catalog?api_key=secret",
+    "/media/movies/0",
+    "/media/movies/11?region=XX",
+    "/media/discovery?section=popular&category=today",
+  ]) {
+    expect((await mediaApp.request(path)).status).toBe(400);
   }
-  for (const path of ["/health?secret=canary", "/health/", "/status/unknown", "/actions", "/"])
-    expect((await app.request(path, {}, bindings)).status).toBe(404);
-  const old = { authorization: `Bearer fixture.${secret}` };
-  const nextSecret = "synthetic-rotated-secret-0123456789";
-  const next = { authorization: `Bearer next.${nextSecret}`, origin: "null" };
-  replaceCredentials(bindings, [
-    { id: "next", sha256: new Bun.CryptoHasher("sha256").update(nextSecret).digest("hex") },
-  ]);
-  expect((await app.request("/health", { headers: old }, bindings)).status).toBe(401);
-  expect(() => replaceCredentials(bindings, [{ id: "invalid", sha256: "canary" }])).toThrow(
-    "Invalid app server host configuration",
+});
+
+test("catalogs return twenty non-adult films and never reuse server results", async () => {
+  let calls = 0;
+  handlers.unshift(
+    http.get("https://api.themoviedb.org/3/trending/movie/week", () => {
+      calls += 1;
+      return HttpResponse.json({
+        results: [
+          { id: 99, title: "Adult", adult: true },
+          ...Array.from({ length: 25 }, (_, index) => ({
+            id: index + 1,
+            title: `Film ${calls}-${index}`,
+            poster_path: null,
+          })),
+        ],
+      });
+    }),
   );
-  const response = await app.request("/health", { headers: next }, bindings);
+  const first = await mediaApp.request("/media/catalog");
+  expect(await first.json()).toMatchObject({
+    source: "live",
+    items: [
+      { id: 1, title: "Film 1-0", poster: null },
+      ...Array.from({ length: 19 }, (_, index) => ({ id: index + 2 })),
+    ],
+  });
+  const second = await mediaApp.request("/media/catalog");
+  expect(await second.json()).toHaveProperty("items.0.title", "Film 2-0");
+  expect(calls).toBe(2);
+});
+
+test("film details combine metadata, cast, official trailers and the selected region", async () => {
+  handlers.unshift(
+    http.get("https://api.themoviedb.org/3/movie/11", () =>
+      HttpResponse.json({
+        id: 11,
+        title: "Film",
+        budget: 200000000,
+        original_language: "fr",
+        vote_average: 8.5,
+      }),
+    ),
+    http.get("https://api.themoviedb.org/3/movie/11/credits", () =>
+      HttpResponse.json({
+        cast: [{ id: 2, name: "Actor", character: "Role", profile_path: null }],
+        crew: [{ job: "Director", name: "Director" }],
+      }),
+    ),
+    http.get("https://api.themoviedb.org/3/movie/11/videos", () =>
+      HttpResponse.json({
+        results: [
+          {
+            site: "YouTube",
+            type: "Trailer",
+            official: true,
+            key: "AbCdEfGhI_1",
+            name: "Official",
+          },
+          { site: "YouTube", type: "Trailer", official: true, key: "bad/path", name: "Unsafe" },
+          {
+            site: "YouTube",
+            type: "Trailer",
+            official: false,
+            key: "AbCdEfGhI_2",
+            name: "Unofficial",
+          },
+        ],
+      }),
+    ),
+    http.get("https://api.themoviedb.org/3/movie/11/watch/providers", () =>
+      HttpResponse.json({
+        results: {
+          GB: {
+            link: "https://www.themoviedb.org/movie/11/watch",
+            free: [{ provider_id: 8, provider_name: "Free", logo_path: "/logo.png" }],
+          },
+        },
+      }),
+    ),
+  );
+  const response = await mediaApp.request("/media/movies/11?region=GB");
   expect(response.status).toBe(200);
-  expect(response.headers.get("access-control-allow-origin")).toBe("null");
-  expect(response.headers.get("access-control-allow-credentials")).toBeNull();
+  expect(await response.json()).toMatchObject({
+    source: "live",
+    region: "GB",
+    film: {
+      id: 11,
+      title: "Film",
+      budget: 200000000,
+      originalLanguage: "fr",
+      rating: 8.5,
+      directors: ["Director"],
+      cast: [{ name: "Actor", portrait: null }],
+      trailers: [{ key: "AbCdEfGhI_1", name: "Official" }],
+    },
+    availability: {
+      free: [{ id: 8, name: "Free", logo: "https://image.tmdb.org/t/p/w185/logo.png" }],
+    },
+  });
+  expect(await (await mediaApp.request("/media/movies/11")).json()).toMatchObject({
+    region: "US",
+    availability: null,
+  });
+});
+
+test("discovery excludes people and adult media and selects monetization by region", async () => {
+  handlers.unshift(
+    http.get("https://api.themoviedb.org/3/trending/all/day", () =>
+      HttpResponse.json({
+        results: [
+          { id: 1, title: "Film", media_type: "movie" },
+          { id: 2, name: "Series", media_type: "tv", first_air_date: "2026-01-01" },
+          { id: 3, name: "Person", media_type: "person" },
+          { id: 4, title: "Adult", media_type: "movie", adult: true },
+        ],
+      }),
+    ),
+    http.get("https://api.themoviedb.org/3/discover/movie", ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      expect(query.get("with_watch_monetization_types")).toBe("flatrate");
+      expect(query.get("watch_region")).toBe("GB");
+      return HttpResponse.json({ results: [{ id: 5, title: "Streaming" }] });
+    }),
+  );
+  expect(
+    await (await mediaApp.request("/media/discovery?section=trending&category=today")).json(),
+  ).toMatchObject({
+    items: [
+      { title: "Film", kind: "movie" },
+      { title: "Series", kind: "tv", year: "2026" },
+    ],
+  });
+  expect(
+    await (
+      await mediaApp.request("/media/discovery?section=popular&category=streaming&region=GB")
+    ).json(),
+  ).toMatchObject({ items: [{ title: "Streaming" }] });
+});
+
+test("upstream failures expose only the app error and allow a later successful read", async () => {
+  handlers.unshift(
+    http.get(
+      "https://api.themoviedb.org/3/movie/popular",
+      () => new HttpResponse("private-upstream-secret", { status: 401 }),
+    ),
+  );
+  const failed = await mediaApp.request("/media/catalog?category=popular");
+  expect(failed.status).toBe(503);
+  expect(await failed.json()).toEqual({ error: "Movie data is unavailable" });
+  handlers.unshift(
+    http.get("https://api.themoviedb.org/3/movie/popular", () =>
+      HttpResponse.json({ results: [{ id: 11, title: "Recovered" }] }),
+    ),
+  );
+  expect(await (await mediaApp.request("/media/catalog?category=popular")).json()).toMatchObject({
+    items: [{ title: "Recovered" }],
+  });
 });

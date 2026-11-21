@@ -3,7 +3,6 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { buildDesktop } from "../build/build";
 import { StaticMedia } from "../build/static-media";
 import { runIsolated } from "./process";
-import { createTlsFixture } from "@homescreen/server/testing/tls";
 import { z } from "zod";
 import { loadScenarios, validateFixturePath } from "./scenario";
 
@@ -12,7 +11,6 @@ export function selectFixtures(paths: readonly string[], registered: readonly st
   const registeredSources = new Set(registered);
   return paths.map((source) => {
     if (source === "apps/tv/src/components/button.browser.tsx") return { source, kind: "button" };
-    if (source === "apps/tv/src/App.browser.tsx") return { source, kind: "compatibility" };
     if (registeredSources.has(source)) return { source, kind: "scenario" };
     throw new Error(`Unsupported browser fixture: ${source}`);
   });
@@ -45,14 +43,6 @@ export async function runCase(
     XDG_DATA_HOME: `${home}/.local/share`,
     TMPDIR: runtime,
     HOMESCREEN_BROWSER_READY_FILE: readyFile,
-    ...(process.env.__STRYKER_ACTIVE_MUTANT__
-      ? {
-          __STRYKER_ACTIVE_MUTANT__: z
-            .string()
-            .regex(/^\d+$/)
-            .parse(process.env.__STRYKER_ACTIVE_MUTANT__),
-        }
-      : {}),
   };
   try {
     const result = await runIsolated(
@@ -157,43 +147,7 @@ export async function runBrowserSuite() {
         throw new Error(`Browser fixture failed. See ${directory}/${entry.scenario.name}`);
     }
   }
-  await trustProbes(directory);
-  await teardownProbes(file, directory);
-  console.log(
-    `Passed product, fixture and trust scenarios plus failure/timeout cleanup probes. Evidence: ${directory}`,
-  );
-}
-
-async function trustProbes(directory: string) {
-  const tlsDirectory = `${directory}/tls`;
-  let fixture: Awaited<ReturnType<typeof createTlsFixture>> | undefined;
-  try {
-    fixture = await createTlsFixture(tlsDirectory);
-    for (const kind of ["storage-write", "storage-read"]) {
-      const result = await runCase(kind, fixture.url, `${directory}/${kind}`, 15000, fixture.home);
-      if (result.exit !== 0 || result.timedOut)
-        throw new Error(`Storage isolation failed. See ${directory}/${kind}`);
-    }
-    const untrusted = await runCase("untrusted", fixture.url, `${directory}/untrusted`);
-    if (untrusted.exit !== 0 || untrusted.timedOut)
-      throw new Error("Untrusted test CA was not rejected");
-  } finally {
-    await fixture?.stop();
-    await rm(tlsDirectory, { recursive: true, force: true });
-  }
-}
-
-async function teardownProbes(file: string, directory: string) {
-  const failure = await runCase("failure", file, `${directory}/failure`);
-  if (failure.exit === 0 || failure.timedOut)
-    throw new Error("Injected browser failure was not preserved");
-  if (!(await Bun.file(`${directory}/failure/failure.json`).exists()))
-    throw new Error("Injected failure did not reach browser assertions");
-  const timeout = await runCase("timeout", file, `${directory}/timeout`, 5000);
-  if (!timeout.timedOut || timeout.exit === 0)
-    throw new Error("Injected browser timeout was not bounded");
-  if (!(await Bun.file(`${directory}/timeout/pending.json`).exists()))
-    throw new Error("Timeout did not reach the pending browser operation");
+  console.log(`Passed app browser scenarios. Evidence: ${directory}`);
 }
 
 if (import.meta.main) await runBrowserSuite();

@@ -1,9 +1,7 @@
-import { z } from "zod";
 import selection from "./selection-snapshot.json";
 import details from "./details-snapshot.json";
 import { WatchGuide, type WatchAvailability } from "../watch-guide/main";
 
-const identifier = z.string().regex(/^[1-9]\d*$/);
 const regions = WatchGuide.regions;
 const byId = new Map(details.movies.map((movie) => [movie.id, movie]));
 const films = selection.movies.map((film) => {
@@ -25,7 +23,7 @@ export const offline = {
   artworkRetrieved: selection.retrieved,
   find(input: Lookup) {
     const { id, region: code = "US" } = input;
-    if (!identifier.safeParse(id).success) return;
+    if (!id || !/^[1-9]\d*$/.test(id)) return;
     const region = regions.find((entry) => entry.code === code);
     const film = films.find((entry) => String(entry.id) === id);
     if (!film?.cast || !region) return;

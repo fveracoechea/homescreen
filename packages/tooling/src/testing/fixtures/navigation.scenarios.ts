@@ -412,7 +412,7 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await focused(view, favorite(1));
   const before = await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`);
   await click(view, "nav a:nth-child(2)");
-  await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
+  await waitFor(view, "document.querySelector('h1').textContent==='Settings'");
   await focused(view, "settings");
   await view.evaluate("history.back()");
   await waitFor(view, "document.querySelector('h1').textContent==='Edit pinned apps'");
@@ -437,13 +437,13 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, "settings");
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
+  await waitFor(view, "document.querySelector('h1').textContent==='Settings'");
   await focused(view, "settings");
   await click(view, "nav a");
   await focused(view, "overview");
   await view.press("ArrowRight");
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
+  await waitFor(view, "document.querySelector('h1').textContent==='Settings'");
   await focused(view, "settings");
   await view.evaluate(
     "(()=>{history.pushState(null,'','?route=%2Fmissing');window.dispatchEvent(new PopStateEvent('popstate'))})()",
@@ -459,52 +459,7 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
   expect(before).toContain("configured.1");
   await click(view, "nav a:nth-child(2)");
-  await waitFor(view, "document.querySelector('h1').textContent==='App server settings'");
+  await waitFor(view, "document.querySelector('h1').textContent==='Settings'");
   await focused(view, "settings");
   await Bun.write(`${artifacts}/navigation-history.png`, await view.screenshot());
-}
-
-export async function assertSettingsNavigation(
-  view: Bun.WebView,
-  artifacts: string,
-  fixture: {
-    config(overrides?: object): object;
-    deniedOrigin: string;
-    state(value: string): void;
-    release(): void;
-  },
-) {
-  await waitFor(view, "typeof window.homeControlFixture==='object'");
-  await view.click("nav a:nth-child(2)");
-  await view.press("ArrowDown");
-  await focused(view, "app-search");
-  await view.press("Tab", { modifiers: ["Shift"] });
-  await focused(view, "settings");
-  fixture.state("pending");
-  await view.evaluate(`window.homeControlFixture.configure(${JSON.stringify(fixture.config())})`);
-  await waitFor(view, "document.querySelector('[aria-label=\"Refresh status\"]').disabled");
-  await view.press("ArrowDown");
-  await focused(view, "app-search");
-  await view.press("Tab", { modifiers: ["Shift"] });
-  await focused(view, "settings");
-  fixture.state("synthetic navigation");
-  fixture.release();
-  await waitFor(view, "document.body.textContent.includes('synthetic navigation')");
-  await view.press("ArrowDown");
-  await focused(view, "status-refresh");
-  await view.press("ArrowUp");
-  await focused(view, "overview");
-  await view.press("ArrowRight");
-  await focused(view, "settings");
-  await view.evaluate(
-    `window.homeControlFixture.configure(${JSON.stringify(fixture.config({ origin: fixture.deniedOrigin }))})`,
-  );
-  await waitFor(view, "document.querySelector('[role=alert]')!==null");
-  await view.press("ArrowDown");
-  await focused(view, "status-refresh");
-  await view.press("ArrowUp");
-  await focused(view, "overview");
-  await view.press("ArrowDown");
-  await focused(view, "status-refresh");
-  await Bun.write(`${artifacts}/navigation-settings-error.png`, await view.screenshot());
 }

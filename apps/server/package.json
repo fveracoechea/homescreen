@@ -4,18 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./media-dev": "./src/media-dev.ts",
-    "./testing/tls": "./src/testing-tls.ts",
     "./main": "./src/main.ts",
-    "./bootstrap": "./src/bootstrap.ts",
-    "./config": "./src/modules/config/main.ts",
     "./rpc": {
       "types": "./.types/apps/server/src/rpc.d.ts"
     }
   },
   "scripts": {
-    "dev": "bun --env-file=../../.env src/media-dev.ts",
-    "start": "bun --no-env-file src/bootstrap.ts"
+    "dev": "bun --env-file=../../.env --watch src/main.ts",
+    "start": "bun --env-file=../../.env src/main.ts"
   },
   "dependencies": {
     "@better-fetch/fetch": "catalog:",

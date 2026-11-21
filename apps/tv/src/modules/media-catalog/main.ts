@@ -1,23 +1,23 @@
-import { hc } from "hono/client";
+import { hc, type InferRequestType, type InferResponseType } from "hono/client";
 import type { MediaAppType } from "@homescreen/server/rpc";
 import { useQuery, queryOptions } from "@tanstack/preact-query";
-import {
-  catalogOutput,
-  catalogQuery,
-  filmOutput,
-  filmQuery,
-  filmParams,
-  discoveryQuery,
-  discoveryOutput,
-} from "@homescreen/contracts/media-catalog/schemas";
-import type { z } from "zod";
-import { transport } from "./transport";
 
-const client = hc<MediaAppType>("/", { fetch: transport });
-export type LiveFilmDetails = z.output<typeof filmOutput>;
-export type LiveMovieCard = z.output<typeof catalogOutput>["items"][number];
-export type DiscoveryItem = z.output<typeof discoveryOutput>["items"][number];
-type CatalogData = z.output<typeof catalogOutput>;
+function client() {
+  return hc<MediaAppType>(location.origin);
+}
+type Client = ReturnType<typeof client>;
+type CatalogData = InferResponseType<Client["media"]["catalog"]["$get"], 200>;
+export type LiveFilmDetails = InferResponseType<Client["media"]["movies"][":id"]["$get"], 200>;
+export type LiveMovieCard = CatalogData["items"][number];
+export type DiscoveryItem = InferResponseType<
+  Client["media"]["discovery"]["$get"],
+  200
+>["items"][number];
+type DiscoveryRequest = InferRequestType<Client["media"]["discovery"]["$get"]>["query"];
+export type DiscoveryQuery = Omit<DiscoveryRequest, "region"> & {
+  region?: DiscoveryRequest["region"];
+};
+
 function enabled() {
   return (
     typeof document !== "undefined" &&
@@ -25,23 +25,24 @@ function enabled() {
   );
 }
 interface CatalogInput<Selected = CatalogData> {
-  category: z.input<typeof catalogQuery>["category"];
+  category: InferRequestType<Client["media"]["catalog"]["$get"]>["query"]["category"];
   select?: (data: CatalogData) => Selected;
 }
 interface FilmInput<Selected = LiveFilmDetails> {
   id?: string | undefined;
-  region?: string | undefined;
+  region?: InferRequestType<Client["media"]["movies"][":id"]["$get"]>["query"]["region"];
   select?: (data: LiveFilmDetails) => Selected;
 }
 
 function catalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
-  const { select, ...filters } = input;
-  const query = catalogQuery.parse(filters);
+  const { select, category } = input;
+  const query = { category };
   return queryOptions({
     queryKey: ["live-media", "catalog", query],
     queryFn: async ({ signal }) => {
-      const response = await client.media.catalog.$get({ query }, { init: { signal } });
-      return catalogOutput.parse(await response.json());
+      const response = await client().media.catalog.$get({ query }, { init: { signal } });
+      if (!response.ok) throw new Error("Movie data is unavailable");
+      return response.json();
     },
     enabled: enabled(),
     staleTime: 120000,
@@ -54,13 +55,13 @@ function film<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
   return queryOptions({
     queryKey: ["live-media", "film", id, region],
     queryFn: async ({ signal }) => {
-      const parsed = filmParams.parse({ id });
-      const query = filmQuery.parse({ region });
-      const response = await client.media.movies[":id"].$get(
-        { param: parsed, query },
+      if (!id) throw new Error("Choose a film");
+      const response = await client().media.movies[":id"].$get(
+        { param: { id }, query: { region } },
         { init: { signal } },
       );
-      return filmOutput.parse(await response.json());
+      if (!response.ok) throw new Error("Movie data is unavailable");
+      return response.json();
     },
     enabled: enabled(),
     staleTime: 120000,
@@ -68,36 +69,33 @@ function film<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
     ...(select ? { select } : {}),
   });
 }
-function useCatalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
-  return useQuery(catalog(input));
-}
-function useFilm<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
-  return useQuery(film(input));
-}
-
-function discovery(input: z.input<typeof discoveryQuery>) {
-  const query = discoveryQuery.parse(input);
+function discovery(input: DiscoveryQuery) {
+  const query = { ...input, region: input.region ?? "US" };
   return queryOptions({
     queryKey: ["live-media", "discovery", query],
     queryFn: async ({ signal }) => {
-      const response = await client.media.discovery.$get({ query }, { init: { signal } });
-      return discoveryOutput.parse(await response.json());
+      const response = await client().media.discovery.$get({ query }, { init: { signal } });
+      if (!response.ok) throw new Error("Movie data is unavailable");
+      return response.json();
     },
     enabled: enabled(),
     staleTime: 120000,
     retry: false,
   });
 }
-function useDiscovery(input: z.input<typeof discoveryQuery>) {
-  return useQuery(discovery(input));
-}
 
 export const MediaCatalog = {
   enabled,
   catalog,
   film,
-  useCatalog,
-  useFilm,
   discovery,
-  useDiscovery,
+  useCatalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
+    return useQuery(catalog(input));
+  },
+  useFilm<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
+    return useQuery(film(input));
+  },
+  useDiscovery(input: DiscoveryQuery) {
+    return useQuery(discovery(input));
+  },
 };

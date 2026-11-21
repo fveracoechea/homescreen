@@ -5,11 +5,11 @@ import {
   liveAvailability,
 } from "@homescreen/contracts/media-catalog/schemas";
 import type {
-  FilmResponse,
-  CreditsResponse,
-  VideosResponse,
-  ProvidersResponse,
-} from "@homescreen/contracts/media-catalog/generated/schemas";
+  MovieDetailsResponse as FilmResponse,
+  MovieCreditsResponse as CreditsResponse,
+  MovieVideosResponse as VideosResponse,
+  MovieWatchProvidersResponse as ProvidersResponse,
+} from "@homescreen/contracts/tmdb/v3.generated";
 
 type CardInput = Pick<
   z.output<typeof FilmResponse>,

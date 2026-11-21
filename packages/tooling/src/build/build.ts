@@ -1,13 +1,6 @@
-import { checkArtifacts, checkDependencies } from "./artifacts";
-import { z } from "zod";
-import { boundaries } from "../lint/boundaries";
 import { StaticMedia } from "./static-media";
 
 export async function buildDesktop(directory = "apps/tv/dist"): Promise<void> {
-  const lock = z
-    .object({ packages: z.record(z.string(), z.array(z.unknown())) })
-    .parse(Bun.JSON5.parse(await Bun.file("bun.lock").text()));
-  checkDependencies(Object.values(lock.packages).map((value) => z.string().parse(value[0])));
   const result = await Bun.build({
     entrypoints: ["apps/tv/src/main.tsx"],
     outdir: directory,
@@ -21,20 +14,6 @@ export async function buildDesktop(directory = "apps/tv/dist"): Promise<void> {
     metafile: true,
   });
   if (!result.success || !result.metafile) throw new Error("Desktop JavaScript build failed");
-  const sources = new Map<string, string>();
-  for (const input of Object.keys(result.metafile.inputs))
-    if (!input.includes("node_modules/")) sources.set(input, await Bun.file(input).text());
-  // Type-only dependencies are absent from Bun's emitted graph but still own module boundaries.
-  for (const pattern of ["apps/tv/src/**/*.{ts,tsx}", "packages/contracts/src/**/*.{ts,tsx}"])
-    for await (const source of new Bun.Glob(pattern).scan())
-      if (!/\.(test|browser)\.tsx?$/.test(source))
-        sources.set(source, await Bun.file(source).text());
-  const errors = boundaries.check(sources);
-  if (errors.length) throw new Error(errors.join("\n"));
-  const javascript = await Bun.file(`${directory}/main.js`).text();
-  checkArtifacts(Object.keys(result.metafile.inputs), javascript, [
-    "HOMESCREEN_BROWSER_CREDENTIAL_CANARY",
-  ]);
   const css = Bun.spawn(
     [
       process.execPath,

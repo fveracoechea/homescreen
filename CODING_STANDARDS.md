@@ -12,13 +12,16 @@ Check the owning workspace's `package.json` and resolve any `catalog:` versions 
 - Keep remote data, loading states, and errors in `@tanstack/preact-query`, not mirrored local state or fetching effects.
   Load package-shipped guidance through [Intent](AGENTS.md#intent-skills) when available.
   See the [Preact Query docs](https://tanstack.com/query/latest/docs/framework/preact/overview) and [project state guidance](docs/agents/preact.md#choose-the-state-owner).
-- Validate boundary data with Zod schemas and use schema-backed Better Fetch clients for upstream HTTP.
-  Browser app-server calls use Hono RPC inferred from chained server routes, with bounded transport and shared runtime response validation.
+- Validate server boundary data with Zod schemas and use schema-backed Better Fetch for upstream HTTP.
+  The TV app uses Hono RPC inferred from chained server routes, not Better Fetch, Zod, or generated TMDB schemas.
+  Keep TV-only feature previews hardcoded in UI code, without mocked HTTP requests.
   Infer request and response types from schemas instead of asserting unvalidated data.
-  See [Zod](https://zod.dev/llms.txt), [Better Fetch](https://better-fetch.vercel.app/docs), and [ADR-0005](docs/adr/0005-share-strict-status-schemas-over-bounded-http.md).
+  Use Better Fetch's native fetch support and timeouts, not a custom transport.
+  See [Zod](https://zod.dev/llms.txt) and [Better Fetch](https://better-fetch.vercel.app/docs).
 - Use [Orval](https://orval.dev/llms.txt) for TMDB schema generation.
-  Keep generation scripts under `packages/tooling/src/` and the complete generated media inventory under `apps/tv/src/modules/media-api/`.
-  Shared pure wire contracts belong in `packages/contracts/`; Orval also owns its shared recommendation output.
+  Keep its configuration and generation scripts under `packages/tooling/src/media-api/`.
+  Generate one Zod schema file per OpenAPI version under `packages/contracts/src/tmdb/`, with Better Fetch registrations for consumed operations.
+  Shared app-owned wire contracts also belong in `packages/contracts/`.
   Consult the [TMDB v3 docs](https://developer.themoviedb.org/llms.txt) and [TMDB v4 docs](https://developer.themoviedb.org/v4/llms.txt) for authentication and endpoint behavior.
   Use the full [v3 OpenAPI document](https://developer.themoviedb.org/v3/openapi/tmdb-api.json) and [v4 OpenAPI document](https://developer.themoviedb.org/v4/openapi/tmdb-api.json) for generation coverage; the documentation indexes are incomplete.
 - Keep feature internals private and shared UI independent of features.
@@ -32,7 +35,8 @@ Check the owning workspace's `package.json` and resolve any `catalog:` versions 
   Let Oxfmt and Oxlint enforce formatting and lint rules.
   Run `bun run quality` before delivering code changes.
   For Markdown-only changes, check formatting and whitespace instead; do not run the quality suite.
-  See [Oxc](https://oxc.rs/llms.txt), [TypeScript presets](packages/tsconfig/base.json), and [ADR-0002](docs/adr/0002-use-oxlint-with-a-narrow-eslint-fallback.md).
+  Test app rules and user behavior, not frameworks, dependency configuration, generated schemas, or tooling internals.
+  See [Oxc](https://oxc.rs/llms.txt) and [TypeScript presets](packages/tsconfig/base.json).
 
 ## Module and runtime boundaries
 

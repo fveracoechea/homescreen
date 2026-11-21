@@ -25,20 +25,20 @@ const classes = styles();
 const trendingTabs = [
   { value: "today", label: "Today" },
   { value: "week", label: "This week" },
-];
+] as const;
 const trailerTabs = [
   { value: "popular", label: "Popular" },
   { value: "streaming", label: "Streaming" },
   { value: "tv", label: "On TV" },
   { value: "rent", label: "For rent" },
   { value: "theaters", label: "In theaters" },
-];
+] as const;
 const popularTabs = [
   { value: "streaming", label: "Streaming" },
   { value: "tv", label: "On TV" },
   { value: "rent", label: "For rent" },
   { value: "theaters", label: "In theaters" },
-];
+] as const;
 
 interface CategoryContextProps {
   category: string;

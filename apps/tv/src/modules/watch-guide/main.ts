@@ -1,11 +1,21 @@
 import { Options, Attribution } from "./options";
 import { Country } from "./country";
 import snapshot from "./snapshot.json";
-import type { z } from "zod";
-import type { watchAvailability } from "./schemas";
 import { logo } from "./logo";
 
-export type WatchAvailability = z.infer<typeof watchAvailability>;
+interface Provider {
+  id: number;
+  name: string;
+  logo: string | null;
+}
+export interface WatchAvailability {
+  link: string;
+  flatrate: Provider[];
+  rent: Provider[];
+  buy: Provider[];
+  free: Provider[];
+  ads: Provider[];
+}
 
 /** Country choices and public provider attribution shared by movies and television. */
 export const WatchGuide = {

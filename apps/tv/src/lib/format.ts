@@ -1,17 +1,14 @@
-import { z } from "zod";
-
-const calendarDate = z.iso.date();
-const languageCode = z.string().regex(/^[a-z]{2,3}$/);
-
 export function formatDate(value: string | null | undefined, locale?: string) {
-  const parsed = calendarDate.safeParse(value);
-  if (!parsed.success) return "Not listed";
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "Not listed";
+  const date = new Date(`${value}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value)
+    return "Not listed";
   return new Intl.DateTimeFormat(locale, {
     year: "numeric",
     month: "long",
     day: "numeric",
     timeZone: "UTC",
-  }).format(new Date(`${parsed.data}T00:00:00Z`));
+  }).format(date);
 }
 
 export function formatUsd(value: number | null | undefined, locale?: string) {
@@ -24,12 +21,11 @@ export function formatUsd(value: number | null | undefined, locale?: string) {
 }
 
 export function formatLanguage(value: string | null | undefined, locale?: string) {
-  const parsed = languageCode.safeParse(value);
-  if (!parsed.success) return "Not listed";
+  if (!value || !/^[a-z]{2,3}$/.test(value)) return "Not listed";
   return (
     new Intl.DisplayNames(locale ? [locale] : [], {
       type: "language",
       fallback: "none",
-    }).of(parsed.data) ?? "Not listed"
+    }).of(value) ?? "Not listed"
   );
 }

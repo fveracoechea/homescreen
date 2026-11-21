@@ -2,90 +2,39 @@ import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
-import { http, HttpResponse } from "msw/http";
-import { Lists } from "../main";
-import { MediaApi } from "../../media-api/main";
-import { movieFetch } from "../../../development/movie-http";
-const client = new QueryClient();
+import { Editor } from "./editor";
 
-test("the list editor retains saved items after a rejected write and confirms only an explicit successful write", async () => {
+test("local watchlist edits add, remove and clear titles without duplicates", async () => {
   const browser = new Window();
-  Object.assign(globalThis, { document: browser.document, window: browser });
+  Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
   document.body.append(root);
-  let writes = 0;
-  let added = false;
-  const api = MediaApi.create({
-    syntheticSession: {
-      scope: "alice",
-      accountObjectId: "mock-alice",
-      accessToken: "synthetic-alice",
-    },
-    fetch: movieFetch([
-      http.get("https://api.themoviedb.org/4/list/7", () =>
-        HttpResponse.json({
-          results: [{ title: "Saved movie" }, ...(added ? [{ title: "Added movie" }] : [])],
-        }),
-      ),
-      http.post("https://api.themoviedb.org/4/list/7/items", () => {
-        writes++;
-        if (writes === 1)
-          return HttpResponse.json({ status_message: "unsafe upstream" }, { status: 403 });
-        added = true;
-        return HttpResponse.json({
-          success: true,
-          results: [{ media_id: 11, media_type: "movie", success: true }],
-        });
-      }),
-    ]),
-  });
-  const source = Lists.create({ api });
-  async function settle() {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 30));
-    });
-  }
-  async function add() {
-    await act(() =>
-      Array.from(root.querySelectorAll("button"))
-        .find((button) => button.textContent === "Add mock movie")
-        ?.click(),
+  function button(text: string) {
+    const found = Array.from(root.querySelectorAll("button")).find(
+      (node) => node.textContent === text,
     );
-    await settle();
+    if (!found) throw new Error(`Missing ${text}`);
+    return found;
   }
   try {
+    await act(() => render(<Editor />, root));
+    expect(root.querySelectorAll("li")).toHaveLength(2);
+    await act(() => button("Add The Matrix").click());
+    expect(root.querySelectorAll("li")).toHaveLength(3);
+    expect(button("Add The Matrix").disabled).toBe(true);
     await act(() =>
-      render(
-        <QueryClientProvider client={client}>
-          <Lists.UI.Editor source={source} id={7} />
-        </QueryClientProvider>,
-        root,
-      ),
+      root
+        .querySelector<HTMLButtonElement>('[aria-label="Remove Arrival from watchlist"]')
+        ?.click(),
     );
-    await settle();
-    await settle();
-    expect(root.textContent).toContain("Saved movie");
-    expect(writes).toBe(0);
-    await add();
-    expect(root.textContent).toContain("List update failed. Saved items are unchanged.");
-    expect(root.textContent).toContain("Saved movie");
-    expect(root.textContent).not.toContain("Items added");
-    expect(root.textContent).not.toContain("unsafe upstream");
-    expect(writes).toBe(1);
-    await add();
-    await settle();
-    expect(root.textContent).toContain("Items added");
-    expect(root.textContent).toContain("Added movie");
-    expect(root.textContent).not.toContain("List update failed");
-    await act(() => api.session.replace(null));
-    await settle();
-    expect(root.textContent).toContain("No mock account is signed in");
-    expect(root.textContent).not.toContain("Saved movie");
+    expect(root.querySelectorAll("li")).toHaveLength(2);
+    await act(() => button("Clear watchlist").click());
+    expect(root.textContent).toContain("Your watchlist is empty.");
+    expect(button("Clear watchlist").disabled).toBe(true);
+    await act(() => button("Add The Matrix").click());
+    expect(root.querySelectorAll("li")).toHaveLength(1);
   } finally {
-    await act(() => render(null, root));
-    source.dispose();
-    client.clear();
+    render(null, root);
     await browser.happyDOM.close();
   }
 });

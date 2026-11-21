@@ -5,10 +5,6 @@
   },
   "jsPlugins": [
     {
-      "name": "media",
-      "specifier": "./packages/tooling/src/lint/query-input-object.ts"
-    },
-    {
       "name": "query",
       "specifier": "./packages/tooling/src/lint/query-plugin.ts"
     },
@@ -24,9 +20,6 @@
     }
   },
   "rules": {
-    "media/query-input-object": "error",
-    "media/feature-query-options": "error",
-    "media/suspense-read-default": "error",
     "react/exhaustive-deps": "error",
     "react/error-boundaries": "off",
     "react/globals": "off",

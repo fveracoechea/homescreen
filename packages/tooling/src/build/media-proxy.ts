@@ -17,15 +17,7 @@ export function createMediaProxy(port: number) {
         credentials: "omit",
         proxy: false,
       });
-      const chunks: Uint8Array<ArrayBuffer>[] = [];
-      let bytes = 0;
-      if (response.body)
-        for await (const chunk of response.body) {
-          bytes += chunk.byteLength;
-          if (bytes > 262144) throw new Error("Movie response too large");
-          chunks.push(new Uint8Array(chunk));
-        }
-      return new Response(new Blob(chunks), {
+      return new Response(response.body, {
         status: response.status,
         headers: {
           "content-type": response.headers.get("content-type") ?? "application/octet-stream",

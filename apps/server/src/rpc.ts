@@ -1,2 +1,1 @@
-export type { AppType } from "./main";
-export type { MediaAppType } from "./media";
+export type { MediaAppType } from "./main";

@@ -5,16 +5,12 @@ import { Section } from "./components/section";
 import { Icon } from "./components/icon";
 import { focusRing } from "./components/focus";
 import { tv } from "tailwind-variants";
-import { HomeControl } from "./modules/home-control/main";
 import { Discovery } from "./modules/discovery/main";
 import { Movie } from "./modules/movie/main";
 import { Tv } from "./modules/tv/main";
 import { Launcher } from "./modules/launcher/main";
 import { Navigation } from "./modules/navigation/main";
 import { routeHref } from "./lib/file-location";
-import { useLayoutEffect } from "preact/hooks";
-import { useSyncExternalStore } from "preact/compat";
-import type { StatusScope } from "./modules/home-control/main";
 
 const shell = tv({
   slots: {
@@ -64,12 +60,13 @@ function NotFound() {
   );
 }
 
-function Settings(props: AppProps) {
-  const { statusScope } = props;
+function Settings() {
   return (
     <Page class={classes.screen()}>
       <Stack space="section">
-        <HomeControl.UI.Settings scope={statusScope} />
+        <Text as="h1" size="title">
+          Settings
+        </Text>
         <Launcher.UI.Favorites />
         <Section title="Credits" headingId="credits-heading">
           <Discovery.UI.Credits />
@@ -79,40 +76,9 @@ function Settings(props: AppProps) {
   );
 }
 
-function documentIsVisible() {
-  return document.visibilityState !== "hidden";
-}
-
-function subscribeToVisibility(onChange: () => void) {
-  document.addEventListener("visibilitychange", onChange);
-  return () => document.removeEventListener("visibilitychange", onChange);
-}
-
-function prefetchStatus(
-  scope: StatusScope | undefined,
-  url: string,
-  visible = documentIsVisible(),
-) {
-  scope?.prefetch(url, visible).catch(() => {});
-}
-
-interface AppProps {
-  statusScope?: StatusScope | undefined;
-}
-
-export function App(props: AppProps) {
-  const { statusScope } = props;
-  const { url, path, query } = useLocation();
+export function App() {
+  const { path, query } = useLocation();
   const movieDetails = path.startsWith("/movies/");
-  const visible = useSyncExternalStore(subscribeToVisibility, documentIsVisible);
-  const prefetch = prefetchStatus.bind(null, statusScope);
-  // Imperative Query prefetch covers initial/eager/search-only omissions without fetching during render.
-  useLayoutEffect(
-    function synchronizeStatusLocation() {
-      prefetchStatus(statusScope, url, visible);
-    },
-    [statusScope, url, visible],
-  );
   return (
     <Navigation.UI.Scope path={path} entryFocus={movieDetails ? "overview" : undefined}>
       <Page>
@@ -147,12 +113,12 @@ export function App(props: AppProps) {
         </header>
       </Page>
       <main id="main">
-        <Router onLoadStart={prefetch} onRouteChange={prefetch}>
+        <Router>
           <Route path="/" component={Discovery.UI.Home} />
           <Route path="/movies/:id" component={Movie.UI.Film} />
           <Route path="/tv/:id" component={Tv.UI.Show} />
           <Route path="/favorites" component={FavoriteSettings} />
-          <Route path="/settings" component={Settings} statusScope={statusScope} />
+          <Route path="/settings" component={Settings} />
           <Route default component={NotFound} />
         </Router>
       </main>

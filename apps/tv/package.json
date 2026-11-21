@@ -7,22 +7,18 @@
     "dev": "bun --no-env-file --cwd ../.. packages/tooling/src/build/dev.ts"
   },
   "dependencies": {
-    "@better-fetch/fetch": "catalog:",
-    "@homescreen/contracts": "workspace:*",
     "@homescreen/server": "workspace:*",
     "@tanstack/preact-query": "catalog:",
     "hono": "catalog:",
     "lucide-preact": "1.75.0",
     "preact": "catalog:",
     "preact-iso": "2.12.2",
-    "tailwind-variants": "catalog:",
-    "zod": "catalog:"
+    "tailwind-variants": "catalog:"
   },
   "devDependencies": {
     "@homescreen/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "happy-dom": "20.8.4",
-    "msw": "catalog:",
     "preact-render-to-string": "6.8.3"
   }
 }

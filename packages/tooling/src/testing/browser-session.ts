@@ -54,15 +54,6 @@ export async function runBrowserSession(input: {
       },
     });
     await recordStage("browser-created");
-    if (process.env.__STRYKER_ACTIVE_MUTANT__)
-      await Bun.write(
-        `${directory}/mutation.json`,
-        JSON.stringify({
-          id: process.env.__STRYKER_ACTIVE_MUTANT__,
-          source: input.source,
-          sessionSource: import.meta.path,
-        }),
-      );
     await view.navigate("about:blank");
     await recordStage("browser-ready");
     if (process.env.HOMESCREEN_BROWSER_READY_FILE)

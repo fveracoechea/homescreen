@@ -1,19 +1,17 @@
 import { useLocation } from "preact-iso";
 
-interface CategoryInput {
+interface CategoryInput<Value extends string> {
   name: string;
-  fallback: string;
-  options: readonly { value: string }[];
+  fallback: Value;
+  options: readonly { value: Value }[];
 }
 
 /** The URL retains each category so Back can restore its originating card. */
-export function useCategory(input: CategoryInput) {
+export function useCategory<Value extends string>(input: CategoryInput<Value>) {
   const { name, fallback, options } = input;
   const { query, route } = useLocation();
   const requested = query[name];
-  const value = options.some((option) => option.value === requested)
-    ? (requested ?? fallback)
-    : fallback;
+  const value = options.find((option) => option.value === requested)?.value ?? fallback;
   return {
     value,
     select(this: void, value: string) {
