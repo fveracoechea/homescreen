@@ -25,7 +25,7 @@ test("tabs expose selection and move keyboard focus without activating a differe
     );
     const tabs = root.querySelectorAll<HTMLButtonElement>("[role=tab]");
     expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
-    expect(tabs[0]?.classList.contains("min-h-10")).toBe(true);
+    expect(tabs[0]?.classList.contains("min-h-8")).toBe(true);
     expect(tabs[0]?.classList.contains("py-1")).toBe(true);
     expect(tabs[0]?.classList.contains("min-h-[var(--control-size)]")).toBe(false);
     expect(tabs[0]?.tabIndex).toBe(0);

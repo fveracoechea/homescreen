@@ -165,6 +165,7 @@ function Highlight(props: HighlightProps) {
           </div>
           <div>
             <ButtonLink
+              variant="secondary"
               size="small"
               href={routeHref(
                 Navigation.links.detail({
