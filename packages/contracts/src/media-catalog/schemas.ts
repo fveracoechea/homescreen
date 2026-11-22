@@ -77,34 +77,37 @@ export const DiscoveryOutput = z.strictObject({
   items: z.array(DiscoveryItem).max(20),
 });
 
+const MediaDetails = CatalogItem.extend({
+  status: z.string().max(200),
+  tagline: z.string().max(2000),
+  originalLanguage: z
+    .string()
+    .regex(/^[a-z]{2,3}$/)
+    .nullable(),
+  rating: z.number().min(0).max(10).nullable(),
+  votes: z.int().nonnegative().nullable(),
+  genres: z.array(z.string()).max(100),
+  languages: z.array(z.string()).max(100),
+  cast: z
+    .array(
+      z.strictObject({
+        id: z.int().positive(),
+        name: z.string(),
+        character: z.string(),
+        portrait: zImage,
+      }),
+    )
+    .max(20),
+  trailers: z.array(Trailer).max(10),
+});
+
 export const FilmOutput = z.strictObject({
   source: z.literal("live"),
-  film: CatalogItem.extend({
+  film: MediaDetails.extend({
     runtime: z.int().nonnegative(),
-    status: z.string().max(200),
-    tagline: z.string().max(2000),
     releaseDate: z.string().max(10),
     budget: z.int().positive().nullable(),
-    originalLanguage: z
-      .string()
-      .regex(/^[a-z]{2,3}$/)
-      .nullable(),
-    rating: z.number().min(0).max(10).nullable(),
-    votes: z.int().nonnegative().nullable(),
-    genres: z.array(z.string()).max(100),
     directors: z.array(z.string()).max(100),
-    languages: z.array(z.string()).max(100),
-    cast: z
-      .array(
-        z.strictObject({
-          id: z.int().positive(),
-          name: z.string(),
-          character: z.string(),
-          portrait: zImage,
-        }),
-      )
-      .max(20),
-    trailers: z.array(Trailer).max(10),
   }),
   region: zRegion,
   availability: LiveAvailability.nullable(),
@@ -118,24 +121,22 @@ export const ShowOutput = z.strictObject({
   source: z.literal("live"),
   region: zRegion,
   availability: LiveAvailability.nullable(),
-  show: FilmOutput.shape.film
-    .omit({ runtime: true, releaseDate: true, budget: true, directors: true })
-    .extend({
-      firstAirDate: z.string().max(10),
-      creators: z.array(z.string()).max(100),
-      runtimes: z.array(z.int().positive()).max(100),
-      seasons: z.int().nonnegative().nullable(),
-      episodes: z.int().nonnegative().nullable(),
-      seasonSummaries: z.array(
-        z.strictObject({
-          id: z.int().positive(),
-          number: z.int().nonnegative(),
-          title: z.string().max(500),
-          airDate: z.string().max(10).nullable(),
-          episodes: z.int().nonnegative().nullable(),
-          overview: z.string().max(20000),
-          poster: zImage,
-        }),
-      ),
-    }),
+  show: MediaDetails.extend({
+    firstAirDate: z.string().max(10),
+    creators: z.array(z.string()).max(100),
+    runtimes: z.array(z.int().positive()).max(100),
+    seasons: z.int().nonnegative().nullable(),
+    episodes: z.int().nonnegative().nullable(),
+    seasonSummaries: z.array(
+      z.strictObject({
+        id: z.int().positive(),
+        number: z.int().nonnegative(),
+        title: z.string().max(500),
+        airDate: z.string().max(10).nullable(),
+        episodes: z.int().nonnegative().nullable(),
+        overview: z.string().max(20000),
+        poster: zImage,
+      }),
+    ),
+  }),
 });

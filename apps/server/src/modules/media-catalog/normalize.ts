@@ -90,18 +90,22 @@ export function detail(input: DetailInput) {
           character: person.character ?? "",
           portrait: image(person.profile_path, "w185"),
         })),
-      trailers: (videos.results ?? [])
-        .filter(
-          (video) =>
-            video.site === "YouTube" &&
-            video.type === "Trailer" &&
-            video.official &&
-            /^[A-Za-z0-9_-]{11}$/.test(video.key ?? ""),
-        )
-        .slice(0, 10)
-        .map((video) => ({ key: video.key, name: video.name ?? "Trailer" })),
+      trailers: trailersFor(videos.results),
     },
   });
+}
+
+export function trailersFor(videos: z.output<typeof VideosResponse>["results"]) {
+  return (videos ?? [])
+    .filter(
+      (video) =>
+        video.site === "YouTube" &&
+        video.type === "Trailer" &&
+        video.official &&
+        /^[A-Za-z0-9_-]{11}$/.test(video.key ?? ""),
+    )
+    .slice(0, 10)
+    .map((video) => ({ key: video.key, name: video.name ?? "Trailer" }));
 }
 
 interface ProviderInput {

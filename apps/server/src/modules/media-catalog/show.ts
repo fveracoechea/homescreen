@@ -6,7 +6,7 @@ import type {
   TvSeriesVideosResponse,
   TvSeriesWatchProvidersResponse,
 } from "@homescreen/contracts/tmdb/v3.generated";
-import { image, providersFor } from "./normalize";
+import { image, providersFor, trailersFor } from "./normalize";
 
 interface ShowInput {
   show: z.output<typeof TvSeriesDetailsResponse>;
@@ -70,16 +70,7 @@ export function showDetail(input: ShowInput) {
             .join(" / "),
           portrait: image(person.profile_path, "w185"),
         })),
-      trailers: (videos.results ?? [])
-        .filter(
-          (video) =>
-            video.site === "YouTube" &&
-            video.type === "Trailer" &&
-            video.official &&
-            /^[A-Za-z0-9_-]{11}$/.test(video.key ?? ""),
-        )
-        .slice(0, 10)
-        .map((video) => ({ key: video.key, name: video.name ?? "Trailer" })),
+      trailers: trailersFor(videos.results),
       seasonSummaries: (show.seasons ?? [])
         .filter((season) => season.id && season.season_number !== undefined)
         .sort(
