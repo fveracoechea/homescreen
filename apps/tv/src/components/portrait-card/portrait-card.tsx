@@ -6,10 +6,17 @@ import { MediaImage } from "../media-image/media-image";
 
 const styles = tv({
   slots: {
-    card: "scroll-m-0 scroll-mb-16 rounded-[var(--radius-card)] pb-3",
+    card: [
+      "group scroll-m-0 scroll-mb-16 rounded-[var(--radius-card)] pb-3",
+      "focus-visible:outline-none",
+    ],
     portrait: [
       "relative mb-4 flex aspect-[2/3] items-center justify-center",
       "overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-panel)]",
+      "group-focus-visible:outline",
+      "group-focus-visible:outline-[length:var(--focus-width)]",
+      "group-focus-visible:outline-offset-[var(--focus-offset)]",
+      "group-focus-visible:outline-[var(--color-focus)]",
     ],
     photo: "absolute inset-0 h-full w-full object-cover",
     initials: "text-[length:var(--type-title)] text-[var(--color-muted)]",

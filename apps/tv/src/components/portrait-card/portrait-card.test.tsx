@@ -23,6 +23,13 @@ test("a static portrait is a readable remote focus target with initials when an 
     card?.focus();
     expect(document.activeElement === card).toBe(true);
     expect(card?.getAttribute("aria-label")).toBe("Amy Adams, Louise Banks");
+    expect(card?.classList.contains("group")).toBe(true);
+    expect(card?.classList.contains("focus-visible:outline-none")).toBe(true);
+    const portrait = root.querySelector("article > div");
+    expect(portrait?.classList.contains("group-focus-visible:outline")).toBe(true);
+    expect(portrait?.classList.contains("group-focus-visible:outline-[var(--color-focus)]")).toBe(
+      true,
+    );
     expect(root.querySelectorAll("button, a")).toHaveLength(0);
     expect(root.textContent).toContain("AA");
     const image = root.querySelector("img");
