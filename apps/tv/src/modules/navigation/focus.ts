@@ -106,6 +106,15 @@ export function ownFocus(root: HTMLElement) {
   let historyReturn = false;
   let pointer = false;
   let focusedControl: HTMLElement | undefined;
+  let pendingRestore: { path: string; id: string } | undefined;
+  const contentObserver = new view.MutationObserver(() => {
+    if (!pendingRestore || pendingRestore.path !== path) return;
+    const target = controls(root).find((control) => control.id === pendingRestore?.id);
+    if (!target) return;
+    pendingRestore = undefined;
+    target.node.focus({ preventScroll: true });
+  });
+  contentObserver.observe(root, { childList: true, subtree: true });
   let observedSection: HTMLElement | null = null;
   const observer =
     typeof ResizeObserver === "undefined"
@@ -135,7 +144,9 @@ export function ownFocus(root: HTMLElement) {
       ],
     });
   }
+
   function keydown(event: KeyboardEvent) {
+    pendingRestore = undefined;
     const active = doc.activeElement;
     const unclaimed = active === doc.body;
     if (!unclaimed && !root.contains(active)) return;
@@ -160,23 +171,33 @@ export function ownFocus(root: HTMLElement) {
     const next = destination(targets, origin, key);
     next?.node.focus({ preventScroll: true });
   }
+
   function pointerdown() {
+    pendingRestore = undefined;
     pointer = true;
   }
+
   function popstate() {
     historyReturn = true;
     pointer = false;
   }
+
   function restoreRouteFocus(targets: readonly Control[], initial: boolean, nextPath: string) {
     const lost =
       lastContent !== undefined && !lastContent.isConnected && doc.activeElement === doc.body;
     const active = targets.find((target) => target.node === doc.activeElement);
     const shouldRestore = historyReturn || (lost && !active?.shell);
     if (!initial && !pointer && shouldRestore) {
+      const saved = memory.get(nextPath);
+      if (saved && !targets.some((target) => target.id === saved.id))
+        pendingRestore = { path: nextPath, id: saved.id };
       const target = fallback(targets, memory.get(nextPath));
       target?.node.focus({ preventScroll: true });
+      return target !== undefined;
     }
+    return false;
   }
+
   doc.addEventListener("keydown", keydown);
   root.addEventListener("focusin", record);
   root.addEventListener("pointerdown", pointerdown);
@@ -188,19 +209,22 @@ export function ownFocus(root: HTMLElement) {
         return;
       }
       const initial = path === undefined;
+      pendingRestore = undefined;
       path = nextPath;
       const targets = controls(root);
       const entry = targets.find((target) => target.id === entryFocus);
+      let restored = false;
       if (entry && !historyReturn) {
         entry.node.focus({ preventScroll: true });
-      } else restoreRouteFocus(targets, initial, nextPath);
+      } else restored = restoreRouteFocus(targets, initial, nextPath);
       record();
-      if (!historyReturn && (!initial || entry))
+      if (!historyReturn && !restored && (!initial || entry))
         view.scrollTo({ top: 0, left: 0, behavior: "instant" });
       historyReturn = false;
       pointer = false;
     },
     dispose() {
+      contentObserver.disconnect();
       observer?.disconnect();
       focusedControl = undefined;
       doc.removeEventListener("keydown", keydown);

@@ -67,6 +67,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
       .parse(event);
     if (/^https?:/.test(parsed.data.request.url)) requests.push(parsed.data.request.url);
   }
+
   view.addEventListener("Network.requestWillBeSent", request);
   try {
     await view.resize(1920, 1080);

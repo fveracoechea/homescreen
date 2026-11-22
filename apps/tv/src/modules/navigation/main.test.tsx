@@ -33,6 +33,7 @@ test("the public scope moves actual focus across semantic rows without wrapping"
       document.activeElement?.dispatchEvent(event);
       return event.defaultPrevented;
     }
+
     expect(press("ArrowRight")).toBe(true);
     expect(document.activeElement === controls[1]).toBe(true);
     expect(press("ArrowDown")).toBe(true);

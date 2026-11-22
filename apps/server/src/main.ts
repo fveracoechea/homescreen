@@ -2,10 +2,12 @@ import { Hono } from "hono";
 import { logger } from "hono/logger";
 import { validator } from "hono/validator";
 import {
-  catalogQuery,
-  filmParams,
-  filmQuery,
-  discoveryQuery,
+  CatalogQuery,
+  FilmParams,
+  FilmQuery,
+  DiscoveryQuery,
+  ShowParams,
+  ShowQuery,
 } from "@homescreen/contracts/media-catalog/schemas";
 import { MediaCatalog } from "./modules/media-catalog/main";
 import { Env } from "./env";
@@ -23,7 +25,7 @@ export const mediaApp = new Hono()
   .get(
     "/discovery",
     validator("query", (value, context) => {
-      const parsed = discoveryQuery.safeParse(value);
+      const parsed = DiscoveryQuery.safeParse(value);
       return parsed.success ? parsed.data : context.json({ error: "Invalid discovery query" }, 400);
     }),
     async (context) =>
@@ -37,7 +39,7 @@ export const mediaApp = new Hono()
   .get(
     "/catalog",
     validator("query", (value, context) => {
-      const parsed = catalogQuery.safeParse(value);
+      const parsed = CatalogQuery.safeParse(value);
       return parsed.success ? parsed.data : context.json({ error: "Invalid catalog query" }, 400);
     }),
     async (context) =>
@@ -49,13 +51,32 @@ export const mediaApp = new Hono()
       ),
   )
   .get(
+    "/tv/:id",
+    validator("param", (value, context) => {
+      const parsed = ShowParams.safeParse(value);
+      return parsed.success ? parsed.data : context.json({ error: "Invalid TV show" }, 400);
+    }),
+    validator("query", (value, context) => {
+      const parsed = ShowQuery.safeParse(value);
+      return parsed.success ? parsed.data : context.json({ error: "Invalid region" }, 400);
+    }),
+    async (context) =>
+      context.json(
+        await MediaCatalog.show({
+          ...context.req.valid("param"),
+          ...context.req.valid("query"),
+          signal: context.req.raw.signal,
+        }),
+      ),
+  )
+  .get(
     "/movies/:id",
     validator("param", (value, context) => {
-      const parsed = filmParams.safeParse(value);
+      const parsed = FilmParams.safeParse(value);
       return parsed.success ? parsed.data : context.json({ error: "Invalid film" }, 400);
     }),
     validator("query", (value, context) => {
-      const parsed = filmQuery.safeParse(value);
+      const parsed = FilmQuery.safeParse(value);
       return parsed.success ? parsed.data : context.json({ error: "Invalid region" }, 400);
     }),
     async (context) =>

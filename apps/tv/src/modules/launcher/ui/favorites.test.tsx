@@ -215,6 +215,7 @@ test("external deletion restores next, nearest previous, then search without ste
           );
         });
       }
+
       root.querySelector<HTMLButtonElement>('[aria-label="Unpin Beta"]')?.focus();
       await replace(favorites.filter((app) => app.name !== "Beta"));
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Unpin Gamma");

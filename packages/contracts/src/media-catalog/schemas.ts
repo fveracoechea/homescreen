@@ -1,72 +1,85 @@
 import { z } from "zod";
 
-export const developmentConfig = z.strictObject({ live: z.boolean() });
+export const DevelopmentConfig = z.strictObject({ live: z.boolean() });
 
-export const catalogQuery = z.strictObject({
+export const CatalogQuery = z.strictObject({
   category: z.enum(["trending", "popular"]).default("trending"),
 });
-export const filmParams = z.strictObject({ id: z.string().regex(/^[1-9]\d{0,8}$/) });
-const region = z.enum(["US", "GB", "CA"]);
-export const filmQuery = z.strictObject({
-  region: region.default("US"),
+
+export const FilmParams = z.strictObject({ id: z.string().regex(/^[1-9]\d{0,8}$/) });
+
+const zRegion = z.enum(["US", "GB", "CA"]);
+export const FilmQuery = z.strictObject({
+  region: zRegion.default("US"),
 });
-const image = z
+
+const zImage = z
   .string()
   .regex(/^https:\/\/image\.tmdb\.org\/t\/p\/(?:w780|w500|w185)\/[A-Za-z0-9]+\.(?:jpg|png|webp)$/)
   .nullable();
-const trailer = z.strictObject({
+const Trailer = z.strictObject({
   key: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
   name: z.string().max(500),
 });
-const provider = z.strictObject({ id: z.int().positive(), name: z.string().max(200), logo: image });
-export const liveAvailability = z.strictObject({
-  link: z.url().regex(/^https:\/\/www\.themoviedb\.org\//),
-  flatrate: z.array(provider).max(100),
-  rent: z.array(provider).max(100),
-  buy: z.array(provider).max(100),
-  free: z.array(provider).max(100),
-  ads: z.array(provider).max(100),
+const Provider = z.strictObject({
+  id: z.int().positive(),
+  name: z.string().max(200),
+  logo: zImage,
 });
-export const catalogItem = z.strictObject({
+export const LiveAvailability = z.strictObject({
+  link: z.url().regex(/^https:\/\/www\.themoviedb\.org\//),
+  flatrate: z.array(Provider).max(100),
+  rent: z.array(Provider).max(100),
+  buy: z.array(Provider).max(100),
+  free: z.array(Provider).max(100),
+  ads: z.array(Provider).max(100),
+});
+
+export const CatalogItem = z.strictObject({
   id: z.int().positive(),
   title: z.string().min(1).max(500),
   overview: z.string().max(20000),
   year: z.string().max(4),
-  artwork: image,
-  poster: image,
+  artwork: zImage,
+  poster: zImage,
 });
-export const catalogOutput = z.strictObject({
+
+export const CatalogOutput = z.strictObject({
   source: z.literal("live"),
-  items: z.array(catalogItem).max(20),
+  items: z.array(CatalogItem).max(20),
 });
-export const discoveryQuery = z.discriminatedUnion("section", [
+
+export const DiscoveryQuery = z.discriminatedUnion("section", [
   z.strictObject({
     section: z.literal("trending"),
     category: z.enum(["today", "week"]),
-    region: region.default("US"),
+    region: zRegion.default("US"),
   }),
   z.strictObject({
     section: z.literal("trailers"),
     category: z.enum(["popular", "streaming", "tv", "rent", "theaters"]),
-    region: region.default("US"),
+    region: zRegion.default("US"),
   }),
   z.strictObject({
     section: z.literal("popular"),
     category: z.enum(["streaming", "tv", "rent", "theaters"]),
-    region: region.default("US"),
+    region: zRegion.default("US"),
   }),
 ]);
-export const discoveryItem = catalogItem.extend({
+
+export const DiscoveryItem = CatalogItem.extend({
   kind: z.enum(["movie", "tv"]),
-  trailer: trailer.nullable(),
+  trailer: Trailer.nullable(),
 });
-export const discoveryOutput = z.strictObject({
+
+export const DiscoveryOutput = z.strictObject({
   source: z.literal("live"),
-  items: z.array(discoveryItem).max(20),
+  items: z.array(DiscoveryItem).max(20),
 });
-export const filmOutput = z.strictObject({
+
+export const FilmOutput = z.strictObject({
   source: z.literal("live"),
-  film: catalogItem.extend({
+  film: CatalogItem.extend({
     runtime: z.int().nonnegative(),
     status: z.string().max(200),
     tagline: z.string().max(2000),
@@ -87,12 +100,42 @@ export const filmOutput = z.strictObject({
           id: z.int().positive(),
           name: z.string(),
           character: z.string(),
-          portrait: image,
+          portrait: zImage,
         }),
       )
       .max(20),
-    trailers: z.array(trailer).max(10),
+    trailers: z.array(Trailer).max(10),
   }),
-  region,
-  availability: liveAvailability.nullable(),
+  region: zRegion,
+  availability: LiveAvailability.nullable(),
+});
+
+export const ShowParams = z.strictObject({ id: z.string().regex(/^[1-9]\d{0,8}$/) });
+
+export const ShowQuery = z.strictObject({ region: zRegion.default("US") });
+
+export const ShowOutput = z.strictObject({
+  source: z.literal("live"),
+  region: zRegion,
+  availability: LiveAvailability.nullable(),
+  show: FilmOutput.shape.film
+    .omit({ runtime: true, releaseDate: true, budget: true, directors: true })
+    .extend({
+      firstAirDate: z.string().max(10),
+      creators: z.array(z.string()).max(100),
+      runtimes: z.array(z.int().positive()).max(100),
+      seasons: z.int().nonnegative().nullable(),
+      episodes: z.int().nonnegative().nullable(),
+      seasonSummaries: z.array(
+        z.strictObject({
+          id: z.int().positive(),
+          number: z.int().nonnegative(),
+          title: z.string().max(500),
+          airDate: z.string().max(10).nullable(),
+          episodes: z.int().nonnegative().nullable(),
+          overview: z.string().max(20000),
+          poster: zImage,
+        }),
+      ),
+    }),
 });

@@ -17,6 +17,7 @@ export function desktopAssertions({
   async function heading(text: string) {
     await waitFor(`document.querySelector('h1')?.textContent===${JSON.stringify(text)}`);
   }
+
   async function clickNavigation(selector: string) {
     await view.evaluate(
       `document.querySelector(${JSON.stringify(selector)}).focus({preventScroll:true})`,
@@ -24,6 +25,7 @@ export function desktopAssertions({
     await view.scrollTo(selector);
     await view.click(selector, { timeout: 2500 });
   }
+
   async function product() {
     await view.cdp("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: "reduce" }],
@@ -68,6 +70,7 @@ export function desktopAssertions({
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
     expect(requests).toEqual([]);
   }
+
   async function button() {
     await heading("Button examples");
     await view.press("Tab");
@@ -154,5 +157,6 @@ export function desktopAssertions({
     expect(await view.evaluate("document.activeElement?.id")).not.toBe("icon-busy");
     await Bun.write(`${directory}/icon-button.png`, await view.screenshot());
   }
+
   return { product, button };
 }

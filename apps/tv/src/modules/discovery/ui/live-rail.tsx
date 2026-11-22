@@ -118,16 +118,13 @@ export function LiveRail(props: LiveRailProps) {
           ) : (
             <>
               <CardLink
-                href={
-                  item.kind === "tv"
-                    ? `https://www.themoviedb.org/tv/${item.id}`
-                    : routeHref(
-                        Navigation.links.detail({ path: `/movies/${item.id}`, returnTo: url }),
-                      )
-                }
-                target={item.kind === "tv" ? "_blank" : undefined}
-                rel={item.kind === "tv" ? "noopener noreferrer" : undefined}
-                aria-label={`Explore ${item.title}${item.kind === "tv" ? " on TMDB (new tab)" : ""}`}
+                href={routeHref(
+                  Navigation.links.detail({
+                    path: `/${item.kind === "tv" ? "tv" : "movies"}/${item.id}`,
+                    returnTo: url,
+                  }),
+                )}
+                aria-label={`Explore ${item.title}`}
                 data-nav-id={`${section}-${item.kind}-${item.id}`}
                 data-nav-row={section}
               >

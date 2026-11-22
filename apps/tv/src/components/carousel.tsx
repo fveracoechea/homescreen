@@ -27,6 +27,7 @@ const carousel = tv({
   variants: {
     size: {
       pair: "auto-cols-[calc((100%-1.25rem)/2)]",
+      seasons: "auto-cols-[100%] lg:auto-cols-[calc((100%-1.25rem)/2)]",
       wide: [
         "auto-cols-[100%] sm:auto-cols-[calc((100%-1.25rem)/2)]",
         "lg:auto-cols-[calc((100%-2.5rem)/3)]",
@@ -81,6 +82,7 @@ export function Carousel(props: CarouselProps) {
         indicator.style.transform = `translateX(${progress * (container.clientWidth - width)}px)`;
         indicator.hidden = range <= 0;
       }
+
       measure();
       const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
       observer?.observe(rail);

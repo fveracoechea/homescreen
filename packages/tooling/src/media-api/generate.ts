@@ -15,19 +15,22 @@ const consumed = new Set([
   "movie-now-playing-list",
   "tv-series-on-the-air-list",
   "tv-series-videos",
+  "tv-series-details",
+  "tv-series-aggregate-credits",
+  "tv-series-watch-providers",
 ]);
 const source = z
   .object({
     paths: z.record(z.string(), z.record(z.string(), z.unknown())),
   })
   .parse(await Bun.file("packages/tooling/src/media-api/pinned/v3.openapi").json());
-const operationSchema = z.looseObject({
+const Operation = z.looseObject({
   operationId: z.string(),
   parameters: z.array(z.object({ in: z.string() })).optional(),
 });
 const registrations: string[] = [];
 for (const [path, methods] of Object.entries(source.paths)) {
-  const parsed = operationSchema.safeParse(methods.get);
+  const parsed = Operation.safeParse(methods.get);
   if (!parsed.success || !consumed.has(parsed.data.operationId)) continue;
   const operation = parsed.data;
   const symbol = operation.operationId.replace(

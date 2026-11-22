@@ -1,6 +1,6 @@
 import { buildDesktop } from "./build";
 import { StaticMedia } from "./static-media";
-import { developmentConfig } from "@homescreen/contracts/media-catalog/schemas";
+import { DevelopmentConfig } from "@homescreen/contracts/media-catalog/schemas";
 import { createMediaProxy } from "./media-proxy";
 import { z } from "zod";
 
@@ -21,7 +21,7 @@ export function startDev(port = 3001, mediaPort = 3002) {
         return new Response("Request denied", { status: 403 });
       if (request.method !== "GET" || request.body)
         return new Response("Method not allowed", { status: 405 });
-      if (/^\/media\/(config$|catalog$|discovery$|movies(?:\/|$))/.test(path))
+      if (/^\/media\/(config$|catalog$|discovery$|(?:movies|tv)(?:\/|$))/.test(path))
         return movie(path + url.search, request.signal);
       if (path === "/" || path === "/index.html") {
         const config = await movie("/media/config", request.signal);
@@ -29,7 +29,7 @@ export function startDev(port = 3001, mediaPort = 3002) {
           return new Response("Movie server is unavailable. Reload after it starts.", {
             status: 503,
           });
-        const { live } = developmentConfig.parse(await config.json());
+        const { live } = DevelopmentConfig.parse(await config.json());
         await buildDesktop();
         const html = await Bun.file("apps/tv/dist/index.html").text();
         return new Response(

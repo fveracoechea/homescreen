@@ -1,29 +1,43 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { App } from "../../../App";
 import { FileLocationProvider } from "../../../lib/file-location";
+import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
 
-async function mount(route: string) {
+async function mount(route: string, live = false) {
   const browser = new Window({
     url: `file:///desktop/index.html?route=${encodeURIComponent(route)}`,
   });
-  Object.assign(globalThis, { window: browser, document: browser.document });
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    location: browser.location,
+  });
+  if (live) {
+    browser.happyDOM.setURL(`http://localhost/?route=${encodeURIComponent(route)}`);
+    document.head.innerHTML = '<meta name="homescreen-media" content="live">';
+  }
+  const client = new QueryClient();
   const root = document.createElement("div");
   document.body.append(root);
   await act(() =>
     render(
-      <FileLocationProvider>
-        <App />
-      </FileLocationProvider>,
+      <QueryClientProvider client={client}>
+        <FileLocationProvider>
+          <App />
+        </FileLocationProvider>
+      </QueryClientProvider>,
       root,
     ),
   );
   return {
     root,
+    browser,
     async dispose() {
       await act(() => render(null, root));
+      client.clear();
       await browser.happyDOM.close();
     },
   };
@@ -36,7 +50,7 @@ test("a TV deep link composes series metadata with aggregate cast roles and remo
     expect(root.querySelector("#show-title")?.textContent).toBe(
       "The Lord of the Rings: The Rings of Power",
     );
-    expect(root.textContent).toContain("3 seasons / 24 episodes");
+    expect(root.querySelector("dl")?.textContent).toContain("Seasons3");
     expect(root.querySelector("#cast-heading")?.textContent).toBe("Series cast");
     expect(root.querySelectorAll('[data-nav-row="cast"]')).toHaveLength(10);
     const galadriel = root.querySelector<HTMLElement>('[data-nav-id="cast-1321628"]');
@@ -49,6 +63,264 @@ test("a TV deep link composes series metadata with aggregate cast roles and remo
     expect(root.querySelector('[data-nav-id="watch-source"]')).not.toBeNull();
   } finally {
     await fixture.dispose();
+  }
+});
+
+const liveDetails = {
+  source: "live",
+  region: "US",
+  availability: {
+    link: "https://www.themoviedb.org/tv/22/watch",
+    flatrate: [{ id: 8, name: "US Stream", logo: null }],
+    rent: [],
+    buy: [],
+    free: [],
+    ads: [],
+  },
+  show: {
+    id: 22,
+    title: "Live series",
+    year: "2022",
+    overview: "A series overview.",
+    artwork: null,
+    poster: null,
+    firstAirDate: "2022-05-01",
+    creators: ["A creator"],
+    genres: ["Drama"],
+    languages: ["English"],
+    originalLanguage: "en",
+    runtimes: [45],
+    seasons: 2,
+    episodes: 16,
+    rating: null,
+    votes: null,
+    status: "Returning Series",
+    tagline: "",
+    trailers: [],
+    cast: [],
+    seasonSummaries: [
+      {
+        id: 101,
+        number: 1,
+        title: "Season 1",
+        airDate: "2022-05-01",
+        episodes: 8,
+        overview: "The first season.",
+        poster: "https://image.tmdb.org/t/p/w500/season.jpg",
+      },
+      {
+        id: 102,
+        number: 2,
+        title: "Season 2",
+        airDate: null,
+        episodes: 0,
+        overview: "",
+        poster: null,
+      },
+      {
+        id: 100,
+        number: 0,
+        title: "Specials",
+        airDate: null,
+        episodes: null,
+        overview: "",
+        poster: null,
+      },
+    ],
+  },
+};
+
+async function flush() {
+  await act(async () => {
+    await Bun.sleep(20);
+  });
+}
+
+test("live TV details place informational season cards between watch options and cast", async () => {
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(async () => Response.json(liveDetails), {
+      preconnect: globalThis.fetch.preconnect,
+    }),
+  );
+  const page = await mount("/tv/22", true);
+  try {
+    await flush();
+    expect(page.root.querySelector("#show-title")?.textContent).toBe("Live series");
+    expect(page.root.querySelector("dl")?.textContent).toContain("Seasons2");
+    expect(page.root.querySelector("dl")?.textContent).not.toContain("Budget");
+    expect(page.root.textContent).toContain("45 min");
+    expect(page.root.textContent).toContain("No user score yet");
+    expect(
+      Array.from(page.root.querySelectorAll("h2")).map((heading) => heading.textContent),
+    ).toEqual(["Videos", "Where to watch", "Seasons (3)", "Series cast"]);
+    const cards = page.root.querySelectorAll<HTMLElement>('[data-nav-row="seasons"]');
+    const [first, second, specials] = cards;
+    if (!first || !second || !specials) throw new Error("Missing season cards");
+    expect(Array.from(cards).map((card) => card.querySelector("h3")?.textContent)).toEqual([
+      "Season 1",
+      "Season 2",
+      "Specials",
+    ]);
+    const date = first.querySelector("time");
+    expect(date?.dateTime).toBe("2022-05-01");
+    expect(date?.textContent).toContain("May");
+    expect(first.textContent).toContain("8 episodes");
+    expect(first.textContent).toContain("The first season.");
+    expect(second.textContent).toContain("0 episodes");
+    expect(second.textContent).toContain("No description available.");
+    expect(specials.textContent).not.toContain("episodes");
+    expect(specials.querySelector("time")).toBeNull();
+    expect(page.root.querySelectorAll('[data-nav-row="seasons"] a')).toHaveLength(0);
+    expect(page.root.querySelectorAll('[data-nav-row="seasons"] button')).toHaveLength(0);
+    first.focus();
+    page.browser.document.dispatchEvent(
+      new page.browser.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+    expect(document.activeElement === second).toBe(true);
+    expect(page.root.querySelector('[data-nav-id="watch-source"]')?.getAttribute("href")).toBe(
+      "https://www.themoviedb.org/tv/22/watch",
+    );
+    expect(page.root.textContent).not.toContain("not live");
+  } finally {
+    await page.dispose();
+    wire.mockRestore();
+  }
+});
+
+test("live TV cards open internal details and Back restores the selected category and card focus", async () => {
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async (input: RequestInfo | URL) => {
+        const path = new URL(new Request(input).url).pathname;
+        return Response.json(
+          path === "/media/tv/22"
+            ? liveDetails
+            : {
+                source: "live",
+                items: [{ ...liveDetails.show, kind: "tv", trailer: null }],
+              },
+        );
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  const page = await mount("/?trending=week&popular=tv", true);
+  try {
+    await flush();
+    const link = page.root.querySelector<HTMLAnchorElement>('[data-nav-id="popular-tv-22"]');
+    expect(link?.getAttribute("target")).toBeNull();
+    expect(link?.href).toContain("%2Ftv%2F22");
+    link?.focus();
+    await act(() => link?.click());
+    await flush();
+    expect(page.root.querySelector("#show-title")?.textContent).toBe("Live series");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+    page.browser.history.back();
+    await page.browser.happyDOM.whenAsyncComplete();
+    await flush();
+    await flush();
+    expect(page.root.querySelector("#popular-tab-tv")?.getAttribute("aria-selected")).toBe("true");
+    expect(page.root.querySelector("#trending-tab-week")?.getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      if (document.activeElement?.getAttribute("data-nav-id") === "popular-tv-22") break;
+      await flush();
+    }
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("popular-tv-22");
+    await act(() =>
+      page.root.querySelector<HTMLAnchorElement>('[data-nav-id="popular-tv-22"]')?.click(),
+    );
+    await flush();
+    await act(() =>
+      page.root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]')?.click(),
+    );
+    await flush();
+    expect(page.root.querySelector("#popular-tab-tv")?.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+  } finally {
+    await page.dispose();
+    wire.mockRestore();
+  }
+});
+
+test("changing TV country updates availability and retains the Home return location", async () => {
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async (input: RequestInfo | URL) => {
+        const region = new URL(new Request(input).url).searchParams.get("region");
+        return Response.json({
+          ...liveDetails,
+          region,
+          availability: {
+            ...liveDetails.availability,
+            flatrate: [{ id: 8, name: `${region} Stream`, logo: null }],
+          },
+          show: { ...liveDetails.show, seasonSummaries: [], runtimes: [] },
+        });
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  const page = await mount("/tv/22?returnTo=%2F%3Fpopular%3Dtv", true);
+  try {
+    await flush();
+    expect(page.root.textContent).toContain("US Stream");
+    expect(page.root.querySelector("#seasons-heading")).toBeNull();
+    expect(page.root.textContent).not.toContain("min per episode");
+    await act(() =>
+      page.root.querySelector<HTMLButtonElement>('[data-nav-id="watch-region-GB"]')?.click(),
+    );
+    await flush();
+    expect(page.root.textContent).toContain("GB Stream");
+    expect(page.root.textContent).not.toContain("US Stream");
+    expect(
+      page.root.querySelector('[data-nav-id="watch-region-GB"]')?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(page.browser.location.search).toContain("region%3DGB");
+    expect(page.root.querySelector('nav [data-nav-id="overview"]')?.getAttribute("href")).toContain(
+      "popular%3Dtv",
+    );
+  } finally {
+    await page.dispose();
+    wire.mockRestore();
+  }
+});
+
+test("TV loading and failure retain shell navigation and expose a working retry", async () => {
+  const pending = Promise.withResolvers<Response>();
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(() => pending.promise, { preconnect: globalThis.fetch.preconnect }),
+  );
+  const page = await mount("/tv/22", true);
+  try {
+    expect(page.root.querySelector('[aria-label="Loading TV details"]') !== null).toBe(true);
+    expect(page.root.querySelectorAll('[aria-busy="true"] [data-nav-id]')).toHaveLength(0);
+    expect(page.root.querySelectorAll("nav a")).toHaveLength(2);
+    pending.resolve(new Response("Unavailable", { status: 503 }));
+    await flush();
+    expect(page.root.querySelector('[role="alert"]')?.textContent).toBe(
+      "Live TV details are unavailable.",
+    );
+    page.root.querySelector<HTMLElement>(":focus")?.blur();
+    page.browser.document.dispatchEvent(
+      new page.browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+    );
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-tv-details");
+    wire.mockImplementation(
+      Object.assign(async () => Response.json(liveDetails), {
+        preconnect: globalThis.fetch.preconnect,
+      }),
+    );
+    await act(() =>
+      page.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-tv-details"]')?.click(),
+    );
+    await flush();
+    expect(page.root.querySelector("#show-title")?.textContent).toBe("Live series");
+    expect(page.root.querySelector('[role="alert"]')).toBeNull();
+  } finally {
+    await page.dispose();
+    wire.mockRestore();
   }
 });
 

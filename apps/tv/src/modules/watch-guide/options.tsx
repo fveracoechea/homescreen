@@ -74,8 +74,12 @@ export function Options(props: WatchOptionsProps) {
   );
 }
 
-export function Attribution(props: WatchOptionsProps) {
-  const { availability } = props;
+interface AttributionProps extends WatchOptionsProps {
+  source?: "live" | "snapshot";
+}
+
+export function Attribution(props: AttributionProps) {
+  const { availability, source = "snapshot" } = props;
   return (
     <Stack>
       {availability?.link && (
@@ -94,7 +98,8 @@ export function Attribution(props: WatchOptionsProps) {
         </div>
       )}
       <Text as="p" size="caption" tone="muted">
-        Availability by JustWatch via TMDB. Snapshot {formatDate(snapshot.retrieved)}, not live.
+        Availability by JustWatch via TMDB.{" "}
+        {source === "snapshot" && `Snapshot ${formatDate(snapshot.retrieved)}, not live. `}
         Listings can change. A subscription or separate payment may be required.
       </Text>
     </Stack>

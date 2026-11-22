@@ -1,8 +1,8 @@
 import { z } from "zod";
 import {
-  catalogItem,
-  filmOutput,
-  liveAvailability,
+  CatalogItem,
+  FilmOutput,
+  LiveAvailability,
 } from "@homescreen/contracts/media-catalog/schemas";
 import type {
   MovieDetailsResponse as FilmResponse,
@@ -23,7 +23,7 @@ export function image(path: string | null | undefined, size: "w780" | "w500" | "
 }
 
 export function card(input: CardInput) {
-  return catalogItem.parse({
+  return CatalogItem.parse({
     id: input.id,
     title: input.title,
     overview: input.overview ?? "",
@@ -62,7 +62,7 @@ export function detail(input: DetailInput) {
   const { film, credits, videos, providers, region } = input;
   const listings = providers.results?.[region];
   const availability = listings
-    ? liveAvailability.parse({
+    ? LiveAvailability.parse({
         link: listings.link,
         flatrate: providersFor(listings.flatrate),
         rent: providersFor(listings.rent),
@@ -71,7 +71,7 @@ export function detail(input: DetailInput) {
         ads: providersFor(listings.ads),
       })
     : null;
-  return filmOutput.parse({
+  return FilmOutput.parse({
     source: "live",
     region,
     availability,
@@ -109,7 +109,7 @@ interface ProviderInput {
   provider_name?: string | undefined;
   logo_path?: string | null | undefined;
 }
-function providersFor(providers: ProviderInput[] | undefined) {
+export function providersFor(providers: ProviderInput[] | undefined) {
   return (providers ?? []).map((provider) => ({
     id: provider.provider_id,
     name: provider.provider_name,

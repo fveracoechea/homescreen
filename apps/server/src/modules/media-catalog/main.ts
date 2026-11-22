@@ -1,17 +1,20 @@
 import { z } from "zod";
 import {
-  catalogOutput,
-  catalogQuery,
-  filmParams,
-  filmQuery,
-  discoveryQuery,
+  CatalogOutput,
+  CatalogQuery,
+  FilmParams,
+  FilmQuery,
+  DiscoveryQuery,
+  ShowParams,
+  ShowQuery,
 } from "@homescreen/contracts/media-catalog/schemas";
 import { Tmdb } from "../tmdb/main";
 import { card, detail } from "./normalize";
 import { discovery } from "./discovery";
+import { showDetail } from "./show";
 
 interface CatalogInput {
-  category: z.input<typeof catalogQuery>["category"];
+  category: z.input<typeof CatalogQuery>["category"];
   signal: AbortSignal;
 }
 interface FilmInput {
@@ -21,16 +24,38 @@ interface FilmInput {
 }
 
 export const MediaCatalog = {
-  discovery(input: z.input<typeof discoveryQuery> & { signal: AbortSignal }) {
+  async show(input: FilmInput) {
+    const { id } = ShowParams.parse({ id: input.id });
+    const { region } = ShowQuery.parse({ region: input.region });
+    const options = {
+      params: { series_id: Number(id) },
+      query: { language: "en-US" },
+      signal: input.signal,
+    };
+    const [show, credits, videos, providers] = await Promise.all([
+      Tmdb.fetch("@get/3/tv/:series_id", options),
+      Tmdb.fetch("@get/3/tv/:series_id/aggregate_credits", options),
+      Tmdb.fetch("@get/3/tv/:series_id/videos", options),
+      Tmdb.fetch("@get/3/tv/:series_id/watch/providers", {
+        params: options.params,
+        signal: input.signal,
+      }),
+    ]);
+    if (show.id !== Number(id) || show.adult === true) throw new Error("Invalid TV show");
+    if (!credits.cast || !videos.results || !providers.results)
+      throw new Error("Incomplete TV details");
+    return showDetail({ show, credits, videos, providers, region });
+  },
+  discovery(input: z.input<typeof DiscoveryQuery> & { signal: AbortSignal }) {
     const { signal, ...filters } = input;
-    const query = discoveryQuery.parse(filters);
+    const query = DiscoveryQuery.parse(filters);
     return discovery({
       ...query,
       signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
     });
   },
   async catalog(input: CatalogInput) {
-    const { category } = catalogQuery.parse({ category: input.category });
+    const { category } = CatalogQuery.parse({ category: input.category });
     const data =
       category === "trending"
         ? await Tmdb.fetch("@get/3/trending/movie/:time_window", {
@@ -43,7 +68,7 @@ export const MediaCatalog = {
             signal: input.signal,
           });
     if (!data.results) throw new Error("Missing catalog results");
-    return catalogOutput.parse({
+    return CatalogOutput.parse({
       source: "live",
       items: data.results
         .filter((item) => item.adult !== true)
@@ -52,8 +77,8 @@ export const MediaCatalog = {
     });
   },
   async film(input: FilmInput) {
-    const { id } = filmParams.parse({ id: input.id });
-    const { region } = filmQuery.parse({ region: input.region });
+    const { id } = FilmParams.parse({ id: input.id });
+    const { region } = FilmQuery.parse({ region: input.region });
     const options = {
       params: { movie_id: Number(id) },
       query: { language: "en-US" },

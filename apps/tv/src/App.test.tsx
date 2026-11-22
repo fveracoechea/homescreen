@@ -68,6 +68,7 @@ test("a fresh home accepts directional input without Tab or pointer focus", asyn
     document.activeElement?.dispatchEvent(event);
     return event.defaultPrevented;
   }
+
   try {
     expect(document.activeElement === document.body).toBe(true);
     expect(press("ArrowDown")).toBe(true);

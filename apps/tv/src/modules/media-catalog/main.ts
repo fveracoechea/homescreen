@@ -5,14 +5,20 @@ import { useQuery, queryOptions } from "@tanstack/preact-query";
 function client() {
   return hc<MediaAppType>(location.origin);
 }
+
 type Client = ReturnType<typeof client>;
 type CatalogData = InferResponseType<Client["media"]["catalog"]["$get"], 200>;
 export type LiveFilmDetails = InferResponseType<Client["media"]["movies"][":id"]["$get"], 200>;
+
+export type LiveShowDetails = InferResponseType<Client["media"]["tv"][":id"]["$get"], 200>;
+
 export type LiveMovieCard = CatalogData["items"][number];
+
 export type DiscoveryItem = InferResponseType<
   Client["media"]["discovery"]["$get"],
   200
 >["items"][number];
+
 type DiscoveryRequest = InferRequestType<Client["media"]["discovery"]["$get"]>["query"];
 export type DiscoveryQuery = Omit<DiscoveryRequest, "region"> & {
   region?: DiscoveryRequest["region"];
@@ -24,6 +30,7 @@ function enabled() {
     document.querySelector('meta[name="homescreen-media"]')?.getAttribute("content") === "live"
   );
 }
+
 interface CatalogInput<Selected = CatalogData> {
   category: InferRequestType<Client["media"]["catalog"]["$get"]>["query"]["category"];
   select?: (data: CatalogData) => Selected;
@@ -32,6 +39,10 @@ interface FilmInput<Selected = LiveFilmDetails> {
   id?: string | undefined;
   region?: InferRequestType<Client["media"]["movies"][":id"]["$get"]>["query"]["region"];
   select?: (data: LiveFilmDetails) => Selected;
+}
+interface ShowInput {
+  id?: string | undefined;
+  region: InferRequestType<Client["media"]["tv"][":id"]["$get"]>["query"]["region"];
 }
 
 function catalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
@@ -50,6 +61,7 @@ function catalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
     ...(select ? { select } : {}),
   });
 }
+
 function film<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
   const { id, region = "US", select } = input;
   return queryOptions({
@@ -69,6 +81,7 @@ function film<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
     ...(select ? { select } : {}),
   });
 }
+
 function discovery(input: DiscoveryQuery) {
   const query = { ...input, region: input.region ?? "US" };
   return queryOptions({
@@ -84,11 +97,34 @@ function discovery(input: DiscoveryQuery) {
   });
 }
 
+function show(input: ShowInput) {
+  const { id, region } = input;
+  return queryOptions({
+    queryKey: ["live-media", "show", id, region],
+    queryFn: async ({ signal }) => {
+      if (!id) throw new Error("Choose a TV show");
+      const response = await client().media.tv[":id"].$get(
+        { param: { id }, query: { region } },
+        { init: { signal } },
+      );
+      if (!response.ok) throw new Error("TV data is unavailable");
+      return response.json();
+    },
+    enabled: enabled(),
+    staleTime: 120000,
+    retry: false,
+  });
+}
+
 export const MediaCatalog = {
   enabled,
   catalog,
   film,
   discovery,
+  show,
+  useShow(input: ShowInput) {
+    return useQuery(show(input));
+  },
   useCatalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
     return useQuery(catalog(input));
   },

@@ -1,8 +1,8 @@
 import { z } from "zod";
 import {
-  discoveryItem,
-  discoveryOutput,
-  discoveryQuery,
+  DiscoveryItem,
+  DiscoveryOutput,
+  DiscoveryQuery,
 } from "@homescreen/contracts/media-catalog/schemas";
 import { Tmdb } from "../tmdb/main";
 import { card } from "./normalize";
@@ -10,11 +10,11 @@ import { card } from "./normalize";
 interface DiscoveryRequest {
   signal: AbortSignal;
 }
-type DiscoveryInput = z.output<typeof discoveryQuery> & DiscoveryRequest;
+type DiscoveryInput = z.output<typeof DiscoveryQuery> & DiscoveryRequest;
 
 async function trending(input: DiscoveryInput) {
   const { category, signal } = input;
-  const entries: z.output<typeof discoveryItem>[] = [];
+  const entries: z.output<typeof DiscoveryItem>[] = [];
   const data = await Tmdb.fetch("@get/3/trending/all/:time_window", {
     params: { time_window: category === "today" ? "day" : "week" },
     query: { language: "en-US" },
@@ -40,7 +40,7 @@ async function trending(input: DiscoveryInput) {
 async function television(input: DiscoveryInput) {
   const { signal } = input;
   const query = { language: "en-US", page: 1 };
-  const entries: z.output<typeof discoveryItem>[] = [];
+  const entries: z.output<typeof DiscoveryItem>[] = [];
   const data = await Tmdb.fetch("@get/3/tv/on_the_air", { query, signal });
   if (!data.results) throw new Error("Missing TV results");
   for (const item of data.results) {
@@ -57,7 +57,7 @@ async function television(input: DiscoveryInput) {
 async function movies(input: DiscoveryInput) {
   const { category, region, signal } = input;
   const query = { language: "en-US", page: 1 };
-  const entries: z.output<typeof discoveryItem>[] = [];
+  const entries: z.output<typeof DiscoveryItem>[] = [];
   const data =
     category === "popular"
       ? await Tmdb.fetch("@get/3/movie/popular", { query, signal })
@@ -91,7 +91,7 @@ export async function discovery(input: DiscoveryInput) {
       : category === "tv"
         ? await television(input)
         : await movies(input);
-  if (section !== "trailers") return discoveryOutput.parse({ source: "live", items });
+  if (section !== "trailers") return DiscoveryOutput.parse({ source: "live", items });
 
   // Bound video fan-out to four requests at once, without fetching full title details.
   for (let start = 0; start < items.length; start += 4) {
@@ -125,5 +125,5 @@ export async function discovery(input: DiscoveryInput) {
       }),
     );
   }
-  return discoveryOutput.parse({ source: "live", items: items.filter((item) => item.trailer) });
+  return DiscoveryOutput.parse({ source: "live", items: items.filter((item) => item.trailer) });
 }

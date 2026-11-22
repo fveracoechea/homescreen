@@ -46,9 +46,23 @@ export const mediaRoutes = {
     output: schemas.TvSeriesOnTheAirListResponse,
     query: schemas.TvSeriesOnTheAirListQueryParams,
   },
+  "@get/3/tv/:series_id": {
+    output: schemas.TvSeriesDetailsResponse,
+    params: schemas.TvSeriesDetailsParams,
+    query: schemas.TvSeriesDetailsQueryParams,
+  },
+  "@get/3/tv/:series_id/aggregate_credits": {
+    output: schemas.TvSeriesAggregateCreditsResponse,
+    params: schemas.TvSeriesAggregateCreditsParams,
+    query: schemas.TvSeriesAggregateCreditsQueryParams,
+  },
   "@get/3/tv/:series_id/videos": {
     output: schemas.TvSeriesVideosResponse,
     params: schemas.TvSeriesVideosParams,
     query: schemas.TvSeriesVideosQueryParams,
+  },
+  "@get/3/tv/:series_id/watch/providers": {
+    output: schemas.TvSeriesWatchProvidersResponse,
+    params: schemas.TvSeriesWatchProvidersParams,
   },
 };

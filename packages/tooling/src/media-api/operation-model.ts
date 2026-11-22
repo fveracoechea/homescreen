@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineTransformer } from "orval";
 
-const object = z.record(z.string(), z.unknown());
+const zObjectRecord = z.record(z.string(), z.unknown());
 
 export const transformDocument = defineTransformer((spec) => {
   const document = z
@@ -12,12 +12,13 @@ export const transformDocument = defineTransformer((spec) => {
   for (const methods of Object.values(document.paths)) {
     for (const [method, raw] of Object.entries(methods)) {
       if (!["get", "post", "put", "patch", "delete"].includes(method)) continue;
-      const operation = object.parse(raw);
+      const operation = zObjectRecord.parse(raw);
       if (typeof operation.operationId === "string") methods[method] = correctOperation(operation);
     }
   }
   return Object.assign(spec, document);
 });
+
 const catalogReads = new Set([
   "movie-details",
   "trending-movies",
@@ -30,6 +31,9 @@ const catalogReads = new Set([
   "movie-now-playing-list",
   "tv-series-on-the-air-list",
   "tv-series-videos",
+  "tv-series-details",
+  "tv-series-aggregate-credits",
+  "tv-series-watch-providers",
 ]);
 const nullable = new Set([
   "backdrop_path",
@@ -45,7 +49,7 @@ function responseModel(value: unknown, catalog: boolean): unknown {
   if (Array.isArray(value)) return value.map((child) => responseModel(child, catalog));
   if (value === null || typeof value !== "object") return value;
   const result: Record<string, unknown> = {};
-  for (const [key, child] of Object.entries(object.parse(value))) {
+  for (const [key, child] of Object.entries(zObjectRecord.parse(value))) {
     if (!["default", "example", "examples"].includes(key))
       result[key] = responseModel(child, catalog);
   }
@@ -54,7 +58,7 @@ function responseModel(value: unknown, catalog: boolean): unknown {
 }
 
 function correctProperties(result: Record<string, unknown>, catalog: boolean) {
-  const properties = object.parse(result.properties);
+  const properties = zObjectRecord.parse(result.properties);
   // TMDB read examples allow fractional ratings and null artwork.
   for (const [key, child] of Object.entries(properties)) {
     if (key === "vote_average") properties[key] = { type: "number" };
@@ -70,14 +74,18 @@ function correctProperties(result: Record<string, unknown>, catalog: boolean) {
     Object.keys(properties).length &&
     Object.keys(properties).every((key) => /^[A-Z]{2}$/.test(key))
   ) {
-    const country: Record<string, unknown> = {};
-    for (const value of Object.values(properties))
-      Object.assign(country, object.parse(object.parse(value).properties));
-    country.free = country.ads;
-    result.additionalProperties = { type: "object", properties: country };
+    result.additionalProperties = { type: "object", properties: providerCountry(properties) };
     delete result.properties;
   } else result.properties = properties;
   return result;
+}
+
+function providerCountry(properties: Record<string, unknown>) {
+  const country: Record<string, unknown> = {};
+  for (const value of Object.values(properties))
+    Object.assign(country, zObjectRecord.parse(zObjectRecord.parse(value).properties));
+  for (const category of ["rent", "buy", "free", "ads"]) country[category] ??= country.flatrate;
+  return country;
 }
 
 function body(properties: Record<string, unknown>) {
@@ -86,11 +94,11 @@ function body(properties: Record<string, unknown>) {
 
 export function correctOperation(operation: Record<string, unknown>) {
   const id = z.string().parse(operation.operationId);
-  const parameters = z.array(object).parse(operation.parameters ?? []);
+  const parameters = z.array(zObjectRecord).parse(operation.parameters ?? []);
   for (const parameter of parameters) {
     if (parameter.in === "header") parameter.name = z.string().parse(parameter.name).toLowerCase();
     if (parameter.in === "path") {
-      const schema = object.parse(parameter.schema);
+      const schema = zObjectRecord.parse(parameter.schema);
       delete schema.default;
       parameter.schema = schema;
     }
@@ -129,5 +137,21 @@ export function correctOperation(operation: Record<string, unknown>) {
     });
   }
   operation.responses = responseModel(operation.responses, catalogReads.has(id));
+  if (id === "tv-series-details") operation.responses = nullableSeriesDates(operation.responses);
   return operation;
+}
+
+function nullableSeriesDates(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(nullableSeriesDates);
+  if (value === null || typeof value !== "object") return value;
+  const result: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(zObjectRecord.parse(value))) {
+    const corrected = nullableSeriesDates(child);
+    result[key] = ["first_air_date", "last_air_date", "air_date", "last_episode_to_air"].includes(
+      key,
+    )
+      ? { anyOf: [corrected, { type: "null" }] }
+      : corrected;
+  }
+  return result;
 }

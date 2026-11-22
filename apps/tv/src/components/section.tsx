@@ -12,7 +12,7 @@ const styles = section();
 
 interface SectionProps extends Omit<ComponentProps<"section">, "title" | "class" | "className"> {
   class?: string;
-  title: string;
+  title: ComponentChildren;
   headingId: string;
   actions?: ComponentChildren;
 }

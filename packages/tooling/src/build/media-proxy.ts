@@ -6,7 +6,7 @@ export function createMediaProxy(port: number) {
     const url = new URL(path, origin);
     if (
       url.origin !== origin ||
-      !/^\/media\/(config|catalog|discovery|movies(?:\/.*)?)$/.test(url.pathname)
+      !/^\/media\/(config|catalog|discovery|(?:movies|tv)(?:\/.*)?)$/.test(url.pathname)
     )
       throw new Error("Invalid movie proxy request");
     try {

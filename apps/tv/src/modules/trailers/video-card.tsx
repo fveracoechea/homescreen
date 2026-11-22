@@ -48,6 +48,7 @@ export function VideoCard(props: VideoCardProps) {
     else if (current === fallback && artwork) element.src = artwork;
     else element.hidden = true;
   }
+
   return (
     <div>
       <CardLink

@@ -25,12 +25,14 @@ function createStore(browser: Window) {
       };
     }
   }
+
   let snapshot = read();
   let unsaved = false;
   const listeners = new Set<() => void>();
   function notify() {
     for (const listener of listeners) listener();
   }
+
   function reconcile() {
     if (unsaved) return;
     const next = read();
@@ -39,6 +41,7 @@ function createStore(browser: Window) {
     snapshot = next;
     notify();
   }
+
   function storageChanged(event: StorageEvent) {
     if (event.key !== null && event.key !== key) return;
     try {
@@ -48,6 +51,7 @@ function createStore(browser: Window) {
     }
     reconcile();
   }
+
   function save(favorites: readonly Favorite[]) {
     let warning = "";
     try {
@@ -59,6 +63,7 @@ function createStore(browser: Window) {
     unsaved = warning !== "";
     notify();
   }
+
   return {
     getSnapshot: () => snapshot,
     subscribe(this: void, listener: () => void) {

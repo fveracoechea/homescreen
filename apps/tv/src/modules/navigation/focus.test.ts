@@ -102,6 +102,7 @@ test("focusing tabs or cards reveals their section and observes content resizing
     resize = callback;
     return { observe, disconnect };
   }
+
   Object.assign(globalThis, {
     document: browser.document,
     window: browser,
@@ -208,6 +209,7 @@ test("recovery leaves pointer activity, native editing and unregistered controls
     document.activeElement?.dispatchEvent(event);
     return event.defaultPrevented;
   }
+
   try {
     owner.route("/");
     root.dispatchEvent(new window.PointerEvent("pointerdown", { bubbles: true }));
@@ -396,12 +398,15 @@ test("DOM history keeps content separate from shell targets and resolves survivi
     }
     owner.route(path);
   }
+
   function history() {
     browser.dispatchEvent(new browser.PopStateEvent("popstate"));
   }
+
   function current() {
     return document.activeElement?.getAttribute("data-nav-id");
   }
+
   try {
     route("/");
     expect(document.activeElement === document.body).toBe(true);
@@ -468,6 +473,7 @@ test("the DOM owner traverses horizontal actions and up rows and prevents only o
     document.activeElement?.dispatchEvent(event);
     return event.defaultPrevented;
   }
+
   try {
     owner.route("/");
     a.focus();
@@ -536,6 +542,7 @@ test("DOM event ownership preserves native edits, handled keys and modifiers and
     document.activeElement?.dispatchEvent(event);
     return event.defaultPrevented;
   }
+
   try {
     owner.route("/");
     a.focus();

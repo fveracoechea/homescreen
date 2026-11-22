@@ -27,10 +27,12 @@ export async function runIsolated(
       if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
     }
   }
+
   function expire() {
     timedOut = true;
     terminateGroup();
   }
+
   let timer = setTimeout(expire, startup?.deadline ?? deadline);
   async function observeStartup() {
     if (!startup) return;
@@ -46,6 +48,7 @@ export async function runIsolated(
       await Bun.sleep(10);
     }
   }
+
   const observer = observeStartup().catch((error: unknown) => {
     readinessError = error;
     terminateGroup();

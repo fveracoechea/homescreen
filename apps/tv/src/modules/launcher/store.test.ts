@@ -185,6 +185,7 @@ test("one owned-key listener reconciles stable snapshots, notifies edits and rel
       Object.defineProperty(changed, "key", { value: key });
       browser.dispatchEvent(changed);
     }
+
     event("unrelated");
     event("homescreen.launcher.favorites", browser.sessionStorage);
     event("homescreen.launcher.favorites");

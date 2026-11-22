@@ -35,6 +35,7 @@ export async function runBrowserSession(input: {
     stages.push({ name, at: performance.now() });
     await Bun.write(`${directory}/stage.json`, JSON.stringify(stages));
   }
+
   try {
     await recordStage("setup");
     prepared = await input.prepare();

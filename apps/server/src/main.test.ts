@@ -31,6 +31,9 @@ test("invalid app queries fail before any upstream request", async () => {
     "/media/catalog?api_key=secret",
     "/media/movies/0",
     "/media/movies/11?region=XX",
+    "/media/tv/0",
+    "/media/tv/22?region=XX",
+    "/media/tv/22?api_key=secret",
     "/media/discovery?section=popular&category=today",
   ]) {
     expect((await mediaApp.request(path)).status).toBe(400);
@@ -140,6 +143,161 @@ test("film details combine metadata, cast, official trailers and the selected re
     availability: null,
   });
 });
+
+test("TV details include series credits and ordered season summaries with Specials last", async () => {
+  handlers.unshift(
+    http.get("https://api.themoviedb.org/3/tv/22", () =>
+      HttpResponse.json({
+        id: 22,
+        name: "Series",
+        number_of_seasons: 2,
+        episode_run_time: [45],
+        first_air_date: "2022-05-01",
+        created_by: [{ name: "Creator" }],
+        original_language: "en",
+        seasons: [
+          { id: 100, season_number: 0, name: "Specials" },
+          { id: 102, season_number: 2, name: "Season 2", episode_count: 0 },
+          {
+            id: 101,
+            season_number: 1,
+            name: "Season 1",
+            air_date: "2022-05-01",
+            episode_count: 8,
+            overview: "The first season.",
+            poster_path: "/season.jpg",
+          },
+        ],
+      }),
+    ),
+    http.get("https://api.themoviedb.org/3/tv/22/aggregate_credits", () =>
+      HttpResponse.json({
+        cast: [{ id: 2, name: "Actor", roles: [{ character: "One" }, { character: "Two" }] }],
+      }),
+    ),
+    http.get("https://api.themoviedb.org/3/tv/22/videos", () =>
+      HttpResponse.json({
+        results: [
+          { site: "YouTube", type: "Trailer", official: true, key: "AbCdEfGhI_1" },
+          { site: "YouTube", type: "Trailer", official: false, key: "AbCdEfGhI_2" },
+        ],
+      }),
+    ),
+    http.get("https://api.themoviedb.org/3/tv/22/watch/providers", () =>
+      HttpResponse.json({
+        results: {
+          GB: {
+            link: "https://www.themoviedb.org/tv/22/watch",
+            flatrate: [{ provider_id: 8, provider_name: "Stream", logo_path: null }],
+            buy: [{ provider_id: 9, provider_name: "Buy", logo_path: null }],
+          },
+        },
+      }),
+    ),
+  );
+  const response = await mediaApp.request("/media/tv/22?region=GB");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    source: "live",
+    region: "GB",
+    show: {
+      id: 22,
+      title: "Series",
+      seasons: 2,
+      runtimes: [45],
+      creators: ["Creator"],
+      originalLanguage: "en",
+      cast: [{ name: "Actor", character: "One / Two", portrait: null }],
+      trailers: [{ key: "AbCdEfGhI_1" }],
+      seasonSummaries: [
+        {
+          id: 101,
+          number: 1,
+          title: "Season 1",
+          airDate: "2022-05-01",
+          episodes: 8,
+          overview: "The first season.",
+          poster: "https://image.tmdb.org/t/p/w500/season.jpg",
+        },
+        { id: 102, number: 2, episodes: 0 },
+        { id: 100, number: 0, episodes: null, airDate: null, poster: null },
+      ],
+    },
+    availability: {
+      flatrate: [{ id: 8, name: "Stream", logo: null }],
+      buy: [{ id: 9, name: "Buy", logo: null }],
+    },
+  });
+  expect(await (await mediaApp.request("/media/tv/22")).json()).toMatchObject({
+    region: "US",
+    availability: null,
+  });
+});
+
+test("TV details tolerate unknown dates and runtime without inventing season or episode counts", async () => {
+  handlers.unshift(
+    http.get("https://api.themoviedb.org/3/tv/22", () =>
+      HttpResponse.json({
+        id: 22,
+        name: "Upcoming",
+        first_air_date: null,
+        last_air_date: null,
+        last_episode_to_air: null,
+        seasons: [
+          { id: 101, season_number: 1, air_date: null, name: "Season 1" },
+          { id: 102, name: "Incomplete" },
+        ],
+      }),
+    ),
+    http.get("https://api.themoviedb.org/3/tv/22/aggregate_credits", () =>
+      HttpResponse.json({ cast: [] }),
+    ),
+    http.get("https://api.themoviedb.org/3/tv/22/videos", () => HttpResponse.json({ results: [] })),
+    http.get("https://api.themoviedb.org/3/tv/22/watch/providers", () =>
+      HttpResponse.json({ results: {} }),
+    ),
+  );
+  const response = await mediaApp.request("/media/tv/22");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    show: {
+      firstAirDate: "",
+      runtimes: [],
+      seasons: null,
+      episodes: null,
+      seasonSummaries: [{ id: 101, airDate: null, episodes: null }],
+    },
+  });
+});
+
+test.each(["upstream", "adult", "wrong-id", "incomplete"])(
+  "TV %s failures do not expose upstream data",
+  async (failure) => {
+    handlers.unshift(
+      http.get("https://api.themoviedb.org/3/tv/22", () =>
+        failure === "upstream"
+          ? new HttpResponse("private-token", { status: 401 })
+          : HttpResponse.json({
+              id: failure === "wrong-id" ? 23 : 22,
+              name: "Series",
+              adult: failure === "adult",
+            }),
+      ),
+      http.get("https://api.themoviedb.org/3/tv/22/aggregate_credits", () =>
+        HttpResponse.json(failure === "incomplete" ? {} : { cast: [] }),
+      ),
+      http.get("https://api.themoviedb.org/3/tv/22/videos", () =>
+        HttpResponse.json({ results: [] }),
+      ),
+      http.get("https://api.themoviedb.org/3/tv/22/watch/providers", () =>
+        HttpResponse.json({ results: {} }),
+      ),
+    );
+    const response = await mediaApp.request("/media/tv/22");
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "Movie data is unavailable" });
+  },
+);
 
 test("discovery excludes people and adult media and selects monetization by region", async () => {
   handlers.unshift(

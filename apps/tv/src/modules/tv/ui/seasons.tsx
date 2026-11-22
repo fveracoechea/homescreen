@@ -1,0 +1,111 @@
+/* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- Informational season cards need TV remote focus, not button semantics. */
+import { tv } from "tailwind-variants";
+import { Carousel, CarouselItem } from "../../../components/carousel";
+import { MediaImage } from "../../../components/media-image";
+import { Section } from "../../../components/section";
+import { Text } from "../../../components/typography";
+import type { LiveShowDetails } from "../../media-catalog/main";
+
+const styles = tv({
+  slots: {
+    badge: [
+      "ml-3 inline-flex rounded-full px-3 py-1 align-middle",
+      "bg-[var(--color-panel)] text-[length:var(--type-caption)]",
+      "font-medium text-[var(--color-muted)]",
+    ],
+    card: [
+      "grid h-full grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-5",
+      "scroll-m-0 scroll-mb-16 rounded-[var(--radius-card)]",
+      "bg-[var(--color-panel)] p-4 sm:gap-6 sm:p-6",
+    ],
+    poster: [
+      "relative flex aspect-[2/3] items-center justify-center self-start",
+      "overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-ink)]",
+    ],
+    image: "absolute inset-0 h-full w-full object-cover",
+    copy: "min-w-0 space-y-3 break-words",
+    facts: "flex flex-wrap gap-x-3 gap-y-1",
+  },
+});
+const classes = styles();
+
+interface SeasonsProps {
+  seasons: LiveShowDetails["show"]["seasonSummaries"];
+}
+
+function seasonDate(value: string | null) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return null;
+  return new Intl.DateTimeFormat(undefined, {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+export function Seasons(props: SeasonsProps) {
+  const { seasons } = props;
+  if (seasons.length === 0) return null;
+  return (
+    <Section
+      title={
+        <>
+          Seasons <span class={classes.badge()}>({seasons.length})</span>
+        </>
+      }
+      headingId="seasons-heading"
+    >
+      <Carousel size="seasons" aria-labelledby="seasons-heading">
+        {seasons.map((season) => {
+          const date = seasonDate(season.airDate);
+          return (
+            <CarouselItem key={season.id}>
+              <article
+                class={classes.card()}
+                tabIndex={0}
+                aria-labelledby={`season-title-${season.id}`}
+                data-nav-id={`season-${season.id}`}
+                data-nav-row="seasons"
+              >
+                <div class={classes.poster()}>
+                  <Text as="span" size="caption" tone="muted">
+                    No poster
+                  </Text>
+                  {season.poster && (
+                    <MediaImage
+                      class={classes.image()}
+                      src={season.poster}
+                      kind="poster"
+                      sizes="(min-width: 1024px) 16vw, 30vw"
+                      alt=""
+                      onError={(event) => {
+                        event.currentTarget.hidden = true;
+                      }}
+                    />
+                  )}
+                </div>
+                <div class={classes.copy()}>
+                  <Text as="h3" size="cardTitle" id={`season-title-${season.id}`}>
+                    {season.title}
+                  </Text>
+                  <div class={classes.facts()}>
+                    {date && <time dateTime={season.airDate ?? undefined}>{date}</time>}
+                    {season.episodes !== null && (
+                      <Text as="span" size="caption" tone="muted">
+                        {season.episodes} {season.episodes === 1 ? "episode" : "episodes"}
+                      </Text>
+                    )}
+                  </div>
+                  <Text as="p" size="caption">
+                    {season.overview || "No description available."}
+                  </Text>
+                </div>
+              </article>
+            </CarouselItem>
+          );
+        })}
+      </Carousel>
+    </Section>
+  );
+}

@@ -204,6 +204,7 @@ export function Picker(props: PickerProps) {
       : { appId: app.appId, action: "remove" };
     setNotice(`${app.name} pinned.`);
   }
+
   function unpin(appId: string) {
     const index = favorites.findIndex((app) => app.appId === appId);
     const app = favorites[index];
@@ -223,6 +224,7 @@ export function Picker(props: PickerProps) {
     setError("");
     setNotice(`${app.name} unpinned.`);
   }
+
   function move(input: { appId: string; direction: -1 | 1 }) {
     const { appId, direction } = input;
     const index = favorites.findIndex((app) => app.appId === appId);
@@ -241,6 +243,7 @@ export function Picker(props: PickerProps) {
     store.move(appId, direction);
     setNotice(`${app.name} moved to position ${nextIndex + 1}.`);
   }
+
   function browse() {
     section.current
       ?.querySelector<HTMLButtonElement>(

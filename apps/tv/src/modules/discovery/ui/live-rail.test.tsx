@@ -23,6 +23,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
       disconnect() {},
     };
   }
+
   Object.assign(globalThis, {
     window: browser,
     document: browser.document,
@@ -72,6 +73,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
       await Bun.sleep(20);
     });
   }
+
   try {
     await act(() =>
       render(

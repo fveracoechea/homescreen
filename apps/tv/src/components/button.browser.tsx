@@ -22,16 +22,19 @@ function RefreshIcon() {
     </svg>
   );
 }
+
 function recordIcon(event: MouseEvent) {
   document
     .getElementById("icon-events")
     ?.append(`${event.type}:${event.isTrusted}:${event.currentTarget === iconRef.current};`);
 }
+
 function record(event: MouseEvent) {
   document
     .getElementById("events")
     ?.append(`${event.type}:${event.isTrusted}:${event.currentTarget === ref.current};`);
 }
+
 render(
   <main>
     <h1>Button examples</h1>

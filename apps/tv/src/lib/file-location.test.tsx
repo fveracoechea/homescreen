@@ -179,6 +179,7 @@ test("only plain same-entry links are intercepted and subscriptions stop after u
     intercepted = event.defaultPrevented;
     event.preventDefault();
   }
+
   window.addEventListener("click", preventNativeNavigation);
   const anchor = document.createElement("a");
   root.append(anchor);

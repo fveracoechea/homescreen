@@ -16,6 +16,7 @@ test("local watchlist edits add, remove and clear titles without duplicates", as
     if (!found) throw new Error(`Missing ${text}`);
     return found;
   }
+
   try {
     await act(() => render(<Editor />, root));
     expect(root.querySelectorAll("li")).toHaveLength(2);

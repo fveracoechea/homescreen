@@ -78,15 +78,15 @@ function Settings() {
 
 export function App() {
   const { path, query } = useLocation();
-  const movieDetails = path.startsWith("/movies/");
+  const mediaDetails = path.startsWith("/movies/") || path.startsWith("/tv/");
   return (
-    <Navigation.UI.Scope path={path} entryFocus={movieDetails ? "overview" : undefined}>
+    <Navigation.UI.Scope path={path} entryFocus={mediaDetails ? "overview" : undefined}>
       <Page>
         <header class={classes.header()}>
           <nav aria-label="Screens" class={classes.nav()}>
             <a
               href={routeHref(
-                Navigation.links.home({ returnTo: movieDetails ? query.returnTo : undefined }),
+                Navigation.links.home({ returnTo: mediaDetails ? query.returnTo : undefined }),
               )}
               data-nav-id="overview"
               data-nav-row="shell"

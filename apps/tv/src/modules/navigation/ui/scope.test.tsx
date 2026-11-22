@@ -138,12 +138,15 @@ test("route memory survives shell focus and restores missing items by next, prev
       ),
     );
   }
+
   function focus(text: string) {
     [...root.querySelectorAll("button")].find((node) => node.textContent === text)?.focus();
   }
+
   function history() {
     browser.dispatchEvent(new browser.PopStateEvent("popstate"));
   }
+
   try {
     await show("/");
     expect(document.activeElement === document.body).toBe(true);
@@ -210,6 +213,7 @@ test("a keyboard shell activation after search-only history keeps intentional sh
       ),
     );
   }
+
   try {
     await show("/");
     root.querySelector("button")?.focus();
