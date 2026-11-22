@@ -1,6 +1,6 @@
 import { createRef, render } from "preact";
 import { Button } from "./button";
-import { IconButton } from "./icon-button";
+import { IconButton } from "../icon-button/icon-button";
 
 const root = document.getElementById("app");
 if (!root) throw new Error("Missing browser fixture root");

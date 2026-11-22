@@ -1,8 +1,8 @@
 import { ClapperboardIcon } from "lucide-preact";
-import { Carousel, CarouselItem } from "../../components/carousel";
-import { EmptyState } from "../../components/empty-state";
-import { Section } from "../../components/section";
-import { Stack } from "../../components/layout";
+import { Carousel, CarouselItem } from "../../components/carousel/carousel";
+import { EmptyState } from "../../components/empty-state/empty-state";
+import { Section } from "../../components/section/section";
+import { Stack } from "../../components/layout/layout";
 import { VideoCard } from "./video-card";
 
 interface VideosProps {

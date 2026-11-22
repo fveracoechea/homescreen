@@ -1,5 +1,5 @@
-import { ButtonLink } from "../../components/button";
-import { Icon } from "../../components/icon";
+import { ButtonLink } from "../../components/button/button";
+import { Icon } from "../../components/icon/icon";
 import { watchUrl } from "./watch-url";
 
 interface VideoLinkProps {

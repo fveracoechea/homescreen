@@ -1,20 +1,20 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useLocation } from "preact-iso";
 import { tv } from "tailwind-variants";
-import { Button } from "../../../components/button";
-import { CardLink } from "../../../components/card";
+import { Button } from "../../../components/button/button";
+import { CardLink } from "../../../components/card/card";
 import {
   Carousel,
   CarouselItem,
   CarouselSkeleton,
   carouselImageSizes,
-} from "../../../components/carousel";
-import { Text } from "../../../components/typography";
+} from "../../../components/carousel/carousel";
+import { Text } from "../../../components/typography/typography";
 import { routeHref } from "../../../lib/file-location";
 import { MediaCatalog, type DiscoveryQuery } from "../../media-catalog/main";
 import { Navigation } from "../../navigation/main";
 import { Trailers } from "../../trailers/main";
-import { MediaImage } from "../../../components/media-image";
+import { MediaImage } from "../../../components/media-image/media-image";
 
 const styles = tv({
   slots: {

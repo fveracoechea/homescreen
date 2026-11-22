@@ -1,10 +1,10 @@
 import { MonitorPlayIcon } from "lucide-preact";
 import { tv } from "tailwind-variants";
-import { ButtonLink } from "../../components/button";
-import { EmptyState } from "../../components/empty-state";
-import { Icon } from "../../components/icon";
-import { Stack } from "../../components/layout";
-import { Text } from "../../components/typography";
+import { ButtonLink } from "../../components/button/button";
+import { EmptyState } from "../../components/empty-state/empty-state";
+import { Icon } from "../../components/icon/icon";
+import { Stack } from "../../components/layout/layout";
+import { Text } from "../../components/typography/typography";
 import snapshot from "./snapshot.json";
 import type { WatchAvailability } from "./main";
 import { logo } from "./logo";

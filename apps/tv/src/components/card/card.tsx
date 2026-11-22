@@ -1,6 +1,6 @@
 import type { ComponentProps } from "preact";
 import { tv } from "tailwind-variants";
-import { focusRing } from "./focus";
+import { focusRing } from "../focus";
 
 const card = tv({
   base: ["rounded-[var(--radius-card)] bg-[var(--color-panel)]", "p-6"],

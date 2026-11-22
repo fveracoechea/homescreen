@@ -1,7 +1,7 @@
-import { Carousel, CarouselItem } from "../../../components/carousel";
-import { PortraitCard } from "../../../components/portrait-card";
-import { Section } from "../../../components/section";
-import { Text } from "../../../components/typography";
+import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
+import { PortraitCard } from "../../../components/portrait-card/portrait-card";
+import { Section } from "../../../components/section/section";
+import { Text } from "../../../components/typography/typography";
 
 interface CastMember {
   id: number;

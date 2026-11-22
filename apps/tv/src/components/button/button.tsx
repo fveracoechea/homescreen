@@ -1,6 +1,6 @@
 import type { ComponentProps } from "preact";
 import { tv, type VariantProps } from "tailwind-variants";
-import { focusRing } from "./focus";
+import { focusRing } from "../focus";
 
 const button = tv({
   base: [

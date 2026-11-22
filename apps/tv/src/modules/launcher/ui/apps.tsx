@@ -1,9 +1,9 @@
 import { useState } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
 import { tv } from "tailwind-variants";
-import { CardButton } from "../../../components/card";
-import { Carousel, CarouselItem } from "../../../components/carousel";
-import { Section } from "../../../components/section";
+import { CardButton } from "../../../components/card/card";
+import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
+import { Section } from "../../../components/section/section";
 import { favoritesFor } from "../store";
 import { demoApps } from "../demo";
 

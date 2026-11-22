@@ -1,10 +1,10 @@
 import { PlayIcon } from "lucide-preact";
 import { tv } from "tailwind-variants";
-import { CardLink } from "../../components/card";
-import { Text } from "../../components/typography";
+import { CardLink } from "../../components/card/card";
+import { Text } from "../../components/typography/typography";
 import { watchUrl } from "./watch-url";
-import { MediaImage } from "../../components/media-image";
-import { carouselImageSizes } from "../../components/carousel";
+import { MediaImage } from "../../components/media-image/media-image";
+import { carouselImageSizes } from "../../components/carousel/carousel";
 
 const styles = tv({
   slots: {

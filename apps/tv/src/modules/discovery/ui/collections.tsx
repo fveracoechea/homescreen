@@ -1,10 +1,10 @@
 import { tv } from "tailwind-variants";
-import { CardLink } from "../../../components/card";
-import { Carousel, CarouselItem, carouselImageSizes } from "../../../components/carousel";
-import { Section } from "../../../components/section";
-import { Stack } from "../../../components/layout";
-import { Tabs } from "../../../components/tabs";
-import { Text } from "../../../components/typography";
+import { CardLink } from "../../../components/card/card";
+import { Carousel, CarouselItem, carouselImageSizes } from "../../../components/carousel/carousel";
+import { Section } from "../../../components/section/section";
+import { Stack } from "../../../components/layout/layout";
+import { Tabs } from "../../../components/tabs/tabs";
+import { Text } from "../../../components/typography/typography";
 import { routeHref } from "../../../lib/file-location";
 import { Trailers } from "../../trailers/main";
 import { catalog } from "../catalog";
@@ -13,7 +13,7 @@ import { useLocation } from "preact-iso";
 import { Navigation } from "../../navigation/main";
 import { MediaCatalog } from "../../media-catalog/main";
 import { DeferredRail, LiveRail } from "./live-rail";
-import { MediaImage } from "../../../components/media-image";
+import { MediaImage } from "../../../components/media-image/media-image";
 
 const styles = tv({
   slots: {

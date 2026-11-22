@@ -1,5 +1,5 @@
 import { tv } from "tailwind-variants";
-import { Text } from "../../../components/typography";
+import { Text } from "../../../components/typography/typography";
 
 const credits = tv({ base: "flex flex-wrap items-center gap-5 py-8" });
 const logo = tv({ base: "h-auto w-24 shrink-0" });

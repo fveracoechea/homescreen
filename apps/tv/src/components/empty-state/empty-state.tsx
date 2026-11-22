@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { tv } from "tailwind-variants";
-import { Text } from "./typography";
+import { Text } from "../typography/typography";
 
 const styles = tv({
   slots: {

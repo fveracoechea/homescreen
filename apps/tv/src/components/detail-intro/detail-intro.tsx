@@ -1,9 +1,9 @@
 import type { ComponentChildren } from "preact";
 import { tv } from "tailwind-variants";
-import { Backdrop } from "./backdrop";
-import { Page, Stack } from "./layout";
-import { Text } from "./typography";
-import { MediaImage } from "./media-image";
+import { Backdrop } from "../backdrop/backdrop";
+import { Page, Stack } from "../layout/layout";
+import { Text } from "../typography/typography";
+import { MediaImage } from "../media-image/media-image";
 
 const styles = tv({
   slots: {

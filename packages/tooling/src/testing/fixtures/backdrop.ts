@@ -4,7 +4,7 @@ import type { BrowserScenario } from "../scenario";
 export const scenarios = [
   {
     name: "backdrop-blend",
-    source: "apps/tv/src/components/backdrop.browser.tsx",
+    source: "apps/tv/src/components/backdrop/backdrop.browser.tsx",
     async setup({ fileUrl, artifacts }) {
       return {
         url: fileUrl,

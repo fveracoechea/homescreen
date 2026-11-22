@@ -1,5 +1,5 @@
 import { ArrowUpIcon } from "lucide-preact";
-import { Button } from "../../../components/button";
+import { Button } from "../../../components/button/button";
 
 export function BackToTop() {
   return (

@@ -1,7 +1,7 @@
 import type { ComponentProps } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { tv, type VariantProps } from "tailwind-variants";
-import { Skeleton } from "./skeleton";
+import { Skeleton } from "../skeleton/skeleton";
 
 export const carouselImageSizes = {
   wide: [

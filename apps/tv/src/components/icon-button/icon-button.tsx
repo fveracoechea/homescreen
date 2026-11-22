@@ -1,5 +1,5 @@
 import type { JSX } from "preact";
-import { Button, type ButtonProps } from "./button";
+import { Button, type ButtonProps } from "../button/button";
 import { tv } from "tailwind-variants";
 
 const iconButton = tv({

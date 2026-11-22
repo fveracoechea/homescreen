@@ -1,5 +1,5 @@
 import { render } from "preact";
-import { Page } from "../../components/layout";
+import { Page } from "../../components/layout/layout";
 import { Navigation } from "../navigation/main";
 import { Trailers } from "./main";
 

@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
-import { Button } from "../../../components/button";
-import { Text } from "../../../components/typography";
+import { Button } from "../../../components/button/button";
+import { Text } from "../../../components/typography/typography";
 
 const movies = [
   { id: 693134, title: "Dune: Part Two" },

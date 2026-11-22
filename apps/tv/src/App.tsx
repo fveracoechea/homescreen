@@ -1,8 +1,8 @@
 import { Route, Router, useLocation } from "preact-iso";
-import { Page, Stack } from "./components/layout";
-import { Text } from "./components/typography";
-import { Section } from "./components/section";
-import { Icon } from "./components/icon";
+import { Page, Stack } from "./components/layout/layout";
+import { Text } from "./components/typography/typography";
+import { Section } from "./components/section/section";
+import { Icon } from "./components/icon/icon";
 import { focusRing } from "./components/focus";
 import { tv } from "tailwind-variants";
 import { Discovery } from "./modules/discovery/main";

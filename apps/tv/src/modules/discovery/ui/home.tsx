@@ -1,8 +1,8 @@
 import { tv } from "tailwind-variants";
-import { Button, ButtonLink } from "../../../components/button";
-import { Icon } from "../../../components/icon";
-import { Inline, Page, Stack } from "../../../components/layout";
-import { Text } from "../../../components/typography";
+import { Button, ButtonLink } from "../../../components/button/button";
+import { Icon } from "../../../components/icon/icon";
+import { Inline, Page, Stack } from "../../../components/layout/layout";
+import { Text } from "../../../components/typography/typography";
 import { Launcher } from "../../launcher/main";
 import { Movie } from "../../movie/main";
 import { routeHref } from "../../../lib/file-location";
@@ -11,7 +11,7 @@ import { catalog } from "../catalog";
 import { useLocation } from "preact-iso";
 import { Navigation } from "../../navigation/main";
 import { MediaCatalog, type LiveMovieCard } from "../../media-catalog/main";
-import { Backdrop } from "../../../components/backdrop";
+import { Backdrop } from "../../../components/backdrop/backdrop";
 import { formatDate } from "../../../lib/format";
 
 const styles = tv({

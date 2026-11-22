@@ -1,4 +1,4 @@
-import { Text } from "../../../components/typography";
+import { Text } from "../../../components/typography/typography";
 
 const profile = { name: "Alex", recommendations: ["Arrival", "Dune: Part Two", "The Matrix"] };
 

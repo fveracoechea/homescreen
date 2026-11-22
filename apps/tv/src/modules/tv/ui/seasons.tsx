@@ -1,9 +1,9 @@
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- Informational season cards need TV remote focus, not button semantics. */
 import { tv } from "tailwind-variants";
-import { Carousel, CarouselItem } from "../../../components/carousel";
-import { MediaImage } from "../../../components/media-image";
-import { Section } from "../../../components/section";
-import { Text } from "../../../components/typography";
+import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
+import { MediaImage } from "../../../components/media-image/media-image";
+import { Section } from "../../../components/section/section";
+import { Text } from "../../../components/typography/typography";
 import type { LiveShowDetails } from "../../media-catalog/main";
 
 const styles = tv({

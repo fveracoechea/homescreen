@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { tv } from "tailwind-variants";
-import { MediaImage } from "./media-image";
+import { MediaImage } from "../media-image/media-image";
 
 const styles = tv({
   slots: {

@@ -10,7 +10,8 @@ export function selectFixtures(paths: readonly string[], registered: readonly st
   if (!paths.length) throw new Error("No browser fixtures discovered");
   const registeredSources = new Set(registered);
   return paths.map((source) => {
-    if (source === "apps/tv/src/components/button.browser.tsx") return { source, kind: "button" };
+    if (source === "apps/tv/src/components/button/button.browser.tsx")
+      return { source, kind: "button" };
     if (registeredSources.has(source)) return { source, kind: "scenario" };
     throw new Error(`Unsupported browser fixture: ${source}`);
   });

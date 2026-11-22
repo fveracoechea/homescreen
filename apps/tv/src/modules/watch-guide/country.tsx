@@ -1,5 +1,5 @@
-import { Button } from "../../components/button";
-import { Inline } from "../../components/layout";
+import { Button } from "../../components/button/button";
+import { Inline } from "../../components/layout/layout";
 import { tv } from "tailwind-variants";
 import snapshot from "./snapshot.json";
 

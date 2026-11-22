@@ -1,6 +1,6 @@
 import type { ComponentProps, ComponentChildren } from "preact";
 import { tv } from "tailwind-variants";
-import { focusRing } from "./focus";
+import { focusRing } from "../focus";
 
 const form = tv({
   base: "flex max-w-2xl flex-col gap-[var(--space-stack)]",

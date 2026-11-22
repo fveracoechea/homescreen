@@ -1,8 +1,8 @@
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- Readable static cards need TV remote focus without pretending to be actions. */
 import type { ComponentProps } from "preact";
 import { tv } from "tailwind-variants";
-import { Text } from "./typography";
-import { MediaImage } from "./media-image";
+import { Text } from "../typography/typography";
+import { MediaImage } from "../media-image/media-image";
 
 const styles = tv({
   slots: {
