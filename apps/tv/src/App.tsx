@@ -16,15 +16,15 @@ const shell = tv({
   slots: {
     header: ["relative z-10 flex min-h-[var(--header-height)]", "items-center justify-center py-5"],
     nav: [
-      "flex items-center gap-2 rounded-full p-2",
+      "flex items-center gap-1 rounded-full p-1",
       "border border-[var(--color-border)] bg-[var(--color-ink)]",
       "shadow-lg",
     ],
     link: [
       focusRing,
-      "flex min-h-[var(--control-size)] items-center justify-center gap-3",
-      "rounded-full px-5 py-3 sm:min-w-40 sm:px-7",
-      "text-[length:var(--type-body)] font-semibold text-[var(--color-muted)]",
+      "flex min-h-10 items-center justify-center gap-2",
+      "rounded-full px-4 py-2 sm:min-w-32 sm:px-5",
+      "text-[length:var(--type-caption)] font-semibold text-[var(--color-muted)]",
       "hover:bg-[var(--color-panel)] hover:text-[var(--color-text)]",
       "aria-[current=page]:bg-[var(--color-text)]",
       "aria-[current=page]:text-[var(--color-ink)]",
@@ -96,7 +96,7 @@ export function App() {
               class={classes.link()}
               aria-current={path === "/" ? "page" : undefined}
             >
-              <Icon name="home" /> Home
+              <Icon name="home" class="size-5" /> Home
             </a>
             <a
               href={routeHref("/settings")}
@@ -107,7 +107,7 @@ export function App() {
               class={classes.link()}
               aria-current={path === "/settings" ? "page" : undefined}
             >
-              <Icon name="settings" /> Settings
+              <Icon name="settings" class="size-5" /> Settings
             </a>
           </nav>
         </header>
