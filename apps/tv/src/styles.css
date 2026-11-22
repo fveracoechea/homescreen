@@ -125,6 +125,7 @@
 
   button {
     cursor: pointer;
+    line-height: 1;
   }
 
   button,

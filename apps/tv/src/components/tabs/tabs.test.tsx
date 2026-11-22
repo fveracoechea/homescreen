@@ -39,7 +39,7 @@ test("tabs activate on focus and keep selection in sync with keyboard navigation
     expect(root.querySelector("[role=tablist]")?.classList.contains("p-0.5")).toBe(true);
     expect(tabs[0]?.classList.contains("min-h-6")).toBe(true);
     expect(tabs[0]?.classList.contains("py-0.5")).toBe(true);
-    expect(tabs[0]?.classList.contains("leading-tight")).toBe(true);
+    expect(tabs[0]?.classList.contains("leading-none")).toBe(true);
     expect(tabs[0]?.classList.contains("min-h-[var(--control-size)]")).toBe(false);
     expect(tabs[0]?.tabIndex).toBe(0);
     expect(tabs[1]?.tabIndex).toBe(-1);

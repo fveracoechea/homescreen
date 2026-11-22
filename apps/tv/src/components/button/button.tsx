@@ -13,8 +13,11 @@ const button = tv({
   ],
   variants: {
     size: {
-      regular: "min-h-[var(--control-size)] px-6 py-3 text-[length:var(--type-body)]",
-      small: "min-h-11 px-5 py-2 text-[length:var(--type-caption)]",
+      regular: [
+        "min-h-[var(--control-size)] px-6 py-3",
+        "text-[length:var(--type-body)] leading-none",
+      ],
+      small: "min-h-11 px-5 py-2 text-[length:var(--type-caption)] leading-none",
     },
     variant: {
       primary: "bg-[var(--color-text)] text-[var(--color-ink)] hover:bg-white",

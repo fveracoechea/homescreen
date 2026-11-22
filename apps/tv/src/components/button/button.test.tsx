@@ -91,6 +91,7 @@ test("native attributes and typed variants compose without losing caller content
     "px-6",
     "py-3",
     "font-semibold",
+    "leading-none",
     "hover:outline",
     "hover:outline-[length:var(--focus-width)]",
     "hover:outline-offset-[var(--focus-offset)]",
@@ -112,4 +113,5 @@ test("button links share the fully rounded action shape", () => {
   const link = root.querySelector("a");
   expect(link?.getAttribute("href")).toBe("/settings");
   expect(link?.classList.contains("rounded-full")).toBe(true);
+  expect(link?.classList.contains("leading-none")).toBe(true);
 });

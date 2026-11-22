@@ -25,6 +25,7 @@ const shell = tv({
       "flex min-h-10 items-center justify-center gap-2",
       "rounded-full px-4 py-2 sm:min-w-32 sm:px-5",
       "text-[length:var(--type-caption)] font-semibold text-[var(--color-muted)]",
+      "leading-none",
       "hover:bg-[var(--color-panel)] hover:text-[var(--color-text)]",
       "aria-[current=page]:bg-[var(--color-text)]",
       "aria-[current=page]:text-[var(--color-ink)]",

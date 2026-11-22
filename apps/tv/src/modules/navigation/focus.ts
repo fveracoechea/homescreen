@@ -39,6 +39,7 @@ function controls(root: HTMLElement) {
         row: node.dataset.navRow ?? "",
         action: node.dataset.navAction ?? "",
         group: node.dataset.navGroup,
+        selected: node.matches('[role="tab"][aria-selected="true"]'),
         item: node.dataset.navItem,
         shell: node.dataset.navShell !== undefined,
       });

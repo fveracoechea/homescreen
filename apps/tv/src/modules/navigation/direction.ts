@@ -5,6 +5,7 @@ export interface Target {
   row: string;
   action: string;
   group?: string | undefined;
+  selected?: boolean;
 }
 
 export function destination<T extends Target>(targets: readonly T[], origin: T, key: Direction) {
@@ -22,5 +23,9 @@ export function destination<T extends Target>(targets: readonly T[], origin: T, 
   const row = rows.get(order[order.indexOf(origin.row) + (key === "ArrowUp" ? -1 : 1)] ?? "") ?? [];
   const group = row.filter((target) => target.group === origin.group);
   const candidates = group.length ? group : row;
-  return candidates.find((target) => target.action === origin.action) ?? candidates[0];
+  return (
+    candidates.find((target) => target.selected) ??
+    candidates.find((target) => target.action === origin.action) ??
+    candidates[0]
+  );
 }

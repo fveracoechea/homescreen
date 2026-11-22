@@ -1,8 +1,70 @@
 import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { render } from "preact";
+import { useState } from "preact/hooks";
 import { act } from "preact/test-utils";
+import { Tabs } from "../../../components/tabs/tabs";
 import { Navigation } from "../main";
+
+test("vertical navigation returns to the selected tab from above and below", async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  function Example() {
+    const [value, setValue] = useState("a");
+    return (
+      <Navigation.UI.Scope path="/">
+        <button data-nav-id="above" data-nav-row="above">
+          Above
+        </button>
+        <Tabs
+          id="films"
+          label="Films"
+          value={value}
+          options={[
+            { value: "a", label: "First" },
+            { value: "b", label: "Second" },
+          ]}
+          onSelect={setValue}
+        />
+        <button data-nav-id="below" data-nav-row="below">
+          Below
+        </button>
+      </Navigation.UI.Scope>
+    );
+  }
+
+  async function press(key: string) {
+    await act(() => {
+      document.activeElement?.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      );
+    });
+  }
+
+  try {
+    await act(() => render(<Example />, root));
+    await act(() => root.querySelector<HTMLButtonElement>("#films-tab-a")?.focus());
+    await press("ArrowRight");
+    expect(document.activeElement?.id).toBe("films-tab-b");
+    await press("ArrowDown");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("below");
+    await press("ArrowUp");
+    expect(document.activeElement?.id).toBe("films-tab-b");
+    expect(root.querySelector('[aria-selected="true"]')?.id).toBe("films-tab-b");
+    await press("ArrowUp");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("above");
+    await press("ArrowDown");
+    expect(document.activeElement?.id).toBe("films-tab-b");
+    expect(root.querySelector('[aria-selected="true"]')?.id).toBe("films-tab-b");
+    await press("ArrowLeft");
+    expect(document.activeElement?.id).toBe("films-tab-a");
+  } finally {
+    await act(() => render(null, root));
+    await browser.happyDOM.close();
+  }
+});
 
 test("native edits, composition, handled and modified keys remain native inside the scope", async () => {
   const browser = new Window();
