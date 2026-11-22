@@ -16,7 +16,7 @@ const styles = tv({
     card: [
       "grid h-full grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-5",
       "scroll-m-0 scroll-mb-16 rounded-[var(--radius-card)]",
-      "bg-[var(--color-panel)] p-4 sm:gap-6 sm:p-6",
+      "bg-[var(--color-panel)] p-4 sm:gap-6",
     ],
     poster: [
       "relative flex aspect-[2/3] items-center justify-center self-start",
@@ -24,7 +24,8 @@ const styles = tv({
     ],
     image: "absolute inset-0 h-full w-full object-cover",
     copy: "min-w-0 space-y-3 break-words",
-    facts: "flex flex-wrap gap-x-3 gap-y-1",
+    heading: "space-y-1",
+    description: "text-[length:calc(var(--type-caption)*0.9)]",
   },
 });
 const classes = styles();
@@ -87,18 +88,28 @@ export function Seasons(props: SeasonsProps) {
                   )}
                 </div>
                 <div class={classes.copy()}>
-                  <Text as="h3" size="cardTitle" id={`season-title-${season.id}`}>
-                    {season.title}
-                  </Text>
-                  <div class={classes.facts()}>
-                    {date && <time dateTime={season.airDate ?? undefined}>{date}</time>}
+                  <div class={classes.heading()}>
+                    <Text as="h3" size="cardTitle" id={`season-title-${season.id}`}>
+                      {season.number > 0 ? `#${season.number}` : season.title}
+                      {date && (
+                        <>
+                          {" "}
+                          <time dateTime={season.airDate ?? undefined}>{date}</time>
+                        </>
+                      )}
+                    </Text>
                     {season.episodes !== null && (
-                      <Text as="span" size="caption" tone="muted">
+                      <Text as="p" size="cardTitle" tone="muted">
                         {season.episodes} {season.episodes === 1 ? "episode" : "episodes"}
                       </Text>
                     )}
                   </div>
-                  <Text as="p" size="caption" tone={season.overview ? "default" : "muted"}>
+                  <Text
+                    as="p"
+                    size="caption"
+                    tone={season.overview ? "default" : "muted"}
+                    class={classes.description()}
+                  >
                     {season.overview || "No description available."}
                   </Text>
                 </div>

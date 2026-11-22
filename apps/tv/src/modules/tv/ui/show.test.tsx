@@ -169,8 +169,8 @@ test("live TV details place informational season cards between watch options and
     const [first, second, specials] = cards;
     if (!first || !second || !specials) throw new Error("Missing season cards");
     expect(Array.from(cards).map((card) => card.querySelector("h3")?.textContent)).toEqual([
-      "Season 1",
-      "Season 2",
+      "#1 May 2022",
+      "#2",
       "Specials",
     ]);
     const date = first.querySelector("time");
