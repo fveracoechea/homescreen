@@ -31,6 +31,7 @@ const detail: LiveFilmDetails = {
     budget: 200000000,
     originalLanguage: "fr",
     rating: 8,
+    certification: "PG-13",
     votes: 40,
     genres: ["Drama"],
     directors: ["Live director"],
@@ -78,6 +79,65 @@ async function mount(route = "/") {
     },
   };
 }
+
+test("movie header groups certification, genres and runtime beneath the title", async () => {
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(async () => Response.json(detail), {
+      preconnect: globalThis.fetch.preconnect,
+    }),
+  );
+  const page = await mount("/movies/11");
+  try {
+    await flush();
+    const heading = page.root.querySelector("#film-title");
+    const header = heading?.closest("header");
+    if (!heading || !header) throw new Error("Missing movie header");
+    expect(header.getAttribute("data-slot")).toBe("detail-header");
+    expect(heading.getAttribute("data-slot")).toBe("detail-title");
+    expect(header.querySelector("p")?.textContent).toBe("Movie");
+    expect(header.querySelector('[aria-label="US certification"]')?.textContent).toBe("PG-13");
+    expect(header.querySelector('[aria-label="Movie information"]')?.textContent).toBe(
+      "PG-13·Drama·2h 0m",
+    );
+    expect(header.querySelectorAll("svg")).toHaveLength(1);
+    expect(header.textContent.indexOf("Movie")).toBeLessThan(
+      header.textContent.indexOf(detail.film.title),
+    );
+    expect(page.root.querySelector("dl")?.textContent).toContain("Original language");
+    expect(page.root.querySelector("dl")?.textContent).not.toContain("Genres");
+    expect(page.root.querySelector("dl")?.textContent).not.toContain("Spoken languages");
+    const overview = page.root.querySelector('[data-slot="detail-overview"]');
+    expect(overview?.querySelector("h2")?.textContent).toBe("Overview");
+    expect(overview?.querySelector("p")?.textContent).toBe(detail.film.overview);
+  } finally {
+    await page.dispose();
+    wire.mockRestore();
+  }
+});
+
+test.each([
+  { certification: null, genres: ["Drama"], runtime: 0, text: "Drama" },
+  { certification: "R", genres: [], runtime: 45, text: "R·45m" },
+  { certification: null, genres: [], runtime: 0, text: undefined },
+])("movie header omits missing facts without empty separators: %j", async (facts) => {
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(async () => Response.json({ ...detail, film: { ...detail.film, ...facts } }), {
+      preconnect: globalThis.fetch.preconnect,
+    }),
+  );
+  const page = await mount("/movies/11");
+  try {
+    await flush();
+    const header = page.root.querySelector("#film-title")?.closest("header");
+    expect(header?.querySelector('[aria-label="Movie information"]')?.textContent).toBe(facts.text);
+    expect(header?.querySelector('[aria-label="US certification"]')?.textContent ?? null).toBe(
+      facts.certification,
+    );
+  } finally {
+    await page.dispose();
+    wire.mockRestore();
+  }
+});
 
 test("failed live refresh hides the retained hero and remote navigation reaches rail retry", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(

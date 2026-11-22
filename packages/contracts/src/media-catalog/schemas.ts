@@ -85,6 +85,7 @@ const MediaDetails = CatalogItem.extend({
     .regex(/^[a-z]{2,3}$/)
     .nullable(),
   rating: z.number().min(0).max(10).nullable(),
+  certification: z.string().trim().min(1).max(100).nullable(),
   votes: z.int().nonnegative().nullable(),
   genres: z.array(z.string()).max(100),
   languages: z.array(z.string()).max(100),

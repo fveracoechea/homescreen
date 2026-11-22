@@ -2,6 +2,7 @@ import { useLocation } from "preact-iso";
 import { tv } from "tailwind-variants";
 import { Button, ButtonLink } from "../../../components/button/button";
 import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
+import { DetailFacts } from "../../../components/detail-intro/detail-facts";
 import { CarouselSkeleton } from "../../../components/carousel/carousel";
 import { Skeleton } from "../../../components/skeleton/skeleton";
 import { Icon } from "../../../components/icon/icon";
@@ -155,21 +156,21 @@ function ShowContent(props: ShowContentProps) {
       <DetailIntro
         title={show.title}
         titleId="show-title"
+        label="TV series"
+        subtitle={
+          <DetailFacts
+            label="TV show information"
+            certification={show.certification}
+            genres={show.genres}
+          />
+        }
         image={show.artwork}
         poster={show.poster}
       >
         <Inline>
           <Text as="span" size="caption">
-            TV series / {show.year}
+            {show.year}
           </Text>
-          {show.runtimes.length > 0 && (
-            <Inline>
-              <Icon name="clock" />
-              <Text as="span" size="caption">
-                {show.runtimes.join(" / ")} min per episode
-              </Text>
-            </Inline>
-          )}
           <Text as="span" size="caption">
             {show.status}
           </Text>
@@ -184,19 +185,20 @@ function ShowContent(props: ShowContentProps) {
             {show.tagline}
           </Text>
         )}
-        <Text as="p">{show.overview || "No overview available."}</Text>
-        <dl class={classes.metadata()}>
+        <Stack data-slot="detail-overview" space="tight">
+          <Text as="h2" size="heading">
+            Overview
+          </Text>
+          <Text as="p" class="max-w-none">
+            {show.overview || "No overview available."}
+          </Text>
+        </Stack>
+        <dl data-slot="tv-metadata" class={classes.metadata()}>
           <div>
             <Text as="dt" size="caption" tone="muted">
               Creators
             </Text>
             <Text as="dd">{show.creators.join(", ") || "Not listed"}</Text>
-          </div>
-          <div>
-            <Text as="dt" size="caption" tone="muted">
-              Genres
-            </Text>
-            <Text as="dd">{show.genres.join(", ") || "Not listed"}</Text>
           </div>
           <div>
             <Text as="dt" size="caption" tone="muted">

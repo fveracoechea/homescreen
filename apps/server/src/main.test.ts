@@ -72,6 +72,17 @@ test("catalogs return twenty non-adult films and never reuse server results", as
 
 test("film details combine metadata, cast, official trailers and the selected region", async () => {
   handlers.unshift(
+    http.get("https://api.themoviedb.org/3/movie/11/release_dates", () =>
+      HttpResponse.json({
+        results: [
+          { iso_3166_1: "GB", release_dates: [{ certification: "12A" }] },
+          {
+            iso_3166_1: "US",
+            release_dates: [{ certification: "" }, { certification: " PG-13 ", type: 3 }],
+          },
+        ],
+      }),
+    ),
     http.get("https://api.themoviedb.org/3/movie/11", () =>
       HttpResponse.json({
         id: 11,
@@ -130,6 +141,7 @@ test("film details combine metadata, cast, official trailers and the selected re
       budget: 200000000,
       originalLanguage: "fr",
       rating: 8.5,
+      certification: "PG-13",
       directors: ["Director"],
       cast: [{ name: "Actor", portrait: null }],
       trailers: [{ key: "AbCdEfGhI_1", name: "Official" }],
@@ -146,6 +158,14 @@ test("film details combine metadata, cast, official trailers and the selected re
 
 test("TV details include series credits and ordered season summaries with Specials last", async () => {
   handlers.unshift(
+    http.get("https://api.themoviedb.org/3/tv/22/content_ratings", () =>
+      HttpResponse.json({
+        results: [
+          { iso_3166_1: "GB", rating: "15" },
+          { iso_3166_1: "US", rating: " TV-14 " },
+        ],
+      }),
+    ),
     http.get("https://api.themoviedb.org/3/tv/22", () =>
       HttpResponse.json({
         id: 22,
@@ -203,6 +223,7 @@ test("TV details include series credits and ordered season summaries with Specia
     show: {
       id: 22,
       title: "Series",
+      certification: "TV-14",
       seasons: 2,
       runtimes: [45],
       creators: ["Creator"],
@@ -269,6 +290,76 @@ test("TV details tolerate unknown dates and runtime without inventing season or 
     },
   });
 });
+
+test.each(["foreign-only", "blank", "missing", "unavailable"])(
+  "details omit %s US certifications without losing the rest of the page",
+  async (scenario) => {
+    handlers.unshift(
+      http.get("https://api.themoviedb.org/3/movie/11", () =>
+        HttpResponse.json({ id: 11, title: "Film" }),
+      ),
+      http.get("https://api.themoviedb.org/3/movie/11/credits", () =>
+        HttpResponse.json({ cast: [], crew: [] }),
+      ),
+      http.get("https://api.themoviedb.org/3/movie/11/videos", () =>
+        HttpResponse.json({ results: [] }),
+      ),
+      http.get("https://api.themoviedb.org/3/movie/11/watch/providers", () =>
+        HttpResponse.json({ results: {} }),
+      ),
+      http.get("https://api.themoviedb.org/3/tv/22", () =>
+        HttpResponse.json({ id: 22, name: "Show" }),
+      ),
+      http.get("https://api.themoviedb.org/3/tv/22/aggregate_credits", () =>
+        HttpResponse.json({ cast: [] }),
+      ),
+      http.get("https://api.themoviedb.org/3/tv/22/videos", () =>
+        HttpResponse.json({ results: [] }),
+      ),
+      http.get("https://api.themoviedb.org/3/tv/22/watch/providers", () =>
+        HttpResponse.json({ results: {} }),
+      ),
+      http.get("https://api.themoviedb.org/3/movie/11/release_dates", () =>
+        scenario === "unavailable"
+          ? new HttpResponse(null, { status: 503 })
+          : HttpResponse.json({
+              results:
+                scenario === "missing"
+                  ? []
+                  : [
+                      {
+                        iso_3166_1: scenario === "foreign-only" ? "GB" : "US",
+                        release_dates: [{ certification: scenario === "blank" ? "  " : "12A" }],
+                      },
+                    ],
+            }),
+      ),
+      http.get("https://api.themoviedb.org/3/tv/22/content_ratings", () =>
+        scenario === "unavailable"
+          ? new HttpResponse(null, { status: 503 })
+          : HttpResponse.json({
+              results:
+                scenario === "missing"
+                  ? []
+                  : [
+                      {
+                        iso_3166_1: scenario === "foreign-only" ? "GB" : "US",
+                        rating: scenario === "blank" ? "  " : "15",
+                      },
+                    ],
+            }),
+      ),
+    );
+    for (const [path, field] of [
+      ["/media/movies/11", "film"],
+      ["/media/tv/22", "show"],
+    ] as const) {
+      const response = await mediaApp.request(path);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toHaveProperty(`${field}.certification`, null);
+    }
+  },
+);
 
 test.each(["upstream", "adult", "wrong-id", "incomplete"])(
   "TV %s failures do not expose upstream data",

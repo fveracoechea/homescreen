@@ -10,6 +10,7 @@ const consumed = new Set([
   "movie-credits",
   "movie-videos",
   "movie-watch-providers",
+  "movie-release-dates",
   "trending-all",
   "discover-movie",
   "movie-now-playing-list",
@@ -18,6 +19,7 @@ const consumed = new Set([
   "tv-series-details",
   "tv-series-aggregate-credits",
   "tv-series-watch-providers",
+  "tv-series-content-ratings",
 ]);
 const source = z
   .object({

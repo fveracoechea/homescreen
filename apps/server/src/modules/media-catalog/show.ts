@@ -5,6 +5,7 @@ import type {
   TvSeriesAggregateCreditsResponse,
   TvSeriesVideosResponse,
   TvSeriesWatchProvidersResponse,
+  TvSeriesContentRatingsResponse,
 } from "@homescreen/contracts/tmdb/v3.generated";
 import { image, providersFor, trailersFor } from "./normalize";
 
@@ -13,6 +14,7 @@ interface ShowInput {
   credits: z.output<typeof TvSeriesAggregateCreditsResponse>;
   videos: z.output<typeof TvSeriesVideosResponse>;
   providers: z.output<typeof TvSeriesWatchProvidersResponse>;
+  certifications: z.output<typeof TvSeriesContentRatingsResponse> | null;
   region: z.output<typeof ShowOutput>["region"];
 }
 
@@ -36,7 +38,7 @@ function metadata(show: ShowInput["show"]) {
 }
 
 export function showDetail(input: ShowInput) {
-  const { show, credits, videos, providers, region } = input;
+  const { show, credits, videos, providers, certifications, region } = input;
   const listings = providers.results?.[region];
   return ShowOutput.parse({
     source: "live",
@@ -53,6 +55,10 @@ export function showDetail(input: ShowInput) {
       : null,
     show: {
       ...metadata(show),
+      certification:
+        certifications?.results
+          ?.find((country) => country.iso_3166_1 === "US" && country.rating?.trim())
+          ?.rating?.trim() ?? null,
       runtimes: (show.episode_run_time ?? []).filter((runtime) => runtime > 0),
       creators: (show.created_by ?? []).flatMap((person) => (person.name ? [person.name] : [])),
       genres: (show.genres ?? []).flatMap((genre) => (genre.name ? [genre.name] : [])),

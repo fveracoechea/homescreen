@@ -96,6 +96,7 @@ const liveDetails = {
     seasons: 2,
     episodes: 16,
     rating: null,
+    certification: "TV-14",
     votes: null,
     status: "Returning Series",
     tagline: "",
@@ -156,7 +157,6 @@ test("live TV details place informational season cards between watch options and
       Array.from(page.root.querySelectorAll("dt")).some((field) => field.textContent === "Seasons"),
     ).toBe(false);
     expect(page.root.querySelector("dl")?.textContent).not.toContain("Budget");
-    expect(page.root.textContent).toContain("45 min");
     expect(page.root.querySelector("dl")?.textContent).toContain("Total runtime (estimated)12h 0m");
     expect(page.root.querySelector("dl")?.textContent).toContain("Original languageEnglish");
     expect(page.root.textContent).not.toContain("Spoken languages");
@@ -164,7 +164,7 @@ test("live TV details place informational season cards between watch options and
     expect(page.root.textContent).toContain("No user score yet");
     expect(
       Array.from(page.root.querySelectorAll("h2")).map((heading) => heading.textContent),
-    ).toEqual(["Videos", "Where to watch", "Seasons (3)", "Series cast"]);
+    ).toEqual(["Overview", "Videos", "Where to watch", "Seasons (3)", "Series cast"]);
     const cards = page.root.querySelectorAll<HTMLElement>('[data-nav-row="seasons"]');
     const [first, second, specials] = cards;
     if (!first || !second || !specials) throw new Error("Missing season cards");
@@ -192,6 +192,34 @@ test("live TV details place informational season cards between watch options and
     expect(page.root.querySelector('[data-nav-id="watch-source"]')).toBeNull();
     expect(page.root.textContent).not.toContain("Availability by JustWatch");
     expect(page.root.textContent).not.toContain("not live");
+  } finally {
+    await page.dispose();
+    wire.mockRestore();
+  }
+});
+
+test("TV header places its kind above the title and certification and genres below", async () => {
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(async () => Response.json(liveDetails), {
+      preconnect: globalThis.fetch.preconnect,
+    }),
+  );
+  const page = await mount("/tv/22", true);
+  try {
+    await flush();
+    const header = page.root.querySelector("#show-title")?.closest("header");
+    if (!header) throw new Error("Missing TV header");
+    expect(header.querySelector("p")?.textContent).toBe("TV series");
+    expect(header.querySelector('[aria-label="TV show information"]')?.textContent).toBe(
+      "TV-14·Drama",
+    );
+    expect(header.querySelector('[aria-label="US certification"]')?.textContent).toBe("TV-14");
+    expect(header.querySelectorAll("svg")).toHaveLength(0);
+    expect(header.textContent.indexOf("TV series")).toBeLessThan(
+      header.textContent.indexOf(liveDetails.show.title),
+    );
+    expect(page.root.textContent).not.toContain("min per episode");
+    expect(page.root.querySelector("dl")?.textContent).not.toContain("Genres");
   } finally {
     await page.dispose();
     wire.mockRestore();
@@ -272,7 +300,13 @@ test("TV details always use US availability and retain the Home return location"
             ...liveDetails.availability,
             flatrate: [{ id: 8, name: `${region} Stream`, logo: null }],
           },
-          show: { ...liveDetails.show, seasonSummaries: [], runtimes: [] },
+          show: {
+            ...liveDetails.show,
+            certification: null,
+            genres: [],
+            seasonSummaries: [],
+            runtimes: [],
+          },
         });
       },
       { preconnect: globalThis.fetch.preconnect },
@@ -283,6 +317,8 @@ test("TV details always use US availability and retain the Home return location"
     await flush();
     expect(page.root.textContent).toContain("US Stream");
     expect(page.root.querySelector("#seasons-heading")).toBeNull();
+    expect(page.root.querySelector('[aria-label="TV show information"]')).toBeNull();
+    expect(page.root.querySelector('[aria-label="US certification"]')).toBeNull();
     expect(page.root.textContent).not.toContain("min per episode");
     expect(page.root.querySelector("dl")?.textContent).toContain(
       "Total runtime (estimated)Not listed",

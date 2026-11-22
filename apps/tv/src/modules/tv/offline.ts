@@ -22,6 +22,7 @@ export const offline = {
       show: {
         ...show,
         originalLanguage: null,
+        certification: null,
         seasonSummaries,
       },
       region,

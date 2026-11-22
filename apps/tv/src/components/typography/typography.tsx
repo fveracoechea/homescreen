@@ -30,14 +30,24 @@ const text = tv({
 interface TextProps extends VariantProps<typeof text> {
   as: "h1" | "h2" | "h3" | "p" | "span" | "dt" | "dd";
   id?: string;
+  class?: string;
+  "data-slot"?: string;
   children: ComponentChildren;
 }
 
 /** Semantic element and visual scale are explicit, independent choices. */
 export function Text(props: TextProps) {
-  const { as: Element, size, tone, id, children } = props;
+  const {
+    as: Element,
+    size,
+    tone,
+    id,
+    class: className,
+    children,
+    "data-slot": slot = "text",
+  } = props;
   return (
-    <Element id={id} class={text({ size, tone })}>
+    <Element data-slot={slot} id={id} class={text({ size, tone, class: className })}>
       {children}
     </Element>
   );

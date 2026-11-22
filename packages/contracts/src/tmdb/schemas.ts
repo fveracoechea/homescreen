@@ -23,6 +23,10 @@ export const mediaRoutes = {
     params: schemas.MovieCreditsParams,
     query: schemas.MovieCreditsQueryParams,
   },
+  "@get/3/movie/:movie_id/release_dates": {
+    output: schemas.MovieReleaseDatesResponse,
+    params: schemas.MovieReleaseDatesParams,
+  },
   "@get/3/movie/:movie_id/videos": {
     output: schemas.MovieVideosResponse,
     params: schemas.MovieVideosParams,
@@ -55,6 +59,10 @@ export const mediaRoutes = {
     output: schemas.TvSeriesAggregateCreditsResponse,
     params: schemas.TvSeriesAggregateCreditsParams,
     query: schemas.TvSeriesAggregateCreditsQueryParams,
+  },
+  "@get/3/tv/:series_id/content_ratings": {
+    output: schemas.TvSeriesContentRatingsResponse,
+    params: schemas.TvSeriesContentRatingsParams,
   },
   "@get/3/tv/:series_id/videos": {
     output: schemas.TvSeriesVideosResponse,

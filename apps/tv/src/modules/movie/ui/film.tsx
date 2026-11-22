@@ -1,9 +1,9 @@
 import { tv } from "tailwind-variants";
 import { Button } from "../../../components/button/button";
 import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
+import { DetailFacts } from "../../../components/detail-intro/detail-facts";
 import { Skeleton } from "../../../components/skeleton/skeleton";
 import { CarouselSkeleton } from "../../../components/carousel/carousel";
-import { Icon } from "../../../components/icon/icon";
 import { Inline, Page, Stack } from "../../../components/layout/layout";
 import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
@@ -125,21 +125,22 @@ function FilmContent(props: FilmContentProps) {
       <DetailIntro
         title={film.title}
         titleId="film-title"
+        label="Movie"
+        subtitle={
+          <DetailFacts
+            label="Movie information"
+            certification={film.certification}
+            genres={film.genres}
+            runtime={film.runtime}
+          />
+        }
         image={film.artwork}
         poster={film.poster}
       >
         <Inline>
           <Text as="span" size="caption">
-            Movie / {film.year}
+            {film.year}
           </Text>
-          {film.runtime > 0 && (
-            <Inline>
-              <Icon name="clock" />
-              <Text as="span" size="caption">
-                {film.runtime} min
-              </Text>
-            </Inline>
-          )}
           <Text as="span" size="caption">
             {film.status}
           </Text>
@@ -152,8 +153,15 @@ function FilmContent(props: FilmContentProps) {
             {film.tagline}
           </Text>
         )}
-        <Text as="p">{film.overview || "No overview available."}</Text>
-        <dl class={classes.metadata()}>
+        <Stack data-slot="detail-overview" space="tight">
+          <Text as="h2" size="heading">
+            Overview
+          </Text>
+          <Text as="p" class="max-w-none">
+            {film.overview || "No overview available."}
+          </Text>
+        </Stack>
+        <dl data-slot="movie-metadata" class={classes.metadata()}>
           <div>
             <Text as="dt" size="caption" tone="muted">
               Director
@@ -162,21 +170,9 @@ function FilmContent(props: FilmContentProps) {
           </div>
           <div>
             <Text as="dt" size="caption" tone="muted">
-              Genres
-            </Text>
-            <Text as="dd">{film.genres.join(", ") || "Not listed"}</Text>
-          </div>
-          <div>
-            <Text as="dt" size="caption" tone="muted">
               Release date (TMDB)
             </Text>
             <Text as="dd">{formatDate(film.releaseDate)}</Text>
-          </div>
-          <div>
-            <Text as="dt" size="caption" tone="muted">
-              Spoken languages
-            </Text>
-            <Text as="dd">{film.languages.join(", ") || "Not listed"}</Text>
           </div>
           <div>
             <Text as="dt" size="caption" tone="muted">

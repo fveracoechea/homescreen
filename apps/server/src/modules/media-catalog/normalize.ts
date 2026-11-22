@@ -9,6 +9,7 @@ import type {
   MovieCreditsResponse as CreditsResponse,
   MovieVideosResponse as VideosResponse,
   MovieWatchProvidersResponse as ProvidersResponse,
+  MovieReleaseDatesResponse,
 } from "@homescreen/contracts/tmdb/v3.generated";
 
 type CardInput = Pick<
@@ -38,6 +39,7 @@ interface DetailInput {
   credits: z.output<typeof CreditsResponse>;
   videos: z.output<typeof VideosResponse>;
   providers: z.output<typeof ProvidersResponse>;
+  releases?: z.output<typeof MovieReleaseDatesResponse> | null;
   region: "US" | "GB" | "CA";
 }
 
@@ -59,7 +61,7 @@ function metadata(film: z.output<typeof FilmResponse>) {
 }
 
 export function detail(input: DetailInput) {
-  const { film, credits, videos, providers, region } = input;
+  const { film, credits, videos, providers, releases, region } = input;
   const listings = providers.results?.[region];
   const availability = listings
     ? LiveAvailability.parse({
@@ -78,6 +80,11 @@ export function detail(input: DetailInput) {
     film: {
       ...card(film),
       ...metadata(film),
+      certification:
+        releases?.results
+          ?.find((country) => country.iso_3166_1 === "US")
+          ?.release_dates?.find((release) => release.certification?.trim())
+          ?.certification?.trim() ?? null,
       directors: (credits.crew ?? []).flatMap((person) =>
         person.job === "Director" && person.name ? [person.name] : [],
       ),

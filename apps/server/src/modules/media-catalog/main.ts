@@ -32,7 +32,7 @@ export const MediaCatalog = {
       query: { language: "en-US" },
       signal: input.signal,
     };
-    const [show, credits, videos, providers] = await Promise.all([
+    const [show, credits, videos, providers, certifications] = await Promise.all([
       Tmdb.fetch("@get/3/tv/:series_id", options),
       Tmdb.fetch("@get/3/tv/:series_id/aggregate_credits", options),
       Tmdb.fetch("@get/3/tv/:series_id/videos", options),
@@ -40,11 +40,15 @@ export const MediaCatalog = {
         params: options.params,
         signal: input.signal,
       }),
+      Tmdb.fetch("@get/3/tv/:series_id/content_ratings", {
+        params: options.params,
+        signal: input.signal,
+      }).catch(() => null),
     ]);
     if (show.id !== Number(id) || show.adult === true) throw new Error("Invalid TV show");
     if (!credits.cast || !videos.results || !providers.results)
       throw new Error("Incomplete TV details");
-    return showDetail({ show, credits, videos, providers, region });
+    return showDetail({ show, credits, videos, providers, certifications, region });
   },
   discovery(input: z.input<typeof DiscoveryQuery> & { signal: AbortSignal }) {
     const { signal, ...filters } = input;
@@ -84,7 +88,7 @@ export const MediaCatalog = {
       query: { language: "en-US" },
       signal: input.signal,
     };
-    const [film, credits, videos, providers] = await Promise.all([
+    const [film, credits, videos, providers, releases] = await Promise.all([
       Tmdb.fetch("@get/3/movie/:movie_id", options),
       Tmdb.fetch("@get/3/movie/:movie_id/credits", options),
       Tmdb.fetch("@get/3/movie/:movie_id/videos", options),
@@ -92,10 +96,14 @@ export const MediaCatalog = {
         params: options.params,
         signal: input.signal,
       }),
+      Tmdb.fetch("@get/3/movie/:movie_id/release_dates", {
+        params: options.params,
+        signal: input.signal,
+      }).catch(() => null),
     ]);
     if (film.id !== Number(id) || film.adult === true) throw new Error("Invalid film");
     if (!credits.cast || !credits.crew || !videos.results || !providers.results)
       throw new Error("Incomplete film details");
-    return detail({ film, credits, videos, providers, region });
+    return detail({ film, credits, videos, providers, releases, region });
   },
 };

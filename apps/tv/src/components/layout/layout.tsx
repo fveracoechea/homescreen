@@ -36,20 +36,20 @@ interface RailProps extends Omit<ComponentProps<"ol">, "class" | "className"> {
 /** Shared TV-safe content alignment; full-bleed artwork stays outside it. */
 export function Page(props: LayoutProps) {
   const { class: className, ...rest } = props;
-  return <div {...rest} class={page({ class: className })} />;
+  return <div data-slot="page" {...rest} class={page({ class: className })} />;
 }
 
 export function Stack(props: StackProps) {
   const { space, class: className, ...rest } = props;
-  return <div {...rest} class={stack({ space, class: className })} />;
+  return <div data-slot="stack" {...rest} class={stack({ space, class: className })} />;
 }
 
 export function Inline(props: LayoutProps) {
   const { class: className, ...rest } = props;
-  return <div {...rest} class={inline({ class: className })} />;
+  return <div data-slot="inline" {...rest} class={inline({ class: className })} />;
 }
 
 export function Rail(props: RailProps) {
   const { class: className, ...rest } = props;
-  return <ol {...rest} class={rail({ class: className })} />;
+  return <ol data-slot="rail" {...rest} class={rail({ class: className })} />;
 }

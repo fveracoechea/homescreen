@@ -7,7 +7,7 @@ const byId = new Map(details.movies.map((movie) => [movie.id, movie]));
 const films = selection.movies.map((film) => {
   const detail = byId.get(film.id);
   if (!detail) throw new Error("Missing offline film snapshot");
-  return { budget: null, originalLanguage: null, ...film, ...detail };
+  return { budget: null, originalLanguage: null, certification: null, ...film, ...detail };
 });
 
 interface Lookup {
