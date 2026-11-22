@@ -21,7 +21,6 @@ interface TabsProps {
   onSelect: (value: string) => void;
 }
 
-/** Manual-activation tabs: arrows move focus; Enter or click changes the panel. */
 export function Tabs(props: TabsProps) {
   const { id, label, options, value, onSelect } = props;
   return (
@@ -58,6 +57,9 @@ export function Tabs(props: TabsProps) {
           class={classes.tab()}
           data-nav-id={`${id}-tab-${option.value}`}
           data-nav-row={`${id}-tabs`}
+          onFocus={() => {
+            if (value !== option.value) onSelect(option.value);
+          }}
           onClick={() => onSelect(option.value)}
         >
           {option.label}
