@@ -20,8 +20,8 @@ const styles = tv({
     hero: "min-h-[clamp(36rem,60vh,48rem)]",
     content: "pb-20 pt-12 lg:pt-16",
     copy: "max-w-[52rem]",
-    title: "max-w-[48rem] text-[length:var(--type-display)]",
-    loadingTitle: "h-[2.1em] text-[length:var(--type-display)]",
+    title: "max-w-[48rem] text-[length:var(--type-title)]",
+    loadingTitle: "h-[2.1em] text-[length:var(--type-title)]",
     captionSpace: "h-[1.35em] text-[length:var(--type-caption)]",
     tagline: "min-h-[1.5em] max-w-[45ch]",
   },
@@ -144,7 +144,7 @@ function Highlight(props: HighlightProps) {
                 {movie ? "Movie" : "TV series"}
               </Text>
               <div class={classes.title()}>
-                <Text as="h1" size="display" id="featured-title">
+                <Text as="h1" size="title" id="featured-title">
                   {details.title}
                 </Text>
               </div>
