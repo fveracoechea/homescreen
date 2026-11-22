@@ -29,7 +29,6 @@ const shell = tv({
       "hover:bg-[var(--color-panel)] hover:text-[var(--color-text)]",
       "aria-[current=page]:bg-[var(--color-text)]",
       "aria-[current=page]:text-[var(--color-ink)]",
-      "motion-safe:transition-colors",
     ],
     screen: "py-12",
     footer: ["flex justify-center border-t border-[var(--color-panel)]", "pb-12 pt-8"],

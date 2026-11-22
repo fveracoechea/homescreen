@@ -1,6 +1,9 @@
 import { createRef, render } from "preact";
-import { Button } from "./button";
+import { Button, ButtonLink } from "./button";
 import { IconButton } from "../icon-button/icon-button";
+import { Tabs } from "../tabs/tabs";
+import { PortraitCard } from "../portrait-card/portrait-card";
+import { Input } from "../form/form";
 
 const root = document.getElementById("app");
 if (!root) throw new Error("Missing browser fixture root");
@@ -74,6 +77,21 @@ render(
       onClick={recordIcon}
     />
     <output id="icon-events" />
+    <h2>Focus ring examples</h2>
+    <ButtonLink id="focus-link" href="#enabled">
+      Return to button
+    </ButtonLink>
+    <Tabs
+      id="focus-tabs"
+      label="Focus tabs"
+      value="first"
+      options={[{ value: "first", label: "First" }]}
+      onSelect={() => {}}
+    />
+    <Input id="focus-input" aria-label="Search examples" />
+    <div class="w-40">
+      <PortraitCard id="focus-portrait" name="Amy Adams" description="Louise Banks" image={null} />
+    </div>
   </main>,
   root,
 );

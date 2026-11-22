@@ -1,5 +1,6 @@
 import { expect } from "bun:test";
 import { z } from "zod";
+import { assertFocusMotion } from "./focus.scenarios";
 
 export function desktopAssertions({
   view,
@@ -111,6 +112,7 @@ export function desktopAssertions({
     expect(await view.evaluate("getComputedStyle(document.activeElement).outlineWidth")).toBe(
       "3px",
     );
+    await waitFor("getComputedStyle(document.activeElement).outlineColor==='rgb(185, 221, 255)'");
     expect(await view.evaluate("getComputedStyle(document.activeElement).outlineColor")).toBe(
       "rgb(185, 221, 255)",
     );
@@ -160,6 +162,7 @@ export function desktopAssertions({
     expect(await view.evaluate("document.activeElement?.id")).not.toBe("icon-disabled");
     expect(await view.evaluate("document.activeElement?.id")).not.toBe("icon-busy");
     await Bun.write(`${directory}/icon-button.png`, await view.screenshot());
+    await assertFocusMotion(view, directory);
   }
 
   return { product, button };

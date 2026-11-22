@@ -36,7 +36,7 @@ export function PortraitCard(props: PortraitCardProps) {
   const { name, description, image, ...rest } = props;
   return (
     <article {...rest} tabIndex={0} class={classes.card()} aria-label={`${name}, ${description}`}>
-      <div class={classes.portrait()}>
+      <div class={classes.portrait()} data-focus-ring="">
         <span class={classes.initials()} aria-hidden="true">
           {name
             .split(" ")

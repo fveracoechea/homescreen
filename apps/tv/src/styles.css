@@ -154,9 +154,21 @@
     max-width: 60ch;
   }
 
-  :focus-visible {
-    outline: var(--focus-width) solid var(--color-focus);
+  :where(a, button, input, select, textarea, [tabindex]),
+  [data-focus-ring] {
+    outline: var(--focus-width) solid transparent;
     outline-offset: var(--focus-offset);
+  }
+
+  :focus-visible {
+    outline-color: var(--color-focus);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :where(a, button, input, select, textarea, [tabindex]),
+    [data-focus-ring] {
+      transition: outline-color 220ms ease-out;
+    }
   }
 
   @media (max-width: 640px) {
@@ -166,6 +178,11 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    :where(a, button, input, select, textarea, [tabindex]),
+    [data-focus-ring] {
+      transition: none;
+    }
+
     *,
     *::before,
     *::after {

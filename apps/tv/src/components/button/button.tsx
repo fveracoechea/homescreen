@@ -8,7 +8,6 @@ const button = tv({
     "inline-flex items-center justify-center",
     "gap-3 rounded-full border border-transparent",
     "font-semibold",
-    "motion-safe:transition-colors",
     "disabled:cursor-not-allowed disabled:opacity-50",
   ],
   variants: {

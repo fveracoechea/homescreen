@@ -1,4 +1,5 @@
 import { tv } from "tailwind-variants";
+import { focusTransition } from "../focus";
 
 const styles = tv({
   slots: {
@@ -6,7 +7,7 @@ const styles = tv({
     tab: [
       "min-h-6 rounded-full px-4 py-0.5",
       "text-[length:var(--type-caption)] font-semibold leading-none",
-      "motion-safe:transition-colors motion-safe:duration-200",
+      focusTransition,
       "aria-selected:bg-[var(--color-text)] aria-selected:text-[var(--color-ink)]",
       "aria-[selected=false]:hover:bg-[var(--color-panel-hover)]",
     ],
