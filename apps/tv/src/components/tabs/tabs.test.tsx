@@ -25,10 +25,10 @@ test("tabs expose selection and move keyboard focus without activating a differe
     );
     const tabs = root.querySelectorAll<HTMLButtonElement>("[role=tab]");
     expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
-    expect(root.querySelector("[role=tablist]")?.classList.contains("p-1")).toBe(true);
-    expect(tabs[0]?.classList.contains("min-h-8")).toBe(true);
-    expect(tabs[0]?.classList.contains("py-1")).toBe(true);
-    expect(tabs[0]?.classList.contains("text-xs")).toBe(true);
+    expect(root.querySelector("[role=tablist]")?.classList.contains("p-0.5")).toBe(true);
+    expect(tabs[0]?.classList.contains("min-h-6")).toBe(true);
+    expect(tabs[0]?.classList.contains("py-0.5")).toBe(true);
+    expect(tabs[0]?.classList.contains("leading-tight")).toBe(true);
     expect(tabs[0]?.classList.contains("min-h-[var(--control-size)]")).toBe(false);
     expect(tabs[0]?.tabIndex).toBe(0);
     expect(tabs[1]?.tabIndex).toBe(-1);
