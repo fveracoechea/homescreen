@@ -24,10 +24,13 @@ const styles = tv({
       "overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-ink)]",
     ],
     image: "absolute inset-0 h-full w-full object-cover",
-    copy: "min-w-0 space-y-3 break-words",
-    heading: "space-y-1",
+    copy: ["flex min-h-0 min-w-0 flex-col gap-3 break-words", "overflow-hidden [contain:size]"],
+    heading: "shrink-0 space-y-1",
     number: "inline-flex items-center gap-0.5 align-bottom",
-    description: "text-[length:calc(var(--type-caption)*0.9)]",
+    description: [
+      "min-h-0 line-clamp-3 text-ellipsis",
+      "text-[length:calc(var(--type-caption)*0.9)]",
+    ],
   },
 });
 const classes = styles();
