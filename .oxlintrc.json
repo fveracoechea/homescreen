@@ -11,6 +11,10 @@
     {
       "name": "bun-test",
       "specifier": "./packages/tooling/src/lint/test-plugin.ts"
+    },
+    {
+      "name": "stylistic",
+      "specifier": "./packages/tooling/src/lint/stylistic-plugin.ts"
     }
   ],
   "settings": {
@@ -20,6 +24,14 @@
     }
   },
   "rules": {
+    "stylistic/padding-line-between-statements": [
+      "error",
+      {
+        "blankLine": "always",
+        "prev": ["function", "export"],
+        "next": "*"
+      }
+    ],
     "react/exhaustive-deps": "error",
     "react/error-boundaries": "off",
     "react/globals": "off",
@@ -125,6 +137,12 @@
     ".quality-probes"
   ],
   "overrides": [
+    {
+      "files": ["packages/contracts/src/tmdb/*.generated.ts"],
+      "rules": {
+        "stylistic/padding-line-between-statements": "off"
+      }
+    },
     {
       "files": ["packages/tooling/src/testing/fixtures/[a-z]*.ts"],
       "rules": {

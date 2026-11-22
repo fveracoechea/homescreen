@@ -3,6 +3,7 @@
 ## Status
 
 Accepted - 2026-11-15.
+Amended 2026-11-22: Allow explicitly selected spacing rules through upstream lint plugins.
 
 ## Context
 
@@ -12,6 +13,7 @@ Aggregate presets introduced unrelated style rules and runtime assumptions.
 ## Decision
 
 Use Oxlint with explicitly selected correctness rules and Oxfmt as the sole formatter.
+Use upstream lint plugins for explicitly selected spacing rules that Oxfmt cannot enforce.
 Use upstream Query and Jest plugins where needed for Query and Bun-test rules.
 Keep repository conventions in coding standards rather than a custom enforcement framework.
 
