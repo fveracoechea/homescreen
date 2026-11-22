@@ -1,5 +1,6 @@
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- Informational season cards need TV remote focus, not button semantics. */
 import { tv } from "tailwind-variants";
+import { HashIcon } from "lucide-preact";
 import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
 import { MediaImage } from "../../../components/media-image/media-image";
 import { Section } from "../../../components/section/section";
@@ -25,6 +26,7 @@ const styles = tv({
     image: "absolute inset-0 h-full w-full object-cover",
     copy: "min-w-0 space-y-3 break-words",
     heading: "space-y-1",
+    number: "inline-flex items-center gap-0.5 align-bottom",
     description: "text-[length:calc(var(--type-caption)*0.9)]",
   },
 });
@@ -43,6 +45,11 @@ function seasonDate(value: string | null) {
     year: "numeric",
     timeZone: "UTC",
   }).format(date);
+}
+
+function episodeLabel(count: number) {
+  if (count === 0) return "No episodes yet";
+  return `${count} ${count === 1 ? "episode" : "episodes"}`;
 }
 
 export function Seasons(props: SeasonsProps) {
@@ -92,7 +99,20 @@ export function Seasons(props: SeasonsProps) {
                 <div class={classes.copy()}>
                   <div class={classes.heading()}>
                     <Text as="h3" size="cardTitle" id={`season-title-${season.id}`}>
-                      {season.number > 0 ? `#${season.number}` : season.title}
+                      {season.number > 0 ? (
+                        <span class={classes.number()}>
+                          <HashIcon
+                            class="size-4 shrink-0"
+                            strokeWidth={1.7}
+                            aria-hidden="true"
+                            focusable="false"
+                          />
+                          <span class="sr-only">Season </span>
+                          {season.number}
+                        </span>
+                      ) : (
+                        season.title
+                      )}
                       {date && (
                         <>
                           {" "}
@@ -107,7 +127,7 @@ export function Seasons(props: SeasonsProps) {
                     ) : (
                       season.episodes !== null && (
                         <Text as="p" size="cardTitle" tone="muted">
-                          {season.episodes} {season.episodes === 1 ? "episode" : "episodes"}
+                          {episodeLabel(season.episodes)}
                         </Text>
                       )
                     )}

@@ -169,8 +169,8 @@ test("live TV details place informational season cards between watch options and
     const [first, second, specials] = cards;
     if (!first || !second || !specials) throw new Error("Missing season cards");
     expect(Array.from(cards).map((card) => card.querySelector("h3")?.textContent)).toEqual([
-      "#1 May 2022",
-      "#2",
+      "Season 1 May 2022",
+      "Season 2",
       "Specials",
     ]);
     const date = first.querySelector("time");
@@ -178,7 +178,7 @@ test("live TV details place informational season cards between watch options and
     expect(date?.textContent).toContain("May");
     expect(first.textContent).toContain("8 episodes");
     expect(first.textContent).toContain("The first season.");
-    expect(second.textContent).toContain("0 episodes");
+    expect(second.textContent).toContain("No episodes yet");
     expect(second.textContent).toContain("No description available.");
     expect(specials.textContent).not.toContain("episodes");
     expect(specials.querySelector("time")).toBeNull();
@@ -226,7 +226,7 @@ test("future seasons retain the planned date and show Not released instead of ep
   try {
     await flush();
     const card = page.root.querySelector('[data-nav-id="season-102"]');
-    expect(card?.querySelector("h3")?.textContent).toBe("#2 December 2099");
+    expect(card?.querySelector("h3")?.textContent).toBe("Season 2 December 2099");
     expect(card?.textContent).toContain("Not released");
     expect(card?.textContent).not.toContain("10 episodes");
   } finally {
