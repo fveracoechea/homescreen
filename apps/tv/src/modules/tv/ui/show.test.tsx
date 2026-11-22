@@ -198,6 +198,43 @@ test("live TV details place informational season cards between watch options and
   }
 });
 
+test("future seasons retain the planned date and show Not released instead of episode count", async () => {
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async () =>
+        Response.json({
+          ...liveDetails,
+          show: {
+            ...liveDetails.show,
+            seasonSummaries: [
+              {
+                id: 102,
+                number: 2,
+                title: "Season 2",
+                airDate: "2099-12-01",
+                episodes: 10,
+                overview: "",
+                poster: null,
+              },
+            ],
+          },
+        }),
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  const page = await mount("/tv/22", true);
+  try {
+    await flush();
+    const card = page.root.querySelector('[data-nav-id="season-102"]');
+    expect(card?.querySelector("h3")?.textContent).toBe("#2 December 2099");
+    expect(card?.textContent).toContain("Not released");
+    expect(card?.textContent).not.toContain("10 episodes");
+  } finally {
+    await page.dispose();
+    wire.mockRestore();
+  }
+});
+
 test("TV header places its kind above the title and certification and genres below", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(async () => Response.json(liveDetails), {

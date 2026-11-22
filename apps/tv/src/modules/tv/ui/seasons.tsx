@@ -49,6 +49,7 @@ export function Seasons(props: SeasonsProps) {
   const { seasons } = props;
   if (seasons.length === 0) return null;
   const seasonCount = seasons.filter((season) => season.number > 0).length;
+  const today = new Date().toISOString().slice(0, 10);
   return (
     <Section
       title={
@@ -61,6 +62,7 @@ export function Seasons(props: SeasonsProps) {
       <Carousel size="seasons" aria-labelledby="seasons-heading">
         {seasons.map((season) => {
           const date = seasonDate(season.airDate);
+          const unreleased = date !== null && season.airDate !== null && season.airDate > today;
           return (
             <CarouselItem key={season.id}>
               <article
@@ -98,10 +100,16 @@ export function Seasons(props: SeasonsProps) {
                         </>
                       )}
                     </Text>
-                    {season.episodes !== null && (
+                    {unreleased ? (
                       <Text as="p" size="cardTitle" tone="muted">
-                        {season.episodes} {season.episodes === 1 ? "episode" : "episodes"}
+                        Not released
                       </Text>
+                    ) : (
+                      season.episodes !== null && (
+                        <Text as="p" size="cardTitle" tone="muted">
+                          {season.episodes} {season.episodes === 1 ? "episode" : "episodes"}
+                        </Text>
+                      )
                     )}
                   </div>
                   <Text
