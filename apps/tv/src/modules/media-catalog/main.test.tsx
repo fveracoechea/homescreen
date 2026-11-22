@@ -97,9 +97,15 @@ test("movie header groups certification, genres and runtime beneath the title", 
     expect(header.querySelector("p")?.textContent).toBe("Movie");
     expect(header.querySelector('[aria-label="US certification"]')?.textContent).toBe("PG-13");
     expect(header.querySelector('[aria-label="Movie information"]')?.textContent).toBe(
-      "PG-13·Drama·2h 0m",
+      "PG-13Drama2h 0m",
     );
     expect(header.querySelectorAll("svg")).toHaveLength(1);
+    expect(header.querySelectorAll('[data-slot="detail-facts"] > li')).toHaveLength(2);
+    expect(
+      Array.from(header.querySelectorAll('[data-slot="classification-group"]')).map(
+        (group) => group.textContent,
+      ),
+    ).toEqual(["PG-13Drama"]);
     expect(header.textContent.indexOf("Movie")).toBeLessThan(
       header.textContent.indexOf(detail.film.title),
     );
@@ -117,7 +123,7 @@ test("movie header groups certification, genres and runtime beneath the title", 
 
 test.each([
   { certification: null, genres: ["Drama"], runtime: 0, text: "Drama" },
-  { certification: "R", genres: [], runtime: 45, text: "R·45m" },
+  { certification: "R", genres: [], runtime: 45, text: "R45m" },
   { certification: null, genres: [], runtime: 0, text: undefined },
 ])("movie header omits missing facts without empty separators: %j", async (facts) => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(

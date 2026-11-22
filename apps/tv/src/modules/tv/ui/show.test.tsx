@@ -211,7 +211,7 @@ test("TV header places its kind above the title and certification and genres bel
     if (!header) throw new Error("Missing TV header");
     expect(header.querySelector("p")?.textContent).toBe("TV series");
     expect(header.querySelector('[aria-label="TV show information"]')?.textContent).toBe(
-      "TV-14·Drama",
+      "TV-14Drama",
     );
     expect(header.querySelector('[aria-label="US certification"]')?.textContent).toBe("TV-14");
     expect(header.querySelectorAll("svg")).toHaveLength(0);
