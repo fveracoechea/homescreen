@@ -30,7 +30,7 @@ export async function assertCarouselSnapping(view: Bun.WebView, artifacts: strin
   });
   for (const width of [420, 1280, 1920]) {
     await view.resize(width, 1080);
-    for (const label of ["Trending this week", "Your Apps"]) {
+    for (const label of ["Trending titles", "Your Apps"]) {
       const selector = `ol[aria-label=${JSON.stringify(label)}]`;
       const rail = `document.querySelector(${JSON.stringify(selector)})`;
       await view.evaluate(`(()=>{
@@ -59,6 +59,8 @@ export async function assertCarouselSnapping(view: Bun.WebView, artifacts: strin
 
 export async function assertScrolling(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('[data-nav-id=trending-tv-213375]')!==null");
+  await view.evaluate("document.querySelector('#trailers-panel').scrollIntoView()");
+  await waitFor(view, "document.querySelector('[data-nav-row=trailers]')!==null");
   for (const motion of ["no-preference", "reduce"]) {
     await view.cdp("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: motion }],
@@ -69,11 +71,11 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
     );
     expect(
       await view.evaluate(
-        "getComputedStyle(document.querySelector('ol[aria-label=\"Trending this week\"]')).scrollBehavior",
+        "getComputedStyle(document.querySelector('ol[aria-label=\"Trending titles\"]')).scrollBehavior",
       ),
     ).toBe(behavior);
     const immediate = await view.evaluate(`(()=>{
-      const rail=document.querySelector('ol[aria-label="Trending this week"]');
+      const rail=document.querySelector('ol[aria-label="Trending titles"]');
       window.scrollTo({top:0,behavior:'instant'});
       rail.scrollTo({left:0,behavior:'instant'});
       document.querySelector('[data-nav-id=trending-tv-213375]').focus({preventScroll:true});
@@ -86,10 +88,10 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
     expect(await view.evaluate("scrollY>0")).toBe(true);
     expect(
       await view.evaluate(
-        "document.querySelector('ol[aria-label=\"Trending this week\"]').scrollLeft>0",
+        "document.querySelector('ol[aria-label=\"Trending titles\"]').scrollLeft>0",
       ),
     ).toBe(true);
-    const rail = "document.querySelector('ol[aria-label=\"Trending this week\"]')";
+    const rail = "document.querySelector('ol[aria-label=\"Trending titles\"]')";
     await waitFor(view, `getComputedStyle(${rail}.parentElement.firstElementChild).opacity==='1'`);
     expect(await view.evaluate(`getComputedStyle(${rail}).scrollbarWidth`)).toBe("none");
     expect(
@@ -196,13 +198,15 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.press("ArrowDown");
   await focused(view, "featured-details");
   await view.press("ArrowRight");
-  await focused(view, "browse-films");
+  await focused(view, "featured-details");
   await view.press("ArrowDown");
   await focused(view, JSON.stringify(["demo.netflix", "preview"]));
   await view.press("ArrowRight");
   await focused(view, JSON.stringify(["demo.youtube", "preview"]));
   await view.press("ArrowDown");
-  await focused(view, "trending-movie-1368337");
+  await focused(view, "trending-tab-today");
+  await view.press("ArrowDown");
+  await focused(view, "trending-movie-693134");
   await view.evaluate("document.querySelector('[data-nav-id=trending-movie-1368337]').focus()");
   await focused(view, "trending-movie-1368337");
   for (let index = 0; index < 5; index += 1) await view.press("ArrowRight");
@@ -215,7 +219,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   ).toBe(true);
   await Bun.write(`${artifacts}/navigation-film-rail.png`, await view.screenshot());
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('h1').textContent==='The Body'");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='The Body'");
   await focused(view, "overview");
   await view.press("ArrowDown");
   await focused(view, "video-wl7uj7n7DoY");
@@ -415,10 +419,10 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await focused(view, favorite(1));
   const before = await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`);
   await click(view, "nav a:nth-child(2)");
-  await waitFor(view, "document.querySelector('h1').textContent==='Settings'");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Settings'");
   await focused(view, "settings");
   await view.evaluate("history.back()");
-  await waitFor(view, "document.querySelector('h1').textContent==='Edit pinned apps'");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Edit pinned apps'");
   await focused(view, favorite(1));
   expect(await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`)).toBe(before);
   await click(view, "nav a:nth-child(2)");
@@ -440,29 +444,29 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, "settings");
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('h1').textContent==='Settings'");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Settings'");
   await focused(view, "settings");
   await click(view, "nav a");
   await focused(view, "overview");
   await view.press("ArrowRight");
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('h1').textContent==='Settings'");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Settings'");
   await focused(view, "settings");
   await view.evaluate(
     "(()=>{history.pushState(null,'','?route=%2Fmissing');window.dispatchEvent(new PopStateEvent('popstate'))})()",
   );
-  await waitFor(view, "document.querySelector('h1').textContent==='Screen not found'");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Screen not found'");
   await view.press("ArrowLeft");
   await focused(view, "overview");
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('h1').textContent==='Dune: Part Two'");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Dune: Part Two'");
   await focused(view, "overview");
   await view.reload();
   await waitFor(view, "document.querySelector('#featured-title')!==null");
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
   expect(before).toContain("configured.1");
   await click(view, "nav a:nth-child(2)");
-  await waitFor(view, "document.querySelector('h1').textContent==='Settings'");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Settings'");
   await focused(view, "settings");
   await Bun.write(`${artifacts}/navigation-history.png`, await view.screenshot());
 }

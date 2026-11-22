@@ -14,7 +14,7 @@ test("detail trailers use artwork cards in the official trailer carousel", () =>
     />,
   );
   expect(markup).toContain('aria-label="Official trailers"');
-  expect(markup.match(/src="\/media\/dune-backdrop.jpg"/g) ?? []).toHaveLength(2);
+  expect(markup.match(/src="https:\/\/i.ytimg.com\/vi\//g) ?? []).toHaveLength(2);
   expect(markup).toContain("aspect-video");
   expect(markup).toContain("Watch Dune: Part Two: Official trailer on YouTube (new tab)");
   expect(markup).toContain('data-nav-id="video-X1aFkAkFASk"');
@@ -53,7 +53,7 @@ test("detail trailers handle missing artwork and empty video collections", () =>
       videos={[{ key: "X1aFkAkFASk", name: "Official trailer" }]}
     />,
   );
-  expect(withoutArtwork).not.toContain("<img");
+  expect(withoutArtwork).toContain('src="https://i.ytimg.com/vi/X1aFkAkFASk/maxresdefault.jpg"');
   expect(withoutArtwork).toContain("https://www.youtube.com/watch?v=X1aFkAkFASk");
   const empty = render(<Trailers.UI.Videos title="Dune: Part Two" artwork={null} videos={[]} />);
   expect(empty).not.toContain("No official YouTube trailers available.");
@@ -67,7 +67,6 @@ test("live trailers each use their own YouTube thumbnail without loading embedde
     <Trailers.UI.Videos
       title="Dune"
       artwork="/media/dune-backdrop.jpg"
-      source="live"
       videos={[
         { key: "X1aFkAkFASk", name: "Official trailer" },
         { key: "Way9Dexny3w", name: "Official trailer 2" },

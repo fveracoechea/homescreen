@@ -1,6 +1,8 @@
 import { hc, type InferRequestType, type InferResponseType } from "hono/client";
 import type { MediaAppType } from "@homescreen/server/rpc";
-import { useQuery, queryOptions } from "@tanstack/preact-query";
+import { useQuery, queryOptions, useQueryClient } from "@tanstack/preact-query";
+import { useCallback } from "preact/hooks";
+import { useSyncExternalStore } from "preact/compat";
 
 function client() {
   return hc<MediaAppType>(location.origin);
@@ -23,13 +25,6 @@ type DiscoveryRequest = InferRequestType<Client["media"]["discovery"]["$get"]>["
 export type DiscoveryQuery = Omit<DiscoveryRequest, "region"> & {
   region?: DiscoveryRequest["region"];
 };
-
-function enabled() {
-  return (
-    typeof document !== "undefined" &&
-    document.querySelector('meta[name="homescreen-media"]')?.getAttribute("content") === "live"
-  );
-}
 
 interface CatalogInput<Selected = CatalogData> {
   category: InferRequestType<Client["media"]["catalog"]["$get"]>["query"]["category"];
@@ -55,7 +50,7 @@ function catalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
       if (!response.ok) throw new Error("Movie data is unavailable");
       return response.json();
     },
-    enabled: enabled(),
+    networkMode: "always",
     staleTime: 120000,
     retry: false,
     ...(select ? { select } : {}),
@@ -75,7 +70,7 @@ function film<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
       if (!response.ok) throw new Error("Movie data is unavailable");
       return response.json();
     },
-    enabled: enabled(),
+    networkMode: "always",
     staleTime: 120000,
     retry: false,
     ...(select ? { select } : {}),
@@ -91,7 +86,7 @@ function discovery(input: DiscoveryQuery) {
       if (!response.ok) throw new Error("Movie data is unavailable");
       return response.json();
     },
-    enabled: enabled(),
+    networkMode: "always",
     staleTime: 120000,
     retry: false,
   });
@@ -110,18 +105,41 @@ function show(input: ShowInput) {
       if (!response.ok) throw new Error("TV data is unavailable");
       return response.json();
     },
-    enabled: enabled(),
+    networkMode: "always",
     staleTime: 120000,
     retry: false,
   });
 }
 
 export const MediaCatalog = {
-  enabled,
   catalog,
   film,
   discovery,
   show,
+  useRecovery() {
+    const queryClient = useQueryClient();
+    const cache = queryClient.getQueryCache();
+    const subscribe = useCallback((notify: () => void) => cache.subscribe(notify), [cache]);
+    const getSnapshot = useCallback(
+      () =>
+        cache
+          .findAll({ queryKey: ["live-media"], type: "active" })
+          .some((query) => query.state.status === "error"),
+      [cache],
+    );
+    const unavailable = useSyncExternalStore(subscribe, getSnapshot);
+    return {
+      unavailable,
+      retry() {
+        queryClient
+          .resetQueries({
+            queryKey: ["live-media"],
+            predicate: (query) => query.state.status === "error",
+          })
+          .catch(() => {});
+      },
+    };
+  },
   useShow(input: ShowInput) {
     return useQuery(show(input));
   },

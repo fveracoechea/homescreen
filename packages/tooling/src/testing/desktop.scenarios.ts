@@ -32,7 +32,11 @@ export function desktopAssertions({
     });
     const initial = new URL(url).searchParams.get("route");
     await heading(
-      initial === "/settings" ? "Settings" : initial ? "Screen not found" : "Dune: Part Two",
+      initial === "/settings"
+        ? "Settings"
+        : initial
+          ? "Screen not found"
+          : "Unable to load recommendations",
     );
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
     if (!initial) {
@@ -50,7 +54,7 @@ export function desktopAssertions({
       await view.reload();
       await heading(initial === "/settings" ? "Settings" : "Screen not found");
       await clickNavigation("nav a");
-      await heading("Dune: Part Two");
+      await heading("Unable to load recommendations");
       expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
       await clickNavigation("nav a:nth-child(2)");
       await heading("Settings");
@@ -60,11 +64,11 @@ export function desktopAssertions({
     await view.reload();
     await heading("Settings");
     await view.evaluate("history.back()");
-    await heading("Dune: Part Two");
+    await heading("Unable to load recommendations");
     await view.evaluate("history.forward()");
     await heading("Settings");
     await clickNavigation("nav a");
-    await heading("Dune: Part Two");
+    await heading("Unable to load recommendations");
     await clickNavigation("nav a:nth-child(2)");
     await heading("Settings");
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);

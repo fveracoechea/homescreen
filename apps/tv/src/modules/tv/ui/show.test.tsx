@@ -5,20 +5,24 @@ import { act } from "preact/test-utils";
 import { App } from "../../../App";
 import { FileLocationProvider } from "../../../lib/file-location";
 import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
+import { mediaResponse } from "../../../testing/media-fixtures";
 
 async function mount(route: string, live = false) {
   const browser = new Window({
-    url: `file:///desktop/index.html?route=${encodeURIComponent(route)}`,
+    url: `http://localhost/?route=${encodeURIComponent(route)}`,
   });
   Object.assign(globalThis, {
     window: browser,
     document: browser.document,
     location: browser.location,
   });
-  if (live) {
-    browser.happyDOM.setURL(`http://localhost/?route=${encodeURIComponent(route)}`);
-    document.head.innerHTML = '<meta name="homescreen-media" content="live">';
-  }
+  const wire = !live
+    ? spyOn(globalThis, "fetch").mockImplementation(
+        Object.assign(async (input: RequestInfo | URL) => mediaResponse(input), {
+          preconnect: globalThis.fetch.preconnect,
+        }),
+      )
+    : undefined;
   const client = new QueryClient();
   const root = document.createElement("div");
   document.body.append(root);
@@ -32,12 +36,17 @@ async function mount(route: string, live = false) {
       root,
     ),
   );
+  if (!live)
+    await act(async () => {
+      await Bun.sleep(30);
+    });
   return {
     root,
     browser,
     async dispose() {
       await act(() => render(null, root));
       client.clear();
+      wire?.mockRestore();
       await browser.happyDOM.close();
     },
   };
@@ -385,8 +394,11 @@ test("TV loading and failure retain shell navigation and expose a working retry"
     expect(page.root.querySelectorAll("nav a")).toHaveLength(2);
     pending.resolve(new Response("Unavailable", { status: 503 }));
     await flush();
-    expect(page.root.querySelector('[role="alert"]')?.textContent).toBe(
-      "Live TV details are unavailable.",
+    expect(page.root.querySelector('[role="alert"]')?.textContent).toContain(
+      "Unable to load TV details",
+    );
+    expect(page.root.querySelector('[data-nav-id="retry-tv-details"]')?.textContent).toContain(
+      "Try again",
     );
     page.root.querySelector<HTMLElement>(":focus")?.blur();
     page.browser.document.dispatchEvent(
@@ -414,10 +426,10 @@ test("unknown TV deep links retain an actionable home recovery", async () => {
   const fixture = await mount("/tv/99999999999");
   const { root } = fixture;
   try {
-    expect(root.querySelector("h1")?.textContent).toBe("TV show not found");
-    await act(() =>
-      root.querySelector<HTMLAnchorElement>('[data-nav-id="home-recovery"]')?.click(),
-    );
+    expect(root.querySelector("h1")?.textContent).toBe("Unable to load TV details");
+    await act(() => root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]')?.click());
+    await flush();
+    await flush();
     expect(root.querySelector("#featured-title")?.textContent).toBe("Dune: Part Two");
   } finally {
     await fixture.dispose();

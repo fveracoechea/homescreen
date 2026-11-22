@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { Movie } from "../../../../../apps/tv/src/modules/movie/main";
+import { filmFixture } from "@homescreen/tv/testing/media-fixtures";
 import type { BrowserScenario } from "../scenario";
 
 async function waitFor(view: Bun.WebView, expression: string) {
@@ -15,13 +15,15 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
     const home = Promise.withResolvers<void>();
     const details = Promise.withResolvers<void>();
     const images = Promise.withResolvers<void>();
-    const selected = Movie.offline.find({ id: "693134" });
-    if (!selected) throw new Error("Missing movie fixture");
-    const film = { ...selected.film, artwork: "/art.jpg", poster: "/art.jpg", trailers: [] };
-    const index = (await Bun.file(new URL(fileUrl)).text()).replace(
-      "</head>",
-      '<meta name="homescreen-media" content="live"></head>',
-    );
+    const selected = filmFixture();
+    const film = {
+      ...selected.film,
+      title: "A long movie title that spans two lines",
+      artwork: "/art.jpg",
+      poster: "/art.jpg",
+      trailers: [],
+    };
+    const index = await Bun.file(new URL(fileUrl)).text();
     const server = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
@@ -40,17 +42,19 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
           });
         }
         if (url.pathname.startsWith("/media/movies/")) {
-          await details.promise;
+          if (!url.pathname.endsWith("/693134")) await details.promise;
           return Response.json({ ...selected, film, source: "live", region: "US" });
         }
         if (url.pathname === "/art.jpg") {
           await images.promise;
-          return new Response(Bun.file(new URL(selected.film.poster ?? "", fileUrl)));
+          return new Response(
+            Bun.file(new URL(`../data${selected.film.poster?.slice(1)}`, import.meta.url)),
+          );
         }
         if (url.pathname === "/main.js" || url.pathname === "/styles.css")
           return new Response(Bun.file(new URL(`.${url.pathname}`, fileUrl)));
         if (/^\/media\/[a-f0-9]+\.(jpg|png)$/.test(url.pathname))
-          return new Response(Bun.file(new URL(`.${url.pathname}`, fileUrl)));
+          return new Response(Bun.file(new URL(`../data${url.pathname}`, import.meta.url)));
         return new Response(index, { headers: { "content-type": "text/html" } });
       },
     });
@@ -64,10 +68,10 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
       },
       async run(view) {
         await view.resize(width, 800);
-        await waitFor(view, "document.querySelector('[aria-label=\"Loading featured movie\"]')");
+        await waitFor(view, "document.querySelector('[aria-label=\"Loading featured title\"]')");
         expect(
           await view.evaluate(
-            "document.querySelector('[aria-label=\"Loading featured movie\"]').closest('section').querySelector('[class*=animate-pulse]')===null",
+            "document.querySelector('[aria-label=\"Loading featured title\"]').closest('section').querySelector('[class*=animate-pulse]')===null",
           ),
         ).toBe(true);
         const shelves =
@@ -85,7 +89,7 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
             window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
           })()`);
         await waitFor(view, "document.querySelector('[data-nav-row=popular]')");
-        await view.evaluate("document.querySelector('[data-nav-row=popular]').click()");
+        await view.evaluate("document.querySelectorAll('[data-nav-row=popular]')[2].click()");
         await waitFor(view, "document.querySelector('[aria-label=\"Loading movie details\"]')");
         expect(
           await view.evaluate(

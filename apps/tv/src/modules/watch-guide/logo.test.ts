@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { logo } from "./logo";
 
-test("provider logos preserve local snapshots and permit only normalized TMDB images", () => {
-  expect(logo("/64fLWeSyZ1KQZhIdvTdy4QHeWty.png")).toBe("./media/e339b9309a7c2c40.png");
+test("provider logos permit only normalized TMDB images", () => {
+  expect(logo("/64fLWeSyZ1KQZhIdvTdy4QHeWty.png")).toBeUndefined();
   expect(logo("https://image.tmdb.org/t/p/w185/provider.png")).toBe(
     "https://image.tmdb.org/t/p/w185/provider.png",
   );

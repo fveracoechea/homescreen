@@ -4,19 +4,41 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { App } from "../../../App";
 import { FileLocationProvider } from "../../../lib/file-location";
+import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
+import { MediaCatalog } from "../../media-catalog/main";
+import { mediaResponse } from "../../../testing/media-fixtures";
 
 async function mount(route = "/") {
   const browser = new Window({
-    url: `file:///desktop/index.html?route=${encodeURIComponent(route)}`,
+    url: `http://localhost/desktop/index.html?route=${encodeURIComponent(route)}`,
   });
-  Object.assign(globalThis, { window: browser, document: browser.document });
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    location: browser.location,
+  });
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(async (input: RequestInfo | URL) => mediaResponse(input), {
+      preconnect: globalThis.fetch.preconnect,
+    }),
+  );
+  const client = new QueryClient();
+  await Promise.all([
+    client.fetchQuery(MediaCatalog.discovery({ section: "trending", category: "today" })),
+    client.fetchQuery(MediaCatalog.discovery({ section: "trailers", category: "popular" })),
+    client.fetchQuery(MediaCatalog.discovery({ section: "popular", category: "streaming" })),
+    client.fetchQuery(MediaCatalog.film({ id: "693134" })),
+    client.fetchQuery(MediaCatalog.film({ id: "1368337" })),
+  ]);
   const root = document.createElement("div");
   document.body.append(root);
   await act(() =>
     render(
-      <FileLocationProvider>
-        <App />
-      </FileLocationProvider>,
+      <QueryClientProvider client={client}>
+        <FileLocationProvider>
+          <App />
+        </FileLocationProvider>
+      </QueryClientProvider>,
       root,
     ),
   );
@@ -25,12 +47,14 @@ async function mount(route = "/") {
     root,
     async dispose() {
       await act(() => render(null, root));
+      client.clear();
+      wire.mockRestore();
       await browser.happyDOM.close();
     },
   };
 }
 
-test("home film links navigate through preact-iso to full offline details and back", async () => {
+test("home film links navigate through preact-iso to live details and back", async () => {
   const fixture = await mount();
   const { root } = fixture;
   const scroll = spyOn(fixture.browser, "scrollTo");
@@ -56,7 +80,7 @@ test("home film links navigate through preact-iso to full offline details and ba
     );
     expect(root.querySelector("#film-title")?.textContent).toBe("Dune: Part Two");
     const trailer = root.querySelector<HTMLAnchorElement>('[data-nav-row="videos"]');
-    expect(trailer?.querySelector("img")?.getAttribute("src")).toContain("/media/");
+    expect(trailer?.querySelector("img")?.getAttribute("src")).toContain("https://i.ytimg.com/");
     expect(trailer?.getAttribute("href")).toStartWith("https://www.youtube.com/watch?v=");
     expect(trailer?.closest("ol")?.getAttribute("aria-label")).toBe("Official trailers");
   } finally {
@@ -72,7 +96,7 @@ test("movie deep links show US listings without a country selector or external o
   try {
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
     expect(root.querySelector("nav a")?.getAttribute("href")).toBe(
-      `file:///desktop/index.html?route=${encodeURIComponent(home)}`,
+      `http://localhost/desktop/index.html?route=${encodeURIComponent(home)}`,
     );
     expect(root.querySelector("#watch-heading")?.textContent).toBe("Where to watch");
     expect(root.querySelector('[data-nav-row="watch-region"]')).toBeNull();
@@ -105,7 +129,10 @@ test("unknown and malformed film links offer a useful return", async () => {
   for (const route of ["/movies/nope", "/movies/123", "/movies/-1"]) {
     const fixture = await mount(route);
     try {
-      expect(fixture.root.querySelector("h1")?.textContent).toBe("Film not found");
+      await act(async () => {
+        await Bun.sleep(20);
+      });
+      expect(fixture.root.querySelector("h1")?.textContent).toBe("Unable to load movie details");
       expect(fixture.root.querySelector('[data-nav-id="back-to-films"]') === null).toBe(true);
       expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
     } finally {

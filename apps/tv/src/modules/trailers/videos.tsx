@@ -9,11 +9,10 @@ interface VideosProps {
   title: string;
   artwork: string | null;
   videos: readonly { key: string; name: string }[];
-  source?: "live" | "snapshot";
 }
 
 export function Videos(props: VideosProps) {
-  const { title, artwork, videos, source = "snapshot" } = props;
+  const { title, artwork, videos } = props;
   return (
     <Section title="Videos" headingId="videos-heading">
       <Stack>
@@ -29,7 +28,6 @@ export function Videos(props: VideosProps) {
                   video={video}
                   navId={`video-${video.key}`}
                   row="videos"
-                  source={source}
                 />
               </CarouselItem>
             ))}

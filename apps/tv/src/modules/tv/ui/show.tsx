@@ -1,22 +1,17 @@
-import { useLocation } from "preact-iso";
 import { tv } from "tailwind-variants";
-import { Button, ButtonLink } from "../../../components/button/button";
+import { NetworkFailure } from "../../../components/network-failure/network-failure";
 import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
 import { DetailFacts } from "../../../components/detail-intro/detail-facts";
 import { CarouselSkeleton } from "../../../components/carousel/carousel";
 import { Skeleton } from "../../../components/skeleton/skeleton";
-import { Icon } from "../../../components/icon/icon";
 import { Page, Stack } from "../../../components/layout/layout";
 import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
-import { routeHref } from "../../../lib/file-location";
 import { WatchGuide } from "../../watch-guide/main";
 import { Trailers } from "../../trailers/main";
-import { offline } from "../offline";
-import { Navigation } from "../../navigation/main";
 import { Cast } from "../../cast/main";
 import { MediaCatalog, type LiveShowDetails } from "../../media-catalog/main";
-import { formatDate, formatLanguage, formatReleaseDate } from "../../../lib/format";
+import { formatLanguage, formatReleaseDate } from "../../../lib/format";
 import { Seasons } from "./seasons";
 
 const styles = tv({
@@ -24,7 +19,6 @@ const styles = tv({
     body: "pb-14",
     metadata: "grid gap-x-10 gap-y-5 sm:grid-cols-2 [&_dt]:font-semibold",
     watchRow: "grid items-start gap-10 lg:grid-cols-2 lg:gap-24",
-    unavailable: "py-16",
   },
 });
 const classes = styles();
@@ -34,15 +28,6 @@ interface ShowProps {
 
 export function Show(props: ShowProps) {
   const { id } = props;
-  return MediaCatalog.enabled() ? (
-    <LiveShow {...props} />
-  ) : (
-    <ShowContent details={offline.find({ id, region: "US" })} source="snapshot" />
-  );
-}
-
-function LiveShow(props: ShowProps) {
-  const { id } = props;
   const result = MediaCatalog.useShow({
     id,
     region: "US",
@@ -51,24 +36,18 @@ function LiveShow(props: ShowProps) {
   if (result.isError)
     return (
       <Page>
-        <Stack>
-          <p role="alert">Live TV details are unavailable.</p>
-          <Button
-            data-nav-id="retry-tv-details"
-            data-nav-row="detail-recovery"
-            data-nav-fallback="content"
-            onClick={() => {
-              result.refetch().catch(() => {});
-            }}
-          >
-            Retry TV details
-          </Button>
-        </Stack>
+        <NetworkFailure
+          title="Unable to load TV details"
+          navId="retry-tv-details"
+          onRetry={() => {
+            result.refetch().catch(() => {});
+          }}
+        />
       </Page>
     );
   return (
     <div key={id} class="motion-safe:animate-[content-reveal_360ms_ease-out]">
-      <ShowContent details={result.data} source="live" />
+      <ShowContent details={result.data} />
     </div>
   );
 }
@@ -99,14 +78,7 @@ function ShowSkeleton() {
 }
 
 interface ShowContentProps {
-  details:
-    | ReturnType<typeof offline.find>
-    | {
-        show: LiveShowDetails["show"];
-        region: LiveShowDetails["region"];
-        availability: LiveShowDetails["availability"];
-      };
-  source: "live" | "snapshot";
+  details: LiveShowDetails;
 }
 
 function seriesLength(show: Pick<LiveShowDetails["show"], "seasons" | "episodes">) {
@@ -119,29 +91,7 @@ function seriesLength(show: Pick<LiveShowDetails["show"], "seasons" | "episodes"
 }
 
 function ShowContent(props: ShowContentProps) {
-  const { details, source } = props;
-  const { query } = useLocation();
-  if (!details)
-    return (
-      <Page class={classes.unavailable()}>
-        <Stack>
-          <Text as="h1" size="title">
-            TV show not found
-          </Text>
-          <Text as="p">This show or region is not in the offline selection.</Text>
-          <div>
-            <ButtonLink
-              href={routeHref(Navigation.links.home({ returnTo: query.returnTo }))}
-              data-nav-id="home-recovery"
-              data-nav-row="detail-back"
-              data-nav-fallback="content"
-            >
-              <Icon name="back" /> Go home
-            </ButtonLink>
-          </div>
-        </Stack>
-      </Page>
-    );
+  const { details } = props;
   const { show, availability } = details;
   return (
     <>
@@ -209,24 +159,13 @@ function ShowContent(props: ShowContentProps) {
       <Page class={classes.body()}>
         <Stack space="section">
           <div class={classes.watchRow()}>
-            <Trailers.UI.Videos
-              title={show.title}
-              artwork={show.artwork}
-              videos={show.trailers}
-              source={source}
-            />
+            <Trailers.UI.Videos title={show.title} artwork={show.artwork} videos={show.trailers} />
             <Section title="Where to watch" headingId="watch-heading">
               <WatchGuide.UI.Options availability={availability} />
             </Section>
           </div>
           <Seasons seasons={show.seasonSummaries} />
           <Cast.UI.Rail members={show.cast} title="Series cast" />
-          {source === "snapshot" && (
-            <Text as="p" size="caption" tone="muted">
-              Series metadata and aggregate cast credits from TMDB. Snapshot{" "}
-              {formatDate(offline.retrieved)}.
-            </Text>
-          )}
         </Stack>
       </Page>
     </>

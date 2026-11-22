@@ -10,7 +10,6 @@ import {
   ShowQuery,
 } from "@homescreen/contracts/media-catalog/schemas";
 import { MediaCatalog } from "./modules/media-catalog/main";
-import { Env } from "./env";
 
 export const mediaApp = new Hono()
   .basePath("/media")
@@ -21,7 +20,6 @@ export const mediaApp = new Hono()
     context.header("x-content-type-options", "nosniff");
   })
   .onError((_error, context) => context.json({ error: "Movie data is unavailable" }, 503))
-  .get("/config", (context) => context.json({ live: Boolean(Env.TMDB_API_ACCESS_TOKEN) }))
   .get(
     "/discovery",
     validator("query", (value, context) => {

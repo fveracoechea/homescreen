@@ -5,13 +5,30 @@ import { act } from "preact/test-utils";
 import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
 import { App } from "./App";
 import { FileLocationProvider } from "./lib/file-location";
+import { MediaCatalog } from "./modules/media-catalog/main";
+import { mediaResponse } from "./testing/media-fixtures";
 
 async function mount(path = "/") {
   const browser = new Window({
-    url: `file:///desktop/index.html?route=${encodeURIComponent(path)}`,
+    url: `http://localhost/desktop/index.html?route=${encodeURIComponent(path)}`,
   });
-  Object.assign(globalThis, { document: browser.document, window: browser });
+  Object.assign(globalThis, {
+    document: browser.document,
+    window: browser,
+    location: browser.location,
+  });
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(async (input: RequestInfo | URL) => mediaResponse(input), {
+      preconnect: globalThis.fetch.preconnect,
+    }),
+  );
   const client = new QueryClient();
+  await Promise.all([
+    client.fetchQuery(MediaCatalog.discovery({ section: "trending", category: "today" })),
+    client.fetchQuery(MediaCatalog.discovery({ section: "trailers", category: "popular" })),
+    client.fetchQuery(MediaCatalog.discovery({ section: "popular", category: "streaming" })),
+    client.fetchQuery(MediaCatalog.film({ id: "693134" })),
+  ]);
   const root = document.createElement("div");
   document.body.append(root);
   await act(() =>
@@ -31,6 +48,7 @@ async function mount(path = "/") {
     async close() {
       await act(() => render(null, root));
       client.clear();
+      wire.mockRestore();
       await browser.happyDOM.close();
     },
   };
@@ -74,7 +92,7 @@ test("a fresh home accepts directional input without Tab or pointer focus", asyn
     expect(press("ArrowDown")).toBe(true);
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("featured-details");
     expect(press("ArrowRight")).toBe(true);
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("browse-films");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("featured-details");
     expect(press("Enter")).toBe(false);
   } finally {
     await page.close();
@@ -101,7 +119,7 @@ test("settings edits pinned apps and shows credits without a companion connectio
     await act(() => page.root.querySelector<HTMLAnchorElement>("nav a")?.click());
     expect(page.root.querySelector('[aria-label="Your Apps"] button')?.textContent).toBe("NETFLIX");
     expect(page.root.querySelector("#app-search")).toBeNull();
-    expect(page.client.getQueryCache().getAll()).toHaveLength(0);
+    expect(page.root.textContent).not.toContain("TMDB snapshot");
   } finally {
     await page.close();
   }
@@ -114,7 +132,7 @@ test("unknown routes preserve Home and Settings navigation", async () => {
     expect(page.root.textContent).toContain("Use Home or Settings to continue.");
     expect(page.root.querySelectorAll("nav a")).toHaveLength(2);
     expect(page.root.querySelector("nav a")?.getAttribute("href")).toBe(
-      "file:///desktop/index.html",
+      "http://localhost/desktop/index.html",
     );
   } finally {
     await page.close();

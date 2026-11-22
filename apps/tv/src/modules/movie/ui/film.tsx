@@ -1,5 +1,5 @@
 import { tv } from "tailwind-variants";
-import { Button } from "../../../components/button/button";
+import { NetworkFailure } from "../../../components/network-failure/network-failure";
 import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
 import { DetailFacts } from "../../../components/detail-intro/detail-facts";
 import { Skeleton } from "../../../components/skeleton/skeleton";
@@ -9,17 +9,15 @@ import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
 import { WatchGuide } from "../../watch-guide/main";
 import { Trailers } from "../../trailers/main";
-import { offline } from "../offline";
 import { Cast } from "../../cast/main";
 import { MediaCatalog, type LiveFilmDetails } from "../../media-catalog/main";
-import { formatDate, formatLanguage, formatReleaseDate, formatUsd } from "../../../lib/format";
+import { formatLanguage, formatReleaseDate, formatUsd } from "../../../lib/format";
 
 const styles = tv({
   slots: {
     body: "pb-14",
     metadata: "grid gap-x-10 gap-y-5 sm:grid-cols-2 [&_dt]:font-semibold",
     watchRow: "grid items-start gap-10 lg:grid-cols-2 lg:gap-24",
-    unavailable: "py-16",
   },
 });
 const classes = styles();
@@ -29,38 +27,23 @@ interface FilmProps {
 
 export function Film(props: FilmProps) {
   const { id } = props;
-  return MediaCatalog.enabled() ? (
-    <LiveFilm {...props} />
-  ) : (
-    <FilmContent details={offline.find({ id })} source="snapshot" />
-  );
-}
-
-function LiveFilm(props: FilmProps) {
-  const { id } = props;
   const result = MediaCatalog.useFilm({ id, region: "US" });
   if (result.isPending) return <FilmSkeleton />;
   if (result.isError)
     return (
       <Page>
-        <Stack>
-          <p role="alert">Live movie details are unavailable.</p>
-          <Button
-            data-nav-id="retry-movie-details"
-            data-nav-row="detail-recovery"
-            data-nav-fallback="content"
-            onClick={() => {
-              result.refetch().catch(() => {});
-            }}
-          >
-            Retry movie details
-          </Button>
-        </Stack>
+        <NetworkFailure
+          title="Unable to load movie details"
+          navId="retry-movie-details"
+          onRetry={() => {
+            result.refetch().catch(() => {});
+          }}
+        />
       </Page>
     );
   return (
     <div key={id} class="motion-safe:animate-[content-reveal_360ms_ease-out]">
-      <FilmContent details={result.data} source="live" />
+      <FilmContent details={result.data} />
     </div>
   );
 }
@@ -90,13 +73,7 @@ function FilmSkeleton() {
 }
 
 interface FilmContentProps {
-  details:
-    | ReturnType<typeof offline.find>
-    | {
-        film: LiveFilmDetails["film"];
-        availability: LiveFilmDetails["availability"];
-      };
-  source: "live" | "snapshot";
+  details: LiveFilmDetails;
 }
 
 function score(film: Pick<LiveFilmDetails["film"], "rating" | "votes">) {
@@ -106,19 +83,7 @@ function score(film: Pick<LiveFilmDetails["film"], "rating" | "votes">) {
 }
 
 function FilmContent(props: FilmContentProps) {
-  const { details, source } = props;
-  const live = source === "live";
-  if (!details)
-    return (
-      <Page class={classes.unavailable()}>
-        <Stack>
-          <Text as="h1" size="title">
-            Film not found
-          </Text>
-          <Text as="p">This film is not in the offline selection.</Text>
-        </Stack>
-      </Page>
-    );
+  const { details } = props;
   const { film, availability } = details;
   return (
     <>
@@ -185,22 +150,12 @@ function FilmContent(props: FilmContentProps) {
       <Page class={classes.body()}>
         <Stack space="section">
           <div class={classes.watchRow()}>
-            <Trailers.UI.Videos
-              title={film.title}
-              artwork={film.artwork}
-              videos={film.trailers}
-              source={source}
-            />
+            <Trailers.UI.Videos title={film.title} artwork={film.artwork} videos={film.trailers} />
             <Section title="Where to watch" headingId="watch-heading">
               <WatchGuide.UI.Options availability={availability} />
             </Section>
           </div>
           <Cast.UI.Rail members={film.cast} />
-          {!live && (
-            <Text as="p" size="caption" tone="muted">
-              Film metadata and portraits from TMDB. Snapshot {formatDate(offline.retrieved)}.
-            </Text>
-          )}
         </Stack>
       </Page>
     </>

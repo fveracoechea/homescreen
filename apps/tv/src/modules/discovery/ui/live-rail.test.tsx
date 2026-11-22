@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
 import { Window } from "happy-dom";
 import { App } from "../../../App";
 import { FileLocationProvider } from "../../../lib/file-location";
+import { filmFixture } from "../../../testing/media-fixtures";
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 function expectNaturalTitleHeight(root: Element) {
@@ -36,7 +37,6 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     location: browser.location,
     IntersectionObserver: observeVisibility,
   });
-  document.head.innerHTML = '<meta name="homescreen-media" content="live">';
   const requests: URL[] = [];
   const pending = Promise.withResolvers<Response>();
   let cancelled = false;
@@ -45,6 +45,11 @@ test("home loads rows on visibility, fetches only the changed category, and reus
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
         const url = new URL(request.url);
+        if (url.pathname === "/media/movies/11")
+          return Response.json({
+            ...filmFixture(),
+            film: { ...filmFixture().film, id: 11, title: "today" },
+          });
         requests.push(url);
         if (url.searchParams.get("category") === "tv") {
           request.signal.addEventListener("abort", () => {
@@ -91,12 +96,13 @@ test("home loads rows on visibility, fetches only the changed category, and reus
         root,
       ),
     );
-    expect(root.querySelector('[aria-label="Loading featured movie"]') !== null).toBe(true);
+    expect(root.querySelector('[aria-label="Loading featured title"]') !== null).toBe(true);
     expect(root.querySelector("#trending-panel output .aspect-\\[2\\/3\\]") !== null).toBe(true);
     expect(root.querySelectorAll('#trending-panel [aria-hidden="true"] > li')).toHaveLength(7);
     expect(root.querySelector("#trailers-panel output .aspect-video") !== null).toBe(true);
     expect(root.querySelectorAll('#trailers-panel [aria-hidden="true"] > li')).toHaveLength(4);
     expect(root.querySelector("#popular-panel output [data-nav-id]")).toBeNull();
+    await flush();
     await flush();
     expect(requests.map((url) => url.searchParams.get("section"))).toEqual(["trending"]);
     expect(root.querySelector("#featured-title")?.textContent).toBe("today");

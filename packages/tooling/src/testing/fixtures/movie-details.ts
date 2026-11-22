@@ -1,6 +1,7 @@
 import { expect } from "bun:test";
 import type { BrowserScenario } from "../scenario";
 import { assertDetails, assertCollections } from "./movie-details.scenarios";
+import { serveMediaFixture } from "../media-server";
 
 export const scenarios = [
   ...[
@@ -20,11 +21,12 @@ export const scenarios = [
     name: empty.name,
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup({ fileUrl, artifacts }) {
-      const url = new URL(fileUrl);
+      const fixture = serveMediaFixture(fileUrl);
+      const url = new URL(fixture.url);
       url.searchParams.set("route", empty.route);
       return {
         url: url.href,
-        stop() {},
+        stop: () => fixture.stop(),
         async run(view) {
           await view.resize(1280, 720);
           await view.evaluate(
@@ -70,8 +72,7 @@ export const scenarios = [
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup(input) {
       return {
-        url: input.fileUrl,
-        stop() {},
+        ...serveMediaFixture(input.fileUrl),
         run: (view) => assertDetails({ view, artifacts: input.artifacts, ...viewport }),
       };
     },
@@ -81,8 +82,7 @@ export const scenarios = [
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup(input) {
       return {
-        url: input.fileUrl,
-        stop() {},
+        ...serveMediaFixture(input.fileUrl),
         run: (view) => assertCollections(view, input.artifacts),
       };
     },

@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./testing/media-fixtures": "./src/testing/media-fixtures.ts"
+  },
   "scripts": {
     "dev": "bun --no-env-file --cwd ../.. packages/tooling/src/build/dev.ts"
   },

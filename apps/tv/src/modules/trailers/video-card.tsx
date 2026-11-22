@@ -32,16 +32,15 @@ interface VideoCardProps {
   video: { key: string; name: string };
   navId: string;
   row: string;
-  source?: "live" | "snapshot";
 }
 
 export function VideoCard(props: VideoCardProps) {
-  const { title, artwork, video, navId, row, source = "snapshot" } = props;
+  const { title, artwork, video, navId, row } = props;
   const href = watchUrl(video.key);
   if (!href) return null;
   const thumbnail = `https://i.ytimg.com/vi/${video.key}/maxresdefault.jpg`;
   const fallback = `https://i.ytimg.com/vi/${video.key}/hqdefault.jpg`;
-  const image = source === "live" ? thumbnail : artwork;
+  const image = thumbnail;
   function fallbackImage(element: HTMLImageElement) {
     const current = element.getAttribute("src");
     if (current === thumbnail) element.src = fallback;

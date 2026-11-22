@@ -1,27 +1,8 @@
-import { tv } from "tailwind-variants";
-import { CardLink } from "../../../components/card/card";
-import { Carousel, CarouselItem, carouselImageSizes } from "../../../components/carousel/carousel";
 import { Section } from "../../../components/section/section";
 import { Stack } from "../../../components/layout/layout";
 import { Tabs } from "../../../components/tabs/tabs";
-import { Text } from "../../../components/typography/typography";
-import { routeHref } from "../../../lib/file-location";
-import { Trailers } from "../../trailers/main";
-import { catalog } from "../catalog";
 import { useCategory } from "../category-state";
-import { useLocation } from "preact-iso";
-import { Navigation } from "../../navigation/main";
-import { MediaCatalog } from "../../media-catalog/main";
 import { DeferredRail, LiveRail } from "./live-rail";
-import { MediaImage } from "../../../components/media-image/media-image";
-
-const styles = tv({
-  slots: {
-    image: "aspect-[2/3] w-full rounded-[var(--radius-card)] object-cover",
-    copy: "space-y-1 px-1 pt-4",
-  },
-});
-const classes = styles();
 const trendingTabs = [
   { value: "today", label: "Today" },
   { value: "week", label: "This week" },
@@ -40,55 +21,7 @@ const popularTabs = [
   { value: "theaters", label: "In theaters" },
 ] as const;
 
-interface MediaRailProps {
-  category: string;
-  row: string;
-}
-
-function MediaRail(props: MediaRailProps) {
-  const { category, row } = props;
-  const { url } = useLocation();
-  return (
-    <Carousel
-      size="compact"
-      aria-label={row === "trending" ? "Trending this week" : "Popular titles"}
-    >
-      {catalog.items({ category }).map((item) => (
-        <CarouselItem key={`${item.kind}-${item.id}`}>
-          <CardLink
-            href={routeHref(Navigation.links.detail({ path: item.path, returnTo: url }))}
-            aria-label={`Explore ${item.title}`}
-            data-nav-id={`${row}-${item.kind}-${item.id}`}
-            data-nav-row={row}
-          >
-            {item.poster && (
-              <MediaImage
-                class={classes.image()}
-                src={item.poster}
-                kind="poster"
-                sizes={carouselImageSizes.compact}
-                alt=""
-                loading="lazy"
-              />
-            )}
-            <span class="sr-only">{item.title}</span>
-          </CardLink>
-          <div class={classes.copy()}>
-            <Text as="h3" size="cardTitle">
-              {item.title}
-            </Text>
-            <Text as="p" size="cardSubtitle" tone="muted">
-              {item.kind === "tv" ? "TV series" : "Movie"} / {item.year || "Date not listed"}
-            </Text>
-          </div>
-        </CarouselItem>
-      ))}
-    </Carousel>
-  );
-}
-
 export function Trending() {
-  const live = MediaCatalog.enabled();
   const { value: category, select } = useCategory({
     name: "trending",
     fallback: "today",
@@ -96,41 +29,35 @@ export function Trending() {
   });
   return (
     <Section
-      title={live ? "Trending" : "Trending this week"}
+      class="has-[[data-empty-rail]]:hidden"
+      title="Trending"
       headingId="trending-heading"
       actions={
-        live && (
-          <Tabs
-            id="trending"
-            label="Trending period"
-            options={trendingTabs}
-            value={category}
-            onSelect={select}
-          />
-        )
+        <Tabs
+          id="trending"
+          label="Trending period"
+          options={trendingTabs}
+          value={category}
+          onSelect={select}
+        />
       }
     >
-      {live ? (
-        <div id="trending-panel" role="tabpanel" aria-labelledby={`trending-tab-${category}`}>
-          <LiveRail section="trending" category={category} label="Trending titles" />
-        </div>
-      ) : (
-        <MediaRail category="trending" row="trending" />
-      )}
+      <div id="trending-panel" role="tabpanel" aria-labelledby={`trending-tab-${category}`}>
+        <LiveRail section="trending" category={category} label="Trending titles" />
+      </div>
     </Section>
   );
 }
 
 export function TrailerCollection() {
-  const live = MediaCatalog.enabled();
   const { value: category, select: setCategory } = useCategory({
     name: "trailers",
     fallback: "popular",
     options: trailerTabs,
   });
-  const items = catalog.items({ category }).filter((item) => item.trailers.length > 0);
   return (
     <Section
+      class="has-[[data-empty-rail]]:hidden"
       title="Latest trailers"
       headingId="trailers-heading"
       actions={
@@ -146,29 +73,7 @@ export function TrailerCollection() {
       <Stack>
         <div id="trailers-panel" role="tabpanel" aria-labelledby={`trailers-tab-${category}`}>
           <Stack>
-            {live ? (
-              <DeferredRail section="trailers" category={category} label="Official trailers" />
-            ) : items.length === 0 ? (
-              <Text as="p">No official YouTube trailers in this snapshot.</Text>
-            ) : (
-              <Carousel key={category} aria-label="Official trailers">
-                {items.map((item) => (
-                  <CarouselItem key={`${item.kind}-${item.id}`}>
-                    <Stack space="tight">
-                      {item.trailers[0] && (
-                        <Trailers.UI.VideoCard
-                          title={item.title}
-                          artwork={item.artwork}
-                          video={item.trailers[0]}
-                          navId={`trailer-${item.kind}-${item.id}`}
-                          row="trailers"
-                        />
-                      )}
-                    </Stack>
-                  </CarouselItem>
-                ))}
-              </Carousel>
-            )}
+            <DeferredRail section="trailers" category={category} label="Official trailers" />
           </Stack>
         </div>
       </Stack>
@@ -177,7 +82,6 @@ export function TrailerCollection() {
 }
 
 export function PopularCollection() {
-  const live = MediaCatalog.enabled();
   const { value: category, select: setCategory } = useCategory({
     name: "popular",
     fallback: "streaming",
@@ -185,6 +89,7 @@ export function PopularCollection() {
   });
   return (
     <Section
+      class="has-[[data-empty-rail]]:hidden"
       title="What's popular"
       headingId="popular-heading"
       actions={
@@ -200,11 +105,7 @@ export function PopularCollection() {
       <Stack>
         <div id="popular-panel" role="tabpanel" aria-labelledby={`popular-tab-${category}`}>
           <Stack>
-            {live ? (
-              <DeferredRail section="popular" category={category} label="Popular titles" />
-            ) : (
-              <MediaRail key={category} category={category} row="popular" />
-            )}
+            <DeferredRail section="popular" category={category} label="Popular titles" />
           </Stack>
         </div>
       </Stack>

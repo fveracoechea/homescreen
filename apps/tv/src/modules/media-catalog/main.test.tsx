@@ -177,14 +177,23 @@ test.each([
   }
 });
 
-test("failed live refresh hides the retained hero and remote navigation reaches rail retry", async () => {
+test("failed live refresh hides retained recommendations and remote navigation reaches retry", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(async () => Response.json({ source: "live", items: [discoveryMovie] }), {
-      preconnect: globalThis.fetch.preconnect,
-    }),
+    Object.assign(
+      async (input: RequestInfo | URL) =>
+        Response.json(
+          new URL(new Request(input).url).pathname === "/media/movies/11"
+            ? detail
+            : { source: "live", items: [discoveryMovie] },
+        ),
+      {
+        preconnect: globalThis.fetch.preconnect,
+      },
+    ),
   );
   const fixture = await mount();
   try {
+    await flush();
     await flush();
     expect(fixture.root.querySelector("#featured-title")?.textContent).toBe(movie.title);
     wire.mockRejectedValue(new Error("upstream unavailable"));
@@ -196,24 +205,32 @@ test("failed live refresh hides the retained hero and remote navigation reaches 
       client.getQueryData(LiveMedia.discovery({ section: "trending", category: "today" }).queryKey)
         ?.items,
     ).toEqual([discoveryMovie]);
-    expect(fixture.root.querySelector("#featured-title") === null).toBe(true);
-    expect(fixture.root.textContent).toContain("Trending titles are unavailable");
+    expect(fixture.root.querySelector("#featured-title")?.closest("[hidden]") !== null).toBe(true);
+    expect(fixture.root.textContent).toContain("Unable to load recommendations");
     fixture.root.querySelector<HTMLElement>(":focus")?.blur();
     fixture.browser.document.dispatchEvent(
       new fixture.browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
     );
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-trending");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-home");
     wire.mockImplementation(
-      Object.assign(async () => Response.json({ source: "live", items: [discoveryMovie] }), {
-        preconnect: globalThis.fetch.preconnect,
-      }),
+      Object.assign(
+        async (input: RequestInfo | URL) =>
+          Response.json(
+            new URL(new Request(input).url).pathname === "/media/movies/11"
+              ? detail
+              : { source: "live", items: [discoveryMovie] },
+          ),
+        {
+          preconnect: globalThis.fetch.preconnect,
+        },
+      ),
     );
     await act(() =>
-      fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-trending"]')?.click(),
+      fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-home"]')?.click(),
     );
     await flush();
     expect(fixture.root.querySelector("#featured-title")?.textContent).toBe(movie.title);
-    expect(fixture.root.querySelector('[data-nav-id="retry-trending"]') === null).toBe(true);
+    expect(fixture.root.querySelector('[data-nav-id="retry-home"]') === null).toBe(true);
   } finally {
     await fixture.dispose();
     wire.mockRestore();
@@ -232,7 +249,10 @@ test("live detail pending and error recovery remains remote reachable and retrie
     expect(fixture.root.querySelectorAll('[aria-busy="true"] li')).toHaveLength(7);
     pending.resolve(new Response("Unavailable", { status: 503 }));
     await flush();
-    expect(fixture.root.textContent).toContain("Live movie details are unavailable");
+    expect(fixture.root.textContent).toContain("Unable to load movie details");
+    expect(
+      fixture.root.querySelector('[data-nav-id="retry-movie-details"]')?.textContent,
+    ).toContain("Try again");
     fixture.root.querySelector<HTMLElement>(":focus")?.blur();
     fixture.browser.document.dispatchEvent(
       new fixture.browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
@@ -251,7 +271,7 @@ test("live detail pending and error recovery remains remote reachable and retrie
     );
     await flush();
     expect(fixture.root.querySelector("#film-title")?.textContent).toBe(movie.title);
-    expect(fixture.root.textContent).not.toContain("Live movie details are unavailable");
+    expect(fixture.root.textContent).not.toContain("Unable to load movie details");
   } finally {
     await fixture.dispose();
     wire.mockRestore();
@@ -315,6 +335,7 @@ test("live Home and film routes use inferred RPC reads without browser credentia
     await client.fetchQuery(LiveMedia.discovery({ section: "trending", category: "today" }));
     await client.fetchQuery(LiveMedia.discovery({ section: "trailers", category: "popular" }));
     await client.fetchQuery(LiveMedia.discovery({ section: "popular", category: "streaming" }));
+    await client.fetchQuery(LiveMedia.film({ id: "11" }));
     await act(() =>
       render(
         <QueryClientProvider client={client}>

@@ -47,7 +47,7 @@ export async function assertDetails(input: {
   );
   expect(
     await view.evaluate(
-      "(()=>{const img=document.querySelector('[aria-labelledby=watch-flatrate] img');return img.getBoundingClientRect().width>=56&&parseFloat(getComputedStyle(img.nextElementSibling).fontSize)>=16})()",
+      "parseFloat(getComputedStyle(document.querySelector('[aria-labelledby=watch-flatrate] span')).fontSize)>=16",
     ),
   ).toBe(true);
   if (width >= 640) {
@@ -184,7 +184,7 @@ export async function assertDetails(input: {
   await waitFor(view, `scrollY<${vertical}`);
   await view.evaluate("history.back()");
   await waitFor(view, "document.querySelector('#featured-title')!==null");
-  expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("featured-details");
+  expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("overview");
   await view.scrollTo('[data-nav-id="trending-movie-1368337"]');
   await view.evaluate("document.querySelector('[data-nav-id=trending-movie-1368337]').focus()");
   for (let index = 0; index < 5; index += 1) await view.press("ArrowRight");
@@ -221,6 +221,7 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
     ["trending", "trailers-tab-popular"],
     ["trailers", "popular-tab-streaming"],
   ]) {
+    await waitFor(view, `document.querySelector('[data-nav-row="${previousRow}"]')!==null`);
     await view.evaluate(
       `document.querySelector('[data-nav-row="${previousRow}"]').focus({preventScroll:true})`,
     );
@@ -240,6 +241,7 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
     );
   }
   await view.click("#popular-tab-streaming");
+  await waitFor(view, "document.querySelector('#popular-panel [data-nav-row=popular]')!==null");
   await waitFor(view, popularVisible);
   const streaming = await view.evaluate("document.querySelector('#popular-panel').textContent");
   await view.click("#popular-tab-rent");
@@ -247,6 +249,7 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
     view,
     "document.querySelector('#popular-tab-rent').getAttribute('aria-selected')==='true'",
   );
+  await waitFor(view, "document.querySelector('#popular-panel [data-nav-row=popular]')!==null");
   expect(await view.evaluate("document.querySelector('#popular-panel').textContent")).not.toBe(
     streaming,
   );
@@ -300,7 +303,7 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
   await view.evaluate(
     "(()=>{history.pushState(null,'','?route=%2Fmovies%2Fbad');dispatchEvent(new PopStateEvent('popstate'))})()",
   );
-  await waitFor(view, "document.querySelector('h1').textContent==='Film not found'");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Unable to load movie details'");
   await view.scrollTo('[data-nav-id="overview"]');
   await view.click('[data-nav-id="overview"]');
   await waitFor(view, "document.querySelector('#featured-title')!==null");

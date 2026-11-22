@@ -1,0 +1,100 @@
+import type {
+  DiscoveryItem,
+  LiveFilmDetails,
+  LiveShowDetails,
+} from "../modules/media-catalog/main";
+import type { WatchAvailability } from "../modules/watch-guide/main";
+import movies from "./data/movies.json";
+import details from "./data/movie-details.json";
+import shows from "./data/shows.json";
+import discovery from "./data/discovery.json";
+
+const movieDetails = new Map(details.movies.map((film) => [film.id, film]));
+const films = new Map(
+  movies.movies.map((film) => {
+    const detail = movieDetails.get(film.id);
+    if (!detail) throw new Error("Missing test movie details");
+    return [film.id, { ...film, ...detail }];
+  }),
+);
+const series = new Map(shows.shows.map((show) => [show.id, show]));
+const groups = new Map(discovery.categories.map((category) => [category.key, category.items]));
+
+function availability(providers: Record<string, WatchAvailability | null>) {
+  const us = providers.US;
+  if (!us) return null;
+  return {
+    ...us,
+    flatrate: us.flatrate.map((provider) => ({ ...provider, logo: null })),
+    rent: us.rent.map((provider) => ({ ...provider, logo: null })),
+    buy: us.buy.map((provider) => ({ ...provider, logo: null })),
+    free: us.free.map((provider) => ({ ...provider, logo: null })),
+    ads: us.ads.map((provider) => ({ ...provider, logo: null })),
+  };
+}
+
+export function filmFixture(id = 693134): LiveFilmDetails {
+  const film = films.get(id);
+  if (!film) throw new Error("Missing test movie");
+  return {
+    source: "live",
+    region: "US",
+    availability: availability(film.providers),
+    film: { ...film, budget: null, originalLanguage: null, certification: null },
+  };
+}
+
+export function showFixture(id = 84773): LiveShowDetails {
+  const show = series.get(id);
+  if (!show) throw new Error("Missing test series");
+  return {
+    source: "live",
+    region: "US",
+    availability: availability(show.providers),
+    show: { ...show, originalLanguage: null, certification: null, seasonSummaries: [] },
+  };
+}
+
+export function mediaResponse(input: RequestInfo | URL) {
+  const url = new URL(new Request(input).url);
+  const id = Number(url.pathname.split("/").at(-1));
+  if (url.pathname.startsWith("/media/movies/"))
+    return films.has(id)
+      ? Response.json(filmFixture(id))
+      : new Response("Not found", { status: 404 });
+  if (url.pathname.startsWith("/media/tv/"))
+    return series.has(id)
+      ? Response.json(showFixture(id))
+      : new Response("Not found", { status: 404 });
+  return discoveryResponse(url);
+}
+
+function discoveryResponse(url: URL) {
+  const section = url.searchParams.get("section");
+  const category = url.searchParams.get("category") ?? "trending";
+  const entries =
+    section === "trending"
+      ? [
+          ...(category === "today" ? [{ kind: "movie", id: 693134 }] : []),
+          ...(groups.get("trending") ?? []),
+        ]
+      : (groups.get(category) ?? []);
+  const items: DiscoveryItem[] = [];
+  for (const entry of entries) {
+    const item = entry.kind === "movie" ? films.get(entry.id) : series.get(entry.id);
+    if (!item) continue;
+    const trailer = item.trailers[0] ?? null;
+    if (section === "trailers" && !trailer) continue;
+    items.push({
+      id: item.id,
+      kind: entry.kind === "movie" ? "movie" : "tv",
+      title: item.title,
+      overview: item.overview,
+      year: item.year,
+      artwork: item.artwork,
+      poster: item.poster,
+      trailer,
+    });
+  }
+  return Response.json({ source: "live", items });
+}

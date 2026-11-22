@@ -11,7 +11,16 @@ export const scenarios = [
         async run(view) {
           for (const width of [420, 1280, 1920, 3840]) {
             await view.resize(width, width === 3840 ? 2160 : 780);
-            await view.evaluate("document.querySelector('img').decode()");
+            await view.evaluate(`new Promise((resolve,reject)=>{
+              const end=Date.now()+2500;
+              function check(){
+                const image=document.querySelector('img');
+                if(image.complete && image.naturalWidth>0) resolve(true);
+                else if(Date.now()>end) reject(new Error('Backdrop image did not load'));
+                else requestAnimationFrame(check);
+              }
+              check();
+            })`);
             expect(
               await view.evaluate(`(()=>{
                 const image=document.querySelector('img');

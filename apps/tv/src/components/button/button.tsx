@@ -5,13 +5,17 @@ import { focusRing } from "../focus";
 const button = tv({
   base: [
     focusRing,
-    "inline-flex min-h-[var(--control-size)] items-center justify-center",
+    "inline-flex items-center justify-center",
     "gap-3 rounded-full border border-transparent",
-    "px-6 py-3 text-[length:var(--type-body)] font-semibold",
+    "font-semibold",
     "motion-safe:transition-colors",
     "disabled:cursor-not-allowed disabled:opacity-50",
   ],
   variants: {
+    size: {
+      regular: "min-h-[var(--control-size)] px-6 py-3 text-[length:var(--type-body)]",
+      small: "min-h-11 px-5 py-2 text-[length:var(--type-caption)]",
+    },
     variant: {
       primary: "bg-[var(--color-text)] text-[var(--color-ink)] hover:bg-white",
       secondary: [
@@ -21,7 +25,7 @@ const button = tv({
       ghost: "text-[var(--color-text)] hover:bg-[var(--color-panel)]",
     },
   },
-  defaultVariants: { variant: "primary" },
+  defaultVariants: { variant: "primary", size: "regular" },
 });
 
 export interface ButtonProps
@@ -42,9 +46,9 @@ interface ButtonLinkProps
 }
 
 export function ButtonLink(props: ButtonLinkProps) {
-  const { variant, class: className, children, ...rest } = props;
+  const { variant, size, class: className, children, ...rest } = props;
   return (
-    <a {...rest} class={button({ variant, class: className })}>
+    <a {...rest} class={button({ variant, size, class: className })}>
       {children}
     </a>
   );
@@ -54,6 +58,7 @@ export function ButtonLink(props: ButtonLinkProps) {
 export function Button(props: ButtonProps) {
   const {
     variant,
+    size,
     ref,
     class: className,
     type = "button",
@@ -68,7 +73,7 @@ export function Button(props: ButtonProps) {
       type={type}
       aria-busy={busy}
       disabled={disabled || busy === true || busy === "true"}
-      class={button({ variant, class: className })}
+      class={button({ variant, size, class: className })}
     />
   );
 }

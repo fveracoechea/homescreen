@@ -21,7 +21,8 @@ Use `PORT` and `MEDIA_PORT` to change those ports.
 Reload the browser to rebuild UI changes. The server watches its source.
 `bun run app-server:start` starts only the media server.
 
-Open `apps/tv/dist/index.html` after building for the offline preview.
+Open `apps/tv/dist/index.html` after building to preview the fixed-file shell and launcher.
+Movie and TV content requires the media server through the development UI.
 Logical routes use the entry document's query parameter, such as `?route=%2Fsettings`.
 TV packaging, deployment, physical navigation, and Home-button interception remain unverified.
 There is no implemented household-control integration.
@@ -37,16 +38,18 @@ It serves the UI's discovery, movie catalog, and film-details needs.
 The browser uses inferred Hono RPC types without a second schema or validation layer.
 TMDB credentials, endpoint selection, aggregation, and normalization stay on the server.
 
-| Request                 | Purpose                                                    |
-| ----------------------- | ---------------------------------------------------------- |
-| `GET /media/config`     | Development capability handshake                           |
-| `GET /media/catalog`    | Trending or popular movie cards                            |
-| `GET /media/discovery`  | Categorized media and official trailers                    |
-| `GET /media/movies/:id` | Film metadata, cast, trailers, and regional watch listings |
+| Request                 | Purpose                                                               |
+| ----------------------- | --------------------------------------------------------------------- |
+| `GET /media/catalog`    | Trending or popular movie cards                                       |
+| `GET /media/discovery`  | Categorized media and official trailers                               |
+| `GET /media/movies/:id` | Film metadata, cast, trailers, and regional watch listings            |
+| `GET /media/tv/:id`     | Series metadata, cast, seasons, trailers, and regional watch listings |
 
 The development UI proxies these reads so browser requests stay same-origin.
 Film watch listings support US, GB, and CA.
-Failures show an app error rather than silently presenting offline data as live.
+Media failures show a retry panel. The homepage keeps Your apps available.
+There is no offline media mode or bundled catalog.
+The homepage cycles through Trending Today every ten seconds, once the next title's details are ready.
 The server does not cache results. Preact Query owns browser caching.
 Better Fetch uses native fetch with a timeout and generated Zod validation.
 The server is intended for local development, not unauthenticated LAN deployment.
@@ -72,7 +75,7 @@ bun run dev:preview
 
 Open the printed file URL. Preview edits live in component state and reset on reload.
 These features make no data requests; they can adopt localStorage later.
-The ordinary movie and TV screens retain their offline snapshots.
+The ordinary movie and TV screens use only server data.
 Feature modules own Query policy for live server data; generated code contains no hooks or app cache policy.
 
 ## Checks

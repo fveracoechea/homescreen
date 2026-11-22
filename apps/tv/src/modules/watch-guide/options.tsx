@@ -1,14 +1,10 @@
 import { MonitorPlayIcon } from "lucide-preact";
 import { tv } from "tailwind-variants";
-import { ButtonLink } from "../../components/button/button";
 import { EmptyState } from "../../components/empty-state/empty-state";
-import { Icon } from "../../components/icon/icon";
 import { Stack } from "../../components/layout/layout";
 import { Text } from "../../components/typography/typography";
-import snapshot from "./snapshot.json";
 import type { WatchAvailability } from "./main";
 import { logo } from "./logo";
-import { formatDate } from "../../lib/format";
 
 const styles = tv({
   slots: {
@@ -70,38 +66,6 @@ export function Options(props: WatchOptionsProps) {
           ))}
         </div>
       )}
-    </Stack>
-  );
-}
-
-interface AttributionProps extends WatchOptionsProps {
-  source?: "live" | "snapshot";
-}
-
-export function Attribution(props: AttributionProps) {
-  const { availability, source = "snapshot" } = props;
-  return (
-    <Stack>
-      {availability?.link && (
-        <div>
-          <ButtonLink
-            href={availability.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            variant="secondary"
-            data-nav-id="watch-source"
-            data-nav-row="watch-source"
-          >
-            Check options on TMDB <Icon name="external" />
-            <span class="sr-only"> (opens a new tab)</span>
-          </ButtonLink>
-        </div>
-      )}
-      <Text as="p" size="caption" tone="muted">
-        Availability by JustWatch via TMDB.{" "}
-        {source === "snapshot" && `Snapshot ${formatDate(snapshot.retrieved)}, not live. `}
-        Listings can change. A subscription or separate payment may be required.
-      </Text>
     </Stack>
   );
 }

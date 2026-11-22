@@ -43,6 +43,9 @@
     "zod": "4.6.7"
   },
   "intent": {
-    "skills": []
+    "skills": [
+      "@tanstack/preact-store",
+      "@tanstack/preact-form"
+    ]
   }
 }

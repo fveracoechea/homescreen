@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useQuery } from "@tanstack/preact-query";
 import { useLocation } from "preact-iso";
 import { tv } from "tailwind-variants";
-import { Button } from "../../../components/button/button";
 import { CardLink } from "../../../components/card/card";
 import {
   Carousel,
@@ -46,6 +46,10 @@ export function DeferredRail(props: LiveRailProps) {
   const { section, category, label } = props;
   const root = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const result = useQuery({
+    ...MediaCatalog.discovery({ section, category }),
+    enabled: visible,
+  });
   useLayoutEffect(
     function observeCollectionVisibility() {
       if (visible || !root.current) return;
@@ -66,42 +70,27 @@ export function DeferredRail(props: LiveRailProps) {
   );
   return (
     <div ref={root} onFocusCapture={() => setVisible(true)}>
-      {visible ? (
-        <LiveRail section={section} category={category} label={label} />
-      ) : (
-        <RailSkeleton section={section} label={label} />
-      )}
+      <Rail section={section} category={category} label={label} result={result} />
     </div>
   );
 }
 
 export function LiveRail(props: LiveRailProps) {
   const { section, category, label } = props;
-  const { url } = useLocation();
   const result = MediaCatalog.useDiscovery({ section, category });
+  return <Rail section={section} category={category} label={label} result={result} />;
+}
+
+interface RailProps extends LiveRailProps {
+  result: ReturnType<typeof MediaCatalog.useDiscovery>;
+}
+
+function Rail(props: RailProps) {
+  const { section, category, label, result } = props;
+  const { url } = useLocation();
   if (result.isPending) return <RailSkeleton section={section} label={label} />;
-  if (result.isError)
-    return (
-      <div class={classes.placeholder()} role="alert">
-        {label} are unavailable.{" "}
-        <Button
-          data-nav-id={`retry-${section}`}
-          data-nav-row={section}
-          data-nav-fallback="content"
-          onClick={() => {
-            result.refetch().catch(() => {});
-          }}
-        >
-          Retry {label.toLowerCase()}
-        </Button>
-      </div>
-    );
-  if (result.data.items.length === 0)
-    return (
-      <output class={classes.placeholder()}>
-        No {section === "trailers" ? "official YouTube trailers" : "titles"} found in this category.
-      </output>
-    );
+  if (result.isError) return null;
+  if (result.data.items.length === 0) return <span data-empty-rail hidden />;
   return (
     <Carousel key={category} size={section === "trailers" ? "wide" : "compact"} aria-label={label}>
       {result.data.items.map((item) => (
@@ -113,7 +102,6 @@ export function LiveRail(props: LiveRailProps) {
               video={item.trailer}
               navId={`trailer-${item.kind}-${item.id}`}
               row="trailers"
-              source="live"
             />
           ) : (
             <>

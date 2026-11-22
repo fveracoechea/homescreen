@@ -37,7 +37,6 @@ test("missing YouTube thumbnails fall back to a smaller thumbnail, then artwork"
         video={{ key: "X1aFkAkFASk", name: "Official trailer" }}
         navId="trailer-dune"
         row="trailers"
-        source="live"
       />,
       root,
     );
@@ -65,7 +64,6 @@ test("live videos still have individual thumbnails when no film backdrop exists"
         video={{ key: "X1aFkAkFASk", name: "Official trailer" }}
         navId="trailer-dune"
         row="trailers"
-        source="live"
       />,
     ),
   ).toContain('src="https://i.ytimg.com/vi/X1aFkAkFASk/maxresdefault.jpg"');
