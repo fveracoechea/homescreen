@@ -164,7 +164,7 @@ test("live TV details place informational season cards between watch options and
     expect(page.root.textContent).toContain("No user score yet");
     expect(
       Array.from(page.root.querySelectorAll("h2")).map((heading) => heading.textContent),
-    ).toEqual(["Overview", "Videos", "Where to watch", "Seasons (3)", "Series cast"]);
+    ).toEqual(["Overview", "Videos", "Where to watch", "Seasons 2", "Series cast"]);
     const cards = page.root.querySelectorAll<HTMLElement>('[data-nav-row="seasons"]');
     const [first, second, specials] = cards;
     if (!first || !second || !specials) throw new Error("Missing season cards");

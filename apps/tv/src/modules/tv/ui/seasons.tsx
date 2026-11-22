@@ -11,7 +11,7 @@ const styles = tv({
     badge: [
       "ml-3 inline-flex rounded-full px-3 py-1 align-middle",
       "bg-[var(--color-panel)] text-[length:var(--type-caption)]",
-      "font-medium text-[var(--color-muted)]",
+      "font-medium text-[var(--color-text)]",
     ],
     card: [
       "grid h-full grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-5",
@@ -47,11 +47,12 @@ function seasonDate(value: string | null) {
 export function Seasons(props: SeasonsProps) {
   const { seasons } = props;
   if (seasons.length === 0) return null;
+  const seasonCount = seasons.filter((season) => season.number > 0).length;
   return (
     <Section
       title={
         <>
-          Seasons <span class={classes.badge()}>({seasons.length})</span>
+          Seasons <span class={classes.badge()}>{seasonCount}</span>
         </>
       }
       headingId="seasons-heading"
@@ -77,7 +78,7 @@ export function Seasons(props: SeasonsProps) {
                       class={classes.image()}
                       src={season.poster}
                       kind="poster"
-                      sizes="(min-width: 1024px) 16vw, 30vw"
+                      sizes="(min-width: 1024px) 10vw, 30vw"
                       alt=""
                       onError={(event) => {
                         event.currentTarget.hidden = true;
@@ -97,7 +98,7 @@ export function Seasons(props: SeasonsProps) {
                       </Text>
                     )}
                   </div>
-                  <Text as="p" size="caption">
+                  <Text as="p" size="caption" tone={season.overview ? "default" : "muted"}>
                     {season.overview || "No description available."}
                   </Text>
                 </div>
