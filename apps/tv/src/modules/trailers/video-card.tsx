@@ -20,7 +20,7 @@ const styles = tv({
     ],
     icon: "ml-0.5 h-6 w-6 fill-current",
     copy: "space-y-1 px-1 pt-4",
-    title: "min-h-[2.6em] line-clamp-2 text-[length:var(--type-card-title)]",
+    title: "line-clamp-2 text-[length:var(--type-card-title)]",
     subtitle: "line-clamp-1",
   },
 });

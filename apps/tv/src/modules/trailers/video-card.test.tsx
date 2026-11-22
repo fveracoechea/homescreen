@@ -19,6 +19,8 @@ test("trailer artwork stays unobstructed with a smaller translucent corner play 
   expect(markup).toContain("bg-[var(--color-play-overlay)]");
   expect(markup).not.toContain("opacity-80");
   expect(markup).not.toContain("brightness-75");
+  expect(markup).not.toContain("min-h-[2.6em]");
+  expect(markup).toContain("line-clamp-2");
   expect(markup).toContain('aria-label="Watch Dune: Official trailer on YouTube (new tab)"');
   expect(markup).toContain('href="https://www.youtube.com/watch?v=X1aFkAkFASk"');
 });

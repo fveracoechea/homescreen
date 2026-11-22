@@ -25,7 +25,7 @@ const styles = tv({
     ],
     image: "h-full w-full object-cover",
     copy: "space-y-1 px-1 pt-4",
-    title: "min-h-[2.6em] line-clamp-2 text-[length:var(--type-card-title)]",
+    title: "line-clamp-2 text-[length:var(--type-card-title)]",
     card: "motion-safe:animate-[card-reveal_320ms_ease-out]",
   },
 });

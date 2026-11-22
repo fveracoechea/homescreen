@@ -50,7 +50,7 @@ test("a TV deep link composes series metadata with aggregate cast roles and remo
     expect(root.querySelector("#show-title")?.textContent).toBe(
       "The Lord of the Rings: The Rings of Power",
     );
-    expect(root.querySelector("dl")?.textContent).toContain("Seasons3");
+    expect(root.querySelector("dl")?.textContent).toContain("Series length3 Seasons,");
     expect(root.querySelector("#cast-heading")?.textContent).toBe("Series cast");
     expect(root.querySelectorAll('[data-nav-row="cast"]')).toHaveLength(10);
     const galadriel = root.querySelector<HTMLElement>('[data-nav-id="cast-1321628"]');
@@ -59,8 +59,11 @@ test("a TV deep link composes series metadata with aggregate cast roles and remo
     expect(document.activeElement === galadriel).toBe(true);
     expect(root.textContent).toContain("First aired");
     expect(root.textContent).not.toContain("Release date (TMDB)");
-    expect(root.querySelector('[data-nav-row="watch-region"]')).not.toBeNull();
-    expect(root.querySelector('[data-nav-id="watch-source"]')).not.toBeNull();
+    expect(root.querySelector('[data-nav-row="watch-region"]')).toBeNull();
+    expect(root.querySelector('[data-nav-id="watch-source"]')).toBeNull();
+    expect(root.textContent).not.toContain("Back to films");
+    expect(root.textContent).not.toContain("Availability by JustWatch");
+    expect(root.textContent).not.toContain("Spoken languages");
   } finally {
     await fixture.dispose();
   }
@@ -146,9 +149,18 @@ test("live TV details place informational season cards between watch options and
   try {
     await flush();
     expect(page.root.querySelector("#show-title")?.textContent).toBe("Live series");
-    expect(page.root.querySelector("dl")?.textContent).toContain("Seasons2");
+    expect(page.root.querySelector("dl")?.textContent).toContain(
+      "Series length2 Seasons, 16 total episodes",
+    );
+    expect(
+      Array.from(page.root.querySelectorAll("dt")).some((field) => field.textContent === "Seasons"),
+    ).toBe(false);
     expect(page.root.querySelector("dl")?.textContent).not.toContain("Budget");
     expect(page.root.textContent).toContain("45 min");
+    expect(page.root.querySelector("dl")?.textContent).toContain("Total runtime (estimated)12h 0m");
+    expect(page.root.querySelector("dl")?.textContent).toContain("Original languageEnglish");
+    expect(page.root.textContent).not.toContain("Spoken languages");
+    expect(page.root.textContent).not.toContain("Back to films");
     expect(page.root.textContent).toContain("No user score yet");
     expect(
       Array.from(page.root.querySelectorAll("h2")).map((heading) => heading.textContent),
@@ -177,9 +189,8 @@ test("live TV details place informational season cards between watch options and
       new page.browser.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
     );
     expect(document.activeElement === second).toBe(true);
-    expect(page.root.querySelector('[data-nav-id="watch-source"]')?.getAttribute("href")).toBe(
-      "https://www.themoviedb.org/tv/22/watch",
-    );
+    expect(page.root.querySelector('[data-nav-id="watch-source"]')).toBeNull();
+    expect(page.root.textContent).not.toContain("Availability by JustWatch");
     expect(page.root.textContent).not.toContain("not live");
   } finally {
     await page.dispose();
@@ -210,13 +221,16 @@ test("live TV cards open internal details and Back restores the selected categor
     const link = page.root.querySelector<HTMLAnchorElement>('[data-nav-id="popular-tv-22"]');
     expect(link?.getAttribute("target")).toBeNull();
     expect(link?.href).toContain("%2Ftv%2F22");
-    link?.focus();
+    await act(() => link?.focus());
+    await flush();
     await act(() => link?.click());
     await flush();
     expect(page.root.querySelector("#show-title")?.textContent).toBe("Live series");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
-    page.browser.history.back();
-    await page.browser.happyDOM.whenAsyncComplete();
+    await act(async () => {
+      page.browser.history.back();
+      await page.browser.happyDOM.whenAsyncComplete();
+    });
     await flush();
     await flush();
     expect(page.root.querySelector("#popular-tab-tv")?.getAttribute("aria-selected")).toBe("true");
@@ -244,11 +258,13 @@ test("live TV cards open internal details and Back restores the selected categor
   }
 });
 
-test("changing TV country updates availability and retains the Home return location", async () => {
+test("TV details always use US availability and retain the Home return location", async () => {
+  const regions: (string | null)[] = [];
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
       async (input: RequestInfo | URL) => {
         const region = new URL(new Request(input).url).searchParams.get("region");
+        regions.push(region);
         return Response.json({
           ...liveDetails,
           region,
@@ -262,22 +278,18 @@ test("changing TV country updates availability and retains the Home return locat
       { preconnect: globalThis.fetch.preconnect },
     ),
   );
-  const page = await mount("/tv/22?returnTo=%2F%3Fpopular%3Dtv", true);
+  const page = await mount("/tv/22?region=GB&returnTo=%2F%3Fpopular%3Dtv", true);
   try {
     await flush();
     expect(page.root.textContent).toContain("US Stream");
     expect(page.root.querySelector("#seasons-heading")).toBeNull();
     expect(page.root.textContent).not.toContain("min per episode");
-    await act(() =>
-      page.root.querySelector<HTMLButtonElement>('[data-nav-id="watch-region-GB"]')?.click(),
+    expect(page.root.querySelector("dl")?.textContent).toContain(
+      "Total runtime (estimated)Not listed",
     );
-    await flush();
-    expect(page.root.textContent).toContain("GB Stream");
-    expect(page.root.textContent).not.toContain("US Stream");
-    expect(
-      page.root.querySelector('[data-nav-id="watch-region-GB"]')?.getAttribute("aria-pressed"),
-    ).toBe("true");
-    expect(page.browser.location.search).toContain("region%3DGB");
+    expect(regions).toEqual(["US"]);
+    expect(page.root.querySelector('[data-nav-row="watch-region"]')).toBeNull();
+    expect(page.root.textContent).not.toContain("GB Stream");
     expect(page.root.querySelector('nav [data-nav-id="overview"]')?.getAttribute("href")).toContain(
       "popular%3Dtv",
     );
@@ -330,7 +342,7 @@ test("unknown TV deep links retain an actionable home recovery", async () => {
   try {
     expect(root.querySelector("h1")?.textContent).toBe("TV show not found");
     await act(() =>
-      root.querySelector<HTMLAnchorElement>('[data-nav-id="back-to-films"]')?.click(),
+      root.querySelector<HTMLAnchorElement>('[data-nav-id="home-recovery"]')?.click(),
     );
     expect(root.querySelector("#featured-title")?.textContent).toBe("Dune: Part Two");
   } finally {

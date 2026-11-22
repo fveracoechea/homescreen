@@ -33,22 +33,18 @@ interface ShowProps {
 
 export function Show(props: ShowProps) {
   const { id } = props;
-  const { query } = useLocation();
   return MediaCatalog.enabled() ? (
     <LiveShow {...props} />
   ) : (
-    <ShowContent details={offline.find({ id, region: query.region })} source="snapshot" />
+    <ShowContent details={offline.find({ id, region: "US" })} source="snapshot" />
   );
 }
 
 function LiveShow(props: ShowProps) {
   const { id } = props;
-  const { query } = useLocation();
-  const region = WatchGuide.region({ code: query.region });
-  const code = region?.code;
   const result = MediaCatalog.useShow({
     id,
-    region: code === "GB" || code === "CA" ? code : "US",
+    region: "US",
   });
   if (result.isPending) return <ShowSkeleton />;
   if (result.isError)
@@ -112,9 +108,26 @@ interface ShowContentProps {
   source: "live" | "snapshot";
 }
 
+function estimatedRuntime(show: Pick<LiveShowDetails["show"], "runtimes" | "episodes">) {
+  if (!show.runtimes.length || !show.episodes) return "Not listed";
+  const averageRuntime =
+    show.runtimes.reduce((total, runtime) => total + runtime, 0) / show.runtimes.length;
+  const totalMinutes = Math.round(averageRuntime * show.episodes);
+  return `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`;
+}
+
+function seriesLength(show: Pick<LiveShowDetails["show"], "seasons" | "episodes">) {
+  const parts: string[] = [];
+  if (show.seasons !== null)
+    parts.push(`${show.seasons} ${show.seasons === 1 ? "Season" : "Seasons"}`);
+  if (show.episodes !== null)
+    parts.push(`${show.episodes} total ${show.episodes === 1 ? "episode" : "episodes"}`);
+  return parts.join(", ") || "Not listed";
+}
+
 function ShowContent(props: ShowContentProps) {
   const { details, source } = props;
-  const { query, route } = useLocation();
+  const { query } = useLocation();
   if (!details)
     return (
       <Page class={classes.unavailable()}>
@@ -126,18 +139,17 @@ function ShowContent(props: ShowContentProps) {
           <div>
             <ButtonLink
               href={routeHref(Navigation.links.home({ returnTo: query.returnTo }))}
-              data-nav-id="back-to-films"
+              data-nav-id="home-recovery"
               data-nav-row="detail-back"
               data-nav-fallback="content"
             >
-              <Icon name="back" /> Back to films
+              <Icon name="back" /> Go home
             </ButtonLink>
           </div>
         </Stack>
       </Page>
     );
   const { show, availability } = details;
-  const region = typeof details.region === "string" ? details.region : details.region.code;
   return (
     <>
       <DetailIntro
@@ -145,17 +157,6 @@ function ShowContent(props: ShowContentProps) {
         titleId="show-title"
         image={show.artwork}
         poster={show.poster}
-        actions={
-          <ButtonLink
-            href={routeHref(Navigation.links.home({ returnTo: query.returnTo }))}
-            variant="ghost"
-            data-nav-id="back-to-films"
-            data-nav-row="detail-back"
-            data-nav-fallback="content"
-          >
-            <Icon name="back" /> Back to films
-          </ButtonLink>
-        }
       >
         <Inline>
           <Text as="span" size="caption">
@@ -205,21 +206,21 @@ function ShowContent(props: ShowContentProps) {
           </div>
           <div>
             <Text as="dt" size="caption" tone="muted">
-              Spoken languages
+              Series length
             </Text>
-            <Text as="dd">{show.languages.join(", ") || "Not listed"}</Text>
+            <Text as="dd">{seriesLength(show)}</Text>
+          </div>
+          <div>
+            <Text as="dt" size="caption" tone="muted">
+              Total runtime (estimated)
+            </Text>
+            <Text as="dd">{estimatedRuntime(show)}</Text>
           </div>
           <div>
             <Text as="dt" size="caption" tone="muted">
               Original language
             </Text>
             <Text as="dd">{formatLanguage(show.originalLanguage)}</Text>
-          </div>
-          <div>
-            <Text as="dt" size="caption" tone="muted">
-              Seasons
-            </Text>
-            <Text as="dd">{show.seasons ?? "Not listed"}</Text>
           </div>
         </dl>
       </DetailIntro>
@@ -233,23 +234,7 @@ function ShowContent(props: ShowContentProps) {
               source={source}
             />
             <Section title="Where to watch" headingId="watch-heading">
-              <Stack>
-                <WatchGuide.UI.Country
-                  value={region}
-                  onChange={(value) =>
-                    route(
-                      Navigation.links.detail({
-                        path: `/tv/${show.id}`,
-                        region: value,
-                        returnTo: query.returnTo,
-                      }),
-                      true,
-                    )
-                  }
-                />
-                <WatchGuide.UI.Options availability={availability} />
-                <WatchGuide.UI.Attribution availability={availability} source={source} />
-              </Stack>
+              <WatchGuide.UI.Options availability={availability} />
             </Section>
           </div>
           <Seasons seasons={show.seasonSummaries} />

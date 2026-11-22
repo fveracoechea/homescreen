@@ -43,14 +43,15 @@ test("home categories change captured titles and trailers, preserve their URL, a
     expect(root.querySelector("#show-title")?.textContent?.length).toBeGreaterThan(0);
     expect(root.textContent).toContain("Series cast");
     expect(root.textContent).toContain("First aired");
+    expect(root.querySelector('[data-nav-id="back-to-films"]')).toBeNull();
     await act(() => {
-      const back = root.querySelector<HTMLAnchorElement>('[data-nav-id="back-to-films"]');
-      back?.focus();
-      back?.click();
+      const home = root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]');
+      home?.focus();
+      home?.click();
     });
     expect(root.querySelector("h1")?.textContent).toBe("Dune: Part Two");
     expect(root.querySelector("#popular-tab-tv")?.getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement === root.querySelector('[data-nav-id="popular-tv-84773"]')).toBe(
+    expect(document.activeElement === root.querySelector('nav [data-nav-id="overview"]')).toBe(
       true,
     );
   } finally {

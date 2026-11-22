@@ -7,6 +7,12 @@ import { App } from "../../../App";
 import { FileLocationProvider } from "../../../lib/file-location";
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
+function expectNaturalTitleHeight(root: Element) {
+  const className = root.querySelector("#popular-panel h3")?.parentElement?.className;
+  expect(className).toContain("line-clamp-2");
+  expect(className).not.toContain("min-h-");
+}
+
 test("home loads rows on visibility, fetches only the changed category, and reuses cached tabs", async () => {
   const browser = new Window({ url: "http://127.0.0.1:3021/" });
   const originalObserver = globalThis.IntersectionObserver;
@@ -108,6 +114,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     expect(requests).toHaveLength(4);
     expect(requests.at(-1)?.searchParams.get("category")).toBe("rent");
     expect(root.querySelector("#popular-panel")?.textContent).toContain("rent");
+    expectNaturalTitleHeight(root);
     expect(root.querySelector("#trending-panel")?.textContent).toContain("today");
     expect(root.querySelector("#trending-panel output")).toBeNull();
     expect(root.querySelectorAll('#trending-panel li[class*="card-reveal"]')).toHaveLength(1);

@@ -218,7 +218,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('h1').textContent==='The Body'");
   await focused(view, "overview");
   await view.press("ArrowDown");
-  await focused(view, "back-to-films");
+  await focused(view, "video-wl7uj7n7DoY");
   await focusVisible(view);
   expect(
     await view.evaluate(
