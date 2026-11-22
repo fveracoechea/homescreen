@@ -60,7 +60,13 @@ export function DetailIntro(props: DetailIntroProps) {
           <Stack data-slot="detail-content" class={classes.copy()}>
             <header data-slot="detail-header">
               <Stack space="tight">
-                <Text as="p" size="caption" tone="muted" data-slot="detail-kind">
+                <Text
+                  as="p"
+                  size="caption"
+                  tone="muted"
+                  class="font-medium"
+                  data-slot="detail-kind"
+                >
                   {label}
                 </Text>
                 <Text as="h1" size="title" id={titleId} data-slot="detail-title">

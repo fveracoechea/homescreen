@@ -6,7 +6,7 @@ const styles = tv({
   slots: {
     list: [
       "m-0 flex list-none flex-wrap items-center gap-x-3 gap-y-2 p-0",
-      "text-[length:var(--type-caption)] text-[var(--color-muted)]",
+      "text-[length:var(--type-caption)] text-[var(--color-text)]",
     ],
     item: "flex min-w-0 max-w-full items-center gap-3",
     badge: [

@@ -22,7 +22,7 @@ import { Seasons } from "./seasons";
 const styles = tv({
   slots: {
     body: "pb-14",
-    metadata: "grid gap-x-10 gap-y-5 sm:grid-cols-2",
+    metadata: "grid gap-x-10 gap-y-5 sm:grid-cols-2 [&_dt]:font-medium",
     watchRow: "grid items-start gap-10 lg:grid-cols-2 lg:gap-24",
     unavailable: "py-16",
   },
@@ -186,7 +186,7 @@ function ShowContent(props: ShowContentProps) {
           </Text>
         )}
         <Stack data-slot="detail-overview" space="tight">
-          <Text as="h2" size="heading">
+          <Text as="h2" size="caption" tone="muted" class="font-medium">
             Overview
           </Text>
           <Text as="p" class="max-w-none">
