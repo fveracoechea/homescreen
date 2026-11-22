@@ -99,6 +99,7 @@ export function Carousel(props: CarouselProps) {
       <div ref={thumb} class={scrollThumb()} aria-hidden="true" />
       <ol
         {...rest}
+        data-nav-wrap=""
         ref={(element) => {
           list.current = element;
           if (typeof ref === "function") ref(element);

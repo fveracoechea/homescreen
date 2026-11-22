@@ -1,4 +1,4 @@
-import { destination, type Target } from "./direction";
+import { destination, type Direction, type Target } from "./direction";
 
 interface Control extends Target {
   node: HTMLElement;
@@ -71,6 +71,17 @@ function nativeKey(event: KeyboardEvent, root: HTMLElement) {
     event.shiftKey ||
     !!element?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
   );
+}
+
+function directionalDestination(targets: readonly Control[], origin: Control, key: Direction) {
+  const next = destination(targets, origin, key);
+  if (next || (key !== "ArrowLeft" && key !== "ArrowRight")) return next;
+  const carousel = origin.node.closest("[data-nav-wrap]");
+  if (!carousel) return;
+  const siblings = targets.filter(
+    (target) => target.row === origin.row && carousel.contains(target.node),
+  );
+  return key === "ArrowLeft" ? siblings.at(-1) : siblings[0];
 }
 
 function fallback(targets: readonly Control[], memory: Memory | undefined) {
@@ -169,7 +180,7 @@ export function ownFocus(root: HTMLElement) {
       return;
     }
     event.preventDefault();
-    const next = destination(targets, origin, key);
+    const next = directionalDestination(targets, origin, key);
     next?.node.focus({ preventScroll: true });
   }
 

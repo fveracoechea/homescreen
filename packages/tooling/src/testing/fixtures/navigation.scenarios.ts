@@ -137,6 +137,50 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
   }
 }
 
+export async function assertCarouselWrapping(view: Bun.WebView, artifacts: string) {
+  await waitFor(view, "document.querySelector('[data-nav-row=trending]')!==null");
+  for (const motion of ["no-preference", "reduce"]) {
+    await view.cdp("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: motion }],
+    });
+    for (const width of [420, 1920]) {
+      await view.resize(width, 1080);
+      for (const label of ["Trending titles", "Your Apps"]) {
+        const selector = `ol[aria-label=${JSON.stringify(label)}]`;
+        const rail = `document.querySelector(${JSON.stringify(selector)})`;
+        await view.evaluate(`(()=>{
+          const rail=${rail};
+          rail.scrollTo({left:0,behavior:'instant'});
+          rail.querySelector('[data-nav-id]').focus({preventScroll:true});
+        })()`);
+        await waitFor(view, `${rail}.scrollLeft===0`);
+        for (const key of ["ArrowLeft", "ArrowRight"]) {
+          const left = key === "ArrowLeft";
+          const edge = left ? `${rail}.scrollWidth-${rail}.clientWidth` : "0";
+          const before = await view.evaluate(`${rail}.scrollLeft`);
+          const immediate = await view.evaluate(`(()=>{
+            document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{
+              key:${JSON.stringify(key)},bubbles:true,cancelable:true
+            }));
+            return ${rail}.scrollLeft;
+          })()`);
+          if (motion === "no-preference") expect(immediate).toBe(before);
+          await waitFor(
+            view,
+            `(()=>{
+              const targets=${rail}.querySelectorAll('[data-nav-id]');
+              return document.activeElement===targets[${left ? "targets.length-1" : "0"}];
+            })()`,
+          );
+          await waitFor(view, `Math.abs(${rail}.scrollLeft-(${edge}))<=1`);
+          await focusVisible(view);
+        }
+      }
+      await Bun.write(`${artifacts}/wrap-${motion}-${width}.png`, await view.screenshot());
+    }
+  }
+}
+
 async function click(view: Bun.WebView, selector: string) {
   await view.evaluate(
     `document.querySelector(${JSON.stringify(selector)}).focus({preventScroll:true})`,
