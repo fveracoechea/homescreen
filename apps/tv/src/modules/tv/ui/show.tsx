@@ -109,14 +109,6 @@ interface ShowContentProps {
   source: "live" | "snapshot";
 }
 
-function estimatedRuntime(show: Pick<LiveShowDetails["show"], "runtimes" | "episodes">) {
-  if (!show.runtimes.length || !show.episodes) return "Not listed";
-  const averageRuntime =
-    show.runtimes.reduce((total, runtime) => total + runtime, 0) / show.runtimes.length;
-  const totalMinutes = Math.round(averageRuntime * show.episodes);
-  return `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`;
-}
-
 function seriesLength(show: Pick<LiveShowDetails["show"], "seasons" | "episodes">) {
   const parts: string[] = [];
   if (show.seasons !== null)
@@ -205,12 +197,6 @@ function ShowContent(props: ShowContentProps) {
               Series length
             </Text>
             <Text as="dd">{seriesLength(show)}</Text>
-          </div>
-          <div>
-            <Text as="dt" size="caption" tone="muted">
-              Total runtime (estimated)
-            </Text>
-            <Text as="dd">{estimatedRuntime(show)}</Text>
           </div>
           <div>
             <Text as="dt" size="caption" tone="muted">

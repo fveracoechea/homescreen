@@ -157,7 +157,7 @@ test("live TV details place informational season cards between watch options and
       Array.from(page.root.querySelectorAll("dt")).some((field) => field.textContent === "Seasons"),
     ).toBe(false);
     expect(page.root.querySelector("dl")?.textContent).not.toContain("Budget");
-    expect(page.root.querySelector("dl")?.textContent).toContain("Total runtime (estimated)12h 0m");
+    expect(page.root.querySelector("dl")?.textContent).not.toContain("Total runtime");
     expect(page.root.querySelector("dl")?.textContent).toContain("Original languageEnglish");
     expect(page.root.textContent).not.toContain("Spoken languages");
     expect(page.root.textContent).not.toContain("Back to films");
@@ -323,9 +323,7 @@ test("TV details always use US availability and retain the Home return location"
     expect(page.root.querySelector('[aria-label="TV show information"]')).toBeNull();
     expect(page.root.querySelector('[aria-label="US certification"]')).toBeNull();
     expect(page.root.textContent).not.toContain("min per episode");
-    expect(page.root.querySelector("dl")?.textContent).toContain(
-      "Total runtime (estimated)Not listed",
-    );
+    expect(page.root.querySelector("dl")?.textContent).not.toContain("Total runtime");
     expect(regions).toEqual(["US"]);
     expect(page.root.querySelector('[data-nav-row="watch-region"]')).toBeNull();
     expect(page.root.textContent).not.toContain("GB Stream");
