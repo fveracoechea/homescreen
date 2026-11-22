@@ -145,7 +145,7 @@ function FilmContent(props: FilmContentProps) {
             {film.tagline}
           </Text>
         )}
-        <Stack data-slot="detail-overview" space="tight">
+        <Stack data-slot="detail-overview" class="gap-0">
           <Text as="h2" size="caption" tone="muted" class="font-semibold">
             Overview
           </Text>
