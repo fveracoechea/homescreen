@@ -20,6 +20,8 @@ const styles = tv({
     ],
     icon: "ml-0.5 h-6 w-6 fill-current",
     copy: "space-y-1 px-1 pt-4",
+    title: "min-h-[2.6em] line-clamp-2 text-[length:var(--type-card-title)]",
+    subtitle: "line-clamp-1",
   },
 });
 const classes = styles();
@@ -79,12 +81,16 @@ export function VideoCard(props: VideoCardProps) {
         </span>
       </CardLink>
       <div class={classes.copy()}>
-        <Text as="h3" size="cardTitle">
-          {title}
-        </Text>
-        <Text as="p" size="cardSubtitle" tone="muted">
-          {video.name}
-        </Text>
+        <div class={classes.title()}>
+          <Text as="h3" size="cardTitle">
+            {title}
+          </Text>
+        </div>
+        <div class={classes.subtitle()}>
+          <Text as="p" size="cardSubtitle" tone="muted">
+            {video.name}
+          </Text>
+        </div>
       </div>
     </div>
   );

@@ -18,9 +18,10 @@ const styles = tv({
   slots: {
     hero: "min-h-[clamp(36rem,60vh,48rem)]",
     content: "pb-20 pt-12 lg:pt-16",
-    copy: "max-w-[52rem]",
-    title: "max-w-[48rem]",
-    description: "max-w-[45ch] line-clamp-3",
+    copy: "max-w-[52rem] motion-safe:animate-[content-reveal_360ms_ease-out]",
+    title: "min-h-[2.1em] max-w-[48rem] text-[length:var(--type-display)]",
+    captionSpace: "h-[1.35em] text-[length:var(--type-caption)]",
+    description: "min-h-[4.2em] max-w-[45ch] line-clamp-3",
     shelves: "relative -mt-6 pb-10",
   },
 });
@@ -46,6 +47,7 @@ function LiveHome() {
         movies.isError ? undefined : movies.data?.items.find((item) => item.kind === "movie")
       }
       source="live"
+      pending={movies.isPending}
     />
   );
 }
@@ -53,13 +55,35 @@ function LiveHome() {
 interface HomeContentProps {
   selected: LiveMovieCard | undefined;
   source: "live" | "snapshot";
+  pending?: boolean;
 }
 function HomeContent(props: HomeContentProps) {
-  const { selected, source } = props;
+  const { selected, source, pending } = props;
   const { url } = useLocation();
   const live = source === "live";
   return (
     <>
+      {pending && (
+        <Backdrop class={classes.hero()} image={null} labelledBy="featured-loading">
+          <Page class={classes.content()}>
+            <Stack class={classes.copy()}>
+              <div class={classes.captionSpace()} />
+              <div class={classes.title()} />
+              <div class={classes.captionSpace()} />
+              <div class={classes.description()} />
+              <div class="h-[var(--control-size)]" />
+            </Stack>
+          </Page>
+          <output
+            id="featured-loading"
+            class="sr-only"
+            aria-busy="true"
+            aria-label="Loading featured movie"
+          >
+            Loading featured movie
+          </output>
+        </Backdrop>
+      )}
       {selected && (
         <Backdrop class={classes.hero()} image={selected.artwork} labelledBy="featured-title">
           <Page class={classes.content()}>

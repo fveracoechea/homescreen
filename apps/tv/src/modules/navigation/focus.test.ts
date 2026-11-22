@@ -14,12 +14,36 @@ test("forward pointer navigation resets page scroll without taking focus or rese
     expect(scroll).not.toHaveBeenCalled();
     root.dispatchEvent(new window.PointerEvent("pointerdown", { bubbles: true }));
     owner.route("/movies/693134");
-    expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "auto" });
+    expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" });
     expect(document.activeElement === document.body).toBe(true);
     scroll.mockClear();
     browser.dispatchEvent(new browser.PopStateEvent("popstate"));
     owner.route("/");
     expect(scroll).not.toHaveBeenCalled();
+  } finally {
+    owner.dispose();
+    scroll.mockRestore();
+    await browser.happyDOM.close();
+  }
+});
+
+test("keyboard and programmatic page changes reset instantly but category changes keep their scroll", async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  const scroll = spyOn(browser, "scrollTo");
+  const owner = ownFocus(root);
+  try {
+    owner.route("/");
+    for (const path of ["/settings", "/movies/693134", "/movies/1368337", "/"]) {
+      scroll.mockClear();
+      owner.route(path);
+      expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" });
+      scroll.mockClear();
+      owner.route(path);
+      expect(scroll).not.toHaveBeenCalled();
+    }
   } finally {
     owner.dispose();
     scroll.mockRestore();

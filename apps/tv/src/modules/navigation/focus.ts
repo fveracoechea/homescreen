@@ -172,8 +172,6 @@ export function ownFocus(root: HTMLElement) {
       lastContent !== undefined && !lastContent.isConnected && doc.activeElement === doc.body;
     const active = targets.find((target) => target.node === doc.activeElement);
     const shouldRestore = historyReturn || (lost && !active?.shell);
-    if (!initial && pointer && !historyReturn)
-      doc.defaultView?.scrollTo({ top: 0, left: 0, behavior: "auto" });
     if (!initial && !pointer && shouldRestore) {
       const target = fallback(targets, memory.get(nextPath));
       target?.node.focus({ preventScroll: true });
@@ -194,12 +192,13 @@ export function ownFocus(root: HTMLElement) {
       const targets = controls(root);
       const entry = targets.find((target) => target.id === entryFocus);
       if (entry && !historyReturn) {
-        view.scrollTo({ top: 0, left: 0, behavior: "auto" });
         entry.node.focus({ preventScroll: true });
       } else restoreRouteFocus(targets, initial, nextPath);
+      record();
+      if (!historyReturn && (!initial || entry))
+        view.scrollTo({ top: 0, left: 0, behavior: "instant" });
       historyReturn = false;
       pointer = false;
-      record();
     },
     dispose() {
       observer?.disconnect();

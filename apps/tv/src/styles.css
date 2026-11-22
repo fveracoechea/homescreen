@@ -5,6 +5,28 @@
 @keyframes card-reveal {
   from {
     opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes content-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes image-reveal {
+  from {
+    opacity: 0;
   }
   to {
     opacity: 1;
@@ -12,6 +34,16 @@
 }
 
 @layer base {
+  img[data-media-state="pending"] {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    img[data-media-state="ready"] {
+      animation: image-reveal 320ms ease-out;
+    }
+  }
+
   * {
     scroll-behavior: smooth;
   }

@@ -9,10 +9,12 @@ const styles = tv({
   slots: {
     page: "pb-16 pt-5",
     layout: "mt-8 flex flex-col items-start gap-10 lg:flex-row lg:gap-14",
-    copy: "min-w-0 max-w-[60rem] flex-1",
+    copy: "min-h-[38rem] min-w-0 max-w-[60rem] flex-1",
+    title: "min-h-[2.1em] text-[length:var(--type-display)]",
     poster: [
       "hidden aspect-[2/3] w-[18rem] shrink-0 object-cover lg:block",
       "rounded-[var(--radius-card)] shadow-2xl",
+      "bg-[var(--color-panel)]",
     ],
   },
 });
@@ -33,7 +35,7 @@ export function DetailIntro(props: DetailIntroProps) {
       <Page class={classes.page()}>
         {actions}
         <div class={classes.layout()}>
-          {poster && (
+          {poster ? (
             <MediaImage
               src={poster}
               kind="poster"
@@ -45,13 +47,33 @@ export function DetailIntro(props: DetailIntroProps) {
               width={360}
               height={540}
             />
+          ) : (
+            <div class={classes.poster({ class: "invisible" })} aria-hidden="true" />
           )}
           <Stack class={classes.copy()}>
-            <Text as="h1" size="display" id={titleId}>
-              {title}
-            </Text>
+            <div class={classes.title()}>
+              <Text as="h1" size="display" id={titleId}>
+                {title}
+              </Text>
+            </div>
             {children}
           </Stack>
+        </div>
+      </Page>
+    </Backdrop>
+  );
+}
+
+export function DetailIntroLoading() {
+  return (
+    <Backdrop image={null} labelledBy="detail-loading">
+      <Page class={classes.page()}>
+        <div class={classes.layout()}>
+          <div class={classes.copy()}>
+            <span id="detail-loading" class="sr-only">
+              Loading movie details
+            </span>
+          </div>
         </div>
       </Page>
     </Backdrop>

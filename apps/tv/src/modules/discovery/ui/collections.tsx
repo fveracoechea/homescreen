@@ -40,27 +40,9 @@ const popularTabs = [
   { value: "theaters", label: "In theaters" },
 ] as const;
 
-interface CategoryContextProps {
+interface MediaRailProps {
   category: string;
-}
-interface MediaRailProps extends CategoryContextProps {
   row: string;
-}
-
-function CategoryContext(props: CategoryContextProps) {
-  const { category } = props;
-  if (category === "streaming") return null;
-  return (
-    <Text as="p" size="caption" tone="muted">
-      {category === "tv"
-        ? "Shows airing in the next seven days, not local channel availability."
-        : category === "popular"
-          ? "Popular movies on TMDB."
-          : category === "theaters"
-            ? `Theatrical releases in ${catalog.country.name}, not nearby showtimes.`
-            : `Rental listings in ${catalog.country.name}.`}
-    </Text>
-  );
 }
 
 function MediaRail(props: MediaRailProps) {
@@ -218,7 +200,6 @@ export function PopularCollection() {
       <Stack>
         <div id="popular-panel" role="tabpanel" aria-labelledby={`popular-tab-${category}`}>
           <Stack>
-            <CategoryContext category={category} />
             {live ? (
               <DeferredRail section="popular" category={category} label="Popular titles" />
             ) : (

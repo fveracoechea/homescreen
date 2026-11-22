@@ -83,6 +83,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
         root,
       ),
     );
+    expect(root.querySelector('[aria-label="Loading featured movie"]') !== null).toBe(true);
     expect(root.querySelector("#trending-panel output .aspect-\\[2\\/3\\]") !== null).toBe(true);
     expect(root.querySelectorAll('#trending-panel [aria-hidden="true"] > li')).toHaveLength(7);
     expect(root.querySelector("#trailers-panel output .aspect-video") !== null).toBe(true);

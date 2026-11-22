@@ -129,7 +129,9 @@ test("live detail pending and error recovery remains remote reachable and retrie
   );
   const fixture = await mount("/movies/11");
   try {
-    expect(fixture.root.textContent).toContain("Loading live movie details");
+    expect(fixture.root.querySelector('[aria-label="Loading movie details"]') !== null).toBe(true);
+    expect(fixture.root.querySelectorAll('[aria-busy="true"] [data-nav-id]')).toHaveLength(0);
+    expect(fixture.root.querySelectorAll('[aria-busy="true"] li')).toHaveLength(7);
     pending.resolve(new Response("Unavailable", { status: 503 }));
     await flush();
     expect(fixture.root.textContent).toContain("Live movie details are unavailable");

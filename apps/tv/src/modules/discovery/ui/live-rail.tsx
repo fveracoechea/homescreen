@@ -3,7 +3,12 @@ import { useLocation } from "preact-iso";
 import { tv } from "tailwind-variants";
 import { Button } from "../../../components/button";
 import { CardLink } from "../../../components/card";
-import { Carousel, CarouselItem, carouselImageSizes } from "../../../components/carousel";
+import {
+  Carousel,
+  CarouselItem,
+  CarouselSkeleton,
+  carouselImageSizes,
+} from "../../../components/carousel";
 import { Text } from "../../../components/typography";
 import { routeHref } from "../../../lib/file-location";
 import { MediaCatalog, type DiscoveryQuery } from "../../media-catalog/main";
@@ -20,14 +25,8 @@ const styles = tv({
     ],
     image: "h-full w-full object-cover",
     copy: "space-y-1 px-1 pt-4",
+    title: "min-h-[2.6em] line-clamp-2 text-[length:var(--type-card-title)]",
     card: "motion-safe:animate-[card-reveal_320ms_ease-out]",
-    skeleton: "motion-safe:animate-pulse",
-    skeletonArtwork: "rounded-[var(--radius-card)] bg-[var(--color-panel)]",
-    skeletonTitle: "h-[1.35em] w-4/5 rounded bg-[var(--color-panel)]",
-    skeletonSubtitle: [
-      "h-[1.35em] w-1/2 rounded bg-[var(--color-panel)]",
-      "text-[length:var(--type-card-subtitle)]",
-    ],
   },
 });
 const classes = styles();
@@ -40,27 +39,7 @@ interface LiveRailProps {
 
 function RailSkeleton(props: Pick<LiveRailProps, "section" | "label">) {
   const { section, label } = props;
-  const trailers = section === "trailers";
-  return (
-    <output class="block" aria-busy="true">
-      <span class="sr-only">Loading {label.toLowerCase()}…</span>
-      <Carousel size={trailers ? "wide" : "compact"} aria-hidden="true">
-        {Array.from({ length: trailers ? 4 : 7 }, (_, index) => (
-          <CarouselItem key={index} class={classes.skeleton()}>
-            <div
-              class={classes.skeletonArtwork({
-                class: trailers ? "aspect-video" : "aspect-[2/3]",
-              })}
-            />
-            <div class={classes.copy()}>
-              <div class={classes.skeletonTitle()} />
-              <div class={classes.skeletonSubtitle()} />
-            </div>
-          </CarouselItem>
-        ))}
-      </Carousel>
-    </output>
-  );
+  return <CarouselSkeleton label={label} size={section === "trailers" ? "wide" : "compact"} />;
 }
 
 export function DeferredRail(props: LiveRailProps) {
@@ -168,9 +147,11 @@ export function LiveRail(props: LiveRailProps) {
                 </span>
               </CardLink>
               <div class={classes.copy()}>
-                <Text as="h3" size="cardTitle">
-                  {item.title}
-                </Text>
+                <div class={classes.title()}>
+                  <Text as="h3" size="cardTitle">
+                    {item.title}
+                  </Text>
+                </div>
                 <Text as="p" size="cardSubtitle" tone="muted">
                   {item.kind === "tv" ? "TV series" : "Movie"} / {item.year || "Date not listed"}
                 </Text>

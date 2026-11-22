@@ -1,0 +1,135 @@
+import { expect } from "bun:test";
+import { Movie } from "../../../../../apps/tv/src/modules/movie/main";
+import type { BrowserScenario } from "../scenario";
+
+async function waitFor(view: Bun.WebView, expression: string) {
+  await view.evaluate(
+    `new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(${expression})resolve(true);else if(Date.now()>end)reject(new Error('Loading condition timed out: '+${JSON.stringify(expression)}));else requestAnimationFrame(check)}check()})`,
+  );
+}
+
+export const scenarios = [1280, 420].map((width): BrowserScenario => ({
+  name: `loading-layout-${width}`,
+  source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+  async setup({ fileUrl, artifacts }) {
+    const home = Promise.withResolvers<void>();
+    const details = Promise.withResolvers<void>();
+    const images = Promise.withResolvers<void>();
+    const selected = Movie.offline.find({ id: "693134" });
+    if (!selected) throw new Error("Missing movie fixture");
+    const film = { ...selected.film, artwork: "/art.jpg", poster: "/art.jpg", trailers: [] };
+    const index = (await Bun.file(new URL(fileUrl)).text()).replace(
+      "</head>",
+      '<meta name="homescreen-media" content="live"></head>',
+    );
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        const url = new URL(request.url);
+        if (url.pathname === "/media/discovery") {
+          await home.promise;
+          return Response.json({
+            source: "live",
+            items: Array.from({ length: 8 }, (_, index) => ({
+              ...film,
+              id: film.id + index,
+              kind: "movie",
+              trailer: null,
+            })),
+          });
+        }
+        if (url.pathname.startsWith("/media/movies/")) {
+          await details.promise;
+          return Response.json({ ...selected, film, source: "live", region: "US" });
+        }
+        if (url.pathname === "/art.jpg") {
+          await images.promise;
+          return new Response(Bun.file(new URL(selected.film.poster ?? "", fileUrl)));
+        }
+        if (url.pathname === "/main.js" || url.pathname === "/styles.css")
+          return new Response(Bun.file(new URL(`.${url.pathname}`, fileUrl)));
+        if (/^\/media\/[a-f0-9]+\.(jpg|png)$/.test(url.pathname))
+          return new Response(Bun.file(new URL(`.${url.pathname}`, fileUrl)));
+        return new Response(index, { headers: { "content-type": "text/html" } });
+      },
+    });
+    return {
+      url: server.url.href,
+      async stop() {
+        home.resolve();
+        details.resolve();
+        images.resolve();
+        await server.stop(true);
+      },
+      async run(view) {
+        await view.resize(width, 800);
+        await waitFor(view, "document.querySelector('[aria-label=\"Loading featured movie\"]')");
+        expect(
+          await view.evaluate(
+            "document.querySelector('[aria-label=\"Loading featured movie\"]').closest('section').querySelector('[class*=animate-pulse]')===null",
+          ),
+        ).toBe(true);
+        const shelves =
+          "document.querySelector('#trending-heading').getBoundingClientRect().top+scrollY";
+        const rail = "document.querySelector('#trending-panel').getBoundingClientRect().height";
+        const initialTop = await view.evaluate(shelves);
+        const initialRail = await view.evaluate(rail);
+        await Bun.write(`${artifacts}/home-loading.png`, await view.screenshot());
+        home.resolve();
+        await waitFor(view, "document.querySelector('#featured-title')");
+        expect(await view.evaluate(shelves)).toBe(initialTop);
+        expect(await view.evaluate(rail)).toBe(initialRail);
+        expect(await view.evaluate("document.documentElement.scrollWidth<=innerWidth")).toBe(true);
+        await view.evaluate(`(()=>{
+            window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
+          })()`);
+        await waitFor(view, "document.querySelector('[data-nav-row=popular]')");
+        await view.evaluate("document.querySelector('[data-nav-row=popular]').click()");
+        await waitFor(view, "document.querySelector('[aria-label=\"Loading movie details\"]')");
+        expect(
+          await view.evaluate(
+            "document.querySelector('[aria-labelledby=detail-loading]').querySelector('[class*=animate-pulse]')===null",
+          ),
+        ).toBe(true);
+        expect(await view.evaluate("scrollY")).toBe(0);
+        const footer = "document.querySelector('footer').getBoundingClientRect().top+scrollY";
+        const pendingFooter = await view.evaluate(footer);
+        await Bun.write(`${artifacts}/details-loading.png`, await view.screenshot());
+        details.resolve();
+        await waitFor(view, "document.querySelector('#film-title')");
+        expect(
+          await view.evaluate("Array.from(document.images).every(image=>image.loading==='lazy')"),
+        ).toBe(true);
+        expect(await view.evaluate("scrollY")).toBe(0);
+        expect(
+          await view.evaluate(
+            "document.querySelector('img[alt$=\"poster\"]').getBoundingClientRect().width",
+          ),
+        ).toBe(width >= 1024 ? 288 : 0);
+        expect(await view.evaluate(footer)).toBeGreaterThan(0);
+        expect(pendingFooter).toBeGreaterThan(800);
+        const imageTop = await view.evaluate(footer);
+        await Bun.write(`${artifacts}/details-before-images.png`, await view.screenshot());
+        images.resolve();
+        await waitFor(view, "document.querySelector('img[data-media-state=ready]')");
+        expect(await view.evaluate(footer)).toBe(imageTop);
+        await Bun.write(`${artifacts}/details-loaded.png`, await view.screenshot());
+        await view.cdp("Emulation.setEmulatedMedia", {
+          features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+        });
+        expect(
+          await view.evaluate(
+            "getComputedStyle(document.querySelector('img[data-media-state=ready]')).animationName",
+          ),
+        ).toBe("none");
+        await view.evaluate(`(()=>{
+            window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
+            document.querySelector('[data-nav-id=overview]').click();
+          })()`);
+        await waitFor(view, "document.querySelector('#featured-title')");
+        expect(await view.evaluate("scrollY")).toBe(0);
+      },
+    };
+  },
+}));

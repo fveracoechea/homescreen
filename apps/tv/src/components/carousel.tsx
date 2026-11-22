@@ -1,6 +1,7 @@
 import type { ComponentProps } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { tv, type VariantProps } from "tailwind-variants";
+import { Skeleton } from "./skeleton";
 
 export const carouselImageSizes = {
   wide: [
@@ -112,4 +113,31 @@ export function Carousel(props: CarouselProps) {
 export function CarouselItem(props: CarouselItemProps) {
   const { class: className, ...rest } = props;
   return <li {...rest} class={item({ class: className })} />;
+}
+
+interface CarouselSkeletonProps {
+  label: string;
+  size: "wide" | "compact";
+}
+
+export function CarouselSkeleton(props: CarouselSkeletonProps) {
+  const { label, size } = props;
+  return (
+    <output class="block" aria-busy="true">
+      <span class="sr-only">Loading {label.toLowerCase()}…</span>
+      <Carousel size={size} aria-hidden="true">
+        {Array.from({ length: size === "wide" ? 4 : 7 }, (_, index) => (
+          <CarouselItem key={index}>
+            <Skeleton class={size === "wide" ? "aspect-video" : "aspect-[2/3]"} />
+            <div class="space-y-1 px-1 pt-4">
+              <Skeleton class="h-[2.6em] w-4/5 text-[length:var(--type-card-title)]" />
+              <Skeleton
+                class={["h-[1.35em] w-1/2", "text-[length:var(--type-card-subtitle)]"].join(" ")}
+              />
+            </div>
+          </CarouselItem>
+        ))}
+      </Carousel>
+    </output>
+  );
 }

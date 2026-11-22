@@ -35,9 +35,18 @@ test("backdrops use originals above 1280px without discarding smaller screen sou
   expect(markup).toContain('src="https://image.tmdb.org/t/p/original/backdrop.jpg"');
   expect(markup).toContain('media="(max-width: 1280px)"');
   expect(markup).toContain('sizes="100vw"');
+  expect(markup).toContain('loading="lazy"');
   expect(markup).toContain(
     'srcset="https://image.tmdb.org/t/p/w780/backdrop.jpg 780w, https://image.tmdb.org/t/p/w1280/backdrop.jpg 1280w"',
   );
+});
+
+test("all image kinds use native lazy loading by default", () => {
+  for (const kind of ["backdrop", "poster", "portrait", "thumbnail"] as const) {
+    expect(render(<MediaImage src="./media/local.jpg" kind={kind} alt="" />)).toContain(
+      'loading="lazy"',
+    );
+  }
 });
 
 test("trailer thumbnails stay resized instead of downloading original backdrops", () => {

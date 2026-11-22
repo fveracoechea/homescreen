@@ -1,6 +1,8 @@
 import { tv } from "tailwind-variants";
 import { Button } from "../../../components/button";
-import { DetailIntro } from "../../../components/detail-intro";
+import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro";
+import { Skeleton } from "../../../components/skeleton";
+import { CarouselSkeleton } from "../../../components/carousel";
 import { Icon } from "../../../components/icon";
 import { Inline, Page, Stack } from "../../../components/layout";
 import { Section } from "../../../components/section";
@@ -37,12 +39,7 @@ export function Film(props: FilmProps) {
 function LiveFilm(props: FilmProps) {
   const { id } = props;
   const result = MediaCatalog.useFilm({ id, region: "US" });
-  if (result.isPending)
-    return (
-      <Page>
-        <output>Loading live movie details…</output>
-      </Page>
-    );
+  if (result.isPending) return <FilmSkeleton />;
   if (result.isError)
     return (
       <Page>
@@ -61,7 +58,35 @@ function LiveFilm(props: FilmProps) {
         </Stack>
       </Page>
     );
-  return <FilmContent details={result.data} source="live" />;
+  return (
+    <div key={id} class="motion-safe:animate-[content-reveal_360ms_ease-out]">
+      <FilmContent details={result.data} source="live" />
+    </div>
+  );
+}
+
+function FilmSkeleton() {
+  return (
+    <output class="block" aria-label="Loading movie details" aria-busy="true">
+      <DetailIntroLoading />
+      <Page class={classes.body()}>
+        <Stack space="section">
+          <div class={classes.watchRow()} aria-hidden="true">
+            <Stack>
+              <Skeleton class="h-7 w-48" />
+              <Skeleton class="aspect-video w-full" />
+            </Stack>
+            <Stack>
+              <Skeleton class="h-7 w-48" />
+              <Skeleton class="h-72 w-full" />
+            </Stack>
+          </div>
+          <Skeleton class="h-7 w-32" />
+          <CarouselSkeleton label="cast" size="compact" />
+        </Stack>
+      </Page>
+    </output>
+  );
 }
 
 interface FilmContentProps {

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { render } from "preact";
 import { act } from "preact/test-utils";
@@ -33,11 +33,13 @@ async function mount(route = "/") {
 test("home film links navigate through preact-iso to full offline details and back", async () => {
   const fixture = await mount();
   const { root } = fixture;
+  const scroll = spyOn(fixture.browser, "scrollTo");
   try {
     const arrival = root.querySelector<HTMLAnchorElement>('[data-nav-id="trending-movie-1368337"]');
     arrival?.focus();
     await act(() => arrival?.click());
     expect(root.querySelector("h1")?.textContent).toBe("The Odyssey");
+    expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" });
     expect(root.textContent).toContain("Christopher Nolan");
     expect(root.textContent).toContain("Where to watch");
     expect(root.querySelectorAll('[data-nav-row="cast"]')).toHaveLength(10);
@@ -58,6 +60,7 @@ test("home film links navigate through preact-iso to full offline details and ba
     expect(trailer?.getAttribute("href")).toStartWith("https://www.youtube.com/watch?v=");
     expect(trailer?.closest("ol")?.getAttribute("aria-label")).toBe("Official trailers");
   } finally {
+    scroll.mockRestore();
     await fixture.dispose();
   }
 });
