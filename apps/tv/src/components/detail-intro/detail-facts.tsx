@@ -6,12 +6,14 @@ const styles = tv({
   slots: {
     list: [
       "m-0 flex list-none flex-wrap items-center gap-x-3 gap-y-2 p-0",
-      "text-[length:var(--type-caption)] text-[var(--color-text)]",
+      "text-[length:var(--type-body)] leading-[1.4]",
+      "text-[var(--color-text)]",
     ],
     item: "flex min-w-0 max-w-full items-center gap-3",
     badge: [
       "shrink-0 rounded border border-current px-1.5 py-0.5",
       "font-medium text-[var(--color-text)]",
+      "text-[length:var(--type-caption)] leading-[1.35]",
     ],
     runtime: "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap",
   },

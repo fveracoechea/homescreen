@@ -64,7 +64,7 @@ export function DetailIntro(props: DetailIntroProps) {
                   as="p"
                   size="caption"
                   tone="muted"
-                  class="font-medium"
+                  class="font-semibold"
                   data-slot="detail-kind"
                 >
                   {label}
