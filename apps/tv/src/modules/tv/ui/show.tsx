@@ -6,7 +6,7 @@ import { DetailFacts } from "../../../components/detail-intro/detail-facts";
 import { CarouselSkeleton } from "../../../components/carousel/carousel";
 import { Skeleton } from "../../../components/skeleton/skeleton";
 import { Icon } from "../../../components/icon/icon";
-import { Inline, Page, Stack } from "../../../components/layout/layout";
+import { Page, Stack } from "../../../components/layout/layout";
 import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
 import { routeHref } from "../../../lib/file-location";
@@ -16,7 +16,7 @@ import { offline } from "../offline";
 import { Navigation } from "../../navigation/main";
 import { Cast } from "../../cast/main";
 import { MediaCatalog, type LiveShowDetails } from "../../media-catalog/main";
-import { formatDate, formatLanguage } from "../../../lib/format";
+import { formatDate, formatLanguage, formatReleaseDate } from "../../../lib/format";
 import { Seasons } from "./seasons";
 
 const styles = tv({
@@ -167,14 +167,6 @@ function ShowContent(props: ShowContentProps) {
         image={show.artwork}
         poster={show.poster}
       >
-        <Inline>
-          <Text as="span" size="caption">
-            {show.year}
-          </Text>
-          <Text as="span" size="caption">
-            {show.status}
-          </Text>
-        </Inline>
         <Text as="p" size="caption" tone="muted">
           {show.rating !== null && show.votes !== null && show.votes > 0
             ? `${show.rating.toFixed(1)}/10 on TMDB (${show.votes} votes)`
@@ -204,7 +196,9 @@ function ShowContent(props: ShowContentProps) {
             <Text as="dt" size="caption" tone="muted">
               First aired
             </Text>
-            <Text as="dd">{formatDate(show.firstAirDate)}</Text>
+            <Text as="dd" data-slot="release-date">
+              {formatReleaseDate(show.firstAirDate, show.status)}
+            </Text>
           </div>
           <div>
             <Text as="dt" size="caption" tone="muted">

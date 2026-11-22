@@ -139,6 +139,38 @@ test.each([
   }
 });
 
+test.each([
+  { releaseDate: "2026-11-20", status: "Released", expected: "November 2026, Released" },
+  {
+    releaseDate: "2027-12-15",
+    status: "Post Production",
+    expected: "December 2027, Post Production",
+  },
+])("release date includes month, year and status: %j", async (release) => {
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async () =>
+        Response.json({
+          ...detail,
+          film: { ...detail.film, releaseDate: release.releaseDate, status: release.status },
+        }),
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  const page = await mount("/movies/11");
+  try {
+    await flush();
+    const content = page.root.querySelector('[data-slot="detail-content"]');
+    const field = content?.querySelector('[data-slot="release-date"]');
+    expect(field?.textContent).toBe(release.expected);
+    expect(content?.textContent?.split(release.expected)).toHaveLength(2);
+    expect(content?.querySelector('[data-slot="inline"]')).toBeNull();
+  } finally {
+    await page.dispose();
+    wire.mockRestore();
+  }
+});
+
 test("failed live refresh hides the retained hero and remote navigation reaches rail retry", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(async () => Response.json({ source: "live", items: [discoveryMovie] }), {
@@ -299,7 +331,8 @@ test("live Home and film routes use inferred RPC reads without browser credentia
     expect(root.textContent).toContain("Live director");
     expect(root.querySelector("dl")?.textContent).toContain("Original language");
     expect(root.querySelector("dl")?.textContent).toContain("French");
-    expect(root.querySelector("dl")?.textContent).toContain("Budget (USD)");
+    expect(root.querySelector("dl")?.textContent).toContain("Budget");
+    expect(root.querySelector("dl")?.textContent).not.toContain("(USD)");
     expect(root.querySelector("dl")?.textContent).toContain("$200,000,000");
     expect(root.querySelector("dl")?.textContent).toContain("January");
     expect(root.querySelector("dl")?.textContent).not.toContain("2026-01-01");

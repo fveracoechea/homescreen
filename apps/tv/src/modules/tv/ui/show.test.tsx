@@ -215,6 +215,9 @@ test("TV header places its kind above the title and certification and genres bel
     );
     expect(header.querySelector('[aria-label="US certification"]')?.textContent).toBe("TV-14");
     expect(header.querySelectorAll("svg")).toHaveLength(0);
+    expect(page.root.querySelector('[data-slot="release-date"]')?.textContent).toBe(
+      "May 2022, Returning Series",
+    );
     expect(header.textContent.indexOf("TV series")).toBeLessThan(
       header.textContent.indexOf(liveDetails.show.title),
     );

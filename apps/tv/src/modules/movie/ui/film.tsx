@@ -4,7 +4,7 @@ import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intr
 import { DetailFacts } from "../../../components/detail-intro/detail-facts";
 import { Skeleton } from "../../../components/skeleton/skeleton";
 import { CarouselSkeleton } from "../../../components/carousel/carousel";
-import { Inline, Page, Stack } from "../../../components/layout/layout";
+import { Page, Stack } from "../../../components/layout/layout";
 import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
 import { WatchGuide } from "../../watch-guide/main";
@@ -12,7 +12,7 @@ import { Trailers } from "../../trailers/main";
 import { offline } from "../offline";
 import { Cast } from "../../cast/main";
 import { MediaCatalog, type LiveFilmDetails } from "../../media-catalog/main";
-import { formatDate, formatLanguage, formatUsd } from "../../../lib/format";
+import { formatDate, formatLanguage, formatReleaseDate, formatUsd } from "../../../lib/format";
 
 const styles = tv({
   slots: {
@@ -137,14 +137,6 @@ function FilmContent(props: FilmContentProps) {
         image={film.artwork}
         poster={film.poster}
       >
-        <Inline>
-          <Text as="span" size="caption">
-            {film.year}
-          </Text>
-          <Text as="span" size="caption">
-            {film.status}
-          </Text>
-        </Inline>
         <Text as="p" size="caption" tone="muted">
           {score(film)}
         </Text>
@@ -170,9 +162,11 @@ function FilmContent(props: FilmContentProps) {
           </div>
           <div>
             <Text as="dt" size="caption" tone="muted">
-              Release date (TMDB)
+              Release
             </Text>
-            <Text as="dd">{formatDate(film.releaseDate)}</Text>
+            <Text as="dd" data-slot="release-date">
+              {formatReleaseDate(film.releaseDate, film.status)}
+            </Text>
           </div>
           <div>
             <Text as="dt" size="caption" tone="muted">
@@ -182,7 +176,7 @@ function FilmContent(props: FilmContentProps) {
           </div>
           <div>
             <Text as="dt" size="caption" tone="muted">
-              Budget (USD)
+              Budget
             </Text>
             <Text as="dd">{formatUsd(film.budget)}</Text>
           </div>
