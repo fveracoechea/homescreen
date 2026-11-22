@@ -9,7 +9,7 @@ import {
   ExternalLinkIcon,
 } from "lucide-preact";
 
-const icon = tv({ base: "h-6 w-6 shrink-0" });
+const icon = tv({ base: "size-6 shrink-0" });
 const icons = {
   home: HomeIcon,
   settings: SettingsIcon,
@@ -22,10 +22,18 @@ const icons = {
 
 interface IconProps {
   name: keyof typeof icons;
+  class?: string;
 }
 
 export function Icon(props: IconProps) {
-  const { name } = props;
+  const { name, class: className } = props;
   const GlyphIcon = icons[name];
-  return <GlyphIcon class={icon()} strokeWidth={1.7} aria-hidden="true" focusable="false" />;
+  return (
+    <GlyphIcon
+      class={icon({ class: className })}
+      strokeWidth={1.7}
+      aria-hidden="true"
+      focusable="false"
+    />
+  );
 }

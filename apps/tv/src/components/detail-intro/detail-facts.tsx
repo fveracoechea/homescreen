@@ -54,7 +54,7 @@ export function DetailFacts(props: DetailFactsProps) {
       key: "runtime",
       content: (
         <span data-slot="runtime" class={classes.runtime()}>
-          <Icon name="clock" />
+          <Icon name="clock" class="size-5" />
           {runtime >= 60 ? `${Math.floor(runtime / 60)}h ${runtime % 60}m` : `${runtime}m`}
         </span>
       ),
