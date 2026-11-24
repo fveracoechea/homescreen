@@ -12,12 +12,18 @@ test("only absent storage offers the initial preview; explicit empty selections 
     for (const favorite of store.getSnapshot().favorites) store.remove(favorite.appId);
     store.add({ name: "Netflix", appId: "demo.netflix" });
     expect(store.getSnapshot()).toEqual({
+      customApps: [],
       favorites: [{ name: "Netflix", appId: "demo.netflix" }],
       preview: false,
       warning: "",
     });
     store.remove("demo.netflix");
-    expect(store.getSnapshot()).toEqual({ favorites: [], preview: false, warning: "" });
+    expect(store.getSnapshot()).toEqual({
+      customApps: [],
+      favorites: [],
+      preview: false,
+      warning: "",
+    });
     expect(browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(
       '{"version":1,"favorites":[]}',
     );
@@ -29,6 +35,7 @@ test("only absent storage offers the initial preview; explicit empty selections 
       );
       Object.assign(globalThis, { window: reloaded });
       expect(favoritesFor(window).getSnapshot()).toEqual({
+        customApps: [],
         favorites: [],
         preview: false,
         warning: "",
@@ -48,7 +55,12 @@ test("explicit edits append, move and remove stable app IDs and reload their exa
   try {
     const store = favoritesFor(window);
     expect(store).toHaveProperty("getSnapshot");
-    expect(store.getSnapshot()).toEqual({ favorites: [], warning: "", preview: false });
+    expect(store.getSnapshot()).toEqual({
+      customApps: [],
+      favorites: [],
+      warning: "",
+      preview: false,
+    });
     expect(store.getSnapshot()).toBe(store.getSnapshot());
     expect(favoritesFor(window)).toBe(store);
     expect(store.add({ name: " Alpha ", appId: " app.a " })).toBe("");
@@ -154,6 +166,7 @@ test("subscription catches pre-subscribe changes and unsaved local edits take pr
     expect(store.getSnapshot()).toBe(unsaved);
     store.remove("external");
     expect(store.getSnapshot()).toEqual({
+      customApps: [],
       favorites: [{ name: "Local", appId: "local" }],
       warning: "",
       preview: false,
@@ -336,6 +349,7 @@ test("denied reads and quota writes keep accepted editing usable and warn until 
     denyWrite = false;
     store.remove("a");
     expect(store.getSnapshot()).toEqual({
+      customApps: [],
       favorites: [{ name: "Beta", appId: "b" }],
       warning: "",
       preview: false,

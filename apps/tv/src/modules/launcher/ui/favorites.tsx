@@ -14,6 +14,8 @@ import { adapterFor, type TvAdapter } from "../adapter";
 import { catalogByTarget } from "../catalog";
 import { Checks, useAppCheck, installationLabel, scopeFor } from "../checks";
 import { Targets } from "./targets";
+import { CustomEditor } from "./custom-editor";
+import { DeleteConfirmation } from "./delete-confirmation";
 
 const styles = tv({
   slots: {
@@ -38,7 +40,7 @@ const classes = styles();
 
 interface FocusTarget {
   appId: string;
-  action: "pin" | "remove" | "earlier" | "later";
+  action: "pin" | "remove" | "earlier" | "later" | "edit" | "delete";
 }
 
 interface PickerProps {
@@ -48,13 +50,15 @@ interface PickerProps {
 
 function focusControl(input: {
   root: HTMLElement | null;
-  target: FocusTarget | "search";
+  target: FocusTarget | "search" | "add-custom";
   search: HTMLInputElement | null;
 }) {
   const { root, target, search } = input;
   const control =
-    target === "search"
-      ? null
+    typeof target === "string"
+      ? target === "add-custom"
+        ? root?.querySelector<HTMLButtonElement>('[data-nav-id="add-custom-app"]')
+        : null
       : [...(root?.querySelectorAll<HTMLButtonElement>("button[data-action]") ?? [])].find(
           (button) =>
             button.dataset.appId === target.appId &&
@@ -168,6 +172,87 @@ interface FavoritesProps extends Partial<LauncherRuntime> {
   adapter?: TvAdapter;
 }
 
+type CustomAction = { kind: "edit"; app: Favorite | null } | { kind: "delete"; app: Favorite };
+
+interface CustomManagementProps {
+  editor: CustomAction | null;
+  customApps: readonly Favorite[];
+  adapter: TvAdapter;
+  open(this: void, action: CustomAction): void;
+  completeEdit(this: void, appId?: string): void;
+  completeDelete(this: void, confirmed: boolean): void;
+}
+
+function CustomManagement(props: CustomManagementProps) {
+  const { editor, customApps, adapter, open, completeEdit, completeDelete } = props;
+  return (
+    <>
+      <Button
+        variant="secondary"
+        data-nav-id="add-custom-app"
+        data-nav-row="custom-apps"
+        disabled={editor !== null}
+        onClick={() => open({ kind: "edit", app: null })}
+      >
+        Add custom app
+      </Button>
+      {editor?.kind === "edit" && (
+        <CustomEditor
+          key={editor.app?.appId ?? "new-custom-app"}
+          app={editor.app}
+          adapter={adapter}
+          complete={completeEdit}
+        />
+      )}
+      {editor?.kind === "delete" && (
+        <DeleteConfirmation app={editor.app} complete={completeDelete} />
+      )}
+      {customApps.length > 0 && (
+        <section aria-label="Custom apps" class={classes.column()}>
+          <Text as="h2" size="heading">
+            Custom apps
+          </Text>
+          <ul class={classes.list()}>
+            {customApps.map((app) => (
+              <li key={app.appId}>
+                <Card class={classes.row()}>
+                  <AppIdentity app={app} status={app.appId} />
+                  <div class={classes.controls()}>
+                    <Button
+                      variant="secondary"
+                      data-app-id={app.appId}
+                      data-action="edit"
+                      data-nav-id={JSON.stringify([app.appId, "edit"])}
+                      data-nav-row={`custom-${app.appId}`}
+                      aria-label={`Edit ${app.name}`}
+                      disabled={editor !== null}
+                      onClick={() => open({ kind: "edit", app })}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      data-app-id={app.appId}
+                      data-action="delete"
+                      data-nav-id={JSON.stringify([app.appId, "delete"])}
+                      data-nav-row={`custom-${app.appId}`}
+                      aria-label={`Delete ${app.name}`}
+                      disabled={editor !== null}
+                      onClick={() => open({ kind: "delete", app })}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
 export function Favorites(props: FavoritesProps) {
   const { mode = "auto", adapter = adapterFor({ host: window, mode }) } = props;
   return (
@@ -180,20 +265,45 @@ export function Favorites(props: FavoritesProps) {
   );
 }
 
+function availableStatus(input: { custom: boolean; inventory: InventoryState }) {
+  const { custom, inventory } = input;
+  if (custom) return "Custom app. Installation not checked.";
+  return inventory.availability === "preview"
+    ? "Preview app. Simulated installation."
+    : "In the TV app list";
+}
+
+function pinnedStatus(input: { inventory: InventoryState; listed: boolean }) {
+  const { inventory, listed } = input;
+  if (inventory.availability === "available")
+    return listed ? "In the TV app list" : "Not in the latest TV app list";
+  if (inventory.availability === "preview" && listed) return "Preview app. Simulated installation.";
+  return "Saved shortcut. Installation not checked.";
+}
+
 /** Inventory never reconciles or renames the user's saved shortcuts. */
 export function Picker(props: PickerProps) {
   const { inventory, adapter } = props;
   const store = favoritesFor(window);
-  const { favorites, warning } = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const { favorites, customApps, warning } = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+  );
+  const [editor, setEditor] = useState<CustomAction | null>(null);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const section = useRef<HTMLElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
-  const pendingFocus = useRef<FocusTarget | "search" | null>(null);
+  const pendingFocus = useRef<FocusTarget | "search" | "add-custom" | null>(null);
   const focusedControl = useRef<HTMLButtonElement | null>(null);
   const previousFavorites = useRef(favorites);
-  const available = Inventory.available({ inventory, favorites, search });
+  const pickerInventory: InventoryState = {
+    availability: inventory.availability === "preview" ? "preview" : "available",
+    apps: [...("apps" in inventory ? inventory.apps : []), ...customApps],
+  };
+  const available = Inventory.available({ inventory: pickerInventory, favorites, search });
+  const customIds = new Set(customApps.map((app) => app.appId));
   const inventoryIds = new Set("apps" in inventory ? inventory.apps.map((app) => app.appId) : []);
 
   useLayoutEffect(function restorePickerFocus() {
@@ -239,7 +349,7 @@ export function Picker(props: PickerProps) {
     const next = favorites[index + 1] ?? favorites[index - 1];
     store.remove(appId);
     const visible = Inventory.available({
-      inventory,
+      inventory: pickerInventory,
       favorites: store.getSnapshot().favorites,
       search,
     }).some((item) => item.appId === appId);
@@ -279,6 +389,30 @@ export function Picker(props: PickerProps) {
       ?.focus();
   }
 
+  function completeEdit(appId?: string) {
+    if (editor?.kind !== "edit") return;
+    pendingFocus.current = appId
+      ? {
+          appId,
+          action: store.getSnapshot().favorites.some((app) => app.appId === appId)
+            ? "remove"
+            : "pin",
+        }
+      : editor.app
+        ? { appId: editor.app.appId, action: "edit" }
+        : "add-custom";
+    setEditor(null);
+    setNotice(appId ? "Custom app saved." : "Custom edit cancelled.");
+  }
+
+  function completeDelete(confirmed: boolean) {
+    if (editor?.kind !== "delete") return;
+    if (confirmed) store.deleteCustom(editor.app.appId);
+    pendingFocus.current = confirmed ? "add-custom" : { appId: editor.app.appId, action: "delete" };
+    setEditor(null);
+    setNotice(confirmed ? "Custom app and its favorite deleted." : "Custom app kept.");
+  }
+
   return (
     <Section
       ref={section}
@@ -297,6 +431,14 @@ export function Picker(props: PickerProps) {
       </Text>
       {warning && <output>{warning}</output>}
       {error && <p role="alert">{error}</p>}
+      <CustomManagement
+        editor={editor}
+        customApps={customApps}
+        adapter={adapter ?? adapterFor({ host: window, mode: "auto" })}
+        open={setEditor}
+        completeEdit={completeEdit}
+        completeDelete={completeDelete}
+      />
       <div class={classes.search()}>
         <div class={classes.searchField()}>
           <Field
@@ -355,9 +497,7 @@ export function Picker(props: PickerProps) {
                     status={
                       adapter
                         ? ""
-                        : inventory.availability === "preview"
-                          ? "Preview app. Simulated installation."
-                          : "In the TV app list"
+                        : availableStatus({ custom: customIds.has(app.appId), inventory })
                     }
                   />
                   <Button
@@ -403,15 +543,7 @@ export function Picker(props: PickerProps) {
                 index={index}
                 total={favorites.length}
                 status={
-                  adapter
-                    ? ""
-                    : inventory.availability === "available"
-                      ? inventoryIds.has(app.appId)
-                        ? "In the TV app list"
-                        : "Not in the latest TV app list"
-                      : inventory.availability === "preview" && inventoryIds.has(app.appId)
-                        ? "Preview app. Simulated installation."
-                        : "Saved shortcut. Installation not checked."
+                  adapter ? "" : pinnedStatus({ inventory, listed: inventoryIds.has(app.appId) })
                 }
                 adapter={adapter}
                 move={move}

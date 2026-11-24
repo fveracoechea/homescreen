@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@homescreen/server": "workspace:*",
+    "@tanstack/preact-form": "1.30.5",
     "@tanstack/preact-query": "catalog:",
     "@tanstack/preact-store": "0.13.6",
     "hono": "catalog:",

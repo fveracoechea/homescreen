@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
 import { useMutation } from "@tanstack/preact-query";
 import { tv } from "tailwind-variants";
+import { AppWindowIcon } from "lucide-preact";
 import { CardButton } from "../../../components/card/card";
 import { Button } from "../../../components/button/button";
 import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
@@ -122,7 +123,7 @@ function AppTile(props: AppTileProps) {
           if (!launch.isPending) launch.mutate();
         }}
       >
-        {demo?.mark ?? app.name}
+        {demo?.mark ?? <AppWindowIcon aria-hidden="true" size={56} />}
       </CardButton>
       <span class={classes.name()}>{app.name}</span>
       <p>{installationLabel({ adapter, check })}</p>

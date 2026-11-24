@@ -1,11 +1,12 @@
 import { createStore as createPreferenceStore } from "@tanstack/preact-store";
-import { parseFavorite, parseFavorites, type Favorite } from "./policy";
+import { parseFavorite, parsePreferences, type Favorite } from "./policy";
 import { catalogApps, catalogByTarget } from "./catalog";
 
 const key = "homescreen.launcher.favorites";
 
 interface Snapshot {
   favorites: readonly Favorite[];
+  customApps: readonly Favorite[];
   warning: string;
   preview: boolean;
 }
@@ -17,15 +18,20 @@ function createStore(browser: Window) {
       if (raw === null)
         return {
           favorites: catalogApps.map(({ name, appId }) => ({ name, appId })),
+          customApps: [],
           warning: "",
           preview: true,
         };
       if (raw.length > 65536) throw new Error("Pinned apps storage exceeds its limit");
       const value: unknown = JSON.parse(raw);
-      return { favorites: parseFavorites(value).favorites, warning: "", preview: false };
+      const parsed = parsePreferences(value);
+      if (parsed.customApps.some((app) => catalogByTarget.has(app.appId)))
+        throw new Error("Built-in apps cannot be custom definitions");
+      return { ...parsed, warning: "", preview: false };
     } catch {
       return {
         favorites: [],
+        customApps: [],
         preview: false,
         warning:
           "Saved pinned apps could not be read. Starting empty; an explicit edit can replace them.",
@@ -56,15 +62,21 @@ function createStore(browser: Window) {
     reconcile();
   }
 
-  function save(favorites: readonly Favorite[]) {
+  function save(favorites: readonly Favorite[], customApps = preferences.get().customApps) {
     let warning = "";
     try {
-      browser.localStorage.setItem(key, JSON.stringify(parseFavorites({ version: 1, favorites })));
+      const value = customApps.length
+        ? { version: 2, favorites, customApps }
+        : { version: 1, favorites };
+      parsePreferences(value);
+      const raw = JSON.stringify(value);
+      if (raw.length > 65536) throw new Error("Preferences exceed their limit");
+      browser.localStorage.setItem(key, raw);
     } catch {
       warning = "Changes are not saved. Editing still works; the next edit will retry saving.";
     }
     unsaved = warning !== "";
-    preferences.setState(() => ({ favorites, warning, preview: false }));
+    preferences.setState(() => ({ favorites, customApps, warning, preview: false }));
   }
 
   return {
@@ -101,6 +113,40 @@ function createStore(browser: Window) {
       if (snapshot.favorites.length >= 32) return "You can pin at most 32 apps.";
       save([...snapshot.favorites, favorite]);
       return "";
+    },
+    saveCustom(input: Favorite, previousId?: string) {
+      const snapshot = preferences.get();
+      let app: Favorite;
+      try {
+        app = parseFavorite(input);
+      } catch {
+        return "Display name must be 1-80 characters; App ID must be 1-256 characters without spaces or control characters.";
+      }
+      if (previousId && !snapshot.customApps.some((item) => item.appId === previousId))
+        return "This custom app was removed. Cancel and add it again.";
+      if (
+        catalogByTarget.has(app.appId) ||
+        [...snapshot.customApps, ...snapshot.favorites].some(
+          (item) => item.appId === app.appId && item.appId !== previousId,
+        )
+      )
+        return "That App ID already belongs to an app. Choose a different ID.";
+      if (!previousId && snapshot.customApps.length >= 128)
+        return "You can save at most 128 custom apps. Delete one first.";
+      const customApps = previousId
+        ? snapshot.customApps.map((item) => (item.appId === previousId ? app : item))
+        : [...snapshot.customApps, app];
+      const favorites = snapshot.favorites.map((item) => (item.appId === previousId ? app : item));
+      save(favorites, customApps);
+      return "";
+    },
+    deleteCustom(appId: string) {
+      const snapshot = preferences.get();
+      if (!snapshot.customApps.some((app) => app.appId === appId)) return;
+      save(
+        snapshot.favorites.filter((app) => app.appId !== appId),
+        snapshot.customApps.filter((app) => app.appId !== appId),
+      );
     },
     remove(appId: string) {
       const snapshot = preferences.get();

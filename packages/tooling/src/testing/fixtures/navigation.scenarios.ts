@@ -490,6 +490,8 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   );
   await focused(view, "app-search");
   await view.press("Tab", { modifiers: ["Shift"] });
+  await focused(view, "add-custom-app");
+  await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, "settings");
   await view.press("Enter");
   await waitFor(view, "document.querySelector('h1')?.textContent==='Settings'");

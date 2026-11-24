@@ -1,0 +1,209 @@
+import { useForm } from "@tanstack/preact-form";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Button } from "../../../components/button/button";
+import { Field, Form, Input } from "../../../components/form/form";
+import { favoritesFor } from "../store";
+import { favoriteFieldErrors, type Favorite } from "../policy";
+import type { TvAdapter } from "../adapter";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/preact-query";
+import { checkOptions, scopeFor } from "../checks";
+
+interface CustomEditorProps {
+  app: Favorite | null;
+  adapter: TvAdapter;
+  complete(this: void, appId?: string): void;
+}
+
+function validateCustom(input: { value: Favorite }) {
+  const { value } = input;
+  const fields = favoriteFieldErrors(value);
+  return fields.name || fields.appId ? { fields } : undefined;
+}
+
+export function CustomEditor(props: CustomEditorProps) {
+  const [client] = useState(() => new QueryClient());
+  return (
+    <QueryClientProvider client={client}>
+      <EditorForm {...props} />
+    </QueryClientProvider>
+  );
+}
+
+function EditorForm(props: CustomEditorProps) {
+  const { app, complete, adapter } = props;
+  const root = useRef<HTMLFormElement>(null);
+  const [error, setError] = useState("");
+  const form = useForm({
+    defaultValues: { name: app?.name ?? "", appId: app?.appId ?? "" },
+    validators: { onSubmit: validateCustom, onChange: validateCustom },
+    onSubmit: ({ value }) => {
+      const problem = favoritesFor(window).saveCustom(value, app?.appId);
+      setError(problem);
+      if (problem) root.current?.querySelector<HTMLElement>("#custom-app-id")?.focus();
+      else complete(value.appId.trim());
+    },
+  });
+  useLayoutEffect(function focusCustomName() {
+    root.current?.querySelector("input")?.focus();
+  }, []);
+  return (
+    <Form
+      ref={root}
+      aria-label={app ? "Edit custom app" : "Add custom app"}
+      onInput={() => setError("")}
+      onKeyDown={(event) => {
+        if (
+          event.key === "Enter" &&
+          !event.isComposing &&
+          !event.altKey &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.shiftKey &&
+          event.target instanceof window.HTMLInputElement
+        ) {
+          event.preventDefault();
+          const selector =
+            event.target.id === "custom-name"
+              ? "#custom-app-id"
+              : 'button[data-nav-row="custom-actions"]:not(:disabled):not([aria-busy="true"])';
+          root.current?.querySelector<HTMLElement>(selector)?.focus();
+          return;
+        }
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        complete();
+      }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        form
+          .handleSubmit()
+          .then(() => {
+            const problem = validateCustom({ value: form.state.values });
+            const selector = problem?.fields.name
+              ? "#custom-name"
+              : problem?.fields.appId
+                ? "#custom-app-id"
+                : null;
+            if (selector) root.current?.querySelector<HTMLElement>(selector)?.focus();
+          })
+          .catch(() => {});
+      }}
+    >
+      <form.Field name="name">
+        {(field) => (
+          <Field
+            htmlFor="custom-name"
+            label="Display name"
+            hint="Press OK or Enter for the app ID."
+          >
+            <Input
+              id="custom-name"
+              aria-invalid={field.state.meta.errors.length > 0}
+              aria-describedby="custom-name-hint custom-name-error"
+              value={field.state.value}
+              onInput={(event) => field.handleChange(event.currentTarget.value)}
+              onBlur={() => field.handleBlur()}
+              data-nav-id="custom-name"
+              data-nav-row="custom-name"
+            />
+            <p id="custom-name-error" role="alert">
+              {field.state.meta.errors.join(" ")}
+            </p>
+          </Field>
+        )}
+      </form.Field>
+      <form.Field name="appId">
+        {(field) => (
+          <Field
+            htmlFor="custom-app-id"
+            label="webOS app ID"
+            hint="Press OK or Enter for form actions. Arrow keys edit text."
+          >
+            <Input
+              id="custom-app-id"
+              aria-invalid={field.state.meta.errors.length > 0 || !!error}
+              aria-describedby="custom-app-id-hint custom-app-id-error custom-save-error"
+              value={field.state.value}
+              onInput={(event) => field.handleChange(event.currentTarget.value)}
+              onBlur={() => field.handleBlur()}
+              data-nav-id="custom-app-id"
+              data-nav-row="custom-app-id"
+            />
+            <p id="custom-app-id-error" role="alert">
+              {field.state.meta.errors.join(" ")}
+            </p>
+          </Field>
+        )}
+      </form.Field>
+      <form.Subscribe selector={(state) => state.values}>
+        {(value) => (
+          <InstallationCheck
+            key={value.appId.trim()}
+            appId={value.appId.trim()}
+            invalid={!!favoriteFieldErrors(value).appId}
+            adapter={adapter}
+          />
+        )}
+      </form.Subscribe>
+      <p id="custom-save-error" role="alert">
+        {error}
+      </p>
+      <Button type="submit" data-nav-id="save-custom-app" data-nav-row="custom-actions">
+        Save custom app
+      </Button>
+      <Button
+        variant="secondary"
+        data-nav-id="cancel-custom-app"
+        data-nav-row="custom-actions"
+        onClick={() => complete()}
+      >
+        Cancel
+      </Button>
+    </Form>
+  );
+}
+
+interface InstallationCheckProps {
+  appId: string;
+  invalid: boolean;
+  adapter: TvAdapter;
+}
+
+function InstallationCheck(props: InstallationCheckProps) {
+  const { appId, invalid, adapter } = props;
+  const check = useQuery({
+    ...checkOptions(adapter, appId),
+    queryKey: ["launcher-custom-check", adapter.scope, scopeFor(adapter), appId],
+    enabled: false,
+  });
+  return (
+    <div>
+      <Button
+        variant="secondary"
+        data-nav-id="check-custom-app"
+        data-nav-row="custom-actions"
+        disabled={invalid}
+        aria-busy={check.isFetching}
+        onClick={() => {
+          check.refetch().catch(() => {});
+        }}
+      >
+        Check installation
+      </Button>
+      <output aria-label="Custom installation status">
+        {check.isFetching
+          ? "Checking installation"
+          : check.isError
+            ? `Installation unknown. ${check.error.message} You can still save.`
+            : check.isSuccess
+              ? check.data === "missing"
+                ? "Not installed. You can still save."
+                : adapter.kind === "demo"
+                  ? "Simulated installation. No TV request was made."
+                  : "Installed. This does not guarantee launch."
+              : "Installation not checked."}
+      </output>
+    </div>
+  );
+}
