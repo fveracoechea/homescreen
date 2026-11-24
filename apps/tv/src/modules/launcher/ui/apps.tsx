@@ -1,19 +1,14 @@
 import { useEffect, useState } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
-import {
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-  useMutation,
-  type UseQueryResult,
-} from "@tanstack/preact-query";
+import { useMutation } from "@tanstack/preact-query";
 import { tv } from "tailwind-variants";
 import { CardButton } from "../../../components/card/card";
 import { Button } from "../../../components/button/button";
 import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
 import { Section } from "../../../components/section/section";
 import { favoritesFor } from "../store";
-import { demoApps } from "../demo";
+import { catalogByTarget } from "../catalog";
+import { Checks, useAppCheck, installationLabel, scopeFor } from "../checks";
 import { adapterFor, type TvAdapter } from "../adapter";
 import type { LauncherRuntime } from "../inventory";
 import type { Favorite } from "../policy";
@@ -43,59 +38,29 @@ const styles = tv({
 });
 
 const classes = styles();
-const scopes = new WeakMap<TvAdapter, number>();
-let nextScope = 0;
 
 interface AppsProps extends Partial<LauncherRuntime> {
   adapter?: TvAdapter;
 }
 
-function scopeFor(adapter: TvAdapter): number {
-  let scope = scopes.get(adapter);
-  if (scope === undefined) {
-    scope = nextScope++;
-    scopes.set(adapter, scope);
-  }
-  return scope;
-}
-
 export function Apps(props: AppsProps) {
   const { mode = "auto", adapter = adapterFor({ host: window, mode }) } = props;
-  const [client] = useState(() => new QueryClient());
   return (
-    <QueryClientProvider client={client}>
-      <AppTiles key={scopeFor(adapter)} adapter={adapter} client={client} />
-    </QueryClientProvider>
+    <Checks key={scopeFor(adapter)} adapter={adapter}>
+      <AppTiles adapter={adapter} />
+    </Checks>
   );
 }
 
 interface AppTilesProps {
   adapter: TvAdapter;
-  client: QueryClient;
 }
 
 function AppTiles(props: AppTilesProps) {
-  const { adapter, client } = props;
+  const { adapter } = props;
   const simulated = adapter.kind === "demo";
   const store = favoritesFor(window);
   const { favorites, warning } = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  useEffect(
-    function refreshOnForeground() {
-      const host = document;
-      const queryKey = ["launcher", adapter.scope, scopeFor(adapter)];
-      let hidden = host.hidden;
-      function onVisibility() {
-        const wasHidden = hidden;
-        hidden = host.hidden;
-        if (hidden) client.cancelQueries({ queryKey }).catch(() => {});
-        else if (wasHidden) client.invalidateQueries({ queryKey }).catch(() => {});
-      }
-
-      host.addEventListener("visibilitychange", onVisibility);
-      return () => host.removeEventListener("visibilitychange", onVisibility);
-    },
-    [adapter, client],
-  );
   return (
     <Section title="Your Apps" headingId="apps-heading">
       <Carousel size="compact" aria-label="Your Apps">
@@ -121,37 +86,14 @@ interface AppTileProps {
   adapter: TvAdapter;
 }
 
-function installationLabel(input: {
-  adapter: TvAdapter;
-  check: UseQueryResult<"installed" | "missing">;
-}): string {
-  const { adapter, check } = input;
-  if (adapter.kind === "unsupported") return "Installation not checked";
-  if (check.isFetching) return "Checking installation";
-  if (!check.isSuccess) return "Installation unknown";
-  if (check.data === "missing") return "Not installed";
-  return adapter.kind === "demo" ? "Simulated installation" : "Installed";
-}
-
 function AppTile(props: AppTileProps) {
   const { app, adapter } = props;
   const [controller] = useState(() => new AbortController());
   const simulated = adapter.kind === "demo";
   const supported = adapter.kind !== "unsupported";
-  const demo = demoApps.find((item) => item.appId === app.appId);
+  const demo = catalogByTarget.get(app.appId);
   // One failed check must not suspend other tiles or prevent an unknown-status launch.
-  const check = useQuery({
-    queryKey: ["launcher", adapter.scope, scopeFor(adapter), app.appId],
-    queryFn: ({ signal }) => adapter.check({ appId: app.appId, signal }),
-    enabled: supported,
-    networkMode: "always",
-    retry: false,
-    staleTime: Infinity,
-    gcTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
+  const check = useAppCheck(adapter, app);
   const launch = useMutation({
     mutationKey: ["launcher-launch", adapter.scope, scopeFor(adapter), app.appId],
     mutationFn: () => adapter.launch({ appId: app.appId, signal: controller.signal }),

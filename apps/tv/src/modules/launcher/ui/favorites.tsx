@@ -10,6 +10,10 @@ import { Text } from "../../../components/typography/typography";
 import { favoritesFor } from "../store";
 import { Inventory, type InventoryState, type LauncherRuntime } from "../inventory";
 import type { Favorite } from "../policy";
+import { adapterFor, type TvAdapter } from "../adapter";
+import { catalogByTarget } from "../catalog";
+import { Checks, useAppCheck, installationLabel, scopeFor } from "../checks";
+import { Targets } from "./targets";
 
 const styles = tv({
   slots: {
@@ -39,6 +43,7 @@ interface FocusTarget {
 
 interface PickerProps {
   inventory: InventoryState;
+  adapter?: TvAdapter;
 }
 
 function focusControl(input: {
@@ -62,10 +67,17 @@ function focusControl(input: {
 interface AppIdentityProps {
   app: Favorite;
   status: string;
+  adapter?: TvAdapter | undefined;
+}
+
+function CheckedStatus(props: { app: Favorite; adapter: TvAdapter }) {
+  const { app, adapter } = props;
+  const check = useAppCheck(adapter, app);
+  return <>{installationLabel({ adapter, check })}</>;
 }
 
 function AppIdentity(props: AppIdentityProps) {
-  const { app, status } = props;
+  const { app, status, adapter } = props;
   return (
     <div class={classes.identity()}>
       <span class={classes.icon()} aria-hidden="true">
@@ -77,6 +89,7 @@ function AppIdentity(props: AppIdentityProps) {
         </Text>
         <Text as="p" size="caption" tone="muted">
           {status}
+          {adapter && <CheckedStatus app={app} adapter={adapter} />}
         </Text>
       </div>
     </div>
@@ -88,12 +101,13 @@ interface PinnedAppProps {
   index: number;
   total: number;
   status: string;
+  adapter?: TvAdapter | undefined;
   move(this: void, input: { appId: string; direction: -1 | 1 }): void;
   unpin(this: void, appId: string): void;
 }
 
 function PinnedApp(props: PinnedAppProps) {
-  const { app, index, total, status, move, unpin } = props;
+  const { app, index, total, status, adapter, move, unpin } = props;
   const navigation = {
     "data-app-id": app.appId,
     "data-nav-row": `picker-row-${index}`,
@@ -103,7 +117,7 @@ function PinnedApp(props: PinnedAppProps) {
   return (
     <li>
       <Card class={classes.row()}>
-        <AppIdentity app={app} status={`${index + 1}. ${status}`} />
+        <AppIdentity app={app} status={`${index + 1}. ${status}`} adapter={adapter} />
         <div class={classes.controls()}>
           <Button
             {...navigation}
@@ -144,19 +158,31 @@ function PinnedApp(props: PinnedAppProps) {
             Unpin
           </Button>
         </div>
+        {adapter && <Targets app={app} adapter={adapter} />}
       </Card>
     </li>
   );
 }
 
-export function Favorites(props: Partial<LauncherRuntime>) {
-  const { mode = "auto" } = props;
-  return <Picker inventory={Inventory.select({ mode, host: window })} />;
+interface FavoritesProps extends Partial<LauncherRuntime> {
+  adapter?: TvAdapter;
+}
+
+export function Favorites(props: FavoritesProps) {
+  const { mode = "auto", adapter = adapterFor({ host: window, mode }) } = props;
+  return (
+    <Checks key={scopeFor(adapter)} adapter={adapter}>
+      <Picker
+        inventory={adapter.kind === "demo" ? Inventory.preview : Inventory.catalog}
+        adapter={adapter}
+      />
+    </Checks>
+  );
 }
 
 /** Inventory never reconciles or renames the user's saved shortcuts. */
 export function Picker(props: PickerProps) {
-  const { inventory } = props;
+  const { inventory, adapter } = props;
   const store = favoritesFor(window);
   const { favorites, warning } = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [search, setSearch] = useState("");
@@ -325,10 +351,13 @@ export function Picker(props: PickerProps) {
                 <Card class={classes.row()}>
                   <AppIdentity
                     app={app}
+                    adapter={adapter}
                     status={
-                      inventory.availability === "preview"
-                        ? "Preview app. Simulated installation."
-                        : "In the TV app list"
+                      adapter
+                        ? ""
+                        : inventory.availability === "preview"
+                          ? "Preview app. Simulated installation."
+                          : "In the TV app list"
                     }
                   />
                   <Button
@@ -369,19 +398,22 @@ export function Picker(props: PickerProps) {
           <ol class={classes.list()} aria-label="Pinned apps">
             {favorites.map((app, index) => (
               <PinnedApp
-                key={app.appId}
+                key={catalogByTarget.get(app.appId)?.appId ?? app.appId}
                 app={app}
                 index={index}
                 total={favorites.length}
                 status={
-                  inventory.availability === "available"
-                    ? inventoryIds.has(app.appId)
-                      ? "In the TV app list"
-                      : "Not in the latest TV app list"
-                    : inventory.availability === "preview" && inventoryIds.has(app.appId)
-                      ? "Preview app. Simulated installation."
-                      : "Saved shortcut. Installation not checked."
+                  adapter
+                    ? ""
+                    : inventory.availability === "available"
+                      ? inventoryIds.has(app.appId)
+                        ? "In the TV app list"
+                        : "Not in the latest TV app list"
+                      : inventory.availability === "preview" && inventoryIds.has(app.appId)
+                        ? "Preview app. Simulated installation."
+                        : "Saved shortcut. Installation not checked."
                 }
+                adapter={adapter}
                 move={move}
                 unpin={unpin}
               />

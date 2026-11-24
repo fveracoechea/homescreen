@@ -1,5 +1,5 @@
 import { parseFavorite, type Favorite } from "./policy";
-import { demoApps } from "./demo";
+import { catalogApps, catalogByTarget } from "./catalog";
 
 type InventoryOutput =
   | { availability: "available"; apps: Favorite[] }
@@ -7,6 +7,7 @@ type InventoryOutput =
 export type InventoryState =
   | InventoryOutput
   | { availability: "preview"; apps: readonly Favorite[] }
+  | { availability: "catalog"; apps: readonly Favorite[] }
   | { availability: "loading" | "error" };
 
 /** A future approved adapter supplies normalized records, never resource URLs. */
@@ -22,7 +23,11 @@ export interface LauncherRuntime {
 export const Inventory = {
   preview: {
     availability: "preview",
-    apps: demoApps.map(({ name, appId }) => ({ name, appId })),
+    apps: catalogApps.map(({ name, appId }) => ({ name, appId })),
+  } satisfies InventoryState,
+  catalog: {
+    availability: "catalog",
+    apps: catalogApps.map(({ name, appId }) => ({ name, appId })),
   } satisfies InventoryState,
   async read(input: { reader: InventoryReader; signal: AbortSignal }): Promise<InventoryOutput> {
     const { reader, signal } = input;
@@ -56,16 +61,24 @@ export const Inventory = {
   available(input: { inventory: InventoryState; favorites: readonly Favorite[]; search: string }) {
     const { inventory, favorites, search } = input;
     if (!("apps" in inventory)) return [];
-    const pinned = new Set(favorites.map((app) => app.appId));
+    const pinned = new Set(
+      favorites.map((app) => catalogByTarget.get(app.appId)?.appId ?? app.appId),
+    );
     const term = search.trim().toLocaleLowerCase();
     return inventory.apps
-      .filter((app) => !pinned.has(app.appId) && app.name.toLocaleLowerCase().includes(term))
+      .filter(
+        (app) =>
+          !pinned.has(catalogByTarget.get(app.appId)?.appId ?? app.appId) &&
+          app.name.toLocaleLowerCase().includes(term),
+      )
       .sort((a, b) => a.name.localeCompare(b.name) || a.appId.localeCompare(b.appId));
   },
   note(inventory: InventoryState): string {
     switch (inventory.availability) {
       case "preview":
         return "Preview apps. Not read from your TV. Installation is simulated; TV app listing is unsupported.";
+      case "catalog":
+        return "Supported-app catalog, not a complete installed-app list. Candidate IDs are source-backed; C3 compatibility is unverified.";
       case "unsupported":
         return "TV app listing is unsupported. Your pinned apps are kept; installation is not checked.";
       case "unconfigured":

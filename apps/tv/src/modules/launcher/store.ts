@@ -1,6 +1,6 @@
 import { createStore as createPreferenceStore } from "@tanstack/preact-store";
 import { parseFavorite, parseFavorites, type Favorite } from "./policy";
-import { demoApps } from "./demo";
+import { catalogApps, catalogByTarget } from "./catalog";
 
 const key = "homescreen.launcher.favorites";
 
@@ -16,7 +16,7 @@ function createStore(browser: Window) {
       const raw = browser.localStorage.getItem(key);
       if (raw === null)
         return {
-          favorites: demoApps.map(({ name, appId }) => ({ name, appId })),
+          favorites: catalogApps.map(({ name, appId }) => ({ name, appId })),
           warning: "",
           preview: true,
         };
@@ -92,6 +92,12 @@ function createStore(browser: Window) {
       }
       if (snapshot.favorites.some((entry) => entry.appId === favorite.appId))
         return "That App ID is already pinned.";
+      const catalog = catalogByTarget.get(favorite.appId);
+      if (
+        catalog &&
+        snapshot.favorites.some((entry) => catalogByTarget.get(entry.appId) === catalog)
+      )
+        return "That supported app is already pinned.";
       if (snapshot.favorites.length >= 32) return "You can pin at most 32 apps.";
       save([...snapshot.favorites, favorite]);
       return "";
@@ -111,6 +117,19 @@ function createStore(browser: Window) {
       favorites[index] = adjacent;
       favorites[index + direction] = favorite;
       save(favorites);
+    },
+    selectTarget(appId: string, target: string) {
+      const snapshot = preferences.get();
+      const catalog = catalogByTarget.get(appId);
+      if (!catalog || catalogByTarget.get(target) !== catalog)
+        return "Choose a supported launch target.";
+      if (appId === target) return "";
+      if (snapshot.favorites.some((app) => app.appId === target))
+        return "That App ID is already pinned.";
+      save(
+        snapshot.favorites.map((app) => (app.appId === appId ? { ...app, appId: target } : app)),
+      );
+      return "";
     },
   };
 }

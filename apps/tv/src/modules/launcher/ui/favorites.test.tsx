@@ -192,7 +192,7 @@ test("legacy pins preserve configured names/IDs/order and render text safely", a
     async run(root, browser) {
       expect(names(root, "Pinned apps")).toEqual(["<b>My app</b>", "My Netflix"]);
       expect(root.querySelector("li b")).toBeNull();
-      expect(root.textContent).toContain("Saved shortcut. Installation not checked.");
+      expect(root.textContent).toContain("Checking installation");
       expect(names(root, "Available apps")).not.toContain("Netflix");
       const buttons = [
         ...root.querySelectorAll<HTMLButtonElement>('[aria-label="Pinned apps"] button'),

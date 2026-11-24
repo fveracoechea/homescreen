@@ -18,6 +18,7 @@ interface ServiceBridge {
 
 interface NativeHost {
   document: unknown;
+  location?: { search: string };
   PalmSystem?: unknown;
   PalmServiceBridge?: new () => ServiceBridge;
 }
@@ -101,15 +102,22 @@ function selectAdapter(host: NativeHost, mode: string): TvAdapter {
   const supported =
     host.PalmSystem !== null && typeof host.PalmSystem === "object" && typeof Bridge === "function";
   if (mode === "demo" || (mode === "auto" && !supported)) {
+    const mixed = new URLSearchParams(host.location?.search).get("launcherScenario") === "mixed";
     return {
-      scope: "browser-demo",
+      scope: mixed ? "browser-demo-mixed" : "browser-demo",
       kind: "demo",
-      async check({ signal }) {
+      async check({ appId, signal }) {
         signal.throwIfAborted();
+        if (mixed && appId === "spotify-beehive")
+          throw new Error("Simulated check failure. Installation is unknown.");
+        if (mixed && (appId === "netflix" || appId === "com.tbsniller.smarttwitchwebostv"))
+          return "missing";
         return "installed";
       },
-      async launch({ signal }) {
+      async launch({ appId, signal }) {
         signal.throwIfAborted();
+        if (mixed && appId === "com.peacock.tv")
+          throw new Error("Simulated launch failure. No app was launched.");
       },
     };
   }

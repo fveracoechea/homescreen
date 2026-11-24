@@ -84,7 +84,7 @@ test("the finished picker preserves configured text and pins a preview without l
         (item) => item.textContent,
       ),
     ).toEqual(["<b>My app</b>", "Netflix"]);
-    expect(root.textContent).toContain("Installation not checked");
+    expect(root.textContent).toContain("Checking installation");
     expect(root.textContent).toContain("Not read from your TV");
     expect(launches).toBe(0);
   } finally {
@@ -149,7 +149,7 @@ test("explicit demo makes no native calls even when native capability exists", a
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
-    expect(requests).toBe(9);
+    expect(requests).toBe(11);
     expect(root.textContent).toContain("Installation unknown");
     expect(root.textContent).toContain("TV security restrictions");
     expect(root.textContent).not.toContain("does not support");
