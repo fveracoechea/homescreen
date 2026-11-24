@@ -28,6 +28,7 @@
       "dependencies": {
         "@homescreen/server": "workspace:*",
         "@tanstack/preact-query": "catalog:",
+        "@tanstack/preact-store": "0.13.6",
         "hono": "catalog:",
         "lucide-preact": "1.75.0",
         "preact": "catalog:",
@@ -371,7 +372,11 @@
 
     "@tanstack/preact-query": ["@tanstack/preact-query@5.107.1", "", { "dependencies": { "@tanstack/query-core": "5.107.1" }, "peerDependencies": { "preact": "^10.0.0 || ^11.0.0-0" } }, "sha512-dIZZS9ArKZ3qgiXWD501ab9apWALyUs1ftnmA5b/SJ7eyDSkTQPVXamGZFH1sLMTrLdl7KEvQA29Ks09PYanFg=="],
 
+    "@tanstack/preact-store": ["@tanstack/preact-store@0.13.6", "", { "dependencies": { "@tanstack/store": "0.11.3" }, "peerDependencies": { "preact": "^10.0.0 || ^11.0.0-0" } }, "sha512-AZjdM6428WZwgu1VMuQAzba95Vz+YGiQffcRv8GCubmpIOtwn5Ah6c4p0lOphpdi51+4UcSHBa9vQTGxSGDn5Q=="],
+
     "@tanstack/query-core": ["@tanstack/query-core@5.107.1", "", {}, "sha512-PSyAik11oQBEVOiVy5hjZWHmoUqOXqK1WYy4v55mcxozEfKaQgpUMsgnXhWjuESzSht8JfzqMS1m6M/9CpNgvg=="],
+
+    "@tanstack/store": ["@tanstack/store@0.11.3", "", {}, "sha512-/Mt3h2Qe67HmRMc5SJ+8jM2Fp7O4fBbwOlS0ujUvx34KgAvkvdLSHrJatv0PJG5fbvlDsACTawMMY4ptCpVI8w=="],
 
     "@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
 

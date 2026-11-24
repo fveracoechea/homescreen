@@ -4,6 +4,58 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { Launcher } from "./main";
 
+test("fresh launcher shows the owner's ordered favorites without writing preferences", async () => {
+  const browser = new Window({ url: "https://desktop.invalid" });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  try {
+    await act(() =>
+      render(
+        <>
+          <Launcher.UI.Apps />
+          <Launcher.UI.Favorites />
+        </>,
+        root,
+      ),
+    );
+    expect(
+      [...root.querySelectorAll('[aria-label="Your Apps"] button')].map((button) =>
+        button.getAttribute("aria-label"),
+      ),
+    ).toEqual([
+      "Preview YouTube",
+      "Preview Netflix",
+      "Preview Prime Video",
+      "Preview Spotify",
+      "Preview HBO Max",
+      "Preview Aurora",
+      "Preview ViX",
+      "Preview Peacock",
+      "Preview Twitch",
+    ]);
+    expect(
+      [...root.querySelectorAll('[aria-label="Pinned apps"] h3')].map(
+        (heading) => heading.textContent,
+      ),
+    ).toEqual([
+      "YouTube",
+      "Netflix",
+      "Prime Video",
+      "Spotify",
+      "HBO Max",
+      "Aurora",
+      "ViX",
+      "Peacock",
+      "Twitch",
+    ]);
+    expect(browser.localStorage.length).toBe(0);
+  } finally {
+    await act(() => render(null, root));
+    await browser.happyDOM.close();
+  }
+});
+
 test("the finished picker preserves configured text and pins a preview without launching", async () => {
   const browser = new Window({ url: "https://desktop.invalid" });
   Object.assign(globalThis, { document: browser.document, window: browser });
@@ -35,6 +87,160 @@ test("the finished picker preserves configured text and pins a preview without l
     expect(root.textContent).toContain("Installation not checked");
     expect(root.textContent).toContain("Not read from your TV");
     expect(launches).toBe(0);
+  } finally {
+    await act(() => render(null, root));
+    await browser.happyDOM.close();
+  }
+});
+
+test("runtime mode never substitutes simulation in an unsupported production browser", async () => {
+  const browser = new Window({ url: "file:///preview/index.html" });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  try {
+    await act(() => render(<Launcher.UI.Apps mode="runtime" />, root));
+    expect(root.textContent).toContain("This runtime does not support webOS app launches");
+    const button = root.querySelector<HTMLButtonElement>('[aria-label="Open YouTube"]');
+    expect(button).not.toBeNull();
+    expect(button?.disabled).toBe(true);
+    expect(root.textContent).not.toContain("simulated");
+    expect(root.textContent).not.toContain("preview only");
+  } finally {
+    await act(() => render(null, root));
+    await browser.happyDOM.close();
+  }
+});
+
+test("native capability is distinct from explicit demo selection and makes no device calls", async () => {
+  const browser = new Window({ url: "file:///preview/index.html" });
+  let requests = 0;
+  Object.assign(browser, {
+    PalmSystem: {},
+    PalmServiceBridge() {
+      requests += 1;
+    },
+  });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  try {
+    await act(() => render(<Launcher.UI.Apps mode="runtime" />, root));
+    expect(root.textContent).toContain("webOS launcher integration is not configured");
+    expect(root.textContent).not.toContain("does not support");
+    await act(() => render(<Launcher.UI.Apps mode="demo" />, root));
+    const button = root.querySelector<HTMLButtonElement>('[aria-label="Preview YouTube"]');
+    await act(() => {
+      button?.focus();
+      button?.click();
+    });
+    expect(root.textContent).toContain("YouTube preview only");
+    expect(document.activeElement).toBe(button);
+    expect(requests).toBe(0);
+    expect(browser.localStorage.length).toBe(0);
+    await act(() => render(<Launcher.UI.Apps mode="runtime" />, root));
+    expect(root.textContent).not.toContain("preview only");
+  } finally {
+    await act(() => render(null, root));
+    await browser.happyDOM.close();
+  }
+});
+
+test("default edits update Home and a new window retains the exact order after reload", async () => {
+  const browser = new Window({ url: "https://desktop.invalid" });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  const key = "homescreen.launcher.favorites";
+  try {
+    await act(() =>
+      render(
+        <>
+          <Launcher.UI.Apps />
+          <Launcher.UI.Favorites />
+        </>,
+        root,
+      ),
+    );
+    await act(() =>
+      root.querySelector<HTMLButtonElement>('[aria-label="Move Netflix earlier"]')?.click(),
+    );
+    await act(() => root.querySelector<HTMLButtonElement>('[aria-label="Unpin YouTube"]')?.click());
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Unpin Prime Video");
+    expect(
+      [...root.querySelectorAll('[aria-label="Your Apps"] button')].map((button) =>
+        button.getAttribute("aria-label"),
+      ),
+    ).toEqual([
+      "Preview Netflix",
+      "Preview Prime Video",
+      "Preview Spotify",
+      "Preview HBO Max",
+      "Preview Aurora",
+      "Preview ViX",
+      "Preview Peacock",
+      "Preview Twitch",
+    ]);
+    const saved = browser.localStorage.getItem(key);
+    const reloaded = new Window({ url: "https://desktop.invalid" });
+    try {
+      reloaded.localStorage.setItem(key, saved ?? "");
+      await act(() => render(null, root));
+      Object.assign(globalThis, { document: reloaded.document, window: reloaded });
+      const next = document.createElement("div");
+      document.body.append(next);
+      await act(() => render(<Launcher.UI.Apps />, next));
+      expect(
+        [...next.querySelectorAll('[aria-label="Your Apps"] button')].map((button) =>
+          button.getAttribute("aria-label"),
+        ),
+      ).toEqual([
+        "Preview Netflix",
+        "Preview Prime Video",
+        "Preview Spotify",
+        "Preview HBO Max",
+        "Preview Aurora",
+        "Preview ViX",
+        "Preview Peacock",
+        "Preview Twitch",
+      ]);
+      await act(() => render(null, next));
+    } finally {
+      await reloaded.happyDOM.close();
+    }
+  } finally {
+    await act(() => render(null, root));
+    await browser.happyDOM.close();
+  }
+});
+
+test("a failed save stays visible on Home even after a simulated launch", async () => {
+  const browser = new Window({ url: "https://desktop.invalid" });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const root = document.createElement("div");
+  document.body.append(root);
+  try {
+    await act(() =>
+      render(
+        <>
+          <Launcher.UI.Apps />
+          <Launcher.UI.Favorites />
+        </>,
+        root,
+      ),
+    );
+    Object.defineProperty(browser, "localStorage", {
+      get() {
+        throw new Error("quota");
+      },
+    });
+    await act(() => root.querySelector<HTMLButtonElement>('[aria-label="Unpin YouTube"]')?.click());
+    await act(() =>
+      root.querySelector<HTMLButtonElement>('[aria-label="Preview Netflix"]')?.click(),
+    );
+    const home = root.querySelector('[aria-labelledby="apps-heading"]');
+    expect(home?.textContent).toContain("Changes are not saved");
+    expect(home?.textContent).toContain("Netflix preview only");
   } finally {
     await act(() => render(null, root));
     await browser.happyDOM.close();

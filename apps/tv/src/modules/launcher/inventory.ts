@@ -15,6 +15,10 @@ export interface InventoryReader {
   read(input: { signal: AbortSignal }): Promise<unknown>;
 }
 
+export interface LauncherRuntime {
+  mode: "demo" | "runtime";
+}
+
 export const Inventory = {
   preview: {
     availability: "preview",
@@ -61,7 +65,7 @@ export const Inventory = {
   note(inventory: InventoryState): string {
     switch (inventory.availability) {
       case "preview":
-        return "Preview apps. Not read from your TV. TV app listing is unsupported.";
+        return "Preview apps. Not read from your TV. Installation is simulated; TV app listing is unsupported.";
       case "unsupported":
         return "TV app listing is unsupported. Your pinned apps are kept; installation is not checked.";
       case "unconfigured":

@@ -12,6 +12,7 @@
   "dependencies": {
     "@homescreen/server": "workspace:*",
     "@tanstack/preact-query": "catalog:",
+    "@tanstack/preact-store": "0.13.6",
     "hono": "catalog:",
     "lucide-preact": "1.75.0",
     "preact": "catalog:",

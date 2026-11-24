@@ -1,4 +1,6 @@
+import { createStore as createPreferenceStore } from "@tanstack/preact-store";
 import { parseFavorite, parseFavorites, type Favorite } from "./policy";
+import { demoApps } from "./demo";
 
 const key = "homescreen.launcher.favorites";
 
@@ -12,7 +14,12 @@ function createStore(browser: Window) {
   function read(): Snapshot {
     try {
       const raw = browser.localStorage.getItem(key);
-      if (raw === null) return { favorites: [], warning: "", preview: true };
+      if (raw === null)
+        return {
+          favorites: demoApps.map(({ name, appId }) => ({ name, appId })),
+          warning: "",
+          preview: true,
+        };
       if (raw.length > 65536) throw new Error("Pinned apps storage exceeds its limit");
       const value: unknown = JSON.parse(raw);
       return { favorites: parseFavorites(value).favorites, warning: "", preview: false };
@@ -26,20 +33,17 @@ function createStore(browser: Window) {
     }
   }
 
-  let snapshot = read();
+  const preferences = createPreferenceStore(read());
   let unsaved = false;
   const listeners = new Set<() => void>();
-  function notify() {
-    for (const listener of listeners) listener();
-  }
 
   function reconcile() {
     if (unsaved) return;
+    const snapshot = preferences.get();
     const next = read();
     next.warning = snapshot.warning || next.warning;
     if (JSON.stringify(next) === JSON.stringify(snapshot)) return;
-    snapshot = next;
-    notify();
+    preferences.setState(() => next);
   }
 
   function storageChanged(event: StorageEvent) {
@@ -59,25 +63,27 @@ function createStore(browser: Window) {
     } catch {
       warning = "Changes are not saved. Editing still works; the next edit will retry saving.";
     }
-    snapshot = { favorites, warning, preview: false };
     unsaved = warning !== "";
-    notify();
+    preferences.setState(() => ({ favorites, warning, preview: false }));
   }
 
   return {
-    getSnapshot: () => snapshot,
+    getSnapshot: () => preferences.get(),
     subscribe(this: void, listener: () => void) {
       listeners.add(listener);
+      const subscription = preferences.subscribe(listener);
       if (listeners.size === 1) {
         browser.addEventListener("storage", storageChanged);
         reconcile();
       }
       return () => {
+        subscription.unsubscribe();
         listeners.delete(listener);
         if (listeners.size === 0) browser.removeEventListener("storage", storageChanged);
       };
     },
     add(input: Favorite) {
+      const snapshot = preferences.get();
       let favorite: Favorite;
       try {
         favorite = parseFavorite(input);
@@ -91,10 +97,12 @@ function createStore(browser: Window) {
       return "";
     },
     remove(appId: string) {
+      const snapshot = preferences.get();
       if (!snapshot.favorites.some((favorite) => favorite.appId === appId)) return;
       save(snapshot.favorites.filter((favorite) => favorite.appId !== appId));
     },
     move(appId: string, direction: -1 | 1) {
+      const snapshot = preferences.get();
       const index = snapshot.favorites.findIndex((favorite) => favorite.appId === appId);
       const favorites = [...snapshot.favorites];
       const favorite = favorites[index];

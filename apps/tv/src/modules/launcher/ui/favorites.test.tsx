@@ -45,6 +45,7 @@ function names(root: HTMLElement, list: string) {
 
 test("empty editor offers searchable A-Z preview apps without name/ID entry or automatic saves", async () => {
   await editor({
+    favorites: [],
     async run(root, browser) {
       expect(root.querySelector("#favorites-heading")?.textContent).toBe("Pinned apps");
       expect(root.textContent).toContain("Preview apps");
@@ -54,15 +55,18 @@ test("empty editor offers searchable A-Z preview apps without name/ID entry or a
         "Search available apps",
       );
       expect(names(root, "Available apps")).toEqual([
-        "Apple TV",
-        "Disney+",
+        "Aurora",
+        "HBO Max",
         "Netflix",
-        "Plex",
+        "Peacock",
         "Prime Video",
+        "Spotify",
+        "Twitch",
+        "ViX",
         "YouTube",
       ]);
       expect(names(root, "Pinned apps")).toEqual([]);
-      expect(browser.localStorage.length).toBe(0);
+      expect(browser.localStorage.getItem(key)).toBe('{"version":1,"favorites":[]}');
       expect(root.querySelector("img")).toBeNull();
     },
   });
@@ -70,11 +74,12 @@ test("empty editor offers searchable A-Z preview apps without name/ID entry or a
 
 test("search matches display names, no results is distinct, clear restores search focus", async () => {
   await editor({
+    favorites: [],
     async run(root) {
       const search = root.querySelector<HTMLInputElement>("#app-search");
       if (!search) throw new Error("Missing search");
       for (const [term, expected] of [
-        ["  pLe  ", ["Apple TV", "Plex"]],
+        ["  p  ", ["Peacock", "Prime Video", "Spotify"]],
         ["demo.apple", []],
       ] as const) {
         await act(() => {
@@ -87,24 +92,25 @@ test("search matches display names, no results is distinct, clear restores searc
       await click(root, "Clear search");
       expect(search.value).toBe("");
       expect(document.activeElement?.id).toBe("app-search");
-      expect(names(root, "Available apps")).toHaveLength(6);
+      expect(names(root, "Available apps")).toHaveLength(9);
     },
   });
 });
 
 test("pin/unpin moves between disjoint columns, saves exact order and restores focus", async () => {
   await editor({
+    favorites: [],
     async run(root, browser) {
       await click(root, "Pin Netflix");
-      expect(document.activeElement?.getAttribute("aria-label")).toBe("Pin Plex");
-      await click(root, "Pin Apple TV");
-      expect(names(root, "Pinned apps")).toEqual(["Netflix", "Apple TV"]);
+      expect(document.activeElement?.getAttribute("aria-label")).toBe("Pin Peacock");
+      await click(root, "Pin Aurora");
+      expect(names(root, "Pinned apps")).toEqual(["Netflix", "Aurora"]);
       expect(names(root, "Available apps")).not.toContain("Netflix");
-      expect(names(root, "Available apps")).not.toContain("Apple TV");
+      expect(names(root, "Available apps")).not.toContain("Aurora");
       await click(root, "Unpin Netflix");
-      expect(document.activeElement?.getAttribute("aria-label")).toBe("Unpin Apple TV");
-      await click(root, "Unpin Apple TV");
-      expect(document.activeElement?.getAttribute("aria-label")).toBe("Pin Apple TV");
+      expect(document.activeElement?.getAttribute("aria-label")).toBe("Unpin Aurora");
+      await click(root, "Unpin Aurora");
+      expect(document.activeElement?.getAttribute("aria-label")).toBe("Pin Aurora");
       expect(browser.localStorage.getItem(key)).toBe('{"version":1,"favorites":[]}');
       await act(() => render(null, root));
       await act(() => render(<Favorites />, root));
@@ -144,7 +150,7 @@ test("reordering does not wrap, disables edges, preserves identity and focuses e
 test("unpinning a renamed shortcut focuses its matching inventory result even when saving fails", async () => {
   for (const denied of [false, true]) {
     await editor({
-      favorites: [{ name: "Living room", appId: "demo.netflix" }],
+      favorites: [{ name: "Living room", appId: "netflix" }],
       async run(root, browser) {
         const search = root.querySelector<HTMLInputElement>("#app-search");
         if (!search) throw new Error("Missing search");
@@ -179,7 +185,7 @@ test("legacy pins preserve configured names/IDs/order and render text safely", a
   const appId = 'app.[a]"#b:c\\d';
   const favorites = [
     { name: "<b>My app</b>", appId },
-    { name: "My Netflix", appId: "demo.netflix" },
+    { name: "My Netflix", appId: "netflix" },
   ];
   await editor({
     favorites,
@@ -233,6 +239,7 @@ test("external deletion restores next, nearest previous, then search without ste
 
 test("failed saves remain editable across remount and the next edit retries", async () => {
   await editor({
+    favorites: [],
     async run(root, browser) {
       const storage = browser.localStorage;
       Object.defineProperty(browser, "localStorage", {
@@ -248,9 +255,9 @@ test("failed saves remain editable across remount and the next edit retries", as
       expect(names(root, "Pinned apps")).toEqual(["Netflix"]);
       expect(root.querySelector("output")?.textContent).toContain("not saved");
       Object.defineProperty(browser, "localStorage", { value: storage });
-      await click(root, "Pin Plex");
+      await click(root, "Pin Peacock");
       expect(root.querySelector("output")?.textContent).not.toContain("not saved");
-      expect(storage.getItem(key)).toContain("demo.plex");
+      expect(storage.getItem(key)).toContain("com.peacock.tv");
     },
   });
 });

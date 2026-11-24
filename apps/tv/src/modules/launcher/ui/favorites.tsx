@@ -8,7 +8,7 @@ import { Field, Input } from "../../../components/form/form";
 import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
 import { favoritesFor } from "../store";
-import { Inventory, type InventoryState } from "../inventory";
+import { Inventory, type InventoryState, type LauncherRuntime } from "../inventory";
 import type { Favorite } from "../policy";
 
 const styles = tv({
@@ -149,8 +149,9 @@ function PinnedApp(props: PinnedAppProps) {
   );
 }
 
-export function Favorites() {
-  return <Picker inventory={Inventory.preview} />;
+export function Favorites(props: Partial<LauncherRuntime>) {
+  const { mode = "demo" } = props;
+  return <Picker inventory={Inventory.select({ mode, host: window })} />;
 }
 
 /** Inventory never reconciles or renames the user's saved shortcuts. */
@@ -325,7 +326,9 @@ export function Picker(props: PickerProps) {
                   <AppIdentity
                     app={app}
                     status={
-                      inventory.availability === "preview" ? "Preview app" : "In the TV app list"
+                      inventory.availability === "preview"
+                        ? "Preview app. Simulated installation."
+                        : "In the TV app list"
                     }
                   />
                   <Button
@@ -376,7 +379,7 @@ export function Picker(props: PickerProps) {
                       ? "In the TV app list"
                       : "Not in the latest TV app list"
                     : inventory.availability === "preview" && inventoryIds.has(app.appId)
-                      ? "Preview app"
+                      ? "Preview app. Simulated installation."
                       : "Saved shortcut. Installation not checked."
                 }
                 move={move}

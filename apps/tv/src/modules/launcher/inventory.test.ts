@@ -3,7 +3,7 @@ import { Inventory } from "./inventory";
 
 test("preview inventory is explicitly not a TV installation claim", () => {
   expect(Inventory.preview.availability).toBe("preview");
-  expect(Inventory.preview.apps).toHaveLength(6);
+  expect(Inventory.preview.apps).toHaveLength(9);
   expect(Inventory.note(Inventory.preview)).toContain("Preview apps");
   expect(Inventory.note(Inventory.preview)).toContain("unsupported");
 });
@@ -72,15 +72,15 @@ test("unavailable inventory states never mean an app is uninstalled", async () =
 
 test("columns search names only, exclude pinned IDs and retain configured names and order", () => {
   const favorites = [
-    { name: "My Netflix", appId: "demo.netflix" },
+    { name: "My Netflix", appId: "netflix" },
     { name: "Unknown", appId: "old" },
   ];
   const available = Inventory.available({
     inventory: Inventory.preview,
     favorites,
-    search: "  TV  ",
+    search: "  P  ",
   });
-  expect(available.map((app) => app.name)).toEqual(["Apple TV"]);
+  expect(available.map((app) => app.name)).toEqual(["Peacock", "Prime Video", "Spotify"]);
   expect(
     Inventory.available({ inventory: Inventory.preview, favorites, search: "demo.apple" }),
   ).toEqual([]);
@@ -88,9 +88,9 @@ test("columns search names only, exclude pinned IDs and retain configured names 
     Inventory.available({ inventory: Inventory.preview, favorites, search: "" }).map(
       (app) => app.name,
     ),
-  ).toEqual(["Apple TV", "Disney+", "Plex", "Prime Video", "YouTube"]);
+  ).toEqual(["Aurora", "HBO Max", "Peacock", "Prime Video", "Spotify", "Twitch", "ViX", "YouTube"]);
   expect(favorites).toEqual([
-    { name: "My Netflix", appId: "demo.netflix" },
+    { name: "My Netflix", appId: "netflix" },
     { name: "Unknown", appId: "old" },
   ]);
 });

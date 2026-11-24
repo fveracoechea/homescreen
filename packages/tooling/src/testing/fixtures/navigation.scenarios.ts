@@ -244,9 +244,9 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.press("ArrowRight");
   await focused(view, "featured-details");
   await view.press("ArrowDown");
-  await focused(view, JSON.stringify(["demo.netflix", "preview"]));
+  await focused(view, JSON.stringify(["youtube.leanback.v4", "preview"]));
   await view.press("ArrowRight");
-  await focused(view, JSON.stringify(["demo.youtube", "preview"]));
+  await focused(view, JSON.stringify(["netflix", "preview"]));
   await view.press("ArrowDown");
   await focused(view, "trending-tab-today");
   await view.press("ArrowDown");
@@ -277,6 +277,10 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await focused(view, "trending-tv-291507");
   await click(view, "nav a:nth-child(2)");
   await waitFor(view, "document.querySelector('#app-search')!==null");
+  await view.evaluate(
+    `(()=>{const key=${JSON.stringify(key)};localStorage.setItem(key,'{"version":1,"favorites":[]}');window.dispatchEvent(new StorageEvent('storage',{key,storageArea:localStorage}))})()`,
+  );
+  await waitFor(view, "document.querySelectorAll('[aria-label=\"Pinned apps\"] li').length===0");
   await view.evaluate("document.querySelector('#app-search').focus()");
   await focused(view, "app-search");
   await view.type("abcdef");
@@ -294,16 +298,16 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.press("Enter");
   await focused(view, "app-search");
   await view.press("Enter");
-  await focused(view, JSON.stringify(["demo.apple", "pin"]));
+  await focused(view, JSON.stringify(["com.aurora.gamestream", "pin"]));
   await seed(view, 1);
   const persisted = await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`);
   await view.evaluate("document.querySelector('#app-search').focus()");
   await view.press("Enter");
-  await focused(view, JSON.stringify(["demo.apple", "pin"]));
+  await focused(view, JSON.stringify(["com.aurora.gamestream", "pin"]));
   await view.press("ArrowRight");
   await focused(view, favorite(0));
   await view.press("ArrowLeft");
-  await focused(view, JSON.stringify(["demo.apple", "pin"]));
+  await focused(view, JSON.stringify(["com.aurora.gamestream", "pin"]));
   await view.press("ArrowRight");
   await focused(view, favorite(0));
   expect(await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`)).toBe(persisted);
@@ -362,7 +366,7 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     await view.press("ArrowLeft");
     await focused(view, favorite(1, "later"));
     await view.press("ArrowLeft");
-    await focused(view, JSON.stringify(["demo.apple", "pin"]));
+    await focused(view, JSON.stringify(["com.aurora.gamestream", "pin"]));
     await view.press("ArrowRight");
     await focused(view, favorite(1, "later"));
     await view.press("ArrowRight");

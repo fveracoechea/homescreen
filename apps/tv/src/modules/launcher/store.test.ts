@@ -9,6 +9,7 @@ test("only absent storage offers the initial preview; explicit empty selections 
     const store = favoritesFor(window);
     expect(store.getSnapshot().preview).toBe(true);
     expect(browser.localStorage.length).toBe(0);
+    for (const favorite of store.getSnapshot().favorites) store.remove(favorite.appId);
     store.add({ name: "Netflix", appId: "demo.netflix" });
     expect(store.getSnapshot()).toEqual({
       favorites: [{ name: "Netflix", appId: "demo.netflix" }],
@@ -42,11 +43,12 @@ test("only absent storage offers the initial preview; explicit empty selections 
 
 test("explicit edits append, move and remove stable app IDs and reload their exact order", async () => {
   const browser = new Window({ url: "https://desktop.invalid" });
+  browser.localStorage.setItem("homescreen.launcher.favorites", '{"version":1,"favorites":[]}');
   Object.assign(globalThis, { window: browser });
   try {
     const store = favoritesFor(window);
     expect(store).toHaveProperty("getSnapshot");
-    expect(store.getSnapshot()).toEqual({ favorites: [], warning: "", preview: true });
+    expect(store.getSnapshot()).toEqual({ favorites: [], warning: "", preview: false });
     expect(store.getSnapshot()).toBe(store.getSnapshot());
     expect(favoritesFor(window)).toBe(store);
     expect(store.add({ name: " Alpha ", appId: " app.a " })).toBe("");
@@ -212,7 +214,17 @@ test("one owned-key listener reconciles stable snapshots, notifies edits and rel
     const resume = store.subscribe(() => {
       calls += 1;
     });
-    expect(store.getSnapshot().favorites).toEqual([]);
+    expect(store.getSnapshot().favorites.map((app) => app.name)).toEqual([
+      "YouTube",
+      "Netflix",
+      "Prime Video",
+      "Spotify",
+      "HBO Max",
+      "Aurora",
+      "ViX",
+      "Peacock",
+      "Twitch",
+    ]);
     expect(calls).toBe(5);
     browser.localStorage.setItem("homescreen.launcher.favorites", "bad");
     event(null);
@@ -232,6 +244,7 @@ test("one owned-key listener reconciles stable snapshots, notifies edits and rel
 
 test("rejected inputs, duplicates, full lists and impossible moves leave storage and snapshots untouched", async () => {
   const browser = new Window({ url: "https://desktop.invalid" });
+  browser.localStorage.setItem("homescreen.launcher.favorites", '{"version":1,"favorites":[]}');
   Object.assign(globalThis, { window: browser });
   try {
     const store = favoritesFor(window);

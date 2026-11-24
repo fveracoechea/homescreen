@@ -111,7 +111,7 @@ test("settings edits pinned apps and shows credits without a companion connectio
     );
     expect(page.root.querySelector("#app-search")).not.toBeNull();
     await act(() =>
-      page.root.querySelector<HTMLButtonElement>('[aria-label="Pin Netflix"]')?.click(),
+      page.root.querySelector<HTMLButtonElement>('[aria-label="Move Netflix earlier"]')?.click(),
     );
     expect(page.root.querySelector('[aria-label="Pinned apps"] li h3')?.textContent).toBe(
       "Netflix",
