@@ -16,7 +16,7 @@ export interface InventoryReader {
 }
 
 export interface LauncherRuntime {
-  mode: "demo" | "runtime";
+  mode: "auto" | "demo" | "runtime";
 }
 
 export const Inventory = {

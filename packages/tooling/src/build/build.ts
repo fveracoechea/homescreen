@@ -31,6 +31,8 @@ export async function buildDesktop(directory = "apps/tv/dist"): Promise<void> {
   const [exit, output] = await Promise.all([css.exited, new Response(css.stderr).text()]);
   if (exit !== 0) throw new Error(`Desktop CSS build failed: ${output}`);
   await Bun.write(`${directory}/index.html`, Bun.file("apps/tv/index.html"));
+  await Bun.write(`${directory}/appinfo.json`, Bun.file("apps/tv/webos/appinfo.json"));
+  await Bun.write(`${directory}/icon.png`, Bun.file("apps/tv/webos/icon.png"));
   await StaticMedia.copy(directory);
   await Bun.write(`${directory}/metafile.json`, JSON.stringify(result.metafile, null, 2));
 }

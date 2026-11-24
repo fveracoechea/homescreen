@@ -1,0 +1,202 @@
+import { expect, test } from "bun:test";
+import { Window } from "happy-dom";
+import { render } from "preact";
+import { act } from "preact/test-utils";
+import { Launcher, type TvAdapter } from "./main";
+
+async function mount(adapter: TvAdapter) {
+  const browser = new Window({ url: "file:///apps/index.html" });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  browser.localStorage.setItem(
+    "homescreen.launcher.favorites",
+    JSON.stringify({
+      version: 1,
+      favorites: [
+        { name: "YouTube", appId: "youtube.leanback.v4" },
+        { name: "Netflix", appId: "netflix" },
+      ],
+    }),
+  );
+  const root = document.createElement("div");
+  document.body.append(root);
+  await act(() => render(<Launcher.UI.Apps adapter={adapter} />, root));
+  return {
+    browser,
+    root,
+    async close() {
+      await act(() => render(null, root));
+      root.remove();
+      await browser.happyDOM.close();
+    },
+  };
+}
+
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+}
+
+test("missing stays visible and disabled while an unknown app can launch and recover without losing focus", async () => {
+  let attempts = 0;
+  const app = await mount({
+    scope: "statuses",
+    kind: "native",
+    async check({ appId }) {
+      if (appId === "netflix") return "missing";
+      throw new Error("Permission denied");
+    },
+    async launch() {
+      attempts += 1;
+      if (attempts === 1) throw new Error("The app is locked.");
+    },
+  });
+  try {
+    await settle();
+    const missing = app.root.querySelector<HTMLButtonElement>('[aria-label="Open Netflix"]');
+    const youtube = app.root.querySelector<HTMLButtonElement>('[aria-label="Open YouTube"]');
+    expect(missing?.disabled).toBe(true);
+    expect(app.root.textContent).toContain("Not installed");
+    expect(app.root.textContent).toContain("Installation unknown");
+    expect(youtube?.disabled).toBe(false);
+    await act(() => {
+      youtube?.focus();
+      youtube?.click();
+    });
+    await settle();
+    expect(app.root.textContent).toContain("The app is locked.");
+    expect(document.activeElement).toBe(youtube);
+    await act(() => youtube?.click());
+    await settle();
+    expect(app.root.textContent).toContain("YouTube launch requested");
+    expect(app.root.textContent).not.toContain("The app is locked.");
+    expect(app.root.querySelectorAll('[aria-label^="Open "]').length).toBe(2);
+    expect(attempts).toBe(2);
+  } finally {
+    await app.close();
+  }
+});
+
+test("startup and foreground refresh are bounded to visibility transitions and manual retry", async () => {
+  const reads: { appId: string; signal: AbortSignal }[] = [];
+  let complete: (value: "installed" | "missing") => void = () => {};
+  const app = await mount({
+    scope: "visibility",
+    kind: "native",
+    check(input) {
+      reads.push(input);
+      if (input.appId === "netflix") return Promise.resolve("installed");
+      return new Promise((resolve) => {
+        complete = resolve;
+      });
+    },
+    async launch() {},
+  });
+  try {
+    expect(app.root.textContent).toContain("Checking installation");
+    expect(reads.length).toBe(2);
+    Object.defineProperty(app.browser.document, "hidden", { configurable: true, value: true });
+    await act(() => {
+      app.browser.document.dispatchEvent(new app.browser.Event("visibilitychange"));
+    });
+    expect(reads[0]?.signal.aborted).toBe(true);
+    complete("missing");
+    await settle();
+    expect(app.root.textContent).not.toContain("Not installed");
+    expect(app.root.querySelector('[aria-label="Your Apps"] li p')?.textContent).toBe(
+      "Installation unknown",
+    );
+    Object.defineProperty(app.browser.document, "hidden", { configurable: true, value: false });
+    await act(() => {
+      app.browser.document.dispatchEvent(new app.browser.Event("visibilitychange"));
+    });
+    await settle();
+    expect(reads.length).toBe(4);
+    await act(() => {
+      app.browser.document.dispatchEvent(new app.browser.Event("visibilitychange"));
+    });
+    await settle();
+    expect(reads.length).toBe(4);
+    complete("installed");
+    await settle();
+    const retry = [...app.root.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent === "Retry YouTube check",
+    );
+    await act(() => retry?.click());
+    await settle();
+    expect(reads.length).toBe(5);
+    await app.close();
+    expect(reads[4]?.signal.aborted).toBe(true);
+  } finally {
+    if (app.root.isConnected) await app.close();
+  }
+});
+
+test("changed targets and same-named runtimes cannot inherit late checks or launch feedback", async () => {
+  const reads: { appId: string; signal: AbortSignal }[] = [];
+  let late: (value: "installed" | "missing") => void = () => {};
+  let launchSignal: AbortSignal | undefined;
+  const adapter: TvAdapter = {
+    scope: "same-scope",
+    kind: "native",
+    check(input) {
+      reads.push(input);
+      if (input.appId !== "youtube.leanback.v4") return Promise.resolve("installed");
+      return new Promise((resolve) => {
+        late = resolve;
+      });
+    },
+    launch({ signal }) {
+      launchSignal = signal;
+      return new Promise(() => {});
+    },
+  };
+  const app = await mount(adapter);
+  try {
+    const youtube = app.root.querySelector<HTMLButtonElement>('[aria-label="Open YouTube"]');
+    await act(() => youtube?.click());
+    await settle();
+    expect(app.root.textContent).toContain("Opening YouTube");
+    const key = "homescreen.launcher.favorites";
+    app.browser.localStorage.setItem(
+      key,
+      '{"version":1,"favorites":[{"name":"Replacement","appId":"replacement"}]}',
+    );
+    await act(() => {
+      app.browser.dispatchEvent(
+        new app.browser.StorageEvent("storage", {
+          key,
+          storageArea: app.browser.localStorage,
+        }),
+      );
+    });
+    await settle();
+    expect(reads[0]?.signal.aborted).toBe(true);
+    expect(launchSignal?.aborted).toBe(true);
+    late("missing");
+    await settle();
+    expect(app.root.textContent).not.toContain("YouTube");
+    expect(app.root.textContent).not.toContain("Not installed");
+    expect(
+      app.root.querySelector<HTMLButtonElement>('[aria-label="Open Replacement"]')?.disabled,
+    ).toBe(false);
+    await act(() =>
+      render(
+        <Launcher.UI.Apps
+          adapter={{
+            ...adapter,
+            async check() {
+              throw new Error("Different runtime denied");
+            },
+          }}
+        />,
+        app.root,
+      ),
+    );
+    await settle();
+    expect(app.root.textContent).toContain("Installation unknown");
+    expect(app.root.textContent).toContain("Different runtime denied");
+  } finally {
+    await app.close();
+  }
+});

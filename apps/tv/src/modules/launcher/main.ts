@@ -1,5 +1,7 @@
 import { Favorites } from "./ui/favorites";
 import { Apps } from "./ui/apps";
 
-/** Pinned apps and honest, no-device app previews. */
+export type { TvAdapter, TargetRequest } from "./adapter";
+
+/** Device-local launches and explicitly simulated browser previews. */
 export const Launcher = { UI: { Favorites, Apps } };

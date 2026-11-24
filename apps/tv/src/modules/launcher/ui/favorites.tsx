@@ -150,7 +150,7 @@ function PinnedApp(props: PinnedAppProps) {
 }
 
 export function Favorites(props: Partial<LauncherRuntime>) {
-  const { mode = "demo" } = props;
+  const { mode = "auto" } = props;
   return <Picker inventory={Inventory.select({ mode, host: window })} />;
 }
 

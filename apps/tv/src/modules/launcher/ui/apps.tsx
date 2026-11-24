@@ -1,12 +1,22 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+  useMutation,
+  type UseQueryResult,
+} from "@tanstack/preact-query";
 import { tv } from "tailwind-variants";
 import { CardButton } from "../../../components/card/card";
+import { Button } from "../../../components/button/button";
 import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
 import { Section } from "../../../components/section/section";
 import { favoritesFor } from "../store";
 import { demoApps } from "../demo";
-import { Inventory, type LauncherRuntime } from "../inventory";
+import { adapterFor, type TvAdapter } from "../adapter";
+import type { LauncherRuntime } from "../inventory";
+import type { Favorite } from "../policy";
 
 const styles = tv({
   slots: {
@@ -32,52 +42,173 @@ const styles = tv({
   },
 });
 
-/** The no-device launcher is usable offline and never dispatches a TV action. */
-export function Apps(props: Partial<LauncherRuntime>) {
-  const { mode = "demo" } = props;
-  const inventory = Inventory.select({ mode, host: window });
-  const simulated = inventory.availability === "preview";
+const classes = styles();
+const scopes = new WeakMap<TvAdapter, number>();
+let nextScope = 0;
+
+interface AppsProps extends Partial<LauncherRuntime> {
+  adapter?: TvAdapter;
+}
+
+function scopeFor(adapter: TvAdapter): number {
+  let scope = scopes.get(adapter);
+  if (scope === undefined) {
+    scope = nextScope++;
+    scopes.set(adapter, scope);
+  }
+  return scope;
+}
+
+export function Apps(props: AppsProps) {
+  const { mode = "auto", adapter = adapterFor({ host: window, mode }) } = props;
+  const [client] = useState(() => new QueryClient());
+  return (
+    <QueryClientProvider client={client}>
+      <AppTiles key={scopeFor(adapter)} adapter={adapter} client={client} />
+    </QueryClientProvider>
+  );
+}
+
+interface AppTilesProps {
+  adapter: TvAdapter;
+  client: QueryClient;
+}
+
+function AppTiles(props: AppTilesProps) {
+  const { adapter, client } = props;
+  const simulated = adapter.kind === "demo";
   const store = favoritesFor(window);
   const { favorites, warning } = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  const [notice, setNotice] = useState("");
-  const apps = favorites;
-  const classes = styles();
+  useEffect(
+    function refreshOnForeground() {
+      const host = document;
+      const queryKey = ["launcher", adapter.scope, scopeFor(adapter)];
+      let hidden = host.hidden;
+      function onVisibility() {
+        const wasHidden = hidden;
+        hidden = host.hidden;
+        if (hidden) client.cancelQueries({ queryKey }).catch(() => {});
+        else if (wasHidden) client.invalidateQueries({ queryKey }).catch(() => {});
+      }
+
+      host.addEventListener("visibilitychange", onVisibility);
+      return () => host.removeEventListener("visibilitychange", onVisibility);
+    },
+    [adapter, client],
+  );
   return (
     <Section title="Your Apps" headingId="apps-heading">
       <Carousel size="compact" aria-label="Your Apps">
-        {apps.map((app) => {
-          const demo = demoApps.find((item) => item.appId === app.appId);
-          return (
-            <CarouselItem key={app.appId}>
-              <CardButton
-                class={styles({ brand: demo?.brand }).tile()}
-                aria-label={`${simulated ? "Preview" : "Open"} ${app.name}`}
-                disabled={!simulated}
-                data-nav-id={JSON.stringify([app.appId, "preview"])}
-                data-nav-row="app-tiles"
-                data-nav-item={app.appId}
-                data-nav-action="preview"
-                onClick={() =>
-                  setNotice(`${app.name} preview only. Simulated launch; no app was launched.`)
-                }
-              >
-                {demo?.mark ?? app.name}
-              </CardButton>
-              <span class={classes.name()}>{app.name}</span>
-            </CarouselItem>
-          );
-        })}
+        {favorites.map((app) => (
+          <AppTile key={app.appId} app={app} adapter={adapter} />
+        ))}
       </Carousel>
-      {apps.length === 0 && <p>No pinned apps. Choose apps in Settings.</p>}
+      {favorites.length === 0 && <p>No pinned apps. Choose apps in Settings.</p>}
       <p>
         {simulated
           ? "Browser preview. Installation and launches are simulated; no TV requests are made."
-          : inventory.availability === "unsupported"
+          : adapter.kind === "unsupported"
             ? "This runtime does not support webOS app launches. Your favorites are kept."
-            : "webOS launcher integration is not configured. Your favorites are kept."}
+            : "Known app IDs checked on this TV. Installation does not guarantee launch. C3 compatibility is unverified."}
       </p>
       {warning && <output class={classes.notice()}>{warning}</output>}
-      {simulated && notice && <output class={classes.notice()}>{notice}</output>}
     </Section>
+  );
+}
+
+interface AppTileProps {
+  app: Favorite;
+  adapter: TvAdapter;
+}
+
+function installationLabel(input: {
+  adapter: TvAdapter;
+  check: UseQueryResult<"installed" | "missing">;
+}): string {
+  const { adapter, check } = input;
+  if (adapter.kind === "unsupported") return "Installation not checked";
+  if (check.isFetching) return "Checking installation";
+  if (!check.isSuccess) return "Installation unknown";
+  if (check.data === "missing") return "Not installed";
+  return adapter.kind === "demo" ? "Simulated installation" : "Installed";
+}
+
+function AppTile(props: AppTileProps) {
+  const { app, adapter } = props;
+  const [controller] = useState(() => new AbortController());
+  const simulated = adapter.kind === "demo";
+  const supported = adapter.kind !== "unsupported";
+  const demo = demoApps.find((item) => item.appId === app.appId);
+  // One failed check must not suspend other tiles or prevent an unknown-status launch.
+  const check = useQuery({
+    queryKey: ["launcher", adapter.scope, scopeFor(adapter), app.appId],
+    queryFn: ({ signal }) => adapter.check({ appId: app.appId, signal }),
+    enabled: supported,
+    networkMode: "always",
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const launch = useMutation({
+    mutationKey: ["launcher-launch", adapter.scope, scopeFor(adapter), app.appId],
+    mutationFn: () => adapter.launch({ appId: app.appId, signal: controller.signal }),
+    networkMode: "always",
+    retry: false,
+  });
+  useEffect(
+    function cancelLaunchOnExit() {
+      return () => controller.abort();
+    },
+    [controller],
+  );
+  const missing = check.isSuccess && check.data === "missing";
+  return (
+    <CarouselItem>
+      <CardButton
+        class={styles({ brand: demo?.brand }).tile()}
+        aria-label={`${simulated ? "Preview" : "Open"} ${app.name}`}
+        disabled={!supported || missing}
+        aria-busy={launch.isPending}
+        data-nav-id={JSON.stringify([app.appId, "preview"])}
+        data-nav-row="app-tiles"
+        data-nav-item={app.appId}
+        data-nav-action="preview"
+        onClick={() => {
+          if (!launch.isPending) launch.mutate();
+        }}
+      >
+        {demo?.mark ?? app.name}
+      </CardButton>
+      <span class={classes.name()}>{app.name}</span>
+      <p>{installationLabel({ adapter, check })}</p>
+      {supported && !simulated && (
+        <Button
+          size="small"
+          variant="ghost"
+          data-nav-id={JSON.stringify([app.appId, "retry-check"])}
+          data-nav-row="app-checks"
+          data-nav-item={app.appId}
+          data-nav-action="retry-check"
+          onClick={() => {
+            check.refetch().catch(() => {});
+          }}
+        >
+          Retry {app.name} check
+        </Button>
+      )}
+      {check.isError && <p role="alert">{check.error.message}</p>}
+      {launch.isError && <p role="alert">{launch.error.message}</p>}
+      {launch.isPending && <output>Opening {app.name}</output>}
+      {launch.isSuccess && (
+        <output class={classes.notice()}>
+          {simulated
+            ? `${app.name} preview only. Simulated launch; no app was launched.`
+            : `${app.name} launch requested. If it did not open, try again.`}
+        </output>
+      )}
+    </CarouselItem>
   );
 }

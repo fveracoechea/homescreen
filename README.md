@@ -31,6 +31,42 @@ The five workspaces are `apps/tv`, `apps/server`, `packages/contracts`, `package
 Each owns its dependencies and TypeScript configuration.
 Shared dependency versions live in the root catalog; internal dependencies use `workspace:*`.
 
+## Developer TV package
+
+The fixed-file build includes `appinfo.json` and an 80x80 launcher icon.
+It uses `com.homescreen.launcher` as its developer app ID.
+The launcher needs neither the media server nor a running computer after installation.
+Media panels can show errors while app tiles remain usable.
+
+With the official [webOS CLI](https://webostv.developer.lge.com/develop/tools/cli-introduction) already installed:
+
+```sh
+bun run build
+ares-package apps/tv/dist --outdir dist/webos
+```
+
+After the owner approves device access, install the resulting IPK through Dev Manager.
+Keep Developer Mode credentials and passphrases in Dev Manager, never in this repository or issue comments.
+Open Homescreen from the TV launcher.
+The app selects native integration when `PalmSystem` and `PalmServiceBridge` are available.
+Desktop browsers show an explicit simulation; `mode="runtime"` rejects unsupported browsers instead.
+An explicit `mode="demo"` never sends TV requests, even on a supported TV.
+
+The adapter checks known IDs with Application Manager `getAppLoadStatus({ appId })`.
+It requests normal app launch with `launch({ id })`, without content parameters.
+Requests time out after five seconds and cancel on exit.
+Checks refresh on foreground return or the tile's retry action, without polling.
+Only a successful negative check shows "Not installed".
+Unknown installation status permits a launch attempt.
+Native failures never substitute simulated results.
+
+The [LG service contract](https://webostv.developer.lge.com/develop/references/application-manager)
+defines these methods, but does not prove permission on a retail C3.
+The bridge transport follows [LG's service implementation](https://webos-devrel.github.io/webOS.js/service.js.html).
+`youtube.leanback.v4` is a source-backed candidate, not a C3-verified ID.
+Package installation, C3 permissions, actual launch, remote navigation, foreground return, persistence, and computer-off operation remain physically unverified.
+Home-button interception and cross-app Back behavior are not implemented or promised.
+
 ## Media server
 
 `apps/server/src/main.ts` owns the chained Hono routes and is the only server runtime entry point.

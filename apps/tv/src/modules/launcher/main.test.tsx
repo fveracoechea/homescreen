@@ -112,33 +112,48 @@ test("runtime mode never substitutes simulation in an unsupported production bro
   }
 });
 
-test("native capability is distinct from explicit demo selection and makes no device calls", async () => {
+test("explicit demo makes no native calls even when native capability exists", async () => {
   const browser = new Window({ url: "file:///preview/index.html" });
   let requests = 0;
   Object.assign(browser, {
     PalmSystem: {},
-    PalmServiceBridge() {
-      requests += 1;
+    PalmServiceBridge: function () {
+      return {
+        onservicecallback: (_message: string) => {},
+        call() {
+          requests += 1;
+          this.onservicecallback('{"returnValue":false,"errorCode":-103}');
+        },
+        cancel() {},
+      };
     },
   });
   Object.assign(globalThis, { document: browser.document, window: browser });
   const root = document.createElement("div");
   document.body.append(root);
   try {
-    await act(() => render(<Launcher.UI.Apps mode="runtime" />, root));
-    expect(root.textContent).toContain("webOS launcher integration is not configured");
-    expect(root.textContent).not.toContain("does not support");
     await act(() => render(<Launcher.UI.Apps mode="demo" />, root));
     const button = root.querySelector<HTMLButtonElement>('[aria-label="Preview YouTube"]');
     await act(() => {
       button?.focus();
       button?.click();
     });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
     expect(root.textContent).toContain("YouTube preview only");
     expect(document.activeElement).toBe(button);
     expect(requests).toBe(0);
     expect(browser.localStorage.length).toBe(0);
-    await act(() => render(<Launcher.UI.Apps mode="runtime" />, root));
+    await act(() => render(<Launcher.UI.Apps />, root));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(requests).toBe(9);
+    expect(root.textContent).toContain("Installation unknown");
+    expect(root.textContent).toContain("TV security restrictions");
+    expect(root.textContent).not.toContain("does not support");
+    expect(root.textContent).not.toContain("simulated");
     expect(root.textContent).not.toContain("preview only");
   } finally {
     await act(() => render(null, root));
@@ -238,6 +253,9 @@ test("a failed save stays visible on Home even after a simulated launch", async 
     await act(() =>
       root.querySelector<HTMLButtonElement>('[aria-label="Preview Netflix"]')?.click(),
     );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
     const home = root.querySelector('[aria-labelledby="apps-heading"]');
     expect(home?.textContent).toContain("Changes are not saved");
     expect(home?.textContent).toContain("Netflix preview only");
