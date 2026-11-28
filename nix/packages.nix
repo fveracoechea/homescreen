@@ -13,21 +13,11 @@ let
     ../packages/tsconfig/package.json
   ];
   bunVersion = (builtins.fromJSON (builtins.readFile ../package.json)).engines.bun;
-  bun = pkgs.bun.overrideAttrs {
-    version = bunVersion;
-    src = pkgs.fetchurl {
-      url = "https://github.com/oven-sh/bun/releases/download/bun-v${bunVersion}/bun-linux-x64.zip";
-      hash = "sha256-v4zL+ysLgBWeD5ptFcVTF63YB3U028YTCj7bUvzLOVw=";
-    };
-  };
-  aresCli = pkgs.ares-cli.overrideAttrs (previous: {
-    postPatch = (previous.postPatch or "") + ''
-      # CLI 3.2.4 calls rimraf 6 with the removed callback API.
-      substituteInPlace lib/package.js \
-        --replace-fail "rimraf = require('rimraf')," \
-        "rimraf = (directory, callback) => fs.rm(directory, { recursive: true, force: true }, callback),"
-    '';
-  });
+  bun =
+    assert lib.assertMsg (
+      pkgs.bun.version == bunVersion
+    ) "The nixpkgs Bun version must match package.json (${bunVersion})";
+    pkgs.bun;
   dependencies = pkgs.stdenvNoCC.mkDerivation {
     pname = "homescreen-dependencies";
     version = "0";
@@ -80,23 +70,28 @@ let
   };
 in
 {
-  inherit bun dependencies aresCli;
+  inherit bun;
   app-server = pkgs.stdenvNoCC.mkDerivation (
     common
     // {
       pname = "homescreen-app-server";
       version = "0.1.0";
-      nativeBuildInputs = common.nativeBuildInputs ++ [ pkgs.makeWrapper ];
       buildPhase = ''
         runHook preBuild
-        bun --no-env-file build apps/server/src/main.ts --target=bun --format=esm --outfile=app-server.mjs
+        bun --no-env-file build apps/server/src/main.ts \
+          --compile --minify --target=bun-linux-x64-baseline \
+          --compile-executable-path=${bun}/bin/bun \
+          --no-compile-autoload-dotenv \
+          --no-compile-autoload-bunfig \
+          --no-compile-autoload-tsconfig \
+          --no-compile-autoload-package-json \
+          --outfile=app-server
         runHook postBuild
       '';
       installPhase = ''
-        install -Dm644 app-server.mjs "$out/lib/app-server.mjs"
-        makeWrapper ${bun}/bin/bun "$out/bin/app-server" \
-          --add-flags "--no-env-file --no-install $out/lib/app-server.mjs"
+        install -Dm755 app-server "$out/bin/app-server"
       '';
+      dontFixup = true;
       meta = common.meta // {
         mainProgram = "app-server";
       };
@@ -111,7 +106,9 @@ in
       // {
         pname = "homescreen-tv-ipk";
         version = (builtins.fromJSON (builtins.readFile ../apps/tv/webos/appinfo.json)).version;
-        nativeBuildInputs = common.nativeBuildInputs ++ [ aresCli ];
+        nativeBuildInputs = common.nativeBuildInputs ++ [
+          pkgs.ares-cli
+        ];
         TV_API_URL = apiUrl;
         TV_OUT_DIR = "tv-package";
         buildPhase = ''

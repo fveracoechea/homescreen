@@ -36,6 +36,7 @@ Shared dependency versions live in the root catalog; internal dependencies use `
 ## Nix packages
 
 The flake supports `x86_64-linux`.
+Its nixpkgs input follows `nixos-unstable`, with an exact revision recorded in `flake.lock`.
 Both builds include Bun 1.4.4 and locked dependencies; neither needs host Bun, a TMDB token, or TV access.
 Only declared source files enter the builds, not `.env`, existing `node_modules`, or `dist`.
 
@@ -45,9 +46,12 @@ nix build .#tv-ipk --out-link result-tv
 ```
 
 The server executable is `result-server/bin/app-server`.
+`bun build --compile` embeds the server and Bun in that executable; it needs no separate Bun installation or JavaScript bundle.
+It disables runtime loading of `.env`, `bunfig.toml`, `tsconfig.json`, and `package.json`.
+Nix still supplies its shared-library runtime dependencies.
 The TV artifact is `result-tv/com.homescreen.launcher_0.1.0_all.ipk`.
 The TV build stages fresh assets and uses the official webOS CLI without a second minification pass.
-The pinned CLI needs a local cleanup fix for its incompatible rimraf dependency.
+The TV runs browser JavaScript, so Bun executable compilation does not apply to the IPK.
 Pinned inputs make builds self-contained; IPK byte-for-byte reproducibility is not established.
 
 The TV package defaults to `https://homescreen.veracoechea.com` for its API.
@@ -70,8 +74,11 @@ Run `${package}/bin/app-server` with the runtime environment described below.
 This repository provides no service module, service management, proxy, or deployment automation.
 Dotfiles owns those settings and remains unchanged.
 
-When dependencies change, refresh the fixed-output dependency hash in `nix/packages.nix`.
-When Bun changes, update the upstream archive hash there alongside the root runtime pin.
+The builds share a fixed-output dependency derivation with a frozen install and no lifecycle scripts.
+When dependencies change, refresh its hash in `nix/packages.nix`.
+`bun2nix` 2.1.2 does not support this project's Bun lockfile version 2, so it is not an input.
+When upgrading Bun, update the root runtime pin and nixpkgs lock together.
+The build rejects a nixpkgs Bun version that differs from `package.json`.
 
 ## TV build mode
 

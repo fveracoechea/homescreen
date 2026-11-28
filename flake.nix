@@ -1,6 +1,6 @@
 {
   description = "Homescreen server and LG webOS TV packages";
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/044bfe75bfe4c7bbe043dc17b5e42ea823b84a09";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   outputs =
     { nixpkgs, ... }:
     let
@@ -20,7 +20,7 @@
         BUN_CHROME_PATH = "${pkgs.chromium}/bin/chromium";
         packages = [
           builds.bun
-          builds.aresCli
+          pkgs.ares-cli
           pkgs.chromium
           pkgs.dbus
           pkgs.nssTools
