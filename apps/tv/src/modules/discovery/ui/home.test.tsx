@@ -144,7 +144,6 @@ test("highlight shares Trending Today and shows detail facts instead of the plot
     expect(hero?.textContent).not.toContain("Browse films");
     const button = hero?.querySelector<HTMLAnchorElement>('[data-nav-id="featured-details"]');
     expect(button?.textContent).toBe("See more");
-    expect(button?.classList.contains("bg-[var(--color-panel)]")).toBe(true);
     expect(button?.href).toContain("%2Fmovies%2F11");
     expect(button?.querySelector("svg")?.classList.contains("lucide-clapperboard")).toBe(true);
     expect(

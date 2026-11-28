@@ -3,14 +3,12 @@ import { focusTransition } from "../focus";
 
 const styles = tv({
   slots: {
-    list: ["flex max-w-full flex-wrap rounded-full p-0.5", "border border-[var(--color-border)]"],
+    list: ["flex max-w-full flex-wrap gap-1 rounded-lg p-1", "bg-[var(--color-panel)]"],
     tab: [
-      "min-h-7 rounded-full px-4 py-0.5",
+      "min-h-10 rounded-md px-5 py-0.5",
       "text-[length:var(--type-caption)] font-semibold leading-none",
       focusTransition,
       "aria-selected:bg-[var(--color-text)] aria-selected:text-[var(--color-ink)]",
-      "aria-selected:ring-inset aria-selected:ring-2",
-      "aria-selected:ring-[var(--color-border)]",
       "aria-[selected=false]:hover:bg-[var(--color-panel-hover)]",
     ],
   },

@@ -17,11 +17,14 @@ import { Backdrop } from "../../../components/backdrop/backdrop";
 
 const styles = tv({
   slots: {
-    hero: "min-h-[clamp(36rem,60vh,48rem)]",
-    content: "pb-20 pt-12 lg:pt-16",
+    hero: [
+      "min-h-[clamp(36rem,70vh,52rem)]",
+      "lg:[--artwork-shade:linear-gradient(90deg,var(--color-ink),transparent)]",
+    ],
+    content: "flex min-h-[28rem] items-end pb-28 pt-4 sm:pt-20",
     copy: "max-w-[52rem]",
-    title: "max-w-[48rem] text-[length:var(--type-title)]",
-    loadingTitle: "h-[2.1em] text-[length:var(--type-title)]",
+    title: "max-w-[48rem] tracking-tight",
+    loadingTitle: "h-[1.05em] text-[length:var(--type-display)]",
     captionSpace: "h-[1.35em] text-[length:var(--type-caption)]",
     tagline: "min-h-[1.5em] max-w-[45ch]",
   },
@@ -160,11 +163,9 @@ function Highlight(props: HighlightProps) {
               <Text as="p" size="caption" tone="muted" class="font-semibold">
                 {movie ? "Movie" : "TV series"}
               </Text>
-              <div class={classes.title()}>
-                <Text as="h1" size="title" id="featured-title">
-                  {details.title}
-                </Text>
-              </div>
+              <Text as="h1" size="display" id="featured-title" class={classes.title()}>
+                {details.title}
+              </Text>
               <DetailFacts
                 label={movie ? "Movie information" : "TV show information"}
                 certification={details.certification}
@@ -182,7 +183,7 @@ function Highlight(props: HighlightProps) {
           </div>
           <div>
             <ButtonLink
-              variant="secondary"
+              variant="primary"
               size="small"
               href={routeHref(
                 Navigation.links.detail({
@@ -213,9 +214,11 @@ function HighlightLoading() {
     <Backdrop class={classes.hero()} image={null} labelledBy="featured-loading">
       <Page class={classes.content()}>
         <Stack class={classes.copy()}>
-          <div class={classes.captionSpace()} />
-          <div class={classes.loadingTitle()} />
-          <div class={classes.captionSpace()} />
+          <Stack space="tight">
+            <div class={classes.captionSpace()} />
+            <div class={classes.loadingTitle()} />
+            <div class={classes.captionSpace()} />
+          </Stack>
           <div class={classes.tagline()} />
           <div class="h-11" />
         </Stack>
