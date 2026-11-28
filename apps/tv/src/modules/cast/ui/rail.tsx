@@ -1,7 +1,8 @@
+import { UsersIcon } from "lucide-preact";
 import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
 import { PortraitCard } from "../../../components/portrait-card/portrait-card";
 import { Section } from "../../../components/section/section";
-import { Text } from "../../../components/typography/typography";
+import { EmptyState } from "../../../components/empty-state/empty-state";
 
 interface CastMember {
   id: number;
@@ -20,7 +21,11 @@ export function Rail(props: RailProps) {
   return (
     <Section title={title} headingId="cast-heading">
       {members.length === 0 ? (
-        <Text as="p">No cast available.</Text>
+        <EmptyState
+          icon={<UsersIcon strokeWidth={1.5} />}
+          title="No cast listed"
+          description="Cast and character details aren't available for this title."
+        />
       ) : (
         <Carousel size="compact" aria-labelledby="cast-heading">
           {members.map((member) => (

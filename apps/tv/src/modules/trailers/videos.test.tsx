@@ -58,6 +58,7 @@ test("detail trailers handle missing artwork and empty video collections", () =>
   const empty = render(<Trailers.UI.Videos title="Dune: Part Two" artwork={null} videos={[]} />);
   expect(empty).not.toContain("No official YouTube trailers available.");
   expect(empty).toContain("No videos yet");
+  expect(empty).toContain("There are no trailers or clips listed for this title.");
   expect(empty).toContain("<h3");
   expect(empty).not.toContain("<ol");
 });

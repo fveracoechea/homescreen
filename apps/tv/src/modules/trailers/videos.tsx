@@ -17,7 +17,11 @@ export function Videos(props: VideosProps) {
     <Section title="Videos" headingId="videos-heading">
       <Stack>
         {videos.length === 0 ? (
-          <EmptyState icon={<ClapperboardIcon strokeWidth={1.5} />} title="No videos yet" />
+          <EmptyState
+            icon={<ClapperboardIcon strokeWidth={1.5} />}
+            title="No videos yet"
+            description="There are no trailers or clips listed for this title."
+          />
         ) : (
           <Carousel id="official-trailers" aria-label="Official trailers" size="pair">
             {videos.map((video) => (

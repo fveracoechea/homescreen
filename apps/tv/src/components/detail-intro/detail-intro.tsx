@@ -7,7 +7,7 @@ import { MediaImage } from "../media-image/media-image";
 
 const styles = tv({
   slots: {
-    page: "pb-16 pt-5",
+    page: "pb-24 pt-5",
     layout: "mt-8 flex flex-col items-start gap-10 lg:flex-row lg:gap-14",
     copy: "min-w-0 max-w-[75ch] flex-1",
     loading: "min-h-[38rem]",
