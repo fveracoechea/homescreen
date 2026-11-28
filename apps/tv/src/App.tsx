@@ -11,6 +11,7 @@ import { Tv } from "./modules/tv/main";
 import { Launcher } from "./modules/launcher/main";
 import { Navigation } from "./modules/navigation/main";
 import { routeHref } from "./lib/file-location";
+import { PrototypeFrame } from "./components/prototype/prototype";
 
 const shell = tv({
   slots: {
@@ -79,6 +80,14 @@ function Settings() {
 }
 
 export function App() {
+  return (
+    <PrototypeFrame>
+      <AppContent />
+    </PrototypeFrame>
+  );
+}
+
+function AppContent() {
   const { path, query } = useLocation();
   const mediaDetails = path.startsWith("/movies/") || path.startsWith("/tv/");
   return (

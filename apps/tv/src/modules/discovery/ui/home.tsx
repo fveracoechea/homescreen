@@ -14,6 +14,8 @@ import { Trending, TrailerCollection, PopularCollection } from "./collections";
 import { Navigation } from "../../navigation/main";
 import { MediaCatalog, type DiscoveryItem } from "../../media-catalog/main";
 import { Backdrop } from "../../../components/backdrop/backdrop";
+import { usePrototypeVariant } from "../../../components/prototype/prototype";
+import { PrototypeHighlight } from "./home-prototype";
 
 const styles = tv({
   slots: {
@@ -134,6 +136,7 @@ function useHighlight(suspended: boolean, items: DiscoveryItem[] | undefined) {
 
 function Highlight(props: HighlightProps) {
   const { suspended, items } = props;
+  const variant = usePrototypeVariant();
   const { url } = useLocation();
   const { details, selected, unavailable, refetch } = useHighlight(suspended, items);
   if (items?.length === 0) return null;
@@ -151,59 +154,66 @@ function Highlight(props: HighlightProps) {
     );
   if (!details || !selected) return <HighlightLoading />;
   const movie = selected.kind === "movie";
+  const copy = (
+    <Stack class={classes.copy()}>
+      <header data-slot="detail-header">
+        <Stack space="tight">
+          <Text as="p" size="caption" tone="muted" class="font-semibold">
+            {movie ? "Movie" : "TV series"}
+          </Text>
+          <div class={classes.title()}>
+            <Text as="h1" size="title" id="featured-title">
+              {details.title}
+            </Text>
+          </div>
+          <DetailFacts
+            label={movie ? "Movie information" : "TV show information"}
+            certification={details.certification}
+            genres={details.genres}
+            {...("runtime" in details ? { runtime: details.runtime } : {})}
+          />
+        </Stack>
+      </header>
+      <div class={classes.tagline()}>
+        {details.tagline && (
+          <Text as="p" tone="muted">
+            {details.tagline}
+          </Text>
+        )}
+      </div>
+      <div>
+        <ButtonLink
+          variant="secondary"
+          size="small"
+          href={routeHref(
+            Navigation.links.detail({
+              path: `/${movie ? "movies" : "tv"}/${selected.id}`,
+              returnTo: url,
+            }),
+          )}
+          data-nav-id="featured-details"
+          data-nav-row="featured"
+          data-nav-fallback="content"
+        >
+          {movie ? (
+            <ClapperboardIcon aria-hidden="true" size={20} />
+          ) : (
+            <TvIcon aria-hidden="true" size={20} />
+          )}
+          See more
+        </ButtonLink>
+      </div>
+    </Stack>
+  );
+  if (variant)
+    return (
+      <PrototypeHighlight variant={variant} image={details.artwork}>
+        {copy}
+      </PrototypeHighlight>
+    );
   return (
     <Backdrop class={classes.hero()} image={details.artwork} labelledBy="featured-title">
-      <Page class={classes.content()}>
-        <Stack class={classes.copy()}>
-          <header data-slot="detail-header">
-            <Stack space="tight">
-              <Text as="p" size="caption" tone="muted" class="font-semibold">
-                {movie ? "Movie" : "TV series"}
-              </Text>
-              <div class={classes.title()}>
-                <Text as="h1" size="title" id="featured-title">
-                  {details.title}
-                </Text>
-              </div>
-              <DetailFacts
-                label={movie ? "Movie information" : "TV show information"}
-                certification={details.certification}
-                genres={details.genres}
-                {...("runtime" in details ? { runtime: details.runtime } : {})}
-              />
-            </Stack>
-          </header>
-          <div class={classes.tagline()}>
-            {details.tagline && (
-              <Text as="p" tone="muted">
-                {details.tagline}
-              </Text>
-            )}
-          </div>
-          <div>
-            <ButtonLink
-              variant="secondary"
-              size="small"
-              href={routeHref(
-                Navigation.links.detail({
-                  path: `/${movie ? "movies" : "tv"}/${selected.id}`,
-                  returnTo: url,
-                }),
-              )}
-              data-nav-id="featured-details"
-              data-nav-row="featured"
-              data-nav-fallback="content"
-            >
-              {movie ? (
-                <ClapperboardIcon aria-hidden="true" size={20} />
-              ) : (
-                <TvIcon aria-hidden="true" size={20} />
-              )}
-              See more
-            </ButtonLink>
-          </div>
-        </Stack>
-      </Page>
+      <Page class={classes.content()}>{copy}</Page>
     </Backdrop>
   );
 }

@@ -1,5 +1,6 @@
 import { tv } from "tailwind-variants";
 import { focusTransition } from "../focus";
+import { usePrototypeVariant } from "../prototype/prototype";
 
 const styles = tv({
   slots: {
@@ -14,8 +15,36 @@ const styles = tv({
       "aria-[selected=false]:hover:bg-[var(--color-panel-hover)]",
     ],
   },
+  variants: {
+    prototype: {
+      A: {
+        list: "gap-6 rounded-none border-0 p-0",
+        tab: [
+          "min-h-11 rounded-none border-b-2 border-transparent px-1",
+          "aria-selected:border-[var(--color-focus)]",
+          "aria-selected:bg-transparent aria-selected:text-[var(--color-text)]",
+          "aria-selected:ring-0 aria-[selected=false]:text-[var(--color-muted)]",
+        ],
+      },
+      B: {
+        list: ["gap-1 rounded-lg border-0 bg-[var(--color-panel)] p-1"],
+        tab: [
+          "min-h-10 rounded-md px-5",
+          "aria-selected:bg-[var(--color-text)] aria-selected:ring-0",
+        ],
+      },
+      C: {
+        list: "gap-3 rounded-none border-0 p-0",
+        tab: [
+          "min-h-10 border border-[var(--color-border)] px-5",
+          "aria-selected:border-[var(--color-focus)]",
+          "aria-selected:bg-[var(--color-focus)]",
+          "aria-selected:ring-0",
+        ],
+      },
+    },
+  },
 });
-const classes = styles();
 interface TabsProps {
   id: string;
   label: string;
@@ -26,6 +55,8 @@ interface TabsProps {
 
 export function Tabs(props: TabsProps) {
   const { id, label, options, value, onSelect } = props;
+  const prototype = usePrototypeVariant();
+  const classes = styles({ prototype });
   return (
     <div
       role="tablist"
