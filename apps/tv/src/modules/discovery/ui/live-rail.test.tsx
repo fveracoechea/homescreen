@@ -98,7 +98,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     );
     expect(root.querySelector('[aria-label="Loading featured title"]') !== null).toBe(true);
     expect(root.querySelector("#trending-panel output .aspect-\\[2\\/3\\]") !== null).toBe(true);
-    expect(root.querySelectorAll('#trending-panel [aria-hidden="true"] > li')).toHaveLength(7);
+    expect(root.querySelectorAll('#trending-panel [aria-hidden="true"] > li')).toHaveLength(6);
     expect(root.querySelector("#trailers-panel output .aspect-video") !== null).toBe(true);
     expect(root.querySelectorAll('#trailers-panel [aria-hidden="true"] > li')).toHaveLength(4);
     expect(root.querySelector("#popular-panel output [data-nav-id]")).toBeNull();

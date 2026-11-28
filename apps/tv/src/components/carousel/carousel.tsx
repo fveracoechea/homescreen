@@ -11,7 +11,7 @@ export const carouselImageSizes = {
     "100vw",
   ].join(", "),
   compact: [
-    "(min-width: 1536px) 14vw",
+    "(min-width: 1536px) 17vw",
     "(min-width: 1024px) 20vw",
     "(min-width: 640px) 33vw",
     "50vw",
@@ -37,7 +37,7 @@ const carousel = tv({
         "auto-cols-[calc((100%-1.25rem)/2)]",
         "sm:auto-cols-[calc((100%-2.5rem)/3)]",
         "lg:auto-cols-[calc((100%-5rem)/5)]",
-        "2xl:auto-cols-[calc((100%-7.5rem)/7)]",
+        "2xl:auto-cols-[calc((100%-6.25rem)/6)]",
       ],
     },
   },
@@ -129,7 +129,7 @@ export function CarouselSkeleton(props: CarouselSkeletonProps) {
     <output class="block" aria-busy="true">
       <span class="sr-only">Loading {label.toLowerCase()}…</span>
       <Carousel size={size} aria-hidden="true">
-        {Array.from({ length: size === "wide" ? 4 : 7 }, (_, index) => (
+        {Array.from({ length: size === "wide" ? 4 : 6 }, (_, index) => (
           <CarouselItem key={index}>
             <Skeleton class={size === "wide" ? "aspect-video" : "aspect-[2/3]"} />
             <div class="space-y-1 px-1 pt-4">
