@@ -1,5 +1,6 @@
 import { tv } from "tailwind-variants";
 import { Text } from "../../../components/typography/typography";
+import { nordWallpapers } from "../../../design-tokens/theme";
 
 const credits = tv({ base: "flex flex-wrap items-center gap-5 py-8" });
 const logo = tv({ base: "h-auto w-24 shrink-0" });
@@ -14,17 +15,18 @@ export function Credits() {
       <Text as="p" size="caption" tone="muted">
         Watch availability supplied by JustWatch via TMDB.
       </Text>
-      <Text as="p" size="caption" tone="muted">
-        Nord wallpaper photography by Francesco Ungaro,{" "}
-        <a
-          class="underline"
-          href="https://www.pexels.com/photo/mountains-under-fog-on-sea-shore-5111059/"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Julia Volk
-        </a>
-        , and Raul Ling via Pexels.
+      <Text as="p" size="caption" tone="muted" data-slot="wallpaper-credits">
+        Nord wallpaper photos on Pexels:{" "}
+        {nordWallpapers.map(({ source, title, author }, index) => (
+          <span key={source}>
+            {index > 0 && "; "}
+            <a class="underline" href={source} target="_blank" rel="noreferrer">
+              {title}
+            </a>{" "}
+            by {author}
+          </span>
+        ))}
+        .
       </Text>
       <Text as="p" size="caption" tone="muted">
         Weather data by{" "}

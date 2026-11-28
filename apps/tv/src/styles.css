@@ -225,8 +225,8 @@
   .home-wallpaper {
     top: calc(-1 * var(--header-height));
     right: 0;
-    left: 25%;
-    aspect-ratio: 16 / 9;
+    left: 42%;
+    aspect-ratio: var(--home-wallpaper-ratio);
     background-image: var(--home-wallpaper-image);
     background-size: 100% auto;
     background-repeat: no-repeat;
@@ -239,17 +239,25 @@
       linear-gradient(
         90deg,
         var(--color-ink) 0%,
-        rgba(var(--color-ink-rgb), 0.85) 14%,
-        rgba(var(--color-ink-rgb), 0) 33.333%
+        rgba(var(--color-ink-rgb), 0.91) 12%,
+        rgba(var(--color-ink-rgb), 0.62) 25%,
+        rgba(var(--color-ink-rgb), 0.18) 40%,
+        rgba(var(--color-ink-rgb), 0) 52%
       ),
-      linear-gradient(180deg, rgba(var(--color-ink-rgb), 0) 57%, var(--color-ink) 100%);
+      linear-gradient(
+        180deg,
+        rgba(var(--color-ink-rgb), 0) 56%,
+        rgba(var(--color-ink-rgb), 0.2) 68%,
+        rgba(var(--color-ink-rgb), 0.8) 86%,
+        var(--color-ink) 100%
+      );
     content: "";
   }
 
   @media (max-width: 1023px) {
     .home-wallpaper::after {
       background:
-        linear-gradient(90deg, var(--color-ink), rgba(var(--color-ink-rgb), 0.79)),
+        linear-gradient(90deg, var(--color-ink), rgba(var(--color-ink-rgb), 0.88)),
         linear-gradient(180deg, rgba(var(--color-ink-rgb), 0) 55%, var(--color-ink) 100%);
     }
   }

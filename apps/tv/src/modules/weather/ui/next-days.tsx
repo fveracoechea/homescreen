@@ -5,9 +5,9 @@ import type { WeatherReading } from "../weather-query";
 const week = tv({
   slots: {
     days: "grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-7",
-    day: "flex min-w-0 flex-col items-center gap-1 text-center text-sm xl:text-base",
+    day: "flex min-w-0 flex-col items-start gap-1 text-left text-sm xl:text-base",
     icon: "size-5 text-[var(--color-focus)] xl:size-6",
-    temperatures: "flex flex-wrap justify-center gap-x-1 tabular-nums",
+    temperatures: "flex flex-wrap gap-x-1 tabular-nums",
     low: "text-[var(--color-muted)]",
   },
 });

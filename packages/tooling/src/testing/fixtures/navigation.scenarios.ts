@@ -227,11 +227,18 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   const initialWallpaper = await view.evaluate(wallpaper);
   expect(initialWallpaper).toMatch(/\/media\/[a-f0-9]+\.webp/);
   expect(
-    await view.evaluate(`(()=>{
-      const { left, width, height }=${wallpaperElement}.getBoundingClientRect();
-      return [left / document.documentElement.clientWidth, Math.round(width / height * 900)];
-    })()`),
-  ).toEqual([0.25, 1600]);
+    await view.evaluate(`new Promise(resolve=>{
+      const image=new Image();
+      image.onload=()=>{
+        const {left, width, height}=${wallpaperElement}.getBoundingClientRect();
+        const expectedHeight=width*image.naturalHeight/image.naturalWidth;
+        const expectedLeft=document.documentElement.clientWidth*0.42;
+        resolve(Math.abs(left-expectedLeft)<1 && Math.abs(height-expectedHeight)<1);
+      };
+      image.onerror=()=>resolve(false);
+      image.src=${wallpaper}.slice(5,-2);
+    })`),
+  ).toBe(true);
   expect(
     await view.evaluate(`(()=>{
       if (!matchMedia('(min-width: 1024px)').matches) return true;
@@ -239,14 +246,6 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
       return welcome.getBoundingClientRect().right===document.documentElement.clientWidth/2;
     })()`),
   ).toBe(true);
-  expect(
-    await view.evaluate(`new Promise(resolve=>{
-      const image=new Image();
-      image.onload=()=>resolve([image.naturalWidth,image.naturalHeight]);
-      image.onerror=()=>resolve(null);
-      image.src=${wallpaper}.slice(5,-2);
-    })`),
-  ).toEqual([3840, 2160]);
   expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
   await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 30, y: 30 });
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);

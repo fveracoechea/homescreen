@@ -12,7 +12,7 @@ const outlook = tv({
     temperature: "text-[length:var(--type-caption)] font-semibold tabular-nums",
     condition: "text-[length:var(--type-caption)] text-[var(--color-muted)]",
     source: "inline-flex size-8 items-center justify-center text-[var(--color-muted)]",
-    forecast: "mt-4 grid gap-3",
+    forecast: "mt-4 grid gap-6",
   },
 });
 const classes = outlook();

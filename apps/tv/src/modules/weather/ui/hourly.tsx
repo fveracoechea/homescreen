@@ -11,10 +11,10 @@ import type { WeatherReading } from "../weather-query";
 
 const hourly = tv({
   slots: {
-    legend: "mb-1 flex justify-end gap-4 text-xs text-[var(--color-muted)] sm:text-sm",
+    legend: "mb-1 flex justify-end gap-4 text-sm text-[var(--color-muted)] sm:text-base",
     series: "inline-flex items-center gap-1.5",
     key: "w-4 border-t-2",
-    plot: "w-full text-[var(--color-muted)]",
+    plot: "w-full text-[var(--color-text)]",
   },
 });
 const classes = hourly();
@@ -80,15 +80,16 @@ function prepareChart(hours: HourlyForecastProps["hours"], currentHour: number, 
       text: () => "Now",
       anchor: "start",
       dx: 6,
-      dy: 10,
-      fontSize: 13,
+      dy: 12,
+      fontSize: 15,
       fontWeight: 600,
       fill: chartPaint.currentHour,
     }),
   ];
   const definition = defineChart(
     ({ width }) => {
-      const fontSize = width < 480 ? 11 : 14;
+      const fontSize = width < 460 ? 12 : width < 825 ? 13 : 15;
+      const rotate = width < 460 ? -65 : width < 825 ? -40 : 0;
       return {
         marks,
         scales: {
@@ -97,11 +98,7 @@ function prepareChart(hours: HourlyForecastProps["hours"], currentHour: number, 
             axis: {
               line: { stroke: chartPaint.grid },
               ticks: { values: offsets, size: 3, format: formatTick },
-              tickLabels: {
-                fontSize: width < 650 ? 11 : 14,
-                thin: false,
-                rotate: width < 460 ? -60 : width < 650 ? -25 : 0,
-              },
+              tickLabels: { fontSize, thin: false, rotate },
             },
           },
           y: {
@@ -163,7 +160,7 @@ export function HourlyForecast(props: HourlyForecastProps) {
       <div data-slot="weather-chart" class={classes.plot()}>
         <Chart
           definition={definition}
-          height={132}
+          height={164}
           initialWidth={736}
           ariaLabel={label}
           ariaDescription="Four previous hours, the current hour marked Now, and twelve next hours."
