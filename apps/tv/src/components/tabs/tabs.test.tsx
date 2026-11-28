@@ -37,7 +37,7 @@ test("tabs activate on focus and keep selection in sync with keyboard navigation
     if (!first || !second) throw new Error("Expected both tabs");
     expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
     expect(root.querySelector("[role=tablist]")?.classList.contains("p-0.5")).toBe(true);
-    expect(tabs[0]?.classList.contains("min-h-6")).toBe(true);
+    expect(tabs[0]?.classList.contains("min-h-7")).toBe(true);
     expect(tabs[0]?.classList.contains("py-0.5")).toBe(true);
     expect(tabs[0]?.classList.contains("leading-none")).toBe(true);
     expect(tabs[0]?.classList.contains("min-h-[var(--control-size)]")).toBe(false);

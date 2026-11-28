@@ -5,7 +5,7 @@ const styles = tv({
   slots: {
     list: ["flex max-w-full flex-wrap rounded-full p-0.5", "border border-[var(--color-border)]"],
     tab: [
-      "min-h-6 rounded-full px-4 py-0.5",
+      "min-h-7 rounded-full px-4 py-0.5",
       "text-[length:var(--type-caption)] font-semibold leading-none",
       focusTransition,
       "aria-selected:bg-[var(--color-text)] aria-selected:text-[var(--color-ink)]",

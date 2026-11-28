@@ -22,7 +22,7 @@ const shell = tv({
     ],
     link: [
       focusRing,
-      "flex min-h-10 items-center justify-center gap-2",
+      "flex min-h-11 items-center justify-center gap-2",
       "rounded-full px-4 py-2 sm:min-w-32 sm:px-5",
       "text-[length:var(--type-caption)] font-semibold text-[var(--color-muted)]",
       "leading-none",
