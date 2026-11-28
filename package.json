@@ -45,6 +45,7 @@
   },
   "intent": {
     "skills": [
+      "@tanstack/charts",
       "@tanstack/preact-store",
       "@tanstack/preact-form"
     ]

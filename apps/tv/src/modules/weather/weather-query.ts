@@ -5,9 +5,9 @@ import { Env } from "../../env";
 
 const interval = 15 * 60 * 1000;
 
-export function useCurrentWeather() {
+export function useWeather() {
   return useQuery({
-    queryKey: ["current-weather"],
+    queryKey: ["weather"],
     queryFn: async ({ signal }) => {
       const api = hc<MediaAppType>(Env.apiUrl || location.origin);
       const response = await api.media.weather.$get({}, { init: { signal } });
@@ -20,3 +20,5 @@ export function useCurrentWeather() {
     retry: false,
   });
 }
+
+export type WeatherReading = NonNullable<ReturnType<typeof useWeather>["data"]>;

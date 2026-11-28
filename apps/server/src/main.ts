@@ -27,7 +27,7 @@ export const mediaApp = new Hono()
   .onError((_error, context) => context.json({ error: "Movie data is unavailable" }, 503))
   .get("/weather", async (context) => {
     try {
-      return context.json(WeatherOutput.parse({ weather: await Weather.current() }));
+      return context.json(WeatherOutput.parse({ weather: await Weather.read() }));
     } catch {
       return context.json({ error: "Weather is unavailable" }, 503);
     }

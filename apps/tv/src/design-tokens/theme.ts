@@ -4,7 +4,7 @@ interface Theme {
 
 const themes = {
   nord: {
-    wallpapers: ["d2626beb9df54155.webp", "8abd8cd1913b88bb.webp", "c35b623b17dd5108.webp"],
+    wallpapers: ["d2626beb9df54155.webp", "9bd1026006dc6c1e.webp", "c35b623b17dd5108.webp"],
   },
 } satisfies Record<string, Theme>;
 

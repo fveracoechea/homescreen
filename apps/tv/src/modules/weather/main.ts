@@ -1,3 +1,3 @@
-import { Current } from "./ui/current";
+import { Outlook } from "./ui/outlook";
 
-export const Weather = { UI: { Current } };
+export const Weather = { UI: { Outlook } };

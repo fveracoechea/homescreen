@@ -239,17 +239,18 @@
     background:
       linear-gradient(
         180deg,
-        rgba(var(--color-ink-rgb), 0.64),
-        rgba(var(--color-ink-rgb), 0.05) 24%,
-        rgba(var(--color-ink-rgb), 0.16) 50%,
-        rgba(var(--color-ink-rgb), 0.58) 78%,
+        rgba(var(--color-ink-rgb), 0.58),
+        rgba(var(--color-ink-rgb), 0) 26%,
+        rgba(var(--color-ink-rgb), 0) 53%,
+        rgba(var(--color-ink-rgb), 0.5) 80%,
         var(--color-home-horizon)
       ),
       linear-gradient(
         90deg,
-        rgba(var(--color-ink-rgb), 0.92),
-        rgba(var(--color-ink-rgb), 0.78) 34%,
-        rgba(var(--color-ink-rgb), 0.12) 80%
+        var(--color-ink),
+        rgba(var(--color-ink-rgb), 0.85) 25%,
+        rgba(var(--color-ink-rgb), 0.55) 45%,
+        rgba(var(--color-ink-rgb), 0) 82%
       );
     content: "";
   }

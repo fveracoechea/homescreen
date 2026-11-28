@@ -36,7 +36,17 @@ test("provider failures do not expose the upstream error or ZIP", async () => {
   }
 });
 
-test("weather resolves the server ZIP and exposes only Fahrenheit and conditions", async () => {
+test("weather exposes today's local hours and the seven days after today", async () => {
+  const time = [
+    "2026-10-30",
+    "2026-10-31",
+    "2026-11-01",
+    "2026-11-02",
+    "2026-11-03",
+    "2026-11-04",
+    "2026-11-05",
+    "2026-11-06",
+  ];
   const handlers = [
     http.get("https://geocoding-api.open-meteo.com/v1/search", ({ request }) => {
       const query = new URL(request.url).searchParams;
@@ -55,11 +65,32 @@ test("weather resolves the server ZIP and exposes only Fahrenheit and conditions
       expect(query.get("latitude")).toBe("42.38");
       expect(query.get("longitude")).toBe("-71.11");
       expect(query.get("temperature_unit")).toBe("fahrenheit");
+      expect(query.get("timezone")).toBe("auto");
+      expect(query.get("forecast_days")).toBe("8");
       expect(query.getAll("current")).toEqual(["temperature_2m", "weather_code", "is_day"]);
+      expect(query.getAll("hourly")).toEqual(["temperature_2m", "weather_code", "is_day"]);
+      expect(query.getAll("daily")).toEqual([
+        "temperature_2m_max",
+        "temperature_2m_min",
+        "weather_code",
+      ]);
       return HttpResponse.json({
         latitude: 42.38,
         longitude: -71.11,
-        current: { temperature_2m: 51.4, weather_code: 2, is_day: 1 },
+        timezone: "America/New_York",
+        current: { time: "2026-10-30T21:15", temperature_2m: 51.4, weather_code: 2, is_day: 0 },
+        hourly: {
+          time: ["2026-10-30T03:00", "2026-10-30T15:00", "2026-10-31T00:00"],
+          temperature_2m: [42, 57, 48],
+          weather_code: [0, 3, 61],
+          is_day: [0, 1, 0],
+        },
+        daily: {
+          time,
+          temperature_2m_max: [57, 59, 60, 55, 58, 62, 51, 50],
+          temperature_2m_min: [42, 40, 38, 43, 42, 47, 38, 35],
+          weather_code: [3, 2, 0, 61, 3, 0, 2, 61],
+        },
       });
     }),
   ];
@@ -69,7 +100,24 @@ test("weather resolves the server ZIP and exposes only Fahrenheit and conditions
     expect(response.status).toBe(200);
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
     const expected = {
-      weather: { temperatureF: 51.4, conditionCode: 2, isDay: true },
+      weather: {
+        temperatureF: 51.4,
+        conditionCode: 2,
+        isDay: false,
+        today: [
+          { hour: 3, temperatureF: 42, conditionCode: 0, isDay: false },
+          { hour: 15, temperatureF: 57, conditionCode: 3, isDay: true },
+        ],
+        nextDays: [
+          { date: "2026-10-31", highF: 59, lowF: 40, conditionCode: 2 },
+          { date: "2026-11-01", highF: 60, lowF: 38, conditionCode: 0 },
+          { date: "2026-11-02", highF: 55, lowF: 43, conditionCode: 61 },
+          { date: "2026-11-03", highF: 58, lowF: 42, conditionCode: 3 },
+          { date: "2026-11-04", highF: 62, lowF: 47, conditionCode: 0 },
+          { date: "2026-11-05", highF: 51, lowF: 38, conditionCode: 2 },
+          { date: "2026-11-06", highF: 50, lowF: 35, conditionCode: 61 },
+        ],
+      },
     };
     expect(await response.json()).toEqual(expected);
     const next = await mediaApp.request("/media/weather");

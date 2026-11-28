@@ -15,7 +15,28 @@ export function Credits() {
         Watch availability supplied by JustWatch via TMDB.
       </Text>
       <Text as="p" size="caption" tone="muted">
-        Nord wallpaper photography by Francesco Ungaro, Nunzio Guerrera, and Raul Ling via Pexels.
+        Nord wallpaper photography by Francesco Ungaro,{" "}
+        <a
+          class="underline"
+          href="https://www.pexels.com/photo/mountains-under-fog-on-sea-shore-5111059/"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Julia Volk
+        </a>
+        , and Raul Ling via Pexels.
+      </Text>
+      <Text as="p" size="caption" tone="muted">
+        Weather data by{" "}
+        <a
+          class="underline"
+          href="https://open-meteo.com/en/licence"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Open-Meteo (CC BY 4.0)
+        </a>
+        . Homescreen rounds temperatures and shows selected hours.
       </Text>
     </aside>
   );

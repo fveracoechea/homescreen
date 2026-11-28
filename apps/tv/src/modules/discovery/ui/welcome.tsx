@@ -8,9 +8,12 @@ const welcome = tv({
   slots: {
     section: "relative",
     page: [
-      "flex min-h-[var(--home-welcome-height)] flex-col",
-      "items-start pb-8 pt-[clamp(2.5rem,9vh,8rem)] sm:pb-12",
+      "min-h-[var(--home-welcome-height)] pb-8 pt-[clamp(2.5rem,9vh,8rem)]",
+      "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)]",
+      "lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:pt-[clamp(2rem,7vh,7rem)]",
+      "lg:[@media(max-height:800px)]:py-3",
     ],
+    greeting: "lg:col-start-1 lg:row-start-1",
     clock: ["flex items-baseline gap-3 whitespace-nowrap sm:gap-5", "font-medium tabular-nums"],
     digits: ["text-[length:var(--type-clock)]", "leading-none tracking-[-0.075em]"],
     period: "text-[length:var(--type-clock-period)] text-[var(--color-muted)]",
@@ -68,17 +71,19 @@ export function Welcome() {
   return (
     <section aria-labelledby="home-greeting" class={classes.section()}>
       <Page class={classes.page()}>
-        <Text as="h1" size="caption" tone="muted" id="home-greeting">
-          {greeting(now.getHours())}
-        </Text>
-        <time class={classes.clock()} dateTime={now.toISOString()}>
-          <span class={classes.digits()}>{digits}</span>{" "}
-          <span class={classes.period()}>{period}</span>
-        </time>
-        <Text as="p" size="caption" class={classes.date()}>
-          {dateFormat.format(now)}
-        </Text>
-        <Weather.UI.Current />
+        <div class={classes.greeting()}>
+          <Text as="h1" size="caption" tone="muted" id="home-greeting">
+            {greeting(now.getHours())}
+          </Text>
+          <time class={classes.clock()} dateTime={now.toISOString()}>
+            <span class={classes.digits()}>{digits}</span>{" "}
+            <span class={classes.period()}>{period}</span>
+          </time>
+          <Text as="p" size="caption" class={classes.date()}>
+            {dateFormat.format(now)}
+          </Text>
+        </div>
+        <Weather.UI.Outlook />
       </Page>
     </section>
   );
