@@ -6,7 +6,7 @@ import { act } from "preact/test-utils";
 import { Window } from "happy-dom";
 import { VideoLink } from "./video-link";
 
-test("trailer artwork stays unobstructed with a smaller translucent corner play icon", () => {
+test("trailer artwork uses a padded quarter-circle corner icon", () => {
   const markup = render(
     <VideoCard
       title="Dune"
@@ -16,8 +16,10 @@ test("trailer artwork stays unobstructed with a smaller translucent corner play 
       row="trailers"
     />,
   );
-  expect(markup).toContain("absolute bottom-3 right-3");
-  expect(markup).toContain("h-12 w-12");
+  expect(markup).toContain("absolute bottom-0 right-0");
+  expect(markup).toContain("size-16");
+  expect(markup).toContain("rounded-tl-full p-3");
+  expect(markup).toContain("size-7");
   expect(markup).toContain("bg-[var(--color-play-overlay)]");
   expect(markup).not.toContain("opacity-80");
   expect(markup).not.toContain("brightness-75");

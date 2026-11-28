@@ -1,6 +1,7 @@
 import { PlayIcon } from "lucide-preact";
 import { tv } from "tailwind-variants";
 import { CardButton, CardLink } from "../../components/card/card";
+import { CardCorner } from "../../components/card/card-corner";
 import { Text } from "../../components/typography/typography";
 import { useVideoLaunch } from "./use-video-launch";
 import { MediaImage } from "../../components/media-image/media-image";
@@ -13,12 +14,6 @@ const styles = tv({
       "rounded-[var(--radius-card)] bg-[var(--color-panel)]",
     ],
     image: "absolute inset-0 h-full w-full object-cover",
-    play: [
-      "pointer-events-none absolute bottom-3 right-3",
-      "flex h-12 w-12 items-center justify-center rounded-full",
-      "bg-[var(--color-play-overlay)] text-[var(--color-text)]",
-    ],
-    icon: "ml-0.5 h-6 w-6 fill-current",
     copy: "space-y-1 px-1 pt-4",
     title: "line-clamp-2 text-[length:var(--type-card-title)]",
     subtitle: "line-clamp-1",
@@ -68,9 +63,9 @@ export function VideoCard(props: VideoCardProps) {
           }}
         />
       )}
-      <span class={classes.play()} aria-hidden="true">
-        <PlayIcon class={classes.icon()} />
-      </span>
+      <CardCorner>
+        <PlayIcon />
+      </CardCorner>
     </span>
   );
   return (
