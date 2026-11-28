@@ -5,7 +5,7 @@ import { Text } from "../typography/typography";
 const section = tv({
   slots: {
     root: "min-w-0",
-    heading: "flex flex-wrap items-center justify-start gap-x-6 gap-y-4",
+    heading: "mb-3 flex flex-wrap items-center justify-start gap-x-6 gap-y-4",
   },
 });
 const styles = section();

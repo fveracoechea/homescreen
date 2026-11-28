@@ -65,7 +65,7 @@
     --space-tight: 0.75rem;
     --space-inline: 1rem;
     --space-stack: 1.5rem;
-    --space-section: 4rem;
+    --space-section: 5rem;
     --focus-width: clamp(3px, 0.15vw, 6px);
     --focus-offset: clamp(5px, 0.25vw, 10px);
     --page-gutter: clamp(1.5rem, 4.5vw, 5.5rem);
