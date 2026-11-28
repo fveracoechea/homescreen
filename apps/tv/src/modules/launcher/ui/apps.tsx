@@ -16,6 +16,11 @@ import { AppLogo } from "./app-logo";
 
 const styles = tv({
   slots: {
+    rail: [
+      "sm:auto-cols-[calc((100%-3.75rem)/4)]",
+      "lg:auto-cols-[calc((100%-6.25rem)/6)]",
+      "2xl:auto-cols-[calc((100%-8.75rem)/8)]",
+    ],
     tile: "flex aspect-[1.85] items-center justify-center p-4",
     logo: "flex h-[72%] w-4/5 max-w-40 items-center justify-center",
     name: "mt-3 block text-[length:var(--type-card-title)]",
@@ -62,7 +67,7 @@ function AppTiles(props: AppTilesProps) {
   return (
     <Section title="Your Apps" headingId="apps-heading">
       {favorites.length ? (
-        <Carousel size="compact" aria-label="Your Apps">
+        <Carousel size="compact" class={classes.rail()} aria-label="Your Apps">
           {favorites.map((app) => (
             <AppTile key={app.appId} app={app} adapter={adapter} />
           ))}
