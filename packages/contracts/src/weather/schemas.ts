@@ -12,6 +12,8 @@ export const WeatherOutput = z.object({
           timestamp: z.int(),
           temperatureF: z.number(),
           humidityPercent: z.number().min(0).max(100).nullable(),
+          conditionCode: z.int().optional(),
+          isDay: z.boolean().optional(),
         }),
       ),
       nextDays: z

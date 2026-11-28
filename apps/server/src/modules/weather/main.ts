@@ -31,6 +31,10 @@ function localDate(time: string | number | undefined, offset: number) {
   return isoDate.safeParse(date.toISOString().slice(0, 10)).data;
 }
 
+function readDaylight(daylight: number | undefined) {
+  if (daylight === 0 || daylight === 1) return daylight === 1;
+}
+
 function readHours(hourly: Forecast["hourly"]): Reading["hourly"] {
   if (!hourly?.time) return [];
   const samples: Reading["hourly"] = [];
@@ -42,6 +46,8 @@ function readHours(hourly: Forecast["hourly"]): Reading["hourly"] {
       timestamp: time * 1000,
       temperatureF,
       humidityPercent: humidity !== undefined && humidity >= 0 && humidity <= 100 ? humidity : null,
+      conditionCode: hourly.weather_code?.[index],
+      isDay: readDaylight(hourly.is_day?.[index]),
     });
   }
   return samples;
@@ -87,7 +93,7 @@ async function readWeather(zip: string): Promise<Reading> {
         latitude: String(coordinates.latitude),
         longitude: String(coordinates.longitude),
         current: ["temperature_2m", "weather_code", "is_day"],
-        hourly: ["temperature_2m", "relative_humidity_2m"],
+        hourly: ["temperature_2m", "relative_humidity_2m", "weather_code", "is_day"],
         daily: ["temperature_2m_max", "temperature_2m_min", "weather_code"],
         temperature_unit: "fahrenheit",
         timezone: "auto",
@@ -101,17 +107,14 @@ async function readWeather(zip: string): Promise<Reading> {
   if (!current || !timezone || utc_offset_seconds === undefined)
     throw new Error("No current conditions");
   const { temperature_2m: temperatureF, weather_code: conditionCode, is_day: daylight } = current;
-  if (
-    temperatureF === undefined ||
-    conditionCode === undefined ||
-    (daylight !== 0 && daylight !== 1)
-  )
+  const isDay = readDaylight(daylight);
+  if (temperatureF === undefined || conditionCode === undefined || isDay === undefined)
     throw new Error("Incomplete current conditions");
   const date = localDate(current.time, utc_offset_seconds);
   return {
     temperatureF,
     conditionCode,
-    isDay: daylight === 1,
+    isDay,
     timeZone: timezone,
     hourly: readHours(hourly),
     nextDays: date ? readNextDays(daily, date, utc_offset_seconds) : [],

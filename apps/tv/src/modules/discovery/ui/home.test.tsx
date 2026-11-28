@@ -66,18 +66,10 @@ function checkWelcomeLayout(welcome: Element) {
   const timeAndDate = conditions?.nextElementSibling;
   expect(timeAndDate?.getAttribute("data-slot")).toBe("home-time-and-date");
   expect(timeAndDate?.nextElementSibling?.getAttribute("data-slot")).toBe("weather-forecast");
-  expect(welcome.querySelector("h2")).toBeNull();
+  expect([...welcome.querySelectorAll("h2")].map((heading) => heading.textContent)).toEqual([
+    "Hourly forecast",
+  ]);
   expect(conditions?.querySelector("a")).toBeNull();
-}
-
-function checkDailyForecast(welcome: Element) {
-  const days = welcome.querySelectorAll('[data-slot="weather-day"]');
-  expect(days).toHaveLength(7);
-  const dates = [...days].map((day) => day.querySelector("time")?.getAttribute("datetime"));
-  expect(dates.at(0)).toBe("2026-11-29");
-  expect(dates.at(-1)).toBe("2026-12-05");
-  expect(days[0]?.textContent).toContain("High 58°");
-  expect(days[0]?.textContent).toContain("Low 42°");
 }
 
 function checkForecastGuides(hourly: Element) {
@@ -117,13 +109,10 @@ test("Home shows the rolling forecast below the clock and date", async () => {
               timestamp: firstHour + index * hour,
               temperatureF: 42 + index,
               humidityPercent: index === 2 ? null : 80 - index,
+              conditionCode: [undefined, 0, 3, 61, undefined, 2, undefined, 0][index],
+              isDay: index >= 5,
             })),
-            nextDays: Array.from({ length: 7 }, (_, index) => ({
-              date: new Date(Date.UTC(2026, 10, 29 + index)).toISOString().slice(0, 10),
-              highF: 58 + index,
-              lowF: 42 - index,
-              conditionCode: 61,
-            })),
+            nextDays: [{ date: "2026-11-29", highF: 58, lowF: 42, conditionCode: 61 }],
           },
         })
       : Response.json({ source: "live", items: [] });
@@ -133,7 +122,7 @@ test("Home shows the rolling forecast below the clock and date", async () => {
     const welcome = page.root.querySelector('[data-slot="home-welcome"]');
     if (!welcome) throw new Error("Home welcome is missing");
     checkWelcomeLayout(welcome);
-    checkDailyForecast(welcome);
+    expect(welcome.querySelector('[data-slot="weather-next-days"]')).toBeNull();
     const hourly = welcome.querySelector('[data-slot="weather-hourly"]');
     if (!hourly) throw new Error("Hourly forecast is missing");
     const labels = () => [...hourly.querySelectorAll("svg text")].map((node) => node.textContent);
@@ -142,11 +131,21 @@ test("Home shows the rolling forecast below the clock and date", async () => {
     expect(labels()).toContain("Now");
     expect(labels()).toContain("100%");
     checkForecastGuides(hourly);
+    const conditions = () =>
+      [...hourly.querySelectorAll('[data-slot="weather-hourly-conditions"] svg')].map((icon) =>
+        icon.parentElement?.getAttribute("title"),
+      );
+    expect(conditions()).toEqual(["Clear night", "Rain", "Partly cloudy", "Clear"]);
+    expect(
+      hourly
+        .querySelector('[data-slot="weather-chart"]')
+        ?.nextElementSibling?.getAttribute("data-slot"),
+    ).toBe("weather-hourly-conditions");
     const readings = hourly.querySelectorAll("li");
     expect(readings).toHaveLength(17);
     expect(readings[1]?.textContent).not.toContain("% humidity");
-    expect(readings[4]?.textContent).toContain("current hour: 47°F, 75% humidity");
-    expect(hourly.nextElementSibling?.getAttribute("data-slot")).toBe("weather-next-days");
+    expect(readings[1]?.textContent).toContain("Overcast");
+    expect(readings[4]?.textContent).toContain("current hour: 47°F, 75% humidity, Partly cloudy");
     expect(welcome.querySelector("[data-nav-id]")).toBeNull();
     clock.mockReturnValue(now + hour);
     await act(() => {
@@ -154,6 +153,7 @@ test("Home shows the rolling forecast below the clock and date", async () => {
     });
     expect(hours().at(0)).toBe("3am");
     expect(hours().at(-1)).toBe("7pm");
+    expect(conditions()).toEqual(["Overcast"]);
     expect(hourly.querySelectorAll("li")[4]?.textContent).toContain(
       "current hour: 48°F, 74% humidity",
     );

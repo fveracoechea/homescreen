@@ -1,27 +1,37 @@
-import type { ChartGuideLineStyle } from "@tanstack/charts";
+import type { ChartGuideLineStyle, ChartScene } from "@tanstack/charts";
 import { lineY } from "@tanstack/charts/line";
 import { Chart } from "@tanstack/charts/preact";
 import { ruleX } from "@tanstack/charts/rule";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { defineChart } from "@tanstack/charts/scene";
 import { text } from "@tanstack/charts/text";
-import { useMemo } from "preact/hooks";
+import { SunIcon } from "lucide-preact";
+import { useCallback, useMemo, useState } from "preact/hooks";
 import { tv } from "tailwind-variants";
 import { chartPaint } from "../../../design-tokens/chart-paint";
+import { describeCondition } from "../conditions";
 import type { WeatherReading } from "../weather-query";
 
 const hourly = tv({
   slots: {
-    legend: "mb-1 flex justify-end gap-4 text-sm text-[var(--color-muted)] sm:text-base",
+    header: "mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1",
+    title: "text-sm font-semibold sm:text-base",
+    legend: "ml-auto flex gap-4 text-sm text-[var(--color-muted)] sm:text-base",
     series: "inline-flex items-center gap-1.5",
     key: "w-4 border-t-2",
     plot: "w-full text-[var(--color-text)]",
+    conditions: "relative h-5 text-[var(--color-focus)] sm:h-6 xl:h-7",
+    condition: "absolute size-4 -translate-x-1/2 sm:size-5 xl:size-6",
+  },
+  variants: {
+    sunny: {
+      true: { condition: "text-[var(--color-weather-sun)]" },
+    },
   },
 });
 const classes = hourly();
 const hourMs = 60 * 60 * 1000;
 const offsets = Array.from({ length: 17 }, (_, index) => index - 4);
-const tickOffsets = offsets.filter((offset) => offset % 2 === 0);
 const humidityDash = "5 4";
 const dottedGrid: ChartGuideLineStyle = {
   stroke: chartPaint.grid,
@@ -49,12 +59,24 @@ function prepareChart(hours: HourlyForecastProps["hours"], currentHour: number, 
   const hourAt = (offset: number) => currentHour + offset * hourMs;
   const formatTick = (offset: number) =>
     time.format(hourAt(offset)).replace(/\s/g, "").toLowerCase();
-  const rows = offsets.map((offset) => ({
-    offset,
-    time: fullTime.format(hourAt(offset)),
-    temperatureF: samples.get(hourAt(offset))?.temperatureF ?? null,
-    humidityPercent: samples.get(hourAt(offset))?.humidityPercent ?? null,
-  }));
+  const rows = offsets.map((offset) => {
+    const timestamp = hourAt(offset);
+    const sample = samples.get(timestamp);
+    const condition =
+      sample?.conditionCode !== undefined && sample.isDay !== undefined
+        ? describeCondition(sample.conditionCode, sample.isDay)
+        : undefined;
+    return {
+      offset,
+      time: fullTime.format(timestamp),
+      temperatureF: sample?.temperatureF ?? null,
+      humidityPercent: sample?.humidityPercent ?? null,
+      condition,
+    };
+  });
+  const tickRows = rows.filter(({ offset }) => offset % 2 === 0);
+  const tickOffsets = tickRows.map(({ offset }) => offset);
+  const hasConditions = tickRows.some(({ condition }) => condition?.icon);
   const temperatures = rows.flatMap(({ temperatureF }) =>
     temperatureF === null ? [] : [temperatureF],
   );
@@ -135,7 +157,7 @@ function prepareChart(hours: HourlyForecastProps["hours"], currentHour: number, 
     },
     { pointer: false, keyboard: false },
   );
-  return { definition, rows, hasHumidity };
+  return { definition, rows, tickRows, hasConditions, hasHumidity };
 }
 
 export function HourlyForecast(props: HourlyForecastProps) {
@@ -145,44 +167,81 @@ export function HourlyForecast(props: HourlyForecastProps) {
     () => prepareChart(hours, currentHour, timeZone),
     [hours, currentHour, timeZone],
   );
+  const [tickPositions, setTickPositions] = useState<readonly number[]>([]);
+  const updateTickPositions = useCallback(({ scene }: { scene: Pick<ChartScene, "scales"> }) => {
+    const positions = scene.scales.x?.ticks.map(({ position }) => position);
+    if (!positions) return;
+    setTickPositions((previous) =>
+      previous.length === positions.length &&
+      positions.every((position, index) => position === previous[index])
+        ? previous
+        : positions,
+    );
+  }, []);
   if (!chart) return null;
-  const { definition, rows, hasHumidity } = chart;
+  const { definition, rows, tickRows, hasConditions, hasHumidity } = chart;
   const label = hasHumidity
     ? "Hourly temperature and humidity forecast"
     : "Hourly temperature forecast";
   return (
-    <section data-slot="weather-hourly" aria-label={label}>
-      <div data-slot="weather-chart-legend" class={classes.legend()}>
-        <span class={classes.series()}>
-          <span class={classes.key()} style={{ borderColor: chartPaint.temperature }} />
-          Temperature °F
-        </span>
-        {hasHumidity && (
+    <section data-slot="weather-hourly" aria-labelledby="hourly-forecast-heading">
+      <div class={classes.header()}>
+        <h2 id="hourly-forecast-heading" class={classes.title()}>
+          Hourly forecast
+        </h2>
+        <div data-slot="weather-chart-legend" class={classes.legend()}>
           <span class={classes.series()}>
-            <span
-              class={classes.key({ class: "border-dashed" })}
-              style={{ borderColor: chartPaint.humidity }}
-            />
-            Humidity %
+            <span class={classes.key()} style={{ borderColor: chartPaint.temperature }} />
+            Temperature °F
           </span>
-        )}
+          {hasHumidity && (
+            <span class={classes.series()}>
+              <span
+                class={classes.key({ class: "border-dashed" })}
+                style={{ borderColor: chartPaint.humidity }}
+              />
+              Humidity %
+            </span>
+          )}
+        </div>
       </div>
       <div data-slot="weather-chart" class={classes.plot()}>
         <Chart
           definition={definition}
           height={184}
           initialWidth={736}
+          {...(hasConditions ? { onRender: updateTickPositions } : {})}
           ariaLabel={label}
           ariaDescription="Four previous hours, the current hour marked Now, and twelve next hours."
         />
       </div>
+      {hasConditions && (
+        <div data-slot="weather-hourly-conditions" class={classes.conditions()} aria-hidden="true">
+          {tickRows.map(({ offset, condition }, index) => {
+            const Icon = condition?.icon;
+            const left = tickPositions[index];
+            if (!Icon || left === undefined) return null;
+            return (
+              <span
+                key={offset}
+                title={condition.label}
+                class={classes.condition({ sunny: Icon === SunIcon })}
+                style={{ left }}
+              >
+                <Icon class="size-full" />
+              </span>
+            );
+          })}
+        </div>
+      )}
       <ul class="sr-only" aria-label="Hourly forecast values">
-        {rows.map(({ offset, time, temperatureF, humidityPercent }) => (
+        {rows.map(({ offset, time, temperatureF, humidityPercent, condition }) => (
           <li key={offset}>
             {time}
             {offset === 0 && ", current hour"}:{" "}
             {temperatureF === null ? "temperature unavailable" : `${Math.round(temperatureF)}°F`}
             {humidityPercent !== null && `, ${Math.round(humidityPercent)}% humidity`}
+            {condition?.icon && `, ${condition.label}`}
           </li>
         ))}
       </ul>

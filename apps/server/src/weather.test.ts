@@ -75,7 +75,12 @@ test("weather exposes hourly readings across midnight and seven days after today
       expect(query.get("forecast_hours")).toBe("14");
       expect(query.get("forecast_days")).toBe("8");
       expect(query.getAll("current")).toEqual(["temperature_2m", "weather_code", "is_day"]);
-      expect(query.getAll("hourly")).toEqual(["temperature_2m", "relative_humidity_2m"]);
+      expect(query.getAll("hourly")).toEqual([
+        "temperature_2m",
+        "relative_humidity_2m",
+        "weather_code",
+        "is_day",
+      ]);
       expect(query.getAll("daily")).toEqual([
         "temperature_2m_max",
         "temperature_2m_min",
@@ -96,6 +101,8 @@ test("weather exposes hourly readings across midnight and seven days after today
           time: [yesterday, midnight, afterMidnight].map(unix),
           temperature_2m: [42, 57, 48],
           relative_humidity_2m: [82, 63, 101],
+          weather_code: [0, 61],
+          is_day: [0, 0],
         },
         daily: {
           time: time.map((date) => unix(`${date}T00:00:00-04:00`)),
@@ -118,8 +125,20 @@ test("weather exposes hourly readings across midnight and seven days after today
         isDay: false,
         timeZone: "America/New_York",
         hourly: [
-          { timestamp: Date.parse(yesterday), temperatureF: 42, humidityPercent: 82 },
-          { timestamp: Date.parse(midnight), temperatureF: 57, humidityPercent: 63 },
+          {
+            timestamp: Date.parse(yesterday),
+            temperatureF: 42,
+            humidityPercent: 82,
+            conditionCode: 0,
+            isDay: false,
+          },
+          {
+            timestamp: Date.parse(midnight),
+            temperatureF: 57,
+            humidityPercent: 63,
+            conditionCode: 61,
+            isDay: false,
+          },
           { timestamp: Date.parse(afterMidnight), temperatureF: 48, humidityPercent: null },
         ],
         nextDays: [
