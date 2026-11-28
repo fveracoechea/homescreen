@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useQuery } from "@tanstack/preact-query";
 import { useLocation } from "preact-iso";
 import { tv } from "tailwind-variants";
+import { ClapperboardIcon, TvIcon } from "lucide-preact";
 import { CardLink } from "../../../components/card/card";
 import {
   Carousel,
@@ -20,10 +21,14 @@ const styles = tv({
   slots: {
     placeholder: "block min-h-[24rem] py-3",
     poster: [
-      "flex aspect-[2/3] items-center justify-center overflow-hidden",
+      "relative flex aspect-[2/3] items-center justify-center overflow-hidden",
       "rounded-[var(--radius-card)] bg-[var(--color-panel)]",
     ],
     image: "h-full w-full object-cover",
+    badge: [
+      "absolute bottom-3 right-3 flex size-9 items-center justify-center",
+      "rounded-full bg-[var(--color-play-overlay)] text-[var(--color-text)]",
+    ],
     copy: "space-y-1 px-1 pt-4",
     title: "line-clamp-3 text-[length:var(--type-card-title)]",
     card: "motion-safe:animate-[card-reveal_140ms_ease-out]",
@@ -129,6 +134,9 @@ function Rail(props: RailProps) {
                   ) : (
                     <span>No poster</span>
                   )}
+                  <span class={classes.badge()} aria-hidden="true">
+                    {item.kind === "movie" ? <ClapperboardIcon size={20} /> : <TvIcon size={20} />}
+                  </span>
                 </span>
               </CardLink>
               <div class={classes.copy()}>
