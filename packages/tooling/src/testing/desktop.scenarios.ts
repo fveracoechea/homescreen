@@ -41,6 +41,15 @@ export function desktopAssertions({
     );
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
     if (!initial) {
+      expect(
+        await view.evaluate(`Array.from(document.querySelectorAll('nav a'), link => ({
+          page: link.getAttribute('aria-current'),
+          ring: getComputedStyle(link).boxShadow.includes('inset'),
+        }))`),
+      ).toEqual([
+        { page: "page", ring: true },
+        { page: null, ring: false },
+      ]);
       await Bun.write(`${directory}/overview.png`, await view.screenshot());
       await view.press("Tab");
       expect(await view.evaluate("document.activeElement?.textContent.trim()")).toBe("Home");
@@ -60,6 +69,11 @@ export function desktopAssertions({
       await clickNavigation("nav a:nth-child(2)");
       await heading("Settings");
     }
+    expect(
+      await view.evaluate(
+        "getComputedStyle(document.querySelector('nav a[aria-current=page]')).boxShadow.includes('inset')",
+      ),
+    ).toBe(true);
     await Bun.write(`${directory}/settings.png`, await view.screenshot());
     expect(await view.evaluate("document.querySelector('#app-search')===null")).toBe(true);
     expect(await view.evaluate("document.querySelector('#add-apps')!==null")).toBe(true);

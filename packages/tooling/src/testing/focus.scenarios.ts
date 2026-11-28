@@ -1,6 +1,11 @@
 import { expect } from "bun:test";
 
 export async function assertFocusMotion(view: Bun.WebView, directory: string) {
+  expect(
+    await view.evaluate(
+      "getComputedStyle(document.querySelector('[role=tab][aria-selected=true]')).boxShadow.includes('inset')",
+    ),
+  ).toBe(true);
   const targets = [
     { control: "#enabled", ring: "#enabled" },
     { control: "#secondary", ring: "#secondary" },

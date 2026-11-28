@@ -9,6 +9,8 @@ const styles = tv({
       "text-[length:var(--type-caption)] font-semibold leading-none",
       focusTransition,
       "aria-selected:bg-[var(--color-text)] aria-selected:text-[var(--color-ink)]",
+      "aria-selected:ring-inset aria-selected:ring-2",
+      "aria-selected:ring-[var(--color-border)]",
       "aria-[selected=false]:hover:bg-[var(--color-panel-hover)]",
     ],
   },
