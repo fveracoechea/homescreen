@@ -25,7 +25,7 @@ const styles = tv({
     ],
     image: "h-full w-full object-cover",
     copy: "space-y-1 px-1 pt-4",
-    title: "line-clamp-2 text-[length:var(--type-card-title)]",
+    title: "line-clamp-3 text-[length:var(--type-card-title)]",
     card: "motion-safe:animate-[card-reveal_140ms_ease-out]",
   },
 });
@@ -135,11 +135,9 @@ function Rail(props: RailProps) {
                 <div class={classes.title()}>
                   <Text as="h3" size="cardTitle">
                     {item.title}
+                    {item.year && <span class="text-[var(--color-muted)]"> {item.year}</span>}
                   </Text>
                 </div>
-                <Text as="p" size="cardSubtitle" tone="muted">
-                  {item.kind === "tv" ? "TV series" : "Movie"} / {item.year || "Date not listed"}
-                </Text>
               </div>
             </>
           )}

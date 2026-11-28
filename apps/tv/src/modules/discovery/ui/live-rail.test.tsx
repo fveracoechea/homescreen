@@ -10,8 +10,12 @@ const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }
 
 function expectNaturalTitleHeight(root: Element) {
   const className = root.querySelector("#popular-panel h3")?.parentElement?.className;
-  expect(className).toContain("line-clamp-2");
+  expect(className).toContain("line-clamp-3");
   expect(className).not.toContain("min-h-");
+  const title = root.querySelector("#popular-panel h3");
+  expect(title?.textContent).toBe("rent 2026");
+  expect(title?.querySelector("span")?.className).toContain("text-[var(--color-muted)]");
+  expect(root.querySelector("#popular-panel li p")).toBeNull();
 }
 
 test("home loads rows on visibility, fetches only the changed category, and reuses cached tabs", async () => {
