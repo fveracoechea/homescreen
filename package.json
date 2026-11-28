@@ -13,7 +13,7 @@
     "dev:preview": "bun packages/tooling/src/media-api/develop.ts",
     "preinstall": "bun packages/tooling/src/runtime.ts",
     "postinstall": "bun --no-env-file packages/tooling/src/server-types.ts",
-    "dev": "bun run --parallel --filter @homescreen/server --filter @homescreen/tv dev",
+    "dev": "PORT=${PORT:-3001} MEDIA_PORT=${MEDIA_PORT:-3004} bun run --parallel --filter @homescreen/server --filter @homescreen/tv dev",
     "build": "bun packages/tooling/src/build/build.ts",
     "intent": "bun --no-install packages/tooling/src/command.ts intent",
     "test:browser": "bun packages/tooling/src/testing/browser.ts",
