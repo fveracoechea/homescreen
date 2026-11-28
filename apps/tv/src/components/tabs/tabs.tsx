@@ -1,19 +1,6 @@
-import { tv } from "tailwind-variants";
-import { focusTransition } from "../focus";
+import { segmentedControl } from "../segmented-control";
 
-const styles = tv({
-  slots: {
-    list: ["flex max-w-full flex-wrap gap-1 rounded-lg p-1", "bg-[var(--color-panel)]"],
-    tab: [
-      "min-h-10 rounded-md px-5 py-0.5",
-      "text-[length:var(--type-caption)] font-semibold leading-none",
-      focusTransition,
-      "aria-selected:bg-[var(--color-text)] aria-selected:text-[var(--color-ink)]",
-      "aria-[selected=false]:hover:bg-[var(--color-panel-hover)]",
-    ],
-  },
-});
-const classes = styles();
+const classes = segmentedControl();
 interface TabsProps {
   id: string;
   label: string;
@@ -29,7 +16,7 @@ export function Tabs(props: TabsProps) {
       role="tablist"
       tabIndex={-1}
       aria-label={label}
-      class={classes.list()}
+      class={classes.group()}
       onKeyDown={(event) => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
         const tabs = Array.from(
@@ -55,7 +42,7 @@ export function Tabs(props: TabsProps) {
           aria-selected={value === option.value}
           aria-controls={`${id}-panel`}
           tabIndex={value === option.value ? 0 : -1}
-          class={classes.tab()}
+          class={classes.item({ selected: value === option.value })}
           data-nav-id={`${id}-tab-${option.value}`}
           data-nav-row={`${id}-tabs`}
           onFocus={() => {

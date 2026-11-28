@@ -3,7 +3,7 @@ import { Page, Stack } from "./components/layout/layout";
 import { Text } from "./components/typography/typography";
 import { Section } from "./components/section/section";
 import { Icon } from "./components/icon/icon";
-import { focusRing } from "./components/focus";
+import { segmentedControl } from "./components/segmented-control";
 import { tv } from "tailwind-variants";
 import { Discovery } from "./modules/discovery/main";
 import { Movie } from "./modules/movie/main";
@@ -15,28 +15,13 @@ import { routeHref } from "./lib/file-location";
 const shell = tv({
   slots: {
     header: ["relative z-10 flex min-h-[var(--header-height)]", "items-center justify-center py-5"],
-    nav: [
-      "flex items-center gap-1 rounded-full p-1",
-      "border border-[var(--color-border)] bg-[var(--color-ink)]",
-      "shadow-lg",
-    ],
-    link: [
-      focusRing,
-      "flex min-h-11 items-center justify-center gap-2",
-      "rounded-full px-4 py-2 sm:min-w-32 sm:px-5",
-      "text-[length:var(--type-caption)] font-semibold text-[var(--color-muted)]",
-      "leading-none",
-      "hover:bg-[var(--color-panel)] hover:text-[var(--color-text)]",
-      "aria-[current=page]:bg-[var(--color-text)]",
-      "aria-[current=page]:text-[var(--color-ink)]",
-      "aria-[current=page]:ring-inset aria-[current=page]:ring-2",
-      "aria-[current=page]:ring-[var(--color-border)]",
-    ],
     screen: "py-12",
     footer: ["flex justify-center border-t border-[var(--color-panel)]", "pb-12 pt-8"],
   },
 });
 const classes = shell();
+const screenNav = segmentedControl();
+const screenLink = "flex min-h-11 items-center justify-center gap-2 sm:min-w-32";
 
 function FavoriteSettings() {
   return (
@@ -81,11 +66,13 @@ function Settings() {
 export function App() {
   const { path, query } = useLocation();
   const mediaDetails = path.startsWith("/movies/") || path.startsWith("/tv/");
+  const home = path === "/";
+  const settings = path === "/settings";
   return (
     <Navigation.UI.Scope path={path} entryFocus={mediaDetails ? "overview" : undefined}>
       <Page>
         <header class={classes.header()}>
-          <nav aria-label="Screens" class={classes.nav()}>
+          <nav aria-label="Screens" class={screenNav.group()}>
             <a
               href={routeHref(
                 Navigation.links.home({ returnTo: mediaDetails ? query.returnTo : undefined }),
@@ -95,8 +82,8 @@ export function App() {
               data-nav-shell=""
               data-nav-action="overview"
               data-nav-fallback="shell"
-              class={classes.link()}
-              aria-current={path === "/" ? "page" : undefined}
+              class={screenNav.item({ selected: home, class: screenLink })}
+              aria-current={home ? "page" : undefined}
             >
               <Icon name="home" class="size-5" /> Home
             </a>
@@ -106,8 +93,8 @@ export function App() {
               data-nav-row="shell"
               data-nav-shell=""
               data-nav-action="settings"
-              class={classes.link()}
-              aria-current={path === "/settings" ? "page" : undefined}
+              class={screenNav.item({ selected: settings, class: screenLink })}
+              aria-current={settings ? "page" : undefined}
             >
               <Icon name="settings" class="size-5" /> Settings
             </a>

@@ -6,7 +6,7 @@ const button = tv({
   base: [
     focusRing,
     "inline-flex items-center justify-center",
-    "gap-3 rounded-full border border-transparent",
+    "gap-3 rounded-[var(--radius-control)] border border-transparent",
     "font-semibold",
     "disabled:cursor-not-allowed disabled:opacity-50",
   ],

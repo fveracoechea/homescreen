@@ -1,7 +1,7 @@
 import { tv } from "tailwind-variants";
 
 const skeleton = tv({
-  base: ["rounded bg-[var(--color-panel)]", "motion-safe:animate-pulse"],
+  base: ["rounded-[var(--radius-card)] bg-[var(--color-panel)]", "motion-safe:animate-pulse"],
 });
 
 interface SkeletonProps {

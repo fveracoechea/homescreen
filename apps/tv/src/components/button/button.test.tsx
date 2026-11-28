@@ -86,7 +86,7 @@ test("native attributes and typed variants compose without losing caller content
     "min-h-[var(--control-size)]",
     "items-center",
     "justify-center",
-    "rounded-full",
+    "rounded-[var(--radius-control)]",
     "border",
     "px-6",
     "py-3",
@@ -108,10 +108,10 @@ test("native attributes and typed variants compose without losing caller content
     expect(button?.classList.contains(name)).toBe(true);
 });
 
-test("button links share the fully rounded action shape", () => {
+test("button links share the control corner radius", () => {
   render(<ButtonLink href="/settings">Open settings</ButtonLink>, root);
   const link = root.querySelector("a");
   expect(link?.getAttribute("href")).toBe("/settings");
-  expect(link?.classList.contains("rounded-full")).toBe(true);
+  expect(link?.classList.contains("rounded-[var(--radius-control)]")).toBe(true);
   expect(link?.classList.contains("leading-none")).toBe(true);
 });

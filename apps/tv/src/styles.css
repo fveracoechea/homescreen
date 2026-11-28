@@ -60,8 +60,9 @@
     --color-border: #52647d;
     --color-error: #ffb4ab;
     --color-play-overlay: var(--color-ink);
-    --radius-control: 0.65rem;
-    --radius-card: 4px;
+    --radius-item: 0.375rem;
+    --radius-control: var(--radius-item);
+    --radius-card: var(--radius-item);
     --space-tight: 0.75rem;
     --space-inline: 1rem;
     --space-stack: 1.5rem;

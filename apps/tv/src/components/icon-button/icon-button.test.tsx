@@ -31,7 +31,7 @@ test("IconButton exposes its label and native button while hiding the caller's d
   const button = root.querySelector("button");
   expect(button?.type).toBe("button");
   expect(button?.getAttribute("aria-label")).toBe("Refresh status");
-  expect(button?.classList.contains("rounded-full")).toBe(true);
+  expect(button?.classList.contains("rounded-[var(--radius-control)]")).toBe(true);
   expect(button?.textContent).toContain("Refresh status");
   expect(button?.querySelector('[aria-hidden="true"] svg title')?.textContent).toBe(
     "Decorative refresh",

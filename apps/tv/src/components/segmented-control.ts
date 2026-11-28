@@ -1,0 +1,19 @@
+import { tv } from "tailwind-variants";
+import { focusTransition } from "./focus";
+
+export const segmentedControl = tv({
+  slots: {
+    group: ["flex max-w-full flex-wrap gap-1 rounded-lg p-1", "bg-[var(--color-panel)]"],
+    item: [
+      "min-h-10 rounded-[var(--radius-control)] px-5 py-0.5",
+      "text-[length:var(--type-caption)] font-semibold leading-none",
+      focusTransition,
+    ],
+  },
+  variants: {
+    selected: {
+      true: { item: "bg-[var(--color-text)] text-[var(--color-ink)]" },
+      false: { item: "hover:bg-[var(--color-panel-hover)]" },
+    },
+  },
+});
