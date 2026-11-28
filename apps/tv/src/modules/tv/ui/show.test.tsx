@@ -72,7 +72,9 @@ test("a TV deep link composes series metadata with aggregate cast roles and remo
     expect(root.querySelector('[data-nav-id="watch-source"]')).toBeNull();
     expect(root.textContent).not.toContain("Back to films");
     expect(root.textContent).not.toContain("Availability by JustWatch");
-    expect(root.textContent).not.toContain("Spoken languages");
+    expect(root.querySelector('[data-slot="tv-additional-details"]')?.textContent).toContain(
+      "Spoken languagesEnglish",
+    );
   } finally {
     await fixture.dispose();
   }
@@ -92,6 +94,10 @@ const liveDetails = {
   show: {
     id: 22,
     title: "Live series",
+    originalTitle: "Original series",
+    productionCompanies: ["Series studio"],
+    productionCountries: ["United Kingdom"],
+    networks: ["Original network"],
     year: "2022",
     overview: "A series overview.",
     artwork: null,
@@ -168,12 +174,16 @@ test("live TV details place informational season cards between watch options and
     expect(page.root.querySelector("dl")?.textContent).not.toContain("Budget");
     expect(page.root.querySelector("dl")?.textContent).not.toContain("Total runtime");
     expect(page.root.querySelector("dl")?.textContent).toContain("Original languageEnglish");
-    expect(page.root.textContent).not.toContain("Spoken languages");
+    expect(page.root.querySelector('[data-slot="detail-intro"] dl')).not.toBeNull();
     expect(page.root.textContent).not.toContain("Back to films");
     expect(page.root.textContent).toContain("No user score yet");
     expect(
       Array.from(page.root.querySelectorAll("h2")).map((heading) => heading.textContent),
-    ).toEqual(["Overview", "Videos", "Where to watch", "Seasons 2", "Series cast"]);
+    ).toEqual(["Videos", "Where to watch", "Seasons 2", "Series cast", "About this series"]);
+    const additional = page.root.querySelector('[data-slot="tv-additional-details"]');
+    expect(additional?.textContent).toContain("NetworksOriginal network");
+    expect(additional?.textContent).toContain("Episode runtime45 min");
+    expect(additional?.textContent).not.toContain("Creators");
     const cards = page.root.querySelectorAll<HTMLElement>('[data-nav-row="seasons"]');
     const [first, second, specials] = cards;
     if (!first || !second || !specials) throw new Error("Missing season cards");

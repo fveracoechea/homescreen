@@ -119,14 +119,6 @@ function ShowContent(props: ShowContentProps) {
             {show.tagline}
           </Text>
         )}
-        <Stack data-slot="detail-overview" class="gap-0">
-          <Text as="h2" size="caption" tone="muted" class="font-semibold">
-            Overview
-          </Text>
-          <Text as="p" class="max-w-none">
-            {show.overview || "No overview available."}
-          </Text>
-        </Stack>
         <dl data-slot="tv-metadata" class={classes.metadata()}>
           <div>
             <Text as="dt" size="caption" tone="muted">
@@ -166,8 +158,75 @@ function ShowContent(props: ShowContentProps) {
           </div>
           <Seasons seasons={show.seasonSummaries} />
           <Cast.UI.Rail members={show.cast} title="Series cast" />
+          <ShowAbout show={show} />
         </Stack>
       </Page>
     </>
+  );
+}
+
+function ShowAbout(props: Pick<LiveShowDetails, "show">) {
+  const { show } = props;
+  return (
+    <Section title="About this series" headingId="about-heading">
+      <Stack data-slot="detail-overview">
+        <Text as="h3" size="caption" tone="muted" class="font-semibold">
+          Synopsis
+        </Text>
+        <Text as="p" class="max-w-[75ch]">
+          {show.overview || "No overview available."}
+        </Text>
+        <dl data-slot="tv-additional-details" class={classes.metadata()}>
+          {show.originalTitle && (
+            <div>
+              <Text as="dt" size="caption" tone="muted">
+                Original title
+              </Text>
+              <Text as="dd">{show.originalTitle}</Text>
+            </div>
+          )}
+          {show.productionCompanies?.length ? (
+            <div>
+              <Text as="dt" size="caption" tone="muted">
+                Production companies
+              </Text>
+              <Text as="dd">{show.productionCompanies.join(", ")}</Text>
+            </div>
+          ) : null}
+          {show.productionCountries?.length ? (
+            <div>
+              <Text as="dt" size="caption" tone="muted">
+                Production countries
+              </Text>
+              <Text as="dd">{show.productionCountries.join(", ")}</Text>
+            </div>
+          ) : null}
+          {show.networks?.length ? (
+            <div>
+              <Text as="dt" size="caption" tone="muted">
+                Networks
+              </Text>
+              <Text as="dd">{show.networks.join(", ")}</Text>
+            </div>
+          ) : null}
+          {show.languages.length > 0 && (
+            <div>
+              <Text as="dt" size="caption" tone="muted">
+                Spoken languages
+              </Text>
+              <Text as="dd">{show.languages.join(", ")}</Text>
+            </div>
+          )}
+          {show.runtimes.length > 0 && (
+            <div>
+              <Text as="dt" size="caption" tone="muted">
+                Episode runtime
+              </Text>
+              <Text as="dd">{show.runtimes.join(" / ")} min</Text>
+            </div>
+          )}
+        </dl>
+      </Stack>
+    </Section>
   );
 }

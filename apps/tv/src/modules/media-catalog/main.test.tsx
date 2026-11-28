@@ -29,6 +29,10 @@ const detail: LiveFilmDetails = {
     tagline: "",
     releaseDate: "2026-01-01",
     budget: 200000000,
+    originalTitle: "Un film",
+    productionCompanies: ["Live studio"],
+    productionCountries: ["France"],
+    revenue: 450000000,
     originalLanguage: "fr",
     rating: 8,
     certification: "PG-13",
@@ -40,6 +44,14 @@ const detail: LiveFilmDetails = {
     trailers: [{ key: "AbCdEfGhI_1", name: "Live trailer" }],
   },
 };
+
+function expectAdditionalMovieDetails(root: Element) {
+  const additional = root.querySelector('[data-slot="movie-additional-details"]');
+  expect(additional?.textContent).toContain("Production companiesLive studio");
+  expect(additional?.textContent).toContain("Production countriesFrance");
+  expect(additional?.textContent).toContain("Box office$450,000,000");
+  expect(additional?.textContent).not.toContain("Budget");
+}
 
 async function flush() {
   await act(async () => {
@@ -111,10 +123,14 @@ test("movie header groups certification, genres and runtime beneath the title", 
     );
     expect(page.root.querySelector("dl")?.textContent).toContain("Original language");
     expect(page.root.querySelector("dl")?.textContent).not.toContain("Genres");
-    expect(page.root.querySelector("dl")?.textContent).not.toContain("Spoken languages");
+    expect(page.root.querySelector('[data-slot="detail-intro"] dl')).not.toBeNull();
     const overview = page.root.querySelector('[data-slot="detail-overview"]');
-    expect(overview?.querySelector("h2")?.textContent).toBe("Overview");
+    expect(overview?.querySelector("h3")?.textContent).toBe("Synopsis");
+    expect(page.root.querySelector("main section:last-child #about-heading")?.textContent).toBe(
+      "About this movie",
+    );
     expect(overview?.querySelector("p")?.textContent).toBe(detail.film.overview);
+    expectAdditionalMovieDetails(page.root);
   } finally {
     await page.dispose();
     wire.mockRestore();

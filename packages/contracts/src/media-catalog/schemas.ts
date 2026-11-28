@@ -76,6 +76,9 @@ export const DiscoveryOutput = z.strictObject({
 });
 
 const MediaDetails = CatalogItem.extend({
+  originalTitle: z.string().max(500).optional(),
+  productionCompanies: z.array(z.string()).max(100).optional(),
+  productionCountries: z.array(z.string()).max(100).optional(),
   status: z.string().max(200),
   tagline: z.string().max(2000),
   originalLanguage: z
@@ -106,6 +109,7 @@ export const FilmOutput = z.strictObject({
     runtime: z.int().nonnegative(),
     releaseDate: z.string().max(10),
     budget: z.int().positive().nullable(),
+    revenue: z.int().positive().nullable().optional(),
     directors: z.array(z.string()).max(100),
   }),
   region: zRegion,
@@ -123,6 +127,7 @@ export const ShowOutput = z.strictObject({
   show: MediaDetails.extend({
     firstAirDate: z.string().max(10),
     creators: z.array(z.string()).max(100),
+    networks: z.array(z.string()).max(100).optional(),
     runtimes: z.array(z.int().positive()).max(100),
     seasons: z.int().nonnegative().nullable(),
     episodes: z.int().nonnegative().nullable(),

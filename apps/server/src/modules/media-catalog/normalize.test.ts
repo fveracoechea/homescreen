@@ -1,5 +1,41 @@
 import { expect, test } from "bun:test";
 import { card, detail, image } from "./normalize";
+import { showDetail } from "./show";
+
+test("movie and series details expose secondary production facts from upstream", () => {
+  const production = {
+    production_companies: [{ name: "Studio" }, {}],
+    production_countries: [{ name: "France" }, {}],
+  };
+  const input = { credits: {}, videos: {}, providers: {}, region: "US" as const };
+  const film = detail({
+    ...input,
+    film: { id: 11, title: "Film", original_title: "Original film", revenue: 500, ...production },
+  }).film;
+  expect(film).toMatchObject({
+    originalTitle: "Original film",
+    revenue: 500,
+    productionCompanies: ["Studio"],
+    productionCountries: ["France"],
+  });
+  const show = showDetail({
+    ...input,
+    certifications: null,
+    show: {
+      id: 22,
+      name: "Series",
+      original_name: "Original series",
+      networks: [{ name: "Network" }, {}],
+      ...production,
+    },
+  }).show;
+  expect(show).toMatchObject({
+    originalTitle: "Original series",
+    productionCompanies: ["Studio"],
+    productionCountries: ["France"],
+    networks: ["Network"],
+  });
+});
 
 test("movie details preserve budget and original language without guessing missing values", () => {
   const input = { credits: {}, videos: {}, providers: {}, region: "US" as const };

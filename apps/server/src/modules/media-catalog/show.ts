@@ -37,6 +37,19 @@ function metadata(show: ShowInput["show"]) {
   };
 }
 
+function production(show: ShowInput["show"]) {
+  return {
+    originalTitle: show.original_name ?? "",
+    productionCompanies: (show.production_companies ?? []).flatMap((company) =>
+      company.name ? [company.name] : [],
+    ),
+    productionCountries: (show.production_countries ?? []).flatMap((country) =>
+      country.name ? [country.name] : [],
+    ),
+    networks: (show.networks ?? []).flatMap((network) => (network.name ? [network.name] : [])),
+  };
+}
+
 export function showDetail(input: ShowInput) {
   const { show, credits, videos, providers, certifications, region } = input;
   const listings = providers.results?.[region];
@@ -55,6 +68,7 @@ export function showDetail(input: ShowInput) {
       : null,
     show: {
       ...metadata(show),
+      ...production(show),
       certification:
         certifications?.results
           ?.find((country) => country.iso_3166_1 === "US" && country.rating?.trim())

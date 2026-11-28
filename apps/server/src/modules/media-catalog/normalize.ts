@@ -43,8 +43,22 @@ interface DetailInput {
   region: "US" | "GB" | "CA";
 }
 
+function production(film: z.output<typeof FilmResponse>) {
+  return {
+    originalTitle: film.original_title ?? "",
+    productionCompanies: (film.production_companies ?? []).flatMap((company) =>
+      company.name ? [company.name] : [],
+    ),
+    productionCountries: (film.production_countries ?? []).flatMap((country) =>
+      country.name ? [country.name] : [],
+    ),
+    revenue: film.revenue && film.revenue > 0 ? film.revenue : null,
+  };
+}
+
 function metadata(film: z.output<typeof FilmResponse>) {
   return {
+    ...production(film),
     runtime: film.runtime ?? 0,
     status: film.status ?? "Not listed",
     tagline: film.tagline ?? "",

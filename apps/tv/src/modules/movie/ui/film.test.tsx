@@ -116,7 +116,13 @@ test("movie deep links show US listings without a country selector or external o
     const sections = [...root.querySelectorAll("main section[aria-labelledby]")].map((section) =>
       section.getAttribute("aria-labelledby"),
     );
-    expect(sections).toEqual(["film-title", "videos-heading", "watch-heading", "cast-heading"]);
+    expect(sections).toEqual([
+      "film-title",
+      "videos-heading",
+      "watch-heading",
+      "cast-heading",
+      "about-heading",
+    ]);
     const videos = root.querySelector('[aria-labelledby="videos-heading"]');
     const watch = root.querySelector('[aria-labelledby="watch-heading"]');
     expect(videos?.parentElement === watch?.parentElement).toBe(true);

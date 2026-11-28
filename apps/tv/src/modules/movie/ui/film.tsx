@@ -110,14 +110,6 @@ function FilmContent(props: FilmContentProps) {
             {film.tagline}
           </Text>
         )}
-        <Stack data-slot="detail-overview" class="gap-0">
-          <Text as="h2" size="caption" tone="muted" class="font-semibold">
-            Overview
-          </Text>
-          <Text as="p" class="max-w-none">
-            {film.overview || "No overview available."}
-          </Text>
-        </Stack>
         <dl data-slot="movie-metadata" class={classes.metadata()}>
           <div>
             <Text as="dt" size="caption" tone="muted">
@@ -156,8 +148,67 @@ function FilmContent(props: FilmContentProps) {
             </Section>
           </div>
           <Cast.UI.Rail members={film.cast} />
+          <FilmAbout film={film} />
         </Stack>
       </Page>
     </>
+  );
+}
+
+function FilmAbout(props: Pick<LiveFilmDetails, "film">) {
+  const { film } = props;
+  return (
+    <Section title="About this movie" headingId="about-heading">
+      <Stack data-slot="detail-overview">
+        <Text as="h3" size="caption" tone="muted" class="font-semibold">
+          Synopsis
+        </Text>
+        <Text as="p" class="max-w-[75ch]">
+          {film.overview || "No overview available."}
+        </Text>
+        <dl data-slot="movie-additional-details" class={classes.metadata()}>
+          {film.originalTitle && (
+            <div>
+              <Text as="dt" size="caption" tone="muted">
+                Original title
+              </Text>
+              <Text as="dd">{film.originalTitle}</Text>
+            </div>
+          )}
+          {film.productionCompanies?.length ? (
+            <div>
+              <Text as="dt" size="caption" tone="muted">
+                Production companies
+              </Text>
+              <Text as="dd">{film.productionCompanies.join(", ")}</Text>
+            </div>
+          ) : null}
+          {film.productionCountries?.length ? (
+            <div>
+              <Text as="dt" size="caption" tone="muted">
+                Production countries
+              </Text>
+              <Text as="dd">{film.productionCountries.join(", ")}</Text>
+            </div>
+          ) : null}
+          {film.revenue ? (
+            <div>
+              <Text as="dt" size="caption" tone="muted">
+                Box office
+              </Text>
+              <Text as="dd">{formatUsd(film.revenue)}</Text>
+            </div>
+          ) : null}
+          {film.languages.length > 0 && (
+            <div>
+              <Text as="dt" size="caption" tone="muted">
+                Spoken languages
+              </Text>
+              <Text as="dd">{film.languages.join(", ")}</Text>
+            </div>
+          )}
+        </dl>
+      </Stack>
+    </Section>
   );
 }
