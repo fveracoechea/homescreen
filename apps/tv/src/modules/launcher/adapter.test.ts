@@ -2,7 +2,7 @@ import { expect, jest, test } from "bun:test";
 import { Window } from "happy-dom";
 import { adapterFor } from "./adapter";
 
-test("native YouTube checks and normal launches use only documented Application Manager arguments", async () => {
+test("native checks and launches work without post-webOS-23 cancellation APIs and use documented arguments", async () => {
   const host = new Window();
   const calls: { uri: string; parameters: unknown }[] = [];
   let cancelled = 0;
@@ -23,6 +23,7 @@ test("native YouTube checks and normal launches use only documented Application 
   });
   const adapter = adapterFor({ host, mode: "auto" });
   const input = { appId: "youtube.leanback.v4", signal: new AbortController().signal };
+  Object.defineProperty(input.signal, "throwIfAborted", { value: undefined });
   expect(adapter.kind).toBe("native");
   expect(await adapter.check(input)).toBe("installed");
   await adapter.launch(input);

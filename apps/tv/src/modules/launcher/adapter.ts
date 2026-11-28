@@ -27,6 +27,10 @@ interface NativeHost {
 
 const adapters = new WeakMap<object, Map<string, TvAdapter>>();
 
+function throwIfAborted(signal: AbortSignal): void {
+  if (signal.aborted) throw signal.reason ?? new Error("TV request cancelled.");
+}
+
 function serviceFailure(code: unknown): Error {
   switch (code) {
     case -101:
@@ -50,7 +54,7 @@ function nativeRequest(input: {
 }): Promise<unknown> {
   const { Bridge, method, target } = input;
   const { appId, signal } = target;
-  signal.throwIfAborted();
+  throwIfAborted(signal);
   return new Promise((resolve, reject) => {
     const bridge = new Bridge();
     let settled = false;
@@ -109,7 +113,7 @@ function selectAdapter(host: NativeHost, mode: string): TvAdapter {
       scope: mixed ? "browser-demo-mixed" : "browser-demo",
       kind: "demo",
       async check({ appId, signal }) {
-        signal.throwIfAborted();
+        throwIfAborted(signal);
         if (mixed && appId === "spotify-beehive")
           throw new Error("Simulated check failure. Installation is unknown.");
         if (mixed && (appId === "netflix" || appId === "com.tbsniller.smarttwitchwebostv"))
@@ -117,7 +121,7 @@ function selectAdapter(host: NativeHost, mode: string): TvAdapter {
         return "installed";
       },
       async launch({ appId, signal }) {
-        signal.throwIfAborted();
+        throwIfAborted(signal);
         if (mixed && appId === "com.peacock.tv")
           throw new Error("Simulated launch failure. No app was launched.");
       },
