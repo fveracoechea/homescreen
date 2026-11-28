@@ -9,6 +9,8 @@ export class EnvironmentValidationError extends Error {
 export const Env = createEnv({
   server: {
     TMDB_API_ACCESS_TOKEN: z.string().min(1),
+    MEDIA_HOST: z.string().min(1).default("127.0.0.1"),
+    MEDIA_PORT: z.coerce.number().int().min(1).max(65535).default(3002),
   },
   emptyStringAsUndefined: true,
   runtimeEnv: Bun.env,

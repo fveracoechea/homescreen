@@ -3,9 +3,10 @@ import type { MediaAppType } from "@homescreen/server/rpc";
 import { useQuery, queryOptions, useQueryClient } from "@tanstack/preact-query";
 import { useCallback } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
+import { Env } from "../../env";
 
 function client() {
-  return hc<MediaAppType>(location.origin);
+  return hc<MediaAppType>(Env.apiUrl || location.origin);
 }
 
 type Client = ReturnType<typeof client>;

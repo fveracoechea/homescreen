@@ -1,6 +1,33 @@
 import { StaticMedia } from "./static-media";
 
-export async function buildDesktop(directory = "apps/tv/dist"): Promise<void> {
+interface BuildOptions {
+  mode?: "development" | "production";
+  apiUrl?: string;
+}
+
+function apiOrigin(value: string): string {
+  if (!value) return "";
+  const url = new URL(value);
+  if (
+    !["http:", "https:"].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash
+  )
+    throw new Error("TV_API_URL must be an HTTP(S) origin without credentials, path or query");
+  return url.origin;
+}
+
+export async function buildDesktop(
+  directory = "apps/tv/dist",
+  {
+    mode = "development",
+    apiUrl = mode === "production" ? "https://homescreen.veracoechea.com" : "",
+  }: BuildOptions = {},
+): Promise<void> {
+  const origin = apiOrigin(apiUrl);
   const result = await Bun.build({
     entrypoints: ["apps/tv/src/main.tsx"],
     outdir: directory,
@@ -9,7 +36,11 @@ export async function buildDesktop(directory = "apps/tv/dist"): Promise<void> {
     splitting: false,
     jsx: { runtime: "automatic", importSource: "preact" },
     env: "disable",
-    define: { "process.env.NODE_ENV": '"production"' },
+    define: {
+      "process.env.NODE_ENV": '"production"',
+      __HOMESCREEN_MODE__: JSON.stringify(mode),
+      __HOMESCREEN_API_URL__: JSON.stringify(origin),
+    },
     minify: true,
     metafile: true,
   });
@@ -38,6 +69,11 @@ export async function buildDesktop(directory = "apps/tv/dist"): Promise<void> {
 }
 
 if (import.meta.main) {
-  await buildDesktop();
-  console.log("Built desktop preview in apps/tv/dist/index.html");
+  const mode = Bun.argv.includes("--production") ? "production" : "development";
+  const directory = Bun.env.TV_OUT_DIR ?? "apps/tv/dist";
+  await buildDesktop(directory, {
+    mode,
+    ...(Bun.env.TV_API_URL ? { apiUrl: Bun.env.TV_API_URL } : {}),
+  });
+  console.log(`Built ${mode} TV app in ${directory}/index.html`);
 }

@@ -25,6 +25,15 @@ afterEach(() => {
   mock.restore();
 });
 
+test("packaged file-origin apps can read API errors without credentials", async () => {
+  const response = await mediaApp.request("/media/movies/0", {
+    headers: { origin: "null" },
+  });
+  expect(response.status).toBe(400);
+  expect(response.headers.get("access-control-allow-origin")).toBe("*");
+  expect(response.headers.has("access-control-allow-credentials")).toBe(false);
+});
+
 test("invalid app queries fail before any upstream request", async () => {
   for (const path of [
     "/media/catalog?category=evil",

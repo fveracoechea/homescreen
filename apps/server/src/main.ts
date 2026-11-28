@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { logger } from "hono/logger";
+import { cors } from "hono/cors";
 import { validator } from "hono/validator";
 import {
   CatalogQuery,
@@ -10,9 +11,11 @@ import {
   ShowQuery,
 } from "@homescreen/contracts/media-catalog/schemas";
 import { MediaCatalog } from "./modules/media-catalog/main";
+import { Env } from "./env";
 
 export const mediaApp = new Hono()
   .basePath("/media")
+  .use(cors({ origin: "*", allowMethods: ["GET", "OPTIONS"], credentials: false }))
   .use(logger((message) => console.log(message.replace(/[?#]\S*/g, ""))))
   .use(async (context, next) => {
     await next();
@@ -91,8 +94,8 @@ export type MediaAppType = typeof mediaApp;
 
 if (import.meta.main) {
   const server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: Number(Bun.env.MEDIA_PORT ?? 3002),
+    hostname: Env.MEDIA_HOST,
+    port: Env.MEDIA_PORT,
     maxRequestBodySize: 0,
     fetch: mediaApp.fetch,
   });

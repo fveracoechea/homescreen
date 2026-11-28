@@ -1,3 +1,5 @@
+import { Env } from "../../env";
+
 export interface TargetRequest {
   appId: string;
   signal: AbortSignal;
@@ -101,7 +103,7 @@ function selectAdapter(host: NativeHost, mode: string): TvAdapter {
   const Bridge = host.PalmServiceBridge;
   const supported =
     host.PalmSystem !== null && typeof host.PalmSystem === "object" && typeof Bridge === "function";
-  if (mode === "demo" || (mode === "auto" && !supported)) {
+  if (Env.mode === "development" && (mode === "demo" || (mode === "auto" && !supported))) {
     const mixed = new URLSearchParams(host.location?.search).get("launcherScenario") === "mixed";
     return {
       scope: mixed ? "browser-demo-mixed" : "browser-demo",
@@ -121,7 +123,7 @@ function selectAdapter(host: NativeHost, mode: string): TvAdapter {
       },
     };
   }
-  if (!supported || !Bridge) {
+  if (!supported || !Bridge || mode === "demo") {
     return {
       scope: "unsupported",
       kind: "unsupported",

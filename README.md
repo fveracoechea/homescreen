@@ -18,18 +18,77 @@ bun run quality
 For live media, put `TMDB_API_ACCESS_TOKEN` in the ignored root `.env` file.
 `bun dev` starts the UI at `http://127.0.0.1:3001/` and the media API on loopback port 3002.
 Use `PORT` and `MEDIA_PORT` to change those ports.
+`MEDIA_HOST` changes the API bind address.
 Reload the browser to rebuild UI changes. The server watches its source.
 `bun run app-server:start` starts only the media server.
 
 Open `apps/tv/dist/index.html` after building to preview the fixed-file shell and launcher.
-Movie and TV content requires the media server through the development UI.
+Development builds use the same-origin media API through the development UI.
+Production builds use the configured remote API.
 Logical routes use the entry document's query parameter, such as `?route=%2Fsettings`.
-TV packaging, deployment, physical navigation, and Home-button interception remain unverified.
+Physical-TV installation, navigation, and Home-button interception remain unverified.
 There is no implemented household-control integration.
 
 The five workspaces are `apps/tv`, `apps/server`, `packages/contracts`, `packages/tsconfig`, and `packages/tooling`.
 Each owns its dependencies and TypeScript configuration.
 Shared dependency versions live in the root catalog; internal dependencies use `workspace:*`.
+
+## Nix packages
+
+The flake supports `x86_64-linux`.
+Both builds include Bun 1.4.4 and locked dependencies; neither needs host Bun, a TMDB token, or TV access.
+Only declared source files enter the builds, not `.env`, existing `node_modules`, or `dist`.
+
+```sh
+nix build .#app-server --out-link result-server
+nix build .#tv-ipk --out-link result-tv
+```
+
+The server executable is `result-server/bin/app-server`.
+The TV artifact is `result-tv/com.homescreen.launcher_0.1.0_all.ipk`.
+The TV build stages fresh assets and uses the official webOS CLI without a second minification pass.
+The pinned CLI needs a local cleanup fix for its incompatible rimraf dependency.
+Pinned inputs make builds self-contained; IPK byte-for-byte reproducibility is not established.
+
+The TV package defaults to `https://homescreen.veracoechea.com` for its API.
+Override the address at build time:
+
+```sh
+nix build --impure --out-link result-tv --expr '
+  (builtins.getFlake (toString ./.)).packages.x86_64-linux.tv-ipk.override {
+    apiUrl = "https://homescreen-test.veracoechea.com";
+  }
+'
+```
+
+The address must be an HTTP(S) origin without credentials, a path, or a query.
+Changing it requires rebuilding the IPK.
+The package contains UI assets, not server credentials or a bundled media catalog.
+
+For homelab integration, consume `inputs.homescreen.packages.x86_64-linux.app-server` from this repository's flake.
+Run `${package}/bin/app-server` with the runtime environment described below.
+This repository provides no service module, service management, proxy, or deployment automation.
+Dotfiles owns those settings and remains unchanged.
+
+When dependencies change, refresh the fixed-output dependency hash in `nix/packages.nix`.
+When Bun changes, update the upstream archive hash there alongside the root runtime pin.
+
+## TV build mode
+
+`apps/tv/src/env.ts` exposes the typed `Env.mode` value, either `development` or `production`.
+It also exposes the public, build-time `Env.apiUrl`.
+These are application settings, separate from the bundler's Preact optimization setting.
+
+- `bun run dev` and `bun run build` select development mode.
+- `bun run build --production` and `nix build .#tv-ipk` select production mode.
+- Development uses native webOS integration when available and simulated TV operations otherwise.
+- Production never simulates TV operations, including explicit demo requests.
+- Both modes use live media; test fixtures and hardcoded feature previews remain separate.
+
+Outside Nix, set `TV_API_URL` to override the API address for `bun run build`.
+Development otherwise uses the document origin; production defaults to the homelab HTTPS origin.
+Set `TV_OUT_DIR` to choose a build output directory.
+Only public settings enter the browser bundle; arbitrary environment-variable injection stays disabled.
 
 ## Developer TV package
 
@@ -38,19 +97,19 @@ It uses `com.homescreen.launcher` as its developer app ID.
 The launcher needs neither the media server nor a running computer after installation.
 Media panels can show errors while app tiles remain usable.
 
-With the official [webOS CLI](https://webostv.developer.lge.com/develop/tools/cli-introduction) already installed:
+Build the IPK with Nix:
 
 ```sh
-bun run build
-ares-package apps/tv/dist --outdir dist/webos
+nix build .#tv-ipk --out-link result-tv
 ```
 
 After the owner approves device access, install the resulting IPK through Dev Manager.
 Keep Developer Mode credentials and passphrases in Dev Manager, never in this repository or issue comments.
 Open Homescreen from the TV launcher.
 The app selects native integration when `PalmSystem` and `PalmServiceBridge` are available.
-Desktop browsers show an explicit simulation; `mode="runtime"` rejects unsupported browsers instead.
-An explicit `mode="demo"` never sends TV requests, even on a supported TV.
+Development browsers show an explicit simulation; `mode="runtime"` rejects unsupported browsers instead.
+Production reports unavailable integration when the native bridge is absent.
+In development, explicit `mode="demo"` never sends TV requests, even on a supported TV.
 
 The adapter checks known IDs with Application Manager `getAppLoadStatus({ appId })`.
 It requests normal app launch with `launch({ id })`, without content parameters.
@@ -88,7 +147,25 @@ There is no offline media mode or bundled catalog.
 The homepage cycles through Trending Today every ten seconds, once the next title's details are ready.
 The server does not cache results. Preact Query owns browser caching.
 Better Fetch uses native fetch with a timeout and generated Zod validation.
-The server is intended for local development, not unauthenticated LAN deployment.
+The packaged server accepts runtime environment variables only and does not load `.env` files:
+
+| Variable                | Default     | Purpose                        |
+| ----------------------- | ----------- | ------------------------------ |
+| `TMDB_API_ACCESS_TOKEN` | Required    | Server-only TMDB access token  |
+| `MEDIA_HOST`            | `127.0.0.1` | HTTP bind address              |
+| `MEDIA_PORT`            | `3002`      | HTTP port, between 1 and 65535 |
+
+The homelab terminates HTTPS at `homescreen.veracoechea.com` and proxies API requests to this HTTP listener.
+It also owns LAN DNS, certificate renewal, and firewall restrictions.
+The TV must trust the HTTPS certificate; do not disable certificate verification.
+An ordinary hostname does not restrict access to the LAN.
+
+The API has no authentication and permits credential-free cross-origin reads with `Access-Control-Allow-Origin: *`.
+This supports packaged webOS file origins and also permits other browser origins to read the API.
+CORS is not an access restriction.
+Deploy only behind the homelab's trusted-LAN network policy, never publicly.
+The UI still needs outbound access to TMDB artwork, and the server needs the TMDB API.
+Physical-C3 HTTPS and CORS behavior require device verification.
 
 ## TMDB schemas
 
@@ -118,11 +195,12 @@ Feature modules own Query policy for live server data; generated code contains n
 
 `bun run quality` runs runtime-version, formatting, lint, type, isolated app-test, build, and browser checks.
 Use `bun run test <test-path>` for a targeted test.
-Tests cover application rules and user behavior, not environment parsing, frameworks, generated schemas, or tooling internals.
+Tests cover application rules and user behavior, including production launcher policy and API CORS.
+They do not test frameworks, generated schemas, or tooling internals.
 Installation and type checking emit the server's type-only RPC declarations.
 
 Browser checks need Chromium, D-Bus session tools, and `ps`.
-The Nix development shell supplies the system tools; Bun is installed separately.
+The Nix development shell supplies the system tools, pinned Bun, and the official webOS CLI.
 Use `BUN_CHROME_PATH` to select Chromium.
 Tests use disposable profiles with browser security enabled.
 Evidence stays outside Git under the printed `/tmp/opencode/homescreen-browser-*` directory.
