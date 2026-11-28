@@ -4,9 +4,9 @@ import { tv } from "tailwind-variants";
 const corner = tv({
   base: [
     "pointer-events-none absolute bottom-0 right-0",
-    "flex size-16 items-end justify-end rounded-tl-full p-3",
+    "flex size-14 items-end justify-end rounded-tl-full p-2.5",
     "bg-[var(--color-play-overlay)] text-[var(--color-text)]",
-    "[&>svg]:size-7",
+    "[&>svg]:size-6",
   ],
 });
 

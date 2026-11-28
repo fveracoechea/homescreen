@@ -17,9 +17,9 @@ test("trailer artwork uses a padded quarter-circle corner icon", () => {
     />,
   );
   expect(markup).toContain("absolute bottom-0 right-0");
-  expect(markup).toContain("size-16");
-  expect(markup).toContain("rounded-tl-full p-3");
-  expect(markup).toContain("size-7");
+  expect(markup).toContain("size-14");
+  expect(markup).toContain("rounded-tl-full p-2.5");
+  expect(markup).toContain("size-6");
   expect(markup).toContain("bg-[var(--color-play-overlay)]");
   expect(markup).not.toContain("opacity-80");
   expect(markup).not.toContain("brightness-75");
