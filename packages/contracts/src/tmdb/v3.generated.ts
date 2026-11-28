@@ -4560,7 +4560,7 @@ export const TvSeriesDetailsResponse = zod.object({
         vote_count: zod.int().optional(),
         air_date: zod.union([zod.string(), zod.null()]).optional(),
         episode_number: zod.int().optional(),
-        production_code: zod.string().optional(),
+        production_code: zod.union([zod.string(), zod.null()]).optional(),
         runtime: zod.int().optional(),
         season_number: zod.int().optional(),
         show_id: zod.int().optional(),

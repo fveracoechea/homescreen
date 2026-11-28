@@ -42,7 +42,12 @@ function useDetails(item: DiscoveryItem | undefined, enabled = true) {
     ...MediaCatalog.show({ id, region: "US" }),
     enabled: enabled && item?.kind === "tv",
   });
-  return item?.kind === "movie" ? film.data?.film : show.data?.show;
+  const result = item?.kind === "movie" ? film : show;
+  return {
+    details: item?.kind === "movie" ? film.data?.film : show.data?.show,
+    unavailable: result.isLoadingError,
+    refetch: result.refetch,
+  };
 }
 
 interface Rotation {
@@ -58,7 +63,7 @@ function rotate(state: Rotation, event: RotationEvent): Rotation {
 }
 
 export function Home() {
-  const recovery = MediaCatalog.useRecovery();
+  const recovery = MediaCatalog.useDiscoveryRecovery();
   const trending = MediaCatalog.useDiscovery({ section: "trending", category: "today" });
   return (
     <>
@@ -105,8 +110,8 @@ function useHighlight(suspended: boolean, items: DiscoveryItem[] | undefined) {
   const index = items?.length ? rotation.index % items.length : 0;
   const selected = items?.[index];
   const nextIndex = items?.length ? (index + 1) % items.length : 0;
-  const details = useDetails(selected);
-  const next = useDetails(items?.[nextIndex], Boolean(details) && nextIndex !== index);
+  const { details, unavailable, refetch } = useDetails(selected);
+  const { details: next } = useDetails(items?.[nextIndex], Boolean(details) && nextIndex !== index);
 
   useEffect(
     function scheduleHighlight() {
@@ -124,14 +129,26 @@ function useHighlight(suspended: boolean, items: DiscoveryItem[] | undefined) {
     [rotation.elapsed, next, nextIndex, suspended],
   );
 
-  return { details, selected };
+  return { details, selected, unavailable, refetch };
 }
 
 function Highlight(props: HighlightProps) {
   const { suspended, items } = props;
   const { url } = useLocation();
-  const { details, selected } = useHighlight(suspended, items);
+  const { details, selected, unavailable, refetch } = useHighlight(suspended, items);
   if (items?.length === 0) return null;
+  if (unavailable && !suspended)
+    return (
+      <Page class={classes.hero()}>
+        <NetworkFailure
+          title="Unable to load the featured title"
+          onRetry={() => {
+            refetch().catch(() => {});
+          }}
+          navId="retry-highlight"
+        />
+      </Page>
+    );
   if (!details || !selected) return <HighlightLoading />;
   const movie = selected.kind === "movie";
   return (

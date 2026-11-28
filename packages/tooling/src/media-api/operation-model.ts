@@ -137,21 +137,25 @@ export function correctOperation(operation: Record<string, unknown>) {
     });
   }
   operation.responses = responseModel(operation.responses, catalogReads.has(id));
-  if (id === "tv-series-details") operation.responses = nullableSeriesDates(operation.responses);
+  if (id === "tv-series-details") operation.responses = nullableSeriesFields(operation.responses);
   return operation;
 }
 
-function nullableSeriesDates(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(nullableSeriesDates);
+const nullableSeries = new Set([
+  "first_air_date",
+  "last_air_date",
+  "air_date",
+  "last_episode_to_air",
+  "production_code",
+]);
+
+function nullableSeriesFields(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(nullableSeriesFields);
   if (value === null || typeof value !== "object") return value;
   const result: Record<string, unknown> = {};
   for (const [key, child] of Object.entries(zObjectRecord.parse(value))) {
-    const corrected = nullableSeriesDates(child);
-    result[key] = ["first_air_date", "last_air_date", "air_date", "last_episode_to_air"].includes(
-      key,
-    )
-      ? { anyOf: [corrected, { type: "null" }] }
-      : corrected;
+    const corrected = nullableSeriesFields(child);
+    result[key] = nullableSeries.has(key) ? { anyOf: [corrected, { type: "null" }] } : corrected;
   }
   return result;
 }

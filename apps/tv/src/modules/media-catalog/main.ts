@@ -1,6 +1,6 @@
 import { hc, type InferRequestType, type InferResponseType } from "hono/client";
 import type { MediaAppType } from "@homescreen/server/rpc";
-import { useQuery, queryOptions, useQueryClient } from "@tanstack/preact-query";
+import { useQuery, queryOptions, useQueryClient, type QueryState } from "@tanstack/preact-query";
 import { useCallback } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
 import { Env } from "../../env";
@@ -41,6 +41,21 @@ interface ShowInput {
   region: InferRequestType<Client["media"]["tv"][":id"]["$get"]>["query"]["region"];
 }
 
+interface MediaReadState {
+  state: Pick<QueryState, "status" | "fetchStatus">;
+}
+
+const liveReadOptions = {
+  networkMode: "always",
+  staleTime: 120000,
+  retry: false,
+  refetchOnReconnect: ({ state }: MediaReadState) => state.status === "error",
+  refetchInterval: ({ state }: MediaReadState) =>
+    state.status === "error" && state.fetchStatus === "idle" ? 30000 : false,
+} as const;
+
+const discoveryKey = ["live-media", "discovery"] as const;
+
 function catalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
   const { select, category } = input;
   const query = { category };
@@ -51,9 +66,7 @@ function catalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
       if (!response.ok) throw new Error("Movie data is unavailable");
       return response.json();
     },
-    networkMode: "always",
-    staleTime: 120000,
-    retry: false,
+    ...liveReadOptions,
     ...(select ? { select } : {}),
   });
 }
@@ -71,9 +84,7 @@ function film<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
       if (!response.ok) throw new Error("Movie data is unavailable");
       return response.json();
     },
-    networkMode: "always",
-    staleTime: 120000,
-    retry: false,
+    ...liveReadOptions,
     ...(select ? { select } : {}),
   });
 }
@@ -81,15 +92,13 @@ function film<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
 function discovery(input: DiscoveryQuery) {
   const query = { ...input, region: input.region ?? "US" };
   return queryOptions({
-    queryKey: ["live-media", "discovery", query],
+    queryKey: [...discoveryKey, query],
     queryFn: async ({ signal }) => {
       const response = await client().media.discovery.$get({ query }, { init: { signal } });
       if (!response.ok) throw new Error("Movie data is unavailable");
       return response.json();
     },
-    networkMode: "always",
-    staleTime: 120000,
-    retry: false,
+    ...liveReadOptions,
   });
 }
 
@@ -106,9 +115,7 @@ function show(input: ShowInput) {
       if (!response.ok) throw new Error("TV data is unavailable");
       return response.json();
     },
-    networkMode: "always",
-    staleTime: 120000,
-    retry: false,
+    ...liveReadOptions,
   });
 }
 
@@ -117,14 +124,14 @@ export const MediaCatalog = {
   film,
   discovery,
   show,
-  useRecovery() {
+  useDiscoveryRecovery() {
     const queryClient = useQueryClient();
     const cache = queryClient.getQueryCache();
     const subscribe = useCallback((notify: () => void) => cache.subscribe(notify), [cache]);
     const getSnapshot = useCallback(
       () =>
         cache
-          .findAll({ queryKey: ["live-media"], type: "active" })
+          .findAll({ queryKey: discoveryKey, type: "active" })
           .some((query) => query.state.status === "error"),
       [cache],
     );
@@ -134,7 +141,7 @@ export const MediaCatalog = {
       retry() {
         queryClient
           .resetQueries({
-            queryKey: ["live-media"],
+            queryKey: discoveryKey,
             predicate: (query) => query.state.status === "error",
           })
           .catch(() => {});

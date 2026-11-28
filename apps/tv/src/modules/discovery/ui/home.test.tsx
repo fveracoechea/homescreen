@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
+import { environmentManager, QueryClient, QueryClientProvider } from "@tanstack/preact-query";
 import { FileLocationProvider } from "../../../lib/file-location";
 import { App } from "../../../App";
 import type { LiveFilmDetails, LiveShowDetails } from "../../media-catalog/main";
@@ -200,7 +200,75 @@ test("highlight waits for its next details, restarts the timer and loops through
   }
 });
 
-test.each(["today", "preload", "popular"])(
+test("Home stays visible and recovers when the next highlight fails to load", async () => {
+  const third = { ...film.film, id: 33, title: "Third movie" };
+  let reachable = false;
+  let thirdRequests = 0;
+  const wasServer = environmentManager.isServer();
+  environmentManager.setIsServer(() => false);
+  const interval = spyOn(globalThis, "setInterval");
+  const page = await mount(async (url) => {
+    if (url.pathname === "/media/movies/11") return Response.json(film);
+    if (url.pathname === "/media/tv/22") return Response.json(show);
+    if (url.pathname === "/media/movies/33") {
+      thirdRequests += 1;
+      if (!reachable) return new Response(null, { status: 503 });
+      return Response.json({ ...film, film: third });
+    }
+    return Response.json({
+      source: "live",
+      items: [...items, { ...third, kind: "movie", trailer: null }],
+    });
+  });
+  try {
+    for (let pass = 0; pass < 3; pass += 1) await settle();
+    expect(page.root.querySelector("#featured-title")?.textContent).toBe("First movie");
+    await page.expireHighlight();
+    await settle();
+    await page.expireHighlight();
+    expect(thirdRequests).toBe(1);
+    expect(page.root.textContent).not.toContain("Unable to load recommendations");
+    const current = page.root.querySelector("#featured-title");
+    expect(current?.textContent).toBe("Second series");
+    expect(current?.closest("[hidden]")).toBeNull();
+    expect(page.root.querySelector("#trending-heading")?.closest("[hidden]")).toBeNull();
+
+    reachable = true;
+    await act(() => interval.mock.calls.find((call) => call[1] === 30000)?.[0]());
+    await settle();
+    expect(page.root.querySelector("#featured-title")?.textContent).toBe("Third movie");
+    expect(thirdRequests).toBe(2);
+  } finally {
+    await page.dispose();
+    interval.mockRestore();
+    environmentManager.setIsServer(() => wasServer);
+  }
+});
+
+test("a failed first highlight has its own retry without hiding recommendations", async () => {
+  let reachable = false;
+  const page = await mount(async (url) => {
+    if (url.pathname === "/media/movies/11")
+      return reachable ? Response.json(film) : new Response(null, { status: 503 });
+    if (url.pathname === "/media/tv/22") return Response.json(show);
+    return Response.json({ source: "live", items });
+  });
+  try {
+    for (let pass = 0; pass < 3; pass += 1) await settle();
+    expect(page.root.textContent).toContain("Unable to load the featured title");
+    expect(page.root.querySelector("#trending-heading")?.closest("[hidden]")).toBeNull();
+    reachable = true;
+    await act(() =>
+      page.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-highlight"]')?.click(),
+    );
+    await settle();
+    expect(page.root.querySelector("#featured-title")?.textContent).toBe("First movie");
+  } finally {
+    await page.dispose();
+  }
+});
+
+test.each(["today", "popular"])(
   "%s failure shows one retry panel and Your apps, then recovers without offline titles",
   async (failure) => {
     let unavailable = true;
@@ -208,7 +276,6 @@ test.each(["today", "preload", "popular"])(
       if (
         unavailable &&
         ((failure === "today" && url.searchParams.get("category") === "today") ||
-          (failure === "preload" && url.pathname === "/media/tv/22") ||
           (failure === "popular" && url.searchParams.get("section") === "popular"))
       )
         throw new TypeError("Network unavailable");

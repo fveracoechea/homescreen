@@ -264,7 +264,10 @@ test("TV details include series credits and ordered season summaries with Specia
   });
 });
 
-test("TV details tolerate unknown dates and runtime without inventing season or episode counts", async () => {
+test.each([
+  ["before the first episode", null],
+  ["with a null production code", { id: 21, production_code: null }],
+] as const)("TV details tolerate unknown metadata %s", async (_scenario, lastEpisode) => {
   handlers.unshift(
     http.get("https://api.themoviedb.org/3/tv/22", () =>
       HttpResponse.json({
@@ -272,7 +275,7 @@ test("TV details tolerate unknown dates and runtime without inventing season or 
         name: "Upcoming",
         first_air_date: null,
         last_air_date: null,
-        last_episode_to_air: null,
+        last_episode_to_air: lastEpisode,
         seasons: [
           { id: 101, season_number: 1, air_date: null, name: "Season 1" },
           { id: 102, name: "Incomplete" },
