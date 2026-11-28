@@ -4,6 +4,7 @@ import { z } from "zod";
 const key = "homescreen.launcher.favorites";
 const active = "document.activeElement?.getAttribute('data-nav-id')";
 const punctuation = 'configured.[a]"#b:c\\d';
+const wallpaper = "getComputedStyle(document.querySelector('.home-wallpaper')).backgroundImage";
 
 async function waitFor(view: Bun.WebView, expression: string) {
   await view.evaluate(
@@ -221,28 +222,41 @@ async function external(view: Bun.WebView, ids: readonly string[]) {
 }
 
 export async function assertNavigation(view: Bun.WebView, artifacts: string) {
-  await waitFor(view, "document.querySelector('#featured-title')!==null");
+  await waitFor(view, "document.querySelector('#home-greeting')!==null");
+  const initialWallpaper = await view.evaluate(wallpaper);
+  expect(initialWallpaper).toMatch(/\/media\/[a-f0-9]+\.webp/);
+  expect(
+    await view.evaluate(`new Promise(resolve=>{
+      const image=new Image();
+      image.onload=()=>resolve([image.naturalWidth,image.naturalHeight]);
+      image.onerror=()=>resolve(null);
+      image.src=${wallpaper}.slice(5,-2);
+    })`),
+  ).toEqual([3840, 2160]);
   expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
   await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 30, y: 30 });
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
   await view.press("ArrowDown");
-  await focused(view, "featured-details");
+  await focused(view, JSON.stringify(["youtube.leanback.v4", "preview"]));
+  await view.press("ArrowDown");
+  await focused(view, "trending-tab-today");
+  await view.press("ArrowDown");
+  await focused(view, "trending-movie-693134");
   await view.press("Enter");
   await waitFor(view, "document.querySelector('#film-title')!==null");
+  expect(await view.evaluate("document.querySelector('.home-wallpaper')===null")).toBe(true);
   await focused(view, "overview");
   await view.evaluate("history.back()");
-  await focused(view, "featured-details");
+  await focused(view, "trending-movie-693134");
+  expect(await view.evaluate(wallpaper)).toBe(initialWallpaper);
+  await view.evaluate("document.querySelector('[data-nav-id=overview]').focus()");
+  await view.evaluate("window.scrollTo({top:0,behavior:'instant'})");
   await Bun.write(`${artifacts}/navigation-directional-start.png`, await view.screenshot());
-  await view.press("ArrowUp");
   await focused(view, "overview");
   await view.press("ArrowLeft");
   await focused(view, "overview");
   await view.press("ArrowRight");
   await focused(view, "settings");
-  await view.press("ArrowDown");
-  await focused(view, "featured-details");
-  await view.press("ArrowRight");
-  await focused(view, "featured-details");
   await view.press("ArrowDown");
   await focused(view, JSON.stringify(["youtube.leanback.v4", "preview"]));
   await view.press("ArrowRight");
@@ -524,10 +538,12 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await view.press("ArrowLeft");
   await focused(view, "overview");
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('h1')?.textContent==='Dune: Part Two'");
+  await waitFor(view, "document.querySelector('#home-greeting')!==null");
   await focused(view, "overview");
+  const previousWallpaper = await view.evaluate(wallpaper);
   await view.reload();
-  await waitFor(view, "document.querySelector('#featured-title')!==null");
+  await waitFor(view, "document.querySelector('#home-greeting')!==null");
+  expect(await view.evaluate(wallpaper)).not.toBe(previousWallpaper);
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
   expect(before).toContain("configured.1");
   await click(view, "nav a:nth-child(2)");

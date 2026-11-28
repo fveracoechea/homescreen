@@ -38,7 +38,8 @@ test("discovery uses live requests without mode configuration and preserves laun
       await act(async () => {
         await Bun.sleep(20);
       });
-    expect(root.querySelector("h1")?.textContent).toBe("Dune: Part Two");
+    expect(root.querySelector("h1")?.id).toBe("home-greeting");
+    expect(root.querySelector("#trending-panel")?.textContent).toContain("Dune: Part Two");
     expect(root.querySelectorAll("input, form")).toHaveLength(0);
     expect(root.querySelectorAll('[data-nav-row="trending"]')).toHaveLength(7);
     expect(root.querySelectorAll('[data-nav-row="app-tiles"]')).toHaveLength(9);

@@ -163,6 +163,19 @@ export function ownFocus(root: HTMLElement) {
     });
   }
 
+  function claimDirectionalFocus(
+    event: KeyboardEvent,
+    active: Element | null,
+    targets: readonly Control[],
+  ) {
+    if (active !== doc.body && !active?.matches("a[href]")) return;
+    const target =
+      fallback(targets, path === undefined ? undefined : memory.get(path)) ?? targets[0];
+    if (!target) return;
+    event.preventDefault();
+    target.node.focus({ preventScroll: true });
+  }
+
   function keydown(event: KeyboardEvent) {
     pendingRestore = undefined;
     const active = doc.activeElement;
@@ -176,15 +189,7 @@ export function ownFocus(root: HTMLElement) {
       return;
     const targets = controls(root);
     const origin = targets.find((target) => target.node === active);
-    if (!origin) {
-      if (!unclaimed) return;
-      const target =
-        fallback(targets, path === undefined ? undefined : memory.get(path)) ?? targets[0];
-      if (!target) return;
-      event.preventDefault();
-      target.node.focus({ preventScroll: true });
-      return;
-    }
+    if (!origin) return claimDirectionalFocus(event, active, targets);
     event.preventDefault();
     const next = directionalDestination(targets, origin, key);
     next?.node.focus({ preventScroll: true });

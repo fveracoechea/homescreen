@@ -1,5 +1,6 @@
 import { generate } from "orval";
 import { z } from "zod";
+import { formatGeneratedSchemas } from "../openapi/zod-schemas";
 
 await generate("packages/tooling/src/media-api/orval.config.ts");
 
@@ -59,11 +60,4 @@ await Bun.write(
     `export const mediaRoutes = { ${registrations.join(",\n")} };`,
   ].join("\n"),
 );
-const formatter = Bun.fileURLToPath(
-  new URL("./bin/oxfmt", import.meta.resolve("oxfmt/package.json")),
-);
-const formatted = Bun.spawn([process.execPath, formatter, "--write", directory], {
-  stdout: "inherit",
-  stderr: "inherit",
-});
-if (await formatted.exited) throw new Error("Generated schema formatting failed");
+await formatGeneratedSchemas(directory);

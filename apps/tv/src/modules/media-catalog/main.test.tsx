@@ -211,7 +211,7 @@ test("failed live refresh hides retained recommendations and remote navigation r
   try {
     await flush();
     await flush();
-    expect(fixture.root.querySelector("#featured-title")?.textContent).toBe(movie.title);
+    expect(fixture.root.querySelector("#trending-panel")?.textContent).toContain(movie.title);
     wire.mockRejectedValue(new Error("upstream unavailable"));
     await client.refetchQueries({
       queryKey: LiveMedia.discovery({ section: "trending", category: "today" }).queryKey,
@@ -221,10 +221,15 @@ test("failed live refresh hides retained recommendations and remote navigation r
       client.getQueryData(LiveMedia.discovery({ section: "trending", category: "today" }).queryKey)
         ?.items,
     ).toEqual([discoveryMovie]);
-    expect(fixture.root.querySelector("#featured-title")?.closest("[hidden]") !== null).toBe(true);
+    expect(fixture.root.querySelector("#trending-panel")?.closest("[hidden]") !== null).toBe(true);
+    expect(fixture.root.querySelector("#home-greeting")?.closest("[hidden]")).toBeNull();
     expect(fixture.root.textContent).toContain("Unable to load recommendations");
     fixture.root.querySelector<HTMLElement>(":focus")?.blur();
     fixture.browser.document.dispatchEvent(
+      new fixture.browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+    );
+    expect(document.activeElement?.getAttribute("data-nav-row")).toBe("app-tiles");
+    fixture.browser.document.activeElement?.dispatchEvent(
       new fixture.browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
     );
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-home");
@@ -245,7 +250,8 @@ test("failed live refresh hides retained recommendations and remote navigation r
       fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-home"]')?.click(),
     );
     await flush();
-    expect(fixture.root.querySelector("#featured-title")?.textContent).toBe(movie.title);
+    expect(fixture.root.querySelector("#trending-panel")?.closest("[hidden]")).toBeNull();
+    expect(fixture.root.querySelector("#trending-panel")?.textContent).toContain(movie.title);
     expect(fixture.root.querySelector('[data-nav-id="retry-home"]') === null).toBe(true);
   } finally {
     await fixture.dispose();
@@ -336,10 +342,10 @@ test("live Home and film routes use inferred RPC reads without browser credentia
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
         requests.push(request);
+        const { pathname } = new URL(request.url);
+        if (pathname === "/media/weather") return Response.json({ weather: null });
         return Response.json(
-          new URL(request.url).pathname.endsWith("/11")
-            ? detail
-            : { source: "live", items: [discoveryMovie] },
+          pathname.endsWith("/11") ? detail : { source: "live", items: [discoveryMovie] },
         );
       },
       { preconnect: globalThis.fetch.preconnect },
@@ -362,7 +368,7 @@ test("live Home and film routes use inferred RPC reads without browser credentia
         root,
       ),
     );
-    expect(root.querySelector("h1")?.textContent).toBe("A live film");
+    expect(root.querySelector("h1")?.id).toBe("home-greeting");
     expect(root.textContent).not.toContain("Live titles from TMDB");
     const link = root.querySelector<HTMLAnchorElement>('[data-nav-id="trending-movie-11"]');
     expect(link).not.toBeNull();
@@ -384,7 +390,7 @@ test("live Home and film routes use inferred RPC reads without browser credentia
       "https://www.youtube.com/watch?v=AbCdEfGhI_1",
     );
     expect(root.textContent).not.toContain("Check options on TMDB");
-    expect(requests.length).toBe(4);
+    expect(requests.length).toBe(5);
     expect(
       requests.every(
         (request) =>

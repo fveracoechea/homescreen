@@ -136,7 +136,7 @@ Home-button interception and cross-app Back behavior are not implemented or prom
 ## Media server
 
 `apps/server/src/main.ts` owns the chained Hono routes and is the only server runtime entry point.
-It serves the UI's discovery, movie catalog, and film-details needs.
+It serves media discovery, title details, and current weather.
 The browser uses inferred Hono RPC types without a second schema or validation layer.
 TMDB credentials, endpoint selection, aggregation, and normalization stay on the server.
 
@@ -146,21 +146,26 @@ TMDB credentials, endpoint selection, aggregation, and normalization stay on the
 | `GET /media/discovery`  | Categorized media and official trailers                               |
 | `GET /media/movies/:id` | Film metadata, cast, trailers, and regional watch listings            |
 | `GET /media/tv/:id`     | Series metadata, cast, seasons, trailers, and regional watch listings |
+| `GET /media/weather`    | Current conditions in Fahrenheit, when configured                     |
 
 The development UI proxies these reads so browser requests stay same-origin.
 Film watch listings support US, GB, and CA.
-Media failures show a retry panel. The homepage keeps Your apps available.
+Media failures show a retry panel. Home keeps the Welcome and Your Apps available.
 There is no offline media mode or bundled catalog.
-The homepage cycles through Trending Today every ten seconds, once the next title's details are ready.
-The server does not cache results. Preact Query owns browser caching.
+Home picks a bundled wallpaper from the active theme at launch.
+The server caches weather for ten minutes and does not cache TMDB results.
 Better Fetch uses native fetch with a timeout and generated Zod validation.
 The packaged server accepts runtime environment variables only and does not load `.env` files:
 
-| Variable                | Default     | Purpose                        |
-| ----------------------- | ----------- | ------------------------------ |
-| `TMDB_API_ACCESS_TOKEN` | Required    | Server-only TMDB access token  |
-| `MEDIA_HOST`            | `127.0.0.1` | HTTP bind address              |
-| `MEDIA_PORT`            | `3002`      | HTTP port, between 1 and 65535 |
+| Variable                | Default     | Purpose                                   |
+| ----------------------- | ----------- | ----------------------------------------- |
+| `TMDB_API_ACCESS_TOKEN` | Required    | Server-only TMDB access token             |
+| `MEDIA_HOST`            | `127.0.0.1` | HTTP bind address                         |
+| `MEDIA_PORT`            | `3002`      | HTTP port, between 1 and 65535            |
+| `ZIP_CODE`              | Unset       | Server-only five-digit US ZIP for weather |
+
+Only the server sends the ZIP to Open-Meteo for geocoding. The TV receives the temperature and conditions.
+When `ZIP_CODE` is unset, Home omits weather.
 
 The homelab terminates HTTPS at `homescreen.veracoechea.com` and proxies API requests to this HTTP listener.
 It also owns LAN DNS, certificate renewal, and firewall restrictions.
@@ -186,6 +191,9 @@ The pinned v3 and v4 OpenAPI documents produce one schema file per version under
 Response defaults never invent missing upstream values.
 `generate.ts` adds Better Fetch registrations for consumed operations and formats the output.
 Generated schemas do not expose additional app-server routes.
+
+Run `bun run weather-api:generate` to regenerate the Open-Meteo Zod schemas and Better Fetch registrations.
+The forecast and geocoding OpenAPI documents are pinned in `packages/tooling/src/weather-api/pinned/`.
 
 Account, movie favorites, ratings, and watchlist previews use hardcoded UI data:
 

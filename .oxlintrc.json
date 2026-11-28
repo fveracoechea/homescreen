@@ -138,7 +138,10 @@
   ],
   "overrides": [
     {
-      "files": ["packages/contracts/src/tmdb/*.generated.ts"],
+      "files": [
+        "packages/contracts/src/tmdb/*.generated.ts",
+        "packages/contracts/src/open-meteo/*.generated.ts"
+      ],
       "rules": {
         "stylistic/padding-line-between-statements": "off"
       }

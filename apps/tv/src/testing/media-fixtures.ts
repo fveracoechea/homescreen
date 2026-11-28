@@ -57,6 +57,7 @@ export function showFixture(id = 84773): LiveShowDetails {
 
 export function mediaResponse(input: RequestInfo | URL) {
   const url = new URL(new Request(input).url);
+  if (url.pathname === "/media/weather") return Response.json({ weather: null });
   const id = Number(url.pathname.split("/").at(-1));
   if (url.pathname.startsWith("/media/movies/"))
     return films.has(id)

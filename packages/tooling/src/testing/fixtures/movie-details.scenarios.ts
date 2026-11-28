@@ -15,9 +15,8 @@ export async function assertDetails(input: {
 }) {
   const { view, artifacts, width, height } = input;
   await view.resize(width, height);
-  await waitFor(view, "document.querySelector('#featured-title')!==null");
-  await view.press("ArrowDown");
-  expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("featured-details");
+  await waitFor(view, "document.querySelector('[data-nav-id=trending-movie-693134]')!==null");
+  await view.evaluate("document.querySelector('[data-nav-id=trending-movie-693134]').focus()");
   await view.press("Enter");
   await waitFor(view, "document.querySelector('#film-title')!==null");
   expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("overview");
@@ -183,8 +182,8 @@ export async function assertDetails(input: {
   });
   await waitFor(view, `scrollY<${vertical}`);
   await view.evaluate("history.back()");
-  await waitFor(view, "document.querySelector('#featured-title')!==null");
-  expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("overview");
+  await waitFor(view, "document.querySelector('#home-greeting')!==null");
+  expect(await view.evaluate("document.activeElement.dataset.navRow")).toBe("app-tiles");
   await view.scrollTo('[data-nav-id="trending-movie-1368337"]');
   await view.evaluate("document.querySelector('[data-nav-id=trending-movie-1368337]').focus()");
   for (let index = 0; index < 5; index += 1) await view.press("ArrowRight");
@@ -255,7 +254,7 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
   );
   await waitFor(view, popularVisible);
   await view.click("#popular-tab-tv");
-  await waitFor(view, "document.querySelector('#popular-panel').textContent.includes('TV series')");
+  await waitFor(view, "document.querySelector('#popular-panel [data-nav-id^=popular-tv-]')!==null");
   await waitFor(view, popularVisible);
   await view.scrollTo('[data-nav-row="popular"]');
   await view.click('[data-nav-row="popular"]');
@@ -295,7 +294,7 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
     await view.evaluate(
       "document.querySelector('#watch-heading').closest('section').querySelector('h3').textContent",
     ),
-  ).toBe("No watch options yet");
+  ).toBe("No watch options listed");
   expect(await view.evaluate("document.querySelector('[data-nav-id=watch-source]')===null")).toBe(
     true,
   );
@@ -306,5 +305,5 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('h1')?.textContent==='Unable to load movie details'");
   await view.scrollTo('[data-nav-id="overview"]');
   await view.click('[data-nav-id="overview"]');
-  await waitFor(view, "document.querySelector('#featured-title')!==null");
+  await waitFor(view, "document.querySelector('#home-greeting')!==null");
 }

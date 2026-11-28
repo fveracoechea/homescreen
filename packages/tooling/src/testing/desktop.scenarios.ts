@@ -19,6 +19,12 @@ export function desktopAssertions({
     await waitFor(`document.querySelector('h1')?.textContent===${JSON.stringify(text)}`);
   }
 
+  async function offlineHome() {
+    await waitFor(
+      "document.querySelector('#home-greeting') && document.querySelector('[data-nav-id=retry-home]')",
+    );
+  }
+
   async function clickNavigation(selector: string) {
     await view.evaluate(
       `document.querySelector(${JSON.stringify(selector)}).focus({preventScroll:true})`,
@@ -32,23 +38,18 @@ export function desktopAssertions({
       features: [{ name: "prefers-reduced-motion", value: "reduce" }],
     });
     const initial = new URL(url).searchParams.get("route");
-    await heading(
-      initial === "/settings"
-        ? "Settings"
-        : initial
-          ? "Screen not found"
-          : "Unable to load recommendations",
-    );
+    if (initial) await heading(initial === "/settings" ? "Settings" : "Screen not found");
+    else await offlineHome();
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
     if (!initial) {
       expect(
         await view.evaluate(`Array.from(document.querySelectorAll('nav a'), link => ({
           page: link.getAttribute('aria-current'),
-          ring: getComputedStyle(link).boxShadow.includes('inset'),
+          background: getComputedStyle(link).backgroundColor,
         }))`),
       ).toEqual([
-        { page: "page", ring: true },
-        { page: null, ring: false },
+        { page: "page", background: "rgb(236, 239, 244)" },
+        { page: null, background: "rgba(0, 0, 0, 0)" },
       ]);
       await Bun.write(`${directory}/overview.png`, await view.screenshot());
       await view.press("Tab");
@@ -64,27 +65,27 @@ export function desktopAssertions({
       await view.reload();
       await heading(initial === "/settings" ? "Settings" : "Screen not found");
       await clickNavigation("nav a");
-      await heading("Unable to load recommendations");
+      await offlineHome();
       expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
       await clickNavigation("nav a:nth-child(2)");
       await heading("Settings");
     }
     expect(
       await view.evaluate(
-        "getComputedStyle(document.querySelector('nav a[aria-current=page]')).boxShadow.includes('inset')",
+        "getComputedStyle(document.querySelector('nav a[aria-current=page]')).backgroundColor",
       ),
-    ).toBe(true);
+    ).toBe("rgb(236, 239, 244)");
     await Bun.write(`${directory}/settings.png`, await view.screenshot());
     expect(await view.evaluate("document.querySelector('#app-search')===null")).toBe(true);
     expect(await view.evaluate("document.querySelector('#add-apps')!==null")).toBe(true);
     await view.reload();
     await heading("Settings");
     await view.evaluate("history.back()");
-    await heading("Unable to load recommendations");
+    await offlineHome();
     await view.evaluate("history.forward()");
     await heading("Settings");
     await clickNavigation("nav a");
-    await heading("Unable to load recommendations");
+    await offlineHome();
     await clickNavigation("nav a:nth-child(2)");
     await heading("Settings");
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
@@ -117,7 +118,7 @@ export function desktopAssertions({
     ).toBe("0.5");
     expect(
       await view.evaluate("getComputedStyle(document.querySelector('#secondary')).backgroundColor"),
-    ).toBe("rgb(32, 42, 57)");
+    ).toBe("rgb(59, 66, 82)");
     await view.evaluate("document.querySelector('#enabled').focus()");
     await view.press("Tab");
     expect(await view.evaluate("document.activeElement?.id")).toBe("secondary");
@@ -127,9 +128,9 @@ export function desktopAssertions({
     expect(await view.evaluate("getComputedStyle(document.activeElement).outlineWidth")).toBe(
       "3px",
     );
-    await waitFor("getComputedStyle(document.activeElement).outlineColor==='rgb(185, 221, 255)'");
+    await waitFor("getComputedStyle(document.activeElement).outlineColor==='rgb(136, 192, 208)'");
     expect(await view.evaluate("getComputedStyle(document.activeElement).outlineColor")).toBe(
-      "rgb(185, 221, 255)",
+      "rgb(136, 192, 208)",
     );
     await view.press("Enter");
     await view.press("Space");

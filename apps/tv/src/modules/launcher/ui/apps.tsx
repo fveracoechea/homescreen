@@ -122,6 +122,7 @@ function AppTile(props: AppTileProps) {
         data-nav-row="app-tiles"
         data-nav-item={app.appId}
         data-nav-action="preview"
+        data-nav-fallback="content"
         onClick={() => {
           if (!launch.isPending) launch.mutate();
         }}

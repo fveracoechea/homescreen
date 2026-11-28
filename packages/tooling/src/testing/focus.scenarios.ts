@@ -3,9 +3,9 @@ import { expect } from "bun:test";
 export async function assertFocusMotion(view: Bun.WebView, directory: string) {
   expect(
     await view.evaluate(
-      "getComputedStyle(document.querySelector('[role=tab][aria-selected=true]')).boxShadow.includes('inset')",
+      "getComputedStyle(document.querySelector('[role=tab][aria-selected=true]')).backgroundColor",
     ),
-  ).toBe(true);
+  ).toBe("rgb(236, 239, 244)");
   const targets = [
     { control: "#enabled", ring: "#enabled" },
     { control: "#secondary", ring: "#secondary" },
@@ -53,7 +53,7 @@ export async function assertFocusMotion(view: Bun.WebView, directory: string) {
         return {
           fadesIn: before !== middle && middle !== visible,
           fadesOut: style.outlineColor === before,
-          visible: visible === 'rgb(185, 221, 255)',
+          visible: visible === 'rgb(136, 192, 208)',
           stationary: style.outlineOffset === offset,
           duration: entering.effect.getTiming().duration,
         };
@@ -85,7 +85,7 @@ export async function assertFocusMotion(view: Bun.WebView, directory: string) {
       })()`),
     ).toEqual({
       control: target.control.slice(1),
-      color: "rgb(185, 221, 255)",
+      color: "rgb(136, 192, 208)",
       outline: "solid",
       immediate: true,
     });

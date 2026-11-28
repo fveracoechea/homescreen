@@ -90,9 +90,9 @@ test("a fresh home accepts directional input without Tab or pointer focus", asyn
   try {
     expect(document.activeElement === document.body).toBe(true);
     expect(press("ArrowDown")).toBe(true);
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("featured-details");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
     expect(press("ArrowRight")).toBe(true);
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("featured-details");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview Netflix");
     expect(press("Enter")).toBe(false);
   } finally {
     await page.close();
@@ -102,7 +102,7 @@ test("a fresh home accepts directional input without Tab or pointer focus", asyn
 test("settings edits pinned apps and shows credits without a companion connection", async () => {
   const page = await mount();
   try {
-    expect(page.root.querySelector("h1")?.textContent).toBe("Dune: Part Two");
+    expect(page.root.querySelector("h1")?.id).toBe("home-greeting");
     await act(() => page.root.querySelector<HTMLAnchorElement>("nav a:nth-child(2)")?.click());
     expect(page.root.querySelector("h1")?.textContent).toBe("Settings");
     expect(page.root.textContent).not.toContain("Not configured");
@@ -158,7 +158,7 @@ test("shell navigation and search-only history preserve content focus memory", a
     await act(() => {
       page.browser.dispatchEvent(new page.browser.PopStateEvent("popstate"));
     });
-    expect(page.root.querySelector("h1")?.textContent).toBe("Dune: Part Two");
+    expect(page.root.querySelector("h1")?.id).toBe("home-greeting");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe(id);
     const remembered = document.activeElement;
     page.browser.history.pushState(null, "", "?route=%2F%3Fsearch%3Donly");

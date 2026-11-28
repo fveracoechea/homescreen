@@ -10,7 +10,9 @@ import {
   ShowParams,
   ShowQuery,
 } from "@homescreen/contracts/media-catalog/schemas";
+import { WeatherOutput } from "@homescreen/contracts/weather/schemas";
 import { MediaCatalog } from "./modules/media-catalog/main";
+import { Weather } from "./modules/weather/main";
 import { Env } from "./env";
 
 export const mediaApp = new Hono()
@@ -23,6 +25,13 @@ export const mediaApp = new Hono()
     context.header("x-content-type-options", "nosniff");
   })
   .onError((_error, context) => context.json({ error: "Movie data is unavailable" }, 503))
+  .get("/weather", async (context) => {
+    try {
+      return context.json(WeatherOutput.parse({ weather: await Weather.current() }));
+    } catch {
+      return context.json({ error: "Weather is unavailable" }, 503);
+    }
+  })
   .get(
     "/discovery",
     validator("query", (value, context) => {

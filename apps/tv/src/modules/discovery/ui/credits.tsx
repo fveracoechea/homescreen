@@ -14,6 +14,9 @@ export function Credits() {
       <Text as="p" size="caption" tone="muted">
         Watch availability supplied by JustWatch via TMDB.
       </Text>
+      <Text as="p" size="caption" tone="muted">
+        Nord wallpaper photography by Francesco Ungaro, Nunzio Guerrera, and Raul Ling via Pexels.
+      </Text>
     </aside>
   );
 }

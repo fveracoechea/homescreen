@@ -15,7 +15,7 @@ export const scenarios = [
       name: "movie-details-empty-watch-options",
       route: "/movies/1003596",
       headingId: "watch-heading",
-      title: "No watch options yet",
+      title: "No watch options listed",
     },
   ].map((empty): BrowserScenario => ({
     name: empty.name,
@@ -38,7 +38,7 @@ export const scenarios = [
           );
           expect(
             await view.evaluate(
-              `${section}.querySelector('h3').parentElement.parentElement.getBoundingClientRect().height>=288`,
+              `${section}.querySelector('h3').parentElement.parentElement.getBoundingClientRect().height>=192`,
             ),
           ).toBe(true);
           expect(

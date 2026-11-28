@@ -30,6 +30,7 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
       port: 0,
       async fetch(request) {
         const url = new URL(request.url);
+        if (url.pathname === "/media/weather") return Response.json({ weather: null });
         if (url.pathname === "/media/discovery") {
           await home.promise;
           return Response.json({
@@ -69,22 +70,24 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
       },
       async run(view) {
         await view.resize(width, 800);
-        await waitFor(view, "document.querySelector('[aria-label=\"Loading featured title\"]')");
-        expect(
-          await view.evaluate(
-            "document.querySelector('[aria-label=\"Loading featured title\"]').closest('section').querySelector('[class*=animate-pulse]')===null",
-          ),
-        ).toBe(true);
+        await waitFor(
+          view,
+          "document.querySelector('#home-greeting') && document.querySelector('#trending-panel output')",
+        );
         const shelves =
           "document.querySelector('#trending-heading').getBoundingClientRect().top+scrollY";
-        const rail = "document.querySelector('#trending-panel').getBoundingClientRect().height";
+        const posterSize = `(()=>{
+          const {width,height}=document.querySelector('#trending-panel li > :first-child')
+            .getBoundingClientRect();
+          return {width,height};
+        })()`;
         const initialTop = await view.evaluate(shelves);
-        const initialRail = await view.evaluate(rail);
+        const initialPosterSize = await view.evaluate(posterSize);
         await Bun.write(`${artifacts}/home-loading.png`, await view.screenshot());
         home.resolve();
-        await waitFor(view, "document.querySelector('#featured-title')");
+        await waitFor(view, "document.querySelector('#trending-panel [data-nav-id]')");
         expect(await view.evaluate(shelves)).toBe(initialTop);
-        expect(await view.evaluate(rail)).toBe(initialRail);
+        expect(await view.evaluate(posterSize)).toEqual(initialPosterSize);
         expect(await view.evaluate("document.documentElement.scrollWidth<=innerWidth")).toBe(true);
         await view.evaluate(`(()=>{
             window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
@@ -132,7 +135,7 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
             window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
             document.querySelector('[data-nav-id=overview]').click();
           })()`);
-        await waitFor(view, "document.querySelector('#featured-title')");
+        await waitFor(view, "document.querySelector('#home-greeting')");
         expect(await view.evaluate("scrollY")).toBe(0);
       },
     };

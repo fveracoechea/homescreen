@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw/http";
 import { getResponse, type HttpHandler } from "msw";
 
 Bun.env.TMDB_API_ACCESS_TOKEN = "synthetic-test-token";
+delete Bun.env.ZIP_CODE;
 const { mediaApp } = await import("./main");
 
 const handlers: HttpHandler[] = [];
@@ -32,6 +33,12 @@ test("packaged file-origin apps can read API errors without credentials", async 
   expect(response.status).toBe(400);
   expect(response.headers.get("access-control-allow-origin")).toBe("*");
   expect(response.headers.has("access-control-allow-credentials")).toBe(false);
+});
+
+test("weather stays off without a server ZIP", async () => {
+  const response = await mediaApp.request("/media/weather");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ weather: null });
 });
 
 test("invalid app queries fail before any upstream request", async () => {

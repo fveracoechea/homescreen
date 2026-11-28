@@ -73,10 +73,10 @@ test("home film links navigate through preact-iso to live details and back", asy
     expect(root.querySelector('[data-nav-id="back-to-films"]') === null).toBe(true);
     expect(window.location.pathname).toBe("/desktop/index.html");
     await act(() => root.querySelector<HTMLAnchorElement>('[data-nav-id="overview"]')?.click());
-    expect(root.querySelector("h1")?.textContent).toBe("Dune: Part Two");
+    expect(root.querySelector("h1")?.id).toBe("home-greeting");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
     await act(() =>
-      root.querySelector<HTMLAnchorElement>('[data-nav-id="featured-details"]')?.click(),
+      root.querySelector<HTMLAnchorElement>('[data-nav-id="trending-movie-693134"]')?.click(),
     );
     expect(root.querySelector("#film-title")?.textContent).toBe("Dune: Part Two");
     const trailer = root.querySelector<HTMLAnchorElement>('[data-nav-row="videos"]');

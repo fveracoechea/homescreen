@@ -9,6 +9,15 @@ export class EnvironmentValidationError extends Error {
 export const Env = createEnv({
   server: {
     TMDB_API_ACCESS_TOKEN: z.string().min(1),
+    ZIP_CODE: z
+      .string()
+      .trim()
+      .regex(/^\d{5}$/)
+      .optional()
+      .catch(() => {
+        console.warn("Invalid ZIP_CODE; weather is disabled");
+        return undefined;
+      }),
     MEDIA_HOST: z.string().min(1).default("127.0.0.1"),
     MEDIA_PORT: z.coerce.number().int().min(1).max(65535).default(3002),
   },

@@ -1,6 +1,6 @@
 import { buildDesktop } from "./build";
 import { StaticMedia } from "./static-media";
-import { createMediaProxy } from "./media-proxy";
+import { createMediaProxy, isMediaProxyPath } from "./media-proxy";
 import { z } from "zod";
 
 export function startDev(port = 3001, mediaPort = 3002) {
@@ -20,8 +20,7 @@ export function startDev(port = 3001, mediaPort = 3002) {
         return new Response("Request denied", { status: 403 });
       if (request.method !== "GET" || request.body)
         return new Response("Method not allowed", { status: 405 });
-      if (/^\/media\/(catalog$|discovery$|(?:movies|tv)(?:\/|$))/.test(path))
-        return movie(path + url.search, request.signal);
+      if (isMediaProxyPath(path)) return movie(path + url.search, request.signal);
       if (path === "/" || path === "/index.html") {
         await buildDesktop();
         const html = await Bun.file("apps/tv/dist/index.html").text();

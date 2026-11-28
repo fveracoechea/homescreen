@@ -1,0 +1,5 @@
+forecast.openapi
+https://github.com/open-meteo/open-meteo/blob/ecd65b64d966224046aaebbcda33a216f0ebd731/openapi/forecast.yml
+
+geocoding.openapi
+https://github.com/open-meteo/geocoding-api/blob/4b39970b16544e565381b37771bdd4b018b71bee/openapi/geocoding.yml

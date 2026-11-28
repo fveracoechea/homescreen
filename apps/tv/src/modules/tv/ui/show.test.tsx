@@ -440,7 +440,7 @@ test("unknown TV deep links retain an actionable home recovery", async () => {
     await act(() => root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]')?.click());
     await flush();
     await flush();
-    expect(root.querySelector("#featured-title")?.textContent).toBe("Dune: Part Two");
+    expect(root.querySelector("h1")?.id).toBe("home-greeting");
   } finally {
     await fixture.dispose();
   }
