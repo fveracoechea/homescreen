@@ -223,7 +223,7 @@ async function external(view: Bun.WebView, ids: readonly string[]) {
 }
 
 export async function assertNavigation(view: Bun.WebView, artifacts: string) {
-  await waitFor(view, "document.querySelector('#home-greeting')!==null");
+  await waitFor(view, "document.querySelector('#home-heading')!==null");
   const initialWallpaper = await view.evaluate(wallpaper);
   expect(initialWallpaper).toMatch(/\/media\/[a-f0-9]+\.webp/);
   expect(
@@ -551,11 +551,11 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await view.press("ArrowLeft");
   await focused(view, "overview");
   await view.press("Enter");
-  await waitFor(view, "document.querySelector('#home-greeting')!==null");
+  await waitFor(view, "document.querySelector('#home-heading')!==null");
   await focused(view, "overview");
   const previousWallpaper = await view.evaluate(wallpaper);
   await view.reload();
-  await waitFor(view, "document.querySelector('#home-greeting')!==null");
+  await waitFor(view, "document.querySelector('#home-heading')!==null");
   expect(await view.evaluate(wallpaper)).not.toBe(previousWallpaper);
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
   expect(before).toContain("configured.1");

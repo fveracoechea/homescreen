@@ -440,7 +440,7 @@ test("unknown TV deep links retain an actionable home recovery", async () => {
     await act(() => root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]')?.click());
     await flush();
     await flush();
-    expect(root.querySelector("h1")?.id).toBe("home-greeting");
+    expect(root.querySelector("h1")?.id).toBe("home-heading");
   } finally {
     await fixture.dispose();
   }

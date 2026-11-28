@@ -102,7 +102,7 @@ test("a fresh home accepts directional input without Tab or pointer focus", asyn
 test("settings edits pinned apps and shows credits without a companion connection", async () => {
   const page = await mount();
   try {
-    expect(page.root.querySelector("h1")?.id).toBe("home-greeting");
+    expect(page.root.querySelector("h1")?.id).toBe("home-heading");
     await act(() => page.root.querySelector<HTMLAnchorElement>("nav a:nth-child(2)")?.click());
     expect(page.root.querySelector("h1")?.textContent).toBe("Settings");
     expect(page.root.textContent).not.toContain("Not configured");
@@ -158,7 +158,7 @@ test("shell navigation and search-only history preserve content focus memory", a
     await act(() => {
       page.browser.dispatchEvent(new page.browser.PopStateEvent("popstate"));
     });
-    expect(page.root.querySelector("h1")?.id).toBe("home-greeting");
+    expect(page.root.querySelector("h1")?.id).toBe("home-heading");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe(id);
     const remembered = document.activeElement;
     page.browser.history.pushState(null, "", "?route=%2F%3Fsearch%3Donly");

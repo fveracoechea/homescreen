@@ -55,20 +55,19 @@ async function mount(respond: (url: URL) => Response) {
 }
 
 function checkWelcomeLayout(welcome: Element) {
-  expect(welcome.querySelector("h1")?.textContent).toBe("Good morning");
+  expect(welcome.querySelector("h1.sr-only")?.textContent).toBe("Home");
   expect(welcome.querySelector("time")?.textContent).toBe("6:53 AM");
   expect(welcome.querySelector('[data-slot="home-date"]')?.textContent).toBe(
     "Saturday, November 28",
   );
-  const greeting = welcome.querySelector('[data-slot="home-greeting-row"]');
-  expect(greeting?.textContent).toContain("51°F");
-  expect(greeting?.textContent).toContain("Partly cloudy");
-  expect(greeting?.nextElementSibling?.getAttribute("data-slot")).toBe("home-time-and-date");
-  expect(greeting?.nextElementSibling?.nextElementSibling?.getAttribute("data-slot")).toBe(
-    "weather-forecast",
-  );
+  const conditions = welcome.querySelector('[data-slot="weather-current"]');
+  expect(conditions?.textContent).toContain("51°F");
+  expect(conditions?.textContent).toContain("Partly cloudy");
+  const timeAndDate = conditions?.nextElementSibling;
+  expect(timeAndDate?.getAttribute("data-slot")).toBe("home-time-and-date");
+  expect(timeAndDate?.nextElementSibling?.getAttribute("data-slot")).toBe("weather-forecast");
   expect(welcome.querySelector("h2")).toBeNull();
-  expect(welcome.textContent).not.toContain("Weather data by Open-Meteo");
+  expect(conditions?.querySelector("a")).toBeNull();
 }
 
 function checkDailyForecast(welcome: Element) {
@@ -79,6 +78,24 @@ function checkDailyForecast(welcome: Element) {
   expect(dates.at(-1)).toBe("2026-12-05");
   expect(days[0]?.textContent).toContain("High 58°");
   expect(days[0]?.textContent).toContain("Low 42°");
+}
+
+function checkForecastGuides(hourly: Element) {
+  const axisLabels = [...hourly.querySelectorAll("svg text")].filter(
+    (node) => node.textContent !== "Now",
+  );
+  expect(axisLabels.every((label) => label.getAttribute("opacity") === "1")).toBe(true);
+  expect(axisLabels.every((label) => Number(label.getAttribute("font-size")) >= 16)).toBe(true);
+
+  const gridLines = [...hourly.querySelectorAll(".ts-chart__grid line")];
+  const vertical = gridLines.filter((line) => line.getAttribute("x1") === line.getAttribute("x2"));
+  const horizontal = gridLines.filter(
+    (line) => line.getAttribute("y1") === line.getAttribute("y2"),
+  );
+  expect(vertical).toHaveLength(9);
+  expect(horizontal.length).toBeGreaterThan(0);
+  expect(gridLines.every((line) => line.getAttribute("stroke-dasharray") === "1 4")).toBe(true);
+  expect(gridLines.every((line) => line.getAttribute("stroke-linecap") === "round")).toBe(true);
 }
 
 test("Home shows the rolling forecast below the clock and date", async () => {
@@ -121,11 +138,10 @@ test("Home shows the rolling forecast below the clock and date", async () => {
     if (!hourly) throw new Error("Hourly forecast is missing");
     const labels = () => [...hourly.querySelectorAll("svg text")].map((node) => node.textContent);
     const hours = () => labels().filter((label) => /^\d{1,2}[ap]m$/.test(label ?? ""));
-    expect(hours()).toHaveLength(17);
-    expect(hours().slice(0, 3)).toEqual(["2am", "3am", "4am"]);
-    expect(hours().at(-1)).toBe("6pm");
+    expect(hours()).toEqual(["2am", "4am", "6am", "8am", "10am", "12pm", "2pm", "4pm", "6pm"]);
     expect(labels()).toContain("Now");
     expect(labels()).toContain("100%");
+    checkForecastGuides(hourly);
     const readings = hourly.querySelectorAll("li");
     expect(readings).toHaveLength(17);
     expect(readings[1]?.textContent).not.toContain("% humidity");
@@ -142,7 +158,6 @@ test("Home shows the rolling forecast below the clock and date", async () => {
       "current hour: 48°F, 74% humidity",
     );
     expect(requests.filter((path) => path === "/media/weather")).toHaveLength(1);
-    welcome.querySelector<HTMLAnchorElement>("a")?.focus();
     document.activeElement?.dispatchEvent(
       new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
     );
@@ -153,7 +168,7 @@ test("Home shows the rolling forecast below the clock and date", async () => {
   }
 });
 
-test("Home updates the greeting at noon and 6 PM without reloading", async () => {
+test("Home updates the clock at noon without reloading", async () => {
   vi.useFakeTimers({ now: new Date(2026, 9, 30, 11, 59, 59) });
   try {
     const page = await mount((url) =>
@@ -162,14 +177,12 @@ test("Home updates the greeting at noon and 6 PM without reloading", async () =>
         : Response.json({ source: "live", items: [] }),
     );
     try {
-      const greeting = page.root.querySelector("#home-greeting");
-      expect(greeting?.textContent).toBe("Good morning");
+      const clock = page.root.querySelector('[data-slot="home-clock"]');
+      expect(clock?.textContent).toBe("11:59 AM");
       await advanceClock(999);
-      expect(greeting?.textContent).toBe("Good morning");
+      expect(clock?.textContent).toBe("11:59 AM");
       await advanceClock(1);
-      expect(greeting?.textContent).toBe("Good afternoon");
-      await advanceClock(6 * 60 * 60 * 1000);
-      expect(greeting?.textContent).toBe("Good evening");
+      expect(clock?.textContent).toBe("12:00 PM");
     } finally {
       vi.useRealTimers();
       await page.dispose();
@@ -187,7 +200,7 @@ test("Home keeps the clock and apps when weather is off and recommendations fail
   );
   try {
     await settle();
-    expect(page.root.querySelector("#home-greeting")?.closest("[hidden]")).toBeNull();
+    expect(page.root.querySelector("#home-heading")?.closest("[hidden]")).toBeNull();
     expect(page.root.querySelector("time")?.getAttribute("datetime")).toBeTruthy();
     expect(page.root.querySelector("#apps-heading")?.textContent).toBe("Your Apps");
     expect(page.root.textContent).toContain("Unable to load recommendations");

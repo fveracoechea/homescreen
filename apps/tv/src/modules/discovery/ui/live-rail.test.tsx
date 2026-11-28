@@ -95,7 +95,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
         root,
       ),
     );
-    expect(root.querySelector("h1#home-greeting") !== null).toBe(true);
+    expect(root.querySelector("h1#home-heading") !== null).toBe(true);
     expect(root.querySelector("#trending-panel output .aspect-\\[2\\/3\\]") !== null).toBe(true);
     expect(root.querySelectorAll('#trending-panel [aria-hidden="true"] > li')).toHaveLength(6);
     expect(root.querySelector("#trailers-panel output .aspect-video") !== null).toBe(true);
@@ -137,7 +137,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     expect(root.querySelector("#popular-tab-rent")?.getAttribute("aria-selected")).toBe("true");
     await act(() => root.querySelector<HTMLButtonElement>("#trending-tab-week")?.click());
     await flush();
-    expect(root.querySelector("h1")?.id).toBe("home-greeting");
+    expect(root.querySelector("h1")?.id).toBe("home-heading");
     expect(root.querySelector("#trending-panel")?.textContent).toContain("week");
     expect(requests.at(-1)?.searchParams.get("section")).toBe("trending");
     expect(requests.at(-1)?.searchParams.get("category")).toBe("week");

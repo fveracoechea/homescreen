@@ -182,7 +182,7 @@ export async function assertDetails(input: {
   });
   await waitFor(view, `scrollY<${vertical}`);
   await view.evaluate("history.back()");
-  await waitFor(view, "document.querySelector('#home-greeting')!==null");
+  await waitFor(view, "document.querySelector('#home-heading')!==null");
   expect(await view.evaluate("document.activeElement.dataset.navRow")).toBe("app-tiles");
   await view.scrollTo('[data-nav-id="trending-movie-1368337"]');
   await view.evaluate("document.querySelector('[data-nav-id=trending-movie-1368337]').focus()");
@@ -305,5 +305,5 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('h1')?.textContent==='Unable to load movie details'");
   await view.scrollTo('[data-nav-id="overview"]');
   await view.click('[data-nav-id="overview"]');
-  await waitFor(view, "document.querySelector('#home-greeting')!==null");
+  await waitFor(view, "document.querySelector('#home-heading')!==null");
 }

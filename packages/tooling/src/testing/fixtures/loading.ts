@@ -72,7 +72,7 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
         await view.resize(width, 800);
         await waitFor(
           view,
-          "document.querySelector('#home-greeting') && document.querySelector('#trending-panel output')",
+          "document.querySelector('#home-heading') && document.querySelector('#trending-panel output')",
         );
         const shelves =
           "document.querySelector('#trending-heading').getBoundingClientRect().top+scrollY";
@@ -135,7 +135,7 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
             window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
             document.querySelector('[data-nav-id=overview]').click();
           })()`);
-        await waitFor(view, "document.querySelector('#home-greeting')");
+        await waitFor(view, "document.querySelector('#home-heading')");
         expect(await view.evaluate("scrollY")).toBe(0);
       },
     };

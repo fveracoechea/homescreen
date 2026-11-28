@@ -6,12 +6,8 @@ import { Weather } from "../../weather/main";
 
 const welcome = tv({
   slots: {
-    page: [
-      "relative min-h-[var(--home-welcome-height)] pb-6 pt-[clamp(1rem,4vh,3.5rem)]",
-      "lg:grid lg:grid-cols-2 [@media(max-height:800px)]:pt-3",
-    ],
+    page: ["relative min-h-[var(--home-welcome-height)] pb-6 pt-2", "lg:grid lg:grid-cols-2"],
     section: "min-w-0 lg:pr-6",
-    greeting: "flex flex-wrap items-center gap-x-4 gap-y-1",
     clock: "mt-2 flex items-baseline gap-2 whitespace-nowrap font-medium tabular-nums",
     digits: "text-[length:var(--type-clock)] leading-none tracking-[-0.045em]",
     period: "text-[length:var(--type-clock-period)] text-[var(--color-muted)]",
@@ -51,12 +47,6 @@ function subscribeToMinute(notify: () => void) {
   };
 }
 
-function greeting(hour: number) {
-  if (hour >= 5 && hour < 12) return "Good morning";
-  if (hour >= 12 && hour < 18) return "Good afternoon";
-  return "Good evening";
-}
-
 export function Welcome() {
   const timestamp = useSyncExternalStore(subscribeToMinute, readMinute);
   const now = new Date(timestamp);
@@ -69,13 +59,11 @@ export function Welcome() {
   const period = parts.find(({ type }) => type === "dayPeriod")?.value;
   return (
     <Page data-slot="home-welcome-content" class={classes.page()}>
-      <section data-slot="home-welcome" aria-labelledby="home-greeting" class={classes.section()}>
-        <div data-slot="home-greeting-row" class={classes.greeting()}>
-          <Text as="h1" size="caption" id="home-greeting">
-            {greeting(now.getHours())}
-          </Text>
-          <Weather.UI.CurrentConditions />
-        </div>
+      <section data-slot="home-welcome" aria-labelledby="home-heading" class={classes.section()}>
+        <h1 id="home-heading" class="sr-only">
+          Home
+        </h1>
+        <Weather.UI.CurrentConditions />
         <div data-slot="home-time-and-date">
           <time data-slot="home-clock" class={classes.clock()} dateTime={now.toISOString()}>
             <span class={classes.digits()}>{digits}</span>{" "}

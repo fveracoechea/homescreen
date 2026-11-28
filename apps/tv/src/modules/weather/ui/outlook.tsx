@@ -1,4 +1,3 @@
-import { InfoIcon } from "lucide-preact";
 import { tv } from "tailwind-variants";
 import { describeCondition } from "../conditions";
 import { useWeather } from "../weather-query";
@@ -11,8 +10,7 @@ const outlook = tv({
     icon: "size-5 text-[var(--color-focus)] sm:size-6",
     temperature: "text-[length:var(--type-caption)] font-semibold tabular-nums",
     condition: "text-[length:var(--type-caption)] text-[var(--color-muted)]",
-    source: "inline-flex size-8 items-center justify-center text-[var(--color-muted)]",
-    forecast: "mt-4 grid gap-6",
+    forecast: "mt-4 grid gap-8 sm:gap-10",
   },
 });
 const classes = outlook();
@@ -27,16 +25,6 @@ export function CurrentConditions() {
       {Icon && <Icon aria-hidden="true" class={classes.icon()} />}
       <span class={classes.temperature()}>{Math.round(temperatureF)}°F</span>
       <span class={classes.condition()}>{label}</span>
-      <a
-        class={classes.source()}
-        href="https://open-meteo.com/en/licence"
-        target="_blank"
-        rel="noreferrer"
-        aria-label="Open-Meteo weather source and licence"
-        title="Open-Meteo • CC BY 4.0"
-      >
-        <InfoIcon class="size-4" aria-hidden="true" />
-      </a>
     </div>
   );
 }

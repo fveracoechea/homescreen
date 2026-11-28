@@ -222,7 +222,7 @@ test("failed live refresh hides retained recommendations and remote navigation r
         ?.items,
     ).toEqual([discoveryMovie]);
     expect(fixture.root.querySelector("#trending-panel")?.closest("[hidden]") !== null).toBe(true);
-    expect(fixture.root.querySelector("#home-greeting")?.closest("[hidden]")).toBeNull();
+    expect(fixture.root.querySelector("#home-heading")?.closest("[hidden]")).toBeNull();
     expect(fixture.root.textContent).toContain("Unable to load recommendations");
     fixture.root.querySelector<HTMLElement>(":focus")?.blur();
     fixture.browser.document.dispatchEvent(
@@ -368,7 +368,7 @@ test("live Home and film routes use inferred RPC reads without browser credentia
         root,
       ),
     );
-    expect(root.querySelector("h1")?.id).toBe("home-greeting");
+    expect(root.querySelector("h1")?.id).toBe("home-heading");
     expect(root.textContent).not.toContain("Live titles from TMDB");
     const link = root.querySelector<HTMLAnchorElement>('[data-nav-id="trending-movie-11"]');
     expect(link).not.toBeNull();

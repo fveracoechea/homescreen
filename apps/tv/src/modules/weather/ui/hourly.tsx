@@ -1,3 +1,4 @@
+import type { ChartGuideLineStyle } from "@tanstack/charts";
 import { lineY } from "@tanstack/charts/line";
 import { Chart } from "@tanstack/charts/preact";
 import { ruleX } from "@tanstack/charts/rule";
@@ -20,7 +21,14 @@ const hourly = tv({
 const classes = hourly();
 const hourMs = 60 * 60 * 1000;
 const offsets = Array.from({ length: 17 }, (_, index) => index - 4);
+const tickOffsets = offsets.filter((offset) => offset % 2 === 0);
 const humidityDash = "5 4";
+const dottedGrid: ChartGuideLineStyle = {
+  stroke: chartPaint.grid,
+  strokeOpacity: 0.75,
+  strokeDasharray: "1 4",
+  lineCap: "round",
+};
 
 interface HourlyForecastProps {
   hours: WeatherReading["hourly"];
@@ -88,26 +96,28 @@ function prepareChart(hours: HourlyForecastProps["hours"], currentHour: number, 
   ];
   const definition = defineChart(
     ({ width }) => {
-      const fontSize = width < 460 ? 12 : width < 825 ? 13 : 15;
-      const rotate = width < 460 ? -65 : width < 825 ? -40 : 0;
+      const fontSize = width < 460 ? 14 : width < 825 ? 16 : 20;
+      const rotate = width < 460 ? -65 : width < 540 ? -30 : 0;
+      const tickLabels = { fontSize, opacity: 1 };
       return {
         marks,
         scales: {
           x: {
             scale: scaleLinear().domain([-4.35, 12.35]),
+            grid: dottedGrid,
             axis: {
               line: { stroke: chartPaint.grid },
-              ticks: { values: offsets, size: 3, format: formatTick },
-              tickLabels: { fontSize, thin: false, rotate },
+              ticks: { values: tickOffsets, size: 3, format: formatTick },
+              tickLabels: { ...tickLabels, thin: false, rotate },
             },
           },
           y: {
             scale: scaleLinear().domain([low - padding, high + padding]),
-            grid: { stroke: chartPaint.grid, strokeOpacity: 0.45 },
+            grid: dottedGrid,
             axis: {
               line: false,
               ticks: { count: 3, line: false, format: (value: number) => `${value}°` },
-              tickLabels: { fontSize },
+              tickLabels,
             },
           },
           humidity: {
@@ -117,7 +127,7 @@ function prepareChart(hours: HourlyForecastProps["hours"], currentHour: number, 
             axis: hasHumidity && {
               line: false,
               ticks: { values: [0, 50, 100], line: false, format: (value: number) => `${value}%` },
-              tickLabels: { fontSize },
+              tickLabels,
             },
           },
         },
