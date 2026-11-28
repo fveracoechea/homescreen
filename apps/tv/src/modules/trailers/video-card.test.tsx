@@ -16,7 +16,7 @@ test("trailer artwork uses a padded quarter-circle corner icon", () => {
       row="trailers"
     />,
   );
-  expect(markup).toContain("absolute bottom-0 right-0");
+  expect(markup).toContain("absolute -bottom-px -right-px");
   expect(markup).toContain("size-14");
   expect(markup).toContain("rounded-tl-full p-2.5");
   expect(markup).toContain("size-6");
