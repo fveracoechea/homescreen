@@ -71,8 +71,8 @@ export function App() {
   return (
     <Navigation.UI.Scope path={path} entryFocus={mediaDetails ? "overview" : undefined}>
       <Page>
-        <header class={classes.header()}>
-          <nav aria-label="Screens" class={screenNav.group()}>
+        <header data-slot="screen-header" class={classes.header()}>
+          <nav data-slot="screen-tabs" aria-label="Screens" class={screenNav.group()}>
             <a
               href={routeHref(
                 Navigation.links.home({ returnTo: mediaDetails ? query.returnTo : undefined }),

@@ -13,6 +13,7 @@ export function Tabs(props: TabsProps) {
   const { id, label, options, value, onSelect } = props;
   return (
     <div
+      data-slot="tabs"
       role="tablist"
       tabIndex={-1}
       aria-label={label}

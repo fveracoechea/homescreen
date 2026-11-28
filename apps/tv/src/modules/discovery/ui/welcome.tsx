@@ -6,18 +6,16 @@ import { Weather } from "../../weather/main";
 
 const welcome = tv({
   slots: {
-    section: "relative",
     page: [
-      "min-h-[var(--home-welcome-height)] pb-8 pt-[clamp(2.5rem,9vh,8rem)]",
-      "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)]",
-      "lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:pt-[clamp(2rem,7vh,7rem)]",
-      "lg:[@media(max-height:800px)]:py-3",
+      "relative min-h-[var(--home-welcome-height)] pb-6 pt-[clamp(1rem,4vh,3.5rem)]",
+      "lg:grid lg:grid-cols-2 [@media(max-height:800px)]:pt-3",
     ],
-    greeting: "lg:col-start-1 lg:row-start-1",
-    clock: ["flex items-baseline gap-3 whitespace-nowrap sm:gap-5", "font-medium tabular-nums"],
-    digits: ["text-[length:var(--type-clock)]", "leading-none tracking-[-0.075em]"],
+    section: "min-w-0 lg:pr-6",
+    greeting: "flex flex-wrap items-center gap-x-4 gap-y-1",
+    clock: "mt-2 flex items-baseline gap-2 whitespace-nowrap font-medium tabular-nums",
+    digits: "text-[length:var(--type-clock)] leading-none tracking-[-0.045em]",
     period: "text-[length:var(--type-clock-period)] text-[var(--color-muted)]",
-    date: "mt-2",
+    date: "mt-1",
   },
 });
 const classes = welcome();
@@ -60,7 +58,8 @@ function greeting(hour: number) {
 }
 
 export function Welcome() {
-  const now = new Date(useSyncExternalStore(subscribeToMinute, readMinute));
+  const timestamp = useSyncExternalStore(subscribeToMinute, readMinute);
+  const now = new Date(timestamp);
   const parts = timeFormat.formatToParts(now);
   const digits = parts
     .filter(({ type }) => type !== "dayPeriod")
@@ -69,22 +68,25 @@ export function Welcome() {
     .trim();
   const period = parts.find(({ type }) => type === "dayPeriod")?.value;
   return (
-    <section aria-labelledby="home-greeting" class={classes.section()}>
-      <Page class={classes.page()}>
-        <div class={classes.greeting()}>
-          <Text as="h1" size="caption" tone="muted" id="home-greeting">
+    <Page data-slot="home-welcome-content" class={classes.page()}>
+      <section data-slot="home-welcome" aria-labelledby="home-greeting" class={classes.section()}>
+        <div data-slot="home-greeting-row" class={classes.greeting()}>
+          <Text as="h1" size="caption" id="home-greeting">
             {greeting(now.getHours())}
           </Text>
-          <time class={classes.clock()} dateTime={now.toISOString()}>
+          <Weather.UI.CurrentConditions />
+        </div>
+        <div data-slot="home-time-and-date">
+          <time data-slot="home-clock" class={classes.clock()} dateTime={now.toISOString()}>
             <span class={classes.digits()}>{digits}</span>{" "}
             <span class={classes.period()}>{period}</span>
           </time>
-          <Text as="p" size="caption" class={classes.date()}>
+          <Text as="p" size="caption" tone="muted" class={classes.date()} data-slot="home-date">
             {dateFormat.format(now)}
           </Text>
         </div>
-        <Weather.UI.Outlook />
-      </Page>
-    </section>
+        <Weather.UI.Forecast now={timestamp} />
+      </section>
+    </Page>
   );
 }

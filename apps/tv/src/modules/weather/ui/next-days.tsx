@@ -1,16 +1,11 @@
 import { tv } from "tailwind-variants";
-import { Text } from "../../../components/typography/typography";
 import { describeCondition } from "../conditions";
 import type { WeatherReading } from "../weather-query";
 
 const week = tv({
   slots: {
-    root: "border-t border-[var(--color-border)] pt-3",
-    days: "mt-2 grid grid-cols-4 gap-1.5 lg:grid-cols-7",
-    day: [
-      "flex min-w-0 flex-col items-center gap-1 px-1 py-2 text-center",
-      "rounded-[var(--radius-card)] bg-[var(--color-panel)] text-sm xl:text-base",
-    ],
+    days: "grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-7",
+    day: "flex min-w-0 flex-col items-center gap-1 text-center text-sm xl:text-base",
     icon: "size-5 text-[var(--color-focus)] xl:size-6",
     temperatures: "flex flex-wrap justify-center gap-x-1 tabular-nums",
     low: "text-[var(--color-muted)]",
@@ -32,16 +27,13 @@ interface NextDaysProps {
 export function NextDays(props: NextDaysProps) {
   const { days } = props;
   return (
-    <section class={classes.root()} aria-labelledby="weather-next-days">
-      <Text as="h2" size="caption" class="font-semibold" id="weather-next-days">
-        {days.length === 7 ? "Next 7 days" : "Upcoming days"}
-      </Text>
-      <ul class={classes.days()}>
+    <section data-slot="weather-next-days" aria-label="Upcoming daily forecast">
+      <ul data-slot="weather-daily-list" class={classes.days()}>
         {days.map(({ date, highF, lowF, conditionCode }) => {
           const { icon: Icon, label } = describeCondition(conditionCode, true);
           const day = new Date(date);
           return (
-            <li key={date} class={classes.day()}>
+            <li key={date} data-slot="weather-day" class={classes.day()}>
               <time dateTime={date} aria-label={fullDate.format(day)}>
                 {weekday.format(day)}
               </time>

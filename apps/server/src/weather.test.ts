@@ -36,7 +36,7 @@ test("provider failures do not expose the upstream error or ZIP", async () => {
   }
 });
 
-test("weather exposes today's local hours and the seven days after today", async () => {
+test("weather exposes hourly readings across midnight and seven days after today", async () => {
   const time = [
     "2026-10-30",
     "2026-10-31",
@@ -47,6 +47,10 @@ test("weather exposes today's local hours and the seven days after today", async
     "2026-11-05",
     "2026-11-06",
   ];
+  const unix = (date: string) => Date.parse(date) / 1000;
+  const yesterday = "2026-10-29T23:00:00-04:00";
+  const midnight = "2026-10-30T00:00:00-04:00";
+  const afterMidnight = "2026-10-30T01:00:00-04:00";
   const handlers = [
     http.get("https://geocoding-api.open-meteo.com/v1/search", ({ request }) => {
       const query = new URL(request.url).searchParams;
@@ -66,9 +70,12 @@ test("weather exposes today's local hours and the seven days after today", async
       expect(query.get("longitude")).toBe("-71.11");
       expect(query.get("temperature_unit")).toBe("fahrenheit");
       expect(query.get("timezone")).toBe("auto");
+      expect(query.get("timeformat")).toBe("unixtime");
+      expect(query.get("past_hours")).toBe("5");
+      expect(query.get("forecast_hours")).toBe("14");
       expect(query.get("forecast_days")).toBe("8");
       expect(query.getAll("current")).toEqual(["temperature_2m", "weather_code", "is_day"]);
-      expect(query.getAll("hourly")).toEqual(["temperature_2m", "weather_code", "is_day"]);
+      expect(query.getAll("hourly")).toEqual(["temperature_2m", "relative_humidity_2m"]);
       expect(query.getAll("daily")).toEqual([
         "temperature_2m_max",
         "temperature_2m_min",
@@ -78,15 +85,20 @@ test("weather exposes today's local hours and the seven days after today", async
         latitude: 42.38,
         longitude: -71.11,
         timezone: "America/New_York",
-        current: { time: "2026-10-30T21:15", temperature_2m: 51.4, weather_code: 2, is_day: 0 },
+        utc_offset_seconds: -14400,
+        current: {
+          time: unix("2026-10-30T00:15:00-04:00"),
+          temperature_2m: 51.4,
+          weather_code: 2,
+          is_day: 0,
+        },
         hourly: {
-          time: ["2026-10-30T03:00", "2026-10-30T15:00", "2026-10-31T00:00"],
+          time: [yesterday, midnight, afterMidnight].map(unix),
           temperature_2m: [42, 57, 48],
-          weather_code: [0, 3, 61],
-          is_day: [0, 1, 0],
+          relative_humidity_2m: [82, 63, 101],
         },
         daily: {
-          time,
+          time: time.map((date) => unix(`${date}T00:00:00-04:00`)),
           temperature_2m_max: [57, 59, 60, 55, 58, 62, 51, 50],
           temperature_2m_min: [42, 40, 38, 43, 42, 47, 38, 35],
           weather_code: [3, 2, 0, 61, 3, 0, 2, 61],
@@ -104,9 +116,11 @@ test("weather exposes today's local hours and the seven days after today", async
         temperatureF: 51.4,
         conditionCode: 2,
         isDay: false,
-        today: [
-          { hour: 3, temperatureF: 42, conditionCode: 0, isDay: false },
-          { hour: 15, temperatureF: 57, conditionCode: 3, isDay: true },
+        timeZone: "America/New_York",
+        hourly: [
+          { timestamp: Date.parse(yesterday), temperatureF: 42, humidityPercent: 82 },
+          { timestamp: Date.parse(midnight), temperatureF: 57, humidityPercent: 63 },
+          { timestamp: Date.parse(afterMidnight), temperatureF: 48, humidityPercent: null },
         ],
         nextDays: [
           { date: "2026-10-31", highF: 59, lowF: 40, conditionCode: 2 },

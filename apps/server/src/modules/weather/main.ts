@@ -22,43 +22,46 @@ const forecast = createFetch({
 type Reading = NonNullable<z.infer<typeof WeatherOutput>["weather"]>;
 type Forecast = z.infer<(typeof forecastRoutes)["@get/v1/forecast"]["output"]>;
 const isoDate = z.iso.date();
-const hourlyTime = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):00$/;
 const forecastDays = 8;
 
-function readToday(hourly: Forecast["hourly"], date: string): Reading["today"] {
-  if (!hourly?.time) return [];
-  const samples = new Map<number, Reading["today"][number]>();
-  for (const [index, time] of hourly.time.entries()) {
-    if (typeof time !== "string") continue;
-    const match = hourlyTime.exec(time);
-    if (!match || match[1] !== date) continue;
-    const hour = Number(match[2]);
-    const temperatureF = hourly.temperature_2m?.[index];
-    const conditionCode = hourly.weather_code?.[index];
-    const daylight = hourly.is_day?.[index];
-    if (
-      temperatureF === undefined ||
-      conditionCode === undefined ||
-      (daylight !== 0 && daylight !== 1)
-    )
-      continue;
-    samples.set(hour, { hour, temperatureF, conditionCode, isDay: daylight === 1 });
-  }
-  return [...samples.values()].sort((a, b) => a.hour - b.hour);
+function localDate(time: string | number | undefined, offset: number) {
+  if (typeof time !== "number") return;
+  const date = new Date((time + offset) * 1000);
+  if (Number.isNaN(date.getTime())) return;
+  return isoDate.safeParse(date.toISOString().slice(0, 10)).data;
 }
 
-function readNextDays(daily: Forecast["daily"], today: string): Reading["nextDays"] {
+function readHours(hourly: Forecast["hourly"]): Reading["hourly"] {
+  if (!hourly?.time) return [];
+  const samples: Reading["hourly"] = [];
+  for (const [index, time] of hourly.time.entries()) {
+    const temperatureF = hourly.temperature_2m?.[index];
+    if (typeof time !== "number" || temperatureF === undefined) continue;
+    const humidity = hourly.relative_humidity_2m?.[index];
+    samples.push({
+      timestamp: time * 1000,
+      temperatureF,
+      humidityPercent: humidity !== undefined && humidity >= 0 && humidity <= 100 ? humidity : null,
+    });
+  }
+  return samples;
+}
+
+function readNextDays(
+  daily: Forecast["daily"],
+  today: string,
+  offset: number,
+): Reading["nextDays"] {
   const {
     time,
     temperature_2m_max: highs = [],
     temperature_2m_min: lows = [],
     weather_code: codes = [],
   } = daily ?? {};
-  if (time?.[0] !== today) return [];
+  if (!time || localDate(time[0], offset) !== today) return [];
   const days: Reading["nextDays"] = [];
-  for (const [offset, value] of time.slice(1, forecastDays).entries()) {
-    const index = offset + 1;
-    const { data: date } = isoDate.safeParse(value);
+  for (let index = 1; index < Math.min(time.length, forecastDays); index++) {
+    const date = localDate(time[index], offset);
     const highF = highs[index];
     const lowF = lows[index];
     const conditionCode = codes[index];
@@ -77,19 +80,26 @@ async function readWeather(zip: string): Promise<Reading> {
   const coordinates = location.results?.find(({ postcodes }) => postcodes?.includes(zip));
   if (coordinates?.latitude === undefined || coordinates.longitude === undefined)
     throw new Error("No weather location");
-  const { current, hourly, daily } = await forecast("@get/v1/forecast", {
-    query: {
-      latitude: String(coordinates.latitude),
-      longitude: String(coordinates.longitude),
-      current: ["temperature_2m", "weather_code", "is_day"],
-      hourly: ["temperature_2m", "weather_code", "is_day"],
-      daily: ["temperature_2m_max", "temperature_2m_min", "weather_code"],
-      temperature_unit: "fahrenheit",
-      timezone: "auto",
-      forecast_days: forecastDays,
+  const { current, hourly, daily, timezone, utc_offset_seconds } = await forecast(
+    "@get/v1/forecast",
+    {
+      query: {
+        latitude: String(coordinates.latitude),
+        longitude: String(coordinates.longitude),
+        current: ["temperature_2m", "weather_code", "is_day"],
+        hourly: ["temperature_2m", "relative_humidity_2m"],
+        daily: ["temperature_2m_max", "temperature_2m_min", "weather_code"],
+        temperature_unit: "fahrenheit",
+        timezone: "auto",
+        timeformat: "unixtime",
+        past_hours: 5,
+        forecast_hours: 14,
+        forecast_days: forecastDays,
+      },
     },
-  });
-  if (!current) throw new Error("No current conditions");
+  );
+  if (!current || !timezone || utc_offset_seconds === undefined)
+    throw new Error("No current conditions");
   const { temperature_2m: temperatureF, weather_code: conditionCode, is_day: daylight } = current;
   if (
     temperatureF === undefined ||
@@ -97,13 +107,14 @@ async function readWeather(zip: string): Promise<Reading> {
     (daylight !== 0 && daylight !== 1)
   )
     throw new Error("Incomplete current conditions");
-  const date = typeof current.time === "string" ? current.time.slice(0, 10) : "";
+  const date = localDate(current.time, utc_offset_seconds);
   return {
     temperatureF,
     conditionCode,
     isDay: daylight === 1,
-    today: readToday(hourly, date),
-    nextDays: readNextDays(daily, date),
+    timeZone: timezone,
+    hourly: readHours(hourly),
+    nextDays: date ? readNextDays(daily, date, utc_offset_seconds) : [],
   };
 }
 

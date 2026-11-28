@@ -4,7 +4,8 @@ import { z } from "zod";
 const key = "homescreen.launcher.favorites";
 const active = "document.activeElement?.getAttribute('data-nav-id')";
 const punctuation = 'configured.[a]"#b:c\\d';
-const wallpaper = "getComputedStyle(document.querySelector('.home-wallpaper')).backgroundImage";
+const wallpaperElement = `document.querySelector('[data-slot="home-wallpaper"]')`;
+const wallpaper = `getComputedStyle(${wallpaperElement}).backgroundImage`;
 
 async function waitFor(view: Bun.WebView, expression: string) {
   await view.evaluate(
@@ -226,6 +227,19 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   const initialWallpaper = await view.evaluate(wallpaper);
   expect(initialWallpaper).toMatch(/\/media\/[a-f0-9]+\.webp/);
   expect(
+    await view.evaluate(`(()=>{
+      const { left, width, height }=${wallpaperElement}.getBoundingClientRect();
+      return [left / document.documentElement.clientWidth, Math.round(width / height * 900)];
+    })()`),
+  ).toEqual([0.25, 1600]);
+  expect(
+    await view.evaluate(`(()=>{
+      if (!matchMedia('(min-width: 1024px)').matches) return true;
+      const welcome=document.querySelector('[data-slot="home-welcome"]');
+      return welcome.getBoundingClientRect().right===document.documentElement.clientWidth/2;
+    })()`),
+  ).toBe(true);
+  expect(
     await view.evaluate(`new Promise(resolve=>{
       const image=new Image();
       image.onload=()=>resolve([image.naturalWidth,image.naturalHeight]);
@@ -244,7 +258,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await focused(view, "trending-movie-693134");
   await view.press("Enter");
   await waitFor(view, "document.querySelector('#film-title')!==null");
-  expect(await view.evaluate("document.querySelector('.home-wallpaper')===null")).toBe(true);
+  expect(await view.evaluate(`${wallpaperElement}===null`)).toBe(true);
   await focused(view, "overview");
   await view.evaluate("history.back()");
   await focused(view, "trending-movie-693134");

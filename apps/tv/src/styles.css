@@ -85,8 +85,8 @@
     --type-heading: clamp(1.5rem, 1.65vw, 2rem);
     --type-title: clamp(2rem, 2.5vw, 3.25rem);
     --type-display: clamp(2.625rem, 3.8vw, 5rem);
-    --type-clock: clamp(4.25rem, 9vw, 11rem);
-    --type-clock-period: clamp(1.15rem, 2.2vw, 2.8rem);
+    --type-clock: clamp(2.75rem, 4.1vw, 5.75rem);
+    --type-clock-period: clamp(1.15rem, 1.6vw, 1.8rem);
   }
 
   :root:not([data-theme]),
@@ -96,12 +96,13 @@
     --color-ink: rgb(var(--color-ink-rgb));
     --color-panel: #3b4252;
     --color-panel-hover: #434c5e;
+    --color-control-track: #252a34;
     --color-text: #eceff4;
     --color-muted: #d8dee9;
     --color-focus: #88c0d0;
     --color-border: #69788f;
     --color-error: #e9a5ab;
-    --color-home-horizon: #3b4252;
+    --color-chart-humidity: #e9cf9a;
   }
 
   html {
@@ -217,20 +218,18 @@
 
 @layer components {
   .home-screen {
-    --home-welcome-height: clamp(21rem, 51vh, 39rem);
-    background: linear-gradient(
-      180deg,
-      var(--color-home-horizon) var(--home-welcome-height),
-      var(--color-ink) calc(var(--home-welcome-height) + 48rem)
-    );
+    --home-welcome-height: clamp(25rem, 48vh, 36rem);
+    background: var(--color-ink);
   }
 
   .home-wallpaper {
     top: calc(-1 * var(--header-height));
-    height: calc(var(--home-welcome-height) + var(--header-height));
+    right: 0;
+    left: 25%;
+    aspect-ratio: 16 / 9;
     background-image: var(--home-wallpaper-image);
-    background-position: center;
-    background-size: cover;
+    background-size: 100% auto;
+    background-repeat: no-repeat;
   }
 
   .home-wallpaper::after {
@@ -238,31 +237,20 @@
     inset: 0;
     background:
       linear-gradient(
-        180deg,
-        rgba(var(--color-ink-rgb), 0.58),
-        rgba(var(--color-ink-rgb), 0) 26%,
-        rgba(var(--color-ink-rgb), 0) 53%,
-        rgba(var(--color-ink-rgb), 0.5) 80%,
-        var(--color-home-horizon)
-      ),
-      linear-gradient(
         90deg,
-        var(--color-ink),
-        rgba(var(--color-ink-rgb), 0.85) 25%,
-        rgba(var(--color-ink-rgb), 0.55) 45%,
-        rgba(var(--color-ink-rgb), 0) 82%
-      );
+        var(--color-ink) 0%,
+        rgba(var(--color-ink-rgb), 0.85) 14%,
+        rgba(var(--color-ink-rgb), 0) 33.333%
+      ),
+      linear-gradient(180deg, rgba(var(--color-ink-rgb), 0) 57%, var(--color-ink) 100%);
     content: "";
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 1023px) {
     .home-wallpaper::after {
-      background: linear-gradient(
-        180deg,
-        rgba(var(--color-ink-rgb), 0.82),
-        rgba(var(--color-ink-rgb), 0.78) 47%,
-        var(--color-home-horizon)
-      );
+      background:
+        linear-gradient(90deg, var(--color-ink), rgba(var(--color-ink-rgb), 0.79)),
+        linear-gradient(180deg, rgba(var(--color-ink-rgb), 0) 55%, var(--color-ink) 100%);
     }
   }
 }
