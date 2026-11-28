@@ -160,7 +160,7 @@ export function HourlyForecast(props: HourlyForecastProps) {
       <div data-slot="weather-chart" class={classes.plot()}>
         <Chart
           definition={definition}
-          height={164}
+          height={184}
           initialWidth={736}
           ariaLabel={label}
           ariaDescription="Four previous hours, the current hour marked Now, and twelve next hours."
