@@ -47,15 +47,15 @@ function controls(root: HTMLElement) {
   }, []);
 }
 
-function reveal(node: HTMLElement, section: HTMLElement | null, sectionChanged: boolean) {
+function reveal(node: HTMLElement) {
+  const section = node.closest("section");
   const options: ScrollIntoViewOptions = {
     block: "nearest",
     inline: "nearest",
     behavior: "auto",
   };
-  const tab = node.getAttribute("role") === "tab";
-  if (section && (sectionChanged || tab)) section.scrollIntoView(options);
-  if (!tab || !section) node.scrollIntoView(options);
+  if (node.getAttribute("role") !== "tab" || !section) node.scrollIntoView(options);
+  section?.scrollIntoView(options);
 }
 
 function nativeKey(event: KeyboardEvent, root: HTMLElement) {
@@ -138,8 +138,7 @@ export function ownFocus(root: HTMLElement) {
     typeof ResizeObserver === "undefined"
       ? null
       : new ResizeObserver(() => {
-          if (focusedControl && doc.activeElement === focusedControl)
-            reveal(focusedControl, observedSection, false);
+          if (focusedControl && doc.activeElement === focusedControl) reveal(focusedControl);
         });
 
   function record() {
@@ -147,13 +146,12 @@ export function ownFocus(root: HTMLElement) {
     const active = targets.find((target) => target.node === doc.activeElement);
     focusedControl = active?.node;
     const section = focusedControl?.closest("section") ?? null;
-    const sectionChanged = section !== observedSection;
-    if (sectionChanged) {
+    if (section !== observedSection) {
       observer?.disconnect();
       observedSection = section;
       if (section) observer?.observe(section);
     }
-    if (focusedControl) reveal(focusedControl, section, sectionChanged);
+    if (focusedControl) reveal(focusedControl);
     if (!active || active.shell || path === undefined) return;
     lastContent = active.node;
     memory.set(path, {

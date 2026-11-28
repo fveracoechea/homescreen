@@ -67,7 +67,7 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
     });
     const behavior = motion === "reduce" ? "auto" : "smooth";
     expect(await view.evaluate("getComputedStyle(document.documentElement).scrollBehavior")).toBe(
-      "auto",
+      behavior,
     );
     expect(
       await view.evaluate(
@@ -82,7 +82,7 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
       document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
       return {page:scrollY>0,carousel:rail.scrollLeft>0};
     })()`);
-    expect(immediate).toEqual({ page: true, carousel: motion === "reduce" });
+    expect(immediate).toEqual({ page: motion === "reduce", carousel: motion === "reduce" });
     await focused(view, "trending-tv-291507");
     await focusVisible(view);
     expect(await view.evaluate("scrollY>0")).toBe(true);

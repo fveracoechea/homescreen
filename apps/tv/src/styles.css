@@ -44,6 +44,10 @@
     }
   }
 
+  * {
+    scroll-behavior: smooth;
+  }
+
   :root {
     font-size: clamp(16px, 0.78125vw, 30px);
     color-scheme: dark;
