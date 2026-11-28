@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
-import { AppWindowIcon, ArrowDownIcon, ArrowUpIcon, PinIcon, XIcon } from "lucide-preact";
+import { ArrowDownIcon, ArrowUpIcon, PinIcon, XIcon } from "lucide-preact";
 import { tv } from "tailwind-variants";
 import { Button } from "../../../components/button/button";
 import { Card } from "../../../components/card/card";
@@ -12,24 +12,24 @@ import { Inventory, type InventoryState, type LauncherRuntime } from "../invento
 import type { Favorite } from "../policy";
 import { adapterFor, type TvAdapter } from "../adapter";
 import { catalogByTarget } from "../catalog";
-import { Checks, useAppCheck, installationLabel, scopeFor } from "../checks";
+import { Checks, scopeFor } from "../checks";
 import { Targets } from "./targets";
 import { CustomEditor } from "./custom-editor";
 import { DeleteConfirmation } from "./delete-confirmation";
+import { AppLogo } from "./app-logo";
 
 const styles = tv({
   slots: {
-    columns: "grid items-start gap-8 lg:grid-cols-2",
     column: "min-w-0 space-y-4",
     search: "flex max-w-2xl items-center gap-3",
     searchField: "min-w-0 flex-1",
-    list: "space-y-4",
+    list: "max-w-[54rem] space-y-4",
     row: "flex flex-wrap items-center gap-4 p-4",
     identity: "flex min-w-[10rem] flex-1 items-center gap-4",
-    name: "min-w-0 break-words",
+    name: "min-w-0 flex-1 break-words",
     icon: [
       "flex h-14 w-14 shrink-0 items-center justify-center",
-      "rounded-[var(--radius-card)] bg-[var(--color-ink)]",
+      "rounded-[var(--radius-card)] bg-[var(--color-ink)] p-2",
     ],
     controls: "flex flex-wrap gap-2",
     iconButton: "px-4",
@@ -50,51 +50,45 @@ interface PickerProps {
 
 function focusControl(input: {
   root: HTMLElement | null;
-  target: FocusTarget | "search" | "add-custom";
+  target: FocusTarget | "add-apps" | "add-custom";
   search: HTMLInputElement | null;
 }) {
   const { root, target, search } = input;
   const control =
     typeof target === "string"
-      ? target === "add-custom"
-        ? root?.querySelector<HTMLButtonElement>('[data-nav-id="add-custom-app"]')
-        : null
+      ? root?.querySelector<HTMLButtonElement>(
+          target === "add-custom" ? "#add-custom-app" : "#add-apps",
+        )
       : [...(root?.querySelectorAll<HTMLButtonElement>("button[data-action]") ?? [])].find(
           (button) =>
             button.dataset.appId === target.appId &&
             button.dataset.action === target.action &&
             !button.disabled,
         );
-  (control ?? search)?.focus();
+  (control ?? search ?? root?.querySelector<HTMLButtonElement>("#add-apps"))?.focus();
 }
 
 interface AppIdentityProps {
   app: Favorite;
-  status: string;
-  adapter?: TvAdapter | undefined;
-}
-
-function CheckedStatus(props: { app: Favorite; adapter: TvAdapter }) {
-  const { app, adapter } = props;
-  const check = useAppCheck(adapter, app);
-  return <>{installationLabel({ adapter, check })}</>;
+  subtitle?: string;
 }
 
 function AppIdentity(props: AppIdentityProps) {
-  const { app, status, adapter } = props;
+  const { app, subtitle } = props;
   return (
     <div class={classes.identity()}>
       <span class={classes.icon()} aria-hidden="true">
-        <AppWindowIcon size={28} />
+        <AppLogo appId={app.appId} />
       </span>
       <div class={classes.name()}>
         <Text as="h3" size="body">
           {app.name}
         </Text>
-        <Text as="p" size="caption" tone="muted">
-          {status}
-          {adapter && <CheckedStatus app={app} adapter={adapter} />}
-        </Text>
+        {subtitle && (
+          <Text as="p" size="caption" tone="muted">
+            {subtitle}
+          </Text>
+        )}
       </div>
     </div>
   );
@@ -104,24 +98,27 @@ interface PinnedAppProps {
   app: Favorite;
   index: number;
   total: number;
-  status: string;
   adapter?: TvAdapter | undefined;
   move(this: void, input: { appId: string; direction: -1 | 1 }): void;
   unpin(this: void, appId: string): void;
 }
 
 function PinnedApp(props: PinnedAppProps) {
-  const { app, index, total, status, adapter, move, unpin } = props;
+  const { app, index, total, adapter, move, unpin } = props;
+  const [showTargets, setShowTargets] = useState(false);
+  const catalog = catalogByTarget.get(app.appId);
+  const canChooseTarget = adapter && catalog && catalog.targets.length > 1;
+  const targetPanel = `launch-options-${catalog?.appId}`;
   const navigation = {
     "data-app-id": app.appId,
-    "data-nav-row": `picker-row-${index}`,
+    "data-nav-row": `pinned-row-${index}`,
     "data-nav-item": app.appId,
     "data-nav-group": "pinned-apps",
   };
   return (
     <li>
       <Card class={classes.row()}>
-        <AppIdentity app={app} status={`${index + 1}. ${status}`} adapter={adapter} />
+        <AppIdentity app={app} />
         <div class={classes.controls()}>
           <Button
             {...navigation}
@@ -161,8 +158,26 @@ function PinnedApp(props: PinnedAppProps) {
             <XIcon aria-hidden="true" size={24} />
             Unpin
           </Button>
+          {canChooseTarget && (
+            <Button
+              {...navigation}
+              variant="secondary"
+              data-nav-id={JSON.stringify([catalog.appId, "launch-options"])}
+              data-nav-action="launch-options"
+              aria-label={`Launch options for ${app.name}`}
+              aria-expanded={showTargets}
+              aria-controls={targetPanel}
+              onClick={() => setShowTargets(!showTargets)}
+            >
+              Launch options
+            </Button>
+          )}
         </div>
-        {adapter && <Targets app={app} adapter={adapter} />}
+        {canChooseTarget && (
+          <div id={targetPanel} hidden={!showTargets} class="w-full">
+            {showTargets && <Targets app={app} adapter={adapter} />}
+          </div>
+        )}
       </Card>
     </li>
   );
@@ -189,6 +204,7 @@ function CustomManagement(props: CustomManagementProps) {
     <>
       <Button
         variant="secondary"
+        id="add-custom-app"
         data-nav-id="add-custom-app"
         data-nav-row="custom-apps"
         disabled={editor !== null}
@@ -216,7 +232,7 @@ function CustomManagement(props: CustomManagementProps) {
             {customApps.map((app) => (
               <li key={app.appId}>
                 <Card class={classes.row()}>
-                  <AppIdentity app={app} status={app.appId} />
+                  <AppIdentity app={app} subtitle={app.appId} />
                   <div class={classes.controls()}>
                     <Button
                       variant="secondary"
@@ -265,22 +281,6 @@ export function Favorites(props: FavoritesProps) {
   );
 }
 
-function availableStatus(input: { custom: boolean; inventory: InventoryState }) {
-  const { custom, inventory } = input;
-  if (custom) return "Custom app. Installation not checked.";
-  return inventory.availability === "preview"
-    ? "Preview app. Simulated installation."
-    : "In the TV app list";
-}
-
-function pinnedStatus(input: { inventory: InventoryState; listed: boolean }) {
-  const { inventory, listed } = input;
-  if (inventory.availability === "available")
-    return listed ? "In the TV app list" : "Not in the latest TV app list";
-  if (inventory.availability === "preview" && listed) return "Preview app. Simulated installation.";
-  return "Saved shortcut. Installation not checked.";
-}
-
 /** Inventory never reconciles or renames the user's saved shortcuts. */
 export function Picker(props: PickerProps) {
   const { inventory, adapter } = props;
@@ -290,12 +290,13 @@ export function Picker(props: PickerProps) {
     store.getSnapshot,
   );
   const [editor, setEditor] = useState<CustomAction | null>(null);
+  const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const section = useRef<HTMLElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
-  const pendingFocus = useRef<FocusTarget | "search" | "add-custom" | null>(null);
+  const pendingFocus = useRef<FocusTarget | "add-apps" | "add-custom" | null>(null);
   const focusedControl = useRef<HTMLButtonElement | null>(null);
   const previousFavorites = useRef(favorites);
   const pickerInventory: InventoryState = {
@@ -303,8 +304,6 @@ export function Picker(props: PickerProps) {
     apps: [...("apps" in inventory ? inventory.apps : []), ...customApps],
   };
   const available = Inventory.available({ inventory: pickerInventory, favorites, search });
-  const customIds = new Set(customApps.map((app) => app.appId));
-  const inventoryIds = new Set("apps" in inventory ? inventory.apps.map((app) => app.appId) : []);
 
   useLayoutEffect(function restorePickerFocus() {
     let target = pendingFocus.current;
@@ -323,7 +322,7 @@ export function Picker(props: PickerProps) {
       const next =
         favorites.find((app) => app.appId === focused.dataset.appId) ??
         order.find((app) => surviving.has(app.appId));
-      target = next ? { appId: next.appId, action: "remove" } : "search";
+      target = next ? { appId: next.appId, action: "remove" } : "add-apps";
     }
     if (target === null) return;
     pendingFocus.current = null;
@@ -355,9 +354,9 @@ export function Picker(props: PickerProps) {
     }).some((item) => item.appId === appId);
     pendingFocus.current = next
       ? { appId: next.appId, action: "remove" }
-      : visible
+      : adding && visible
         ? { appId, action: "pin" }
-        : "search";
+        : "add-apps";
     setError("");
     setNotice(`${app.name} unpinned.`);
   }
@@ -391,13 +390,13 @@ export function Picker(props: PickerProps) {
 
   function completeEdit(appId?: string) {
     if (editor?.kind !== "edit") return;
+    const pinned = appId && store.getSnapshot().favorites.some((app) => app.appId === appId);
+    if (appId && !pinned) {
+      setSearch("");
+      setAdding(true);
+    }
     pendingFocus.current = appId
-      ? {
-          appId,
-          action: store.getSnapshot().favorites.some((app) => app.appId === appId)
-            ? "remove"
-            : "pin",
-        }
+      ? { appId, action: pinned ? "remove" : "pin" }
       : editor.app
         ? { appId: editor.app.appId, action: "edit" }
         : "add-custom";
@@ -418,19 +417,123 @@ export function Picker(props: PickerProps) {
       ref={section}
       title="Pinned apps"
       headingId="favorites-heading"
+      actions={
+        <Button
+          id="add-apps"
+          variant="secondary"
+          data-nav-id="add-apps"
+          data-nav-row="add-apps"
+          data-nav-fallback="content"
+          aria-expanded={adding}
+          aria-controls="app-picker"
+          onClick={() => setAdding(!adding)}
+        >
+          {adding ? "Hide app catalog" : "Add apps"}
+        </Button>
+      }
       onFocusCapture={() => {
         focusedControl.current =
           section.current?.querySelector<HTMLButtonElement>("button:focus") ?? null;
       }}
     >
-      <Text as="p" size="caption" tone="muted">
-        {Inventory.note(inventory)}
-      </Text>
-      <Text as="p" size="caption" tone="muted">
-        Pin apps, then use the move buttons to set your Home order. No apps are launched here.
-      </Text>
       {warning && <output>{warning}</output>}
       {error && <p role="alert">{error}</p>}
+      <div id="app-picker" hidden={!adding}>
+        {adding && (
+          <div class={classes.column()}>
+            <div class={classes.search()}>
+              <div class={classes.searchField()}>
+                <Field htmlFor="app-search" label="Search available apps">
+                  <Input
+                    ref={searchInput}
+                    id="app-search"
+                    data-nav-id="app-search"
+                    data-nav-row="app-search"
+                    data-nav-vertical=""
+                    maxLength={80}
+                    value={search}
+                    onInput={(event) => setSearch(event.currentTarget.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.isComposing) {
+                        event.preventDefault();
+                        browse();
+                      }
+                    }}
+                  />
+                </Field>
+              </div>
+              <Button
+                variant="secondary"
+                aria-label="Clear search"
+                data-nav-id="clear-app-search"
+                data-nav-row="app-search"
+                disabled={search === ""}
+                onClick={() => {
+                  setSearch("");
+                  searchInput.current?.focus();
+                }}
+              >
+                Clear
+              </Button>
+            </div>
+            <ul class={classes.list()} aria-label="Available apps">
+              {available.map((app, index) => (
+                <li key={app.appId}>
+                  <Card class={classes.row()}>
+                    <AppIdentity app={app} />
+                    <Button
+                      variant="secondary"
+                      data-app-id={app.appId}
+                      data-action="pin"
+                      data-nav-id={JSON.stringify([app.appId, "pin"])}
+                      data-nav-row={`available-row-${index}`}
+                      data-nav-action="pin"
+                      data-nav-group="available-apps"
+                      aria-label={`Pin ${app.name}`}
+                      onClick={() => pin(app)}
+                    >
+                      <PinIcon aria-hidden="true" size={24} />
+                      Pin
+                    </Button>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+            {available.length === 0 && (
+              <Text as="p" tone="muted">
+                {search.trim()
+                  ? "No apps match your search."
+                  : "apps" in inventory && inventory.apps.length > 0
+                    ? "All apps in the catalog are pinned."
+                    : "No apps to add."}
+              </Text>
+            )}
+          </div>
+        )}
+      </div>
+      <div class={classes.column()}>
+        <Text as="p" size="caption" tone="muted">
+          Your Home order. Changes save automatically on this device.
+        </Text>
+        <ol class={classes.list()} aria-label="Pinned apps">
+          {favorites.map((app, index) => (
+            <PinnedApp
+              key={catalogByTarget.get(app.appId)?.appId ?? app.appId}
+              app={app}
+              index={index}
+              total={favorites.length}
+              adapter={adapter}
+              move={move}
+              unpin={unpin}
+            />
+          ))}
+        </ol>
+        {favorites.length === 0 && (
+          <Text as="p" tone="muted">
+            No pinned apps yet. Choose Add apps to pin one.
+          </Text>
+        )}
+      </div>
       <CustomManagement
         editor={editor}
         customApps={customApps}
@@ -439,125 +542,6 @@ export function Picker(props: PickerProps) {
         completeEdit={completeEdit}
         completeDelete={completeDelete}
       />
-      <div class={classes.search()}>
-        <div class={classes.searchField()}>
-          <Field
-            htmlFor="app-search"
-            label="Search available apps"
-            hint="Name A-Z. Press OK or Enter to browse results."
-          >
-            <Input
-              ref={searchInput}
-              id="app-search"
-              data-nav-id="app-search"
-              data-nav-row="app-search"
-              data-nav-fallback="content"
-              aria-describedby="app-search-hint"
-              maxLength={80}
-              value={search}
-              onInput={(event) => setSearch(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.isComposing) {
-                  event.preventDefault();
-                  browse();
-                }
-              }}
-            />
-          </Field>
-        </div>
-        <Button
-          variant="secondary"
-          aria-label="Clear search"
-          data-nav-id="clear-app-search"
-          data-nav-row="app-search"
-          disabled={search === ""}
-          onClick={() => {
-            setSearch("");
-            searchInput.current?.focus();
-          }}
-        >
-          Clear
-        </Button>
-      </div>
-      <div class={classes.columns()}>
-        <section class={classes.column()} aria-labelledby="available-heading">
-          <Text as="h2" size="heading" id="available-heading">
-            Available apps ({available.length})
-          </Text>
-          <Text as="p" size="caption" tone="muted">
-            Name A-Z. Pinned apps are excluded.
-          </Text>
-          <ul class={classes.list()} aria-label="Available apps">
-            {available.map((app, index) => (
-              <li key={app.appId}>
-                <Card class={classes.row()}>
-                  <AppIdentity
-                    app={app}
-                    adapter={adapter}
-                    status={
-                      adapter
-                        ? ""
-                        : availableStatus({ custom: customIds.has(app.appId), inventory })
-                    }
-                  />
-                  <Button
-                    variant="secondary"
-                    data-app-id={app.appId}
-                    data-action="pin"
-                    data-nav-id={JSON.stringify([app.appId, "pin"])}
-                    data-nav-row={`picker-row-${index}`}
-                    data-nav-action="pin"
-                    data-nav-group="available-apps"
-                    aria-label={`Pin ${app.name}`}
-                    onClick={() => pin(app)}
-                  >
-                    <PinIcon aria-hidden="true" size={24} />
-                    Pin
-                  </Button>
-                </Card>
-              </li>
-            ))}
-          </ul>
-          {available.length === 0 && (
-            <Text as="p" tone="muted">
-              {search.trim()
-                ? "No apps match your search."
-                : "apps" in inventory
-                  ? "No unpinned apps in this list."
-                  : "Available apps will appear when a TV app list can be read."}
-            </Text>
-          )}
-        </section>
-        <section class={classes.column()} aria-labelledby="pinned-heading">
-          <Text as="h2" size="heading" id="pinned-heading">
-            Pinned apps ({favorites.length}/32)
-          </Text>
-          <Text as="p" size="caption" tone="muted">
-            Your Home order. Changes save automatically on this device.
-          </Text>
-          <ol class={classes.list()} aria-label="Pinned apps">
-            {favorites.map((app, index) => (
-              <PinnedApp
-                key={catalogByTarget.get(app.appId)?.appId ?? app.appId}
-                app={app}
-                index={index}
-                total={favorites.length}
-                status={
-                  adapter ? "" : pinnedStatus({ inventory, listed: inventoryIds.has(app.appId) })
-                }
-                adapter={adapter}
-                move={move}
-                unpin={unpin}
-              />
-            ))}
-          </ol>
-          {favorites.length === 0 && (
-            <Text as="p" tone="muted">
-              No pinned apps yet. Pin an available app to add it to Home.
-            </Text>
-          )}
-        </section>
-      </div>
       <output class={classes.notice()}>{notice}</output>
     </Section>
   );

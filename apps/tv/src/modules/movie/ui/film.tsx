@@ -42,7 +42,7 @@ export function Film(props: FilmProps) {
       </Page>
     );
   return (
-    <div key={id} class="motion-safe:animate-[content-reveal_360ms_ease-out]">
+    <div key={id} class="motion-safe:animate-[content-reveal_160ms_ease-out]">
       <FilmContent details={result.data} />
     </div>
   );

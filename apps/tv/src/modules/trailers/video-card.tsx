@@ -1,8 +1,8 @@
 import { PlayIcon } from "lucide-preact";
 import { tv } from "tailwind-variants";
-import { CardLink } from "../../components/card/card";
+import { CardButton, CardLink } from "../../components/card/card";
 import { Text } from "../../components/typography/typography";
-import { watchUrl } from "./watch-url";
+import { useVideoLaunch } from "./use-video-launch";
 import { MediaImage } from "../../components/media-image/media-image";
 import { carouselImageSizes } from "../../components/carousel/carousel";
 
@@ -36,7 +36,7 @@ interface VideoCardProps {
 
 export function VideoCard(props: VideoCardProps) {
   const { title, artwork, video, navId, row } = props;
-  const href = watchUrl(video.key);
+  const { href, native, launch, failed } = useVideoLaunch(video.key);
   if (!href) return null;
   const thumbnail = `https://i.ytimg.com/vi/${video.key}/maxresdefault.jpg`;
   const fallback = `https://i.ytimg.com/vi/${video.key}/hqdefault.jpg`;
@@ -48,44 +48,55 @@ export function VideoCard(props: VideoCardProps) {
     else element.hidden = true;
   }
 
+  const label = `Watch ${title}: ${video.name} on YouTube`;
+  const navigation = { "data-nav-id": navId, "data-nav-row": row };
+  const thumbnailContent = (
+    <span class={classes.artwork()}>
+      {image && (
+        <MediaImage
+          class={classes.image()}
+          src={image}
+          kind="thumbnail"
+          sizes={carouselImageSizes.wide}
+          alt=""
+          loading="lazy"
+          onError={(event) => fallbackImage(event.currentTarget)}
+          onLoad={(event) => {
+            const element = event.currentTarget;
+            if (element.src.startsWith("https://i.ytimg.com/") && element.naturalWidth <= 120)
+              fallbackImage(element);
+          }}
+        />
+      )}
+      <span class={classes.play()} aria-hidden="true">
+        <PlayIcon class={classes.icon()} />
+      </span>
+    </span>
+  );
   return (
     <div>
-      <CardLink
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        data-nav-id={navId}
-        data-nav-row={row}
-        aria-label={`Watch ${title}: ${video.name} on YouTube (new tab)`}
-      >
-        <span class={classes.artwork()}>
-          {image && (
-            <MediaImage
-              class={classes.image()}
-              src={image}
-              kind="thumbnail"
-              sizes={carouselImageSizes.wide}
-              alt=""
-              loading="lazy"
-              onError={(event) => fallbackImage(event.currentTarget)}
-              onLoad={(event) => {
-                const element = event.currentTarget;
-                if (element.src.startsWith("https://i.ytimg.com/") && element.naturalWidth <= 120)
-                  fallbackImage(element);
-              }}
-            />
-          )}
-          <span class={classes.play()} aria-hidden="true">
-            <PlayIcon class={classes.icon()} />
-          </span>
-        </span>
-      </CardLink>
+      {native ? (
+        <CardButton {...navigation} aria-label={label} onClick={launch}>
+          {thumbnailContent}
+        </CardButton>
+      ) : (
+        <CardLink
+          {...navigation}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${label} (new tab)`}
+        >
+          {thumbnailContent}
+        </CardLink>
+      )}
       <div class={classes.copy()}>
         <div class={classes.title()}>
           <Text as="h3" size="cardTitle">
             {title}
           </Text>
         </div>
+        {failed && <p role="alert">Could not open the YouTube app. Try again.</p>}
         <div class={classes.subtitle()}>
           <Text as="p" size="cardSubtitle" tone="muted">
             {video.name}

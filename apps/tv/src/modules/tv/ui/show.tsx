@@ -46,7 +46,7 @@ export function Show(props: ShowProps) {
       </Page>
     );
   return (
-    <div key={id} class="motion-safe:animate-[content-reveal_360ms_ease-out]">
+    <div key={id} class="motion-safe:animate-[content-reveal_160ms_ease-out]">
       <ShowContent details={result.data} />
     </div>
   );

@@ -57,7 +57,7 @@ test("missing stays visible and disabled while an unknown app can launch and rec
     const youtube = app.root.querySelector<HTMLButtonElement>('[aria-label="Open YouTube"]');
     expect(missing?.disabled).toBe(true);
     expect(app.root.textContent).toContain("Not installed");
-    expect(app.root.textContent).toContain("Installation unknown");
+    expect(app.root.textContent).toContain("Permission denied");
     expect(youtube?.disabled).toBe(false);
     await act(() => {
       youtube?.focus();
@@ -80,20 +80,22 @@ test("missing stays visible and disabled while an unknown app can launch and rec
 test("startup and foreground refresh are bounded to visibility transitions and manual retry", async () => {
   const reads: { appId: string; signal: AbortSignal }[] = [];
   let complete: (value: "installed" | "missing") => void = () => {};
+  let fail: (error: Error) => void = () => {};
   const app = await mount({
     scope: "visibility",
     kind: "native",
     check(input) {
       reads.push(input);
       if (input.appId === "netflix") return Promise.resolve("installed");
-      return new Promise((resolve) => {
+      return new Promise((resolve, reject) => {
         complete = resolve;
+        fail = reject;
       });
     },
     async launch() {},
   });
   try {
-    expect(app.root.textContent).toContain("Checking installation");
+    expect(app.root.textContent).not.toContain("Checking installation");
     expect(reads.length).toBe(2);
     Object.defineProperty(app.browser.document, "hidden", { configurable: true, value: true });
     await act(() => {
@@ -103,9 +105,7 @@ test("startup and foreground refresh are bounded to visibility transitions and m
     complete("missing");
     await settle();
     expect(app.root.textContent).not.toContain("Not installed");
-    expect(app.root.querySelector('[aria-label="Your Apps"] li p')?.textContent).toBe(
-      "Installation unknown",
-    );
+    expect(app.root.textContent).not.toContain("Retry");
     Object.defineProperty(app.browser.document, "hidden", { configurable: true, value: false });
     await act(() => {
       app.browser.document.dispatchEvent(new app.browser.Event("visibilitychange"));
@@ -117,7 +117,7 @@ test("startup and foreground refresh are bounded to visibility transitions and m
     });
     await settle();
     expect(reads.length).toBe(4);
-    complete("installed");
+    fail(new Error("Check failed"));
     await settle();
     const retry = [...app.root.querySelectorAll<HTMLButtonElement>("button")].find(
       (button) => button.textContent === "Retry YouTube check",
@@ -125,8 +125,21 @@ test("startup and foreground refresh are bounded to visibility transitions and m
     await act(() => retry?.click());
     await settle();
     expect(reads.length).toBe(5);
+    complete("installed");
+    await settle();
+    expect(app.root.textContent).not.toContain("Retry");
+    expect(app.root.textContent).not.toContain("Installed");
+    Object.defineProperty(app.browser.document, "hidden", { configurable: true, value: true });
+    await act(() => {
+      app.browser.document.dispatchEvent(new app.browser.Event("visibilitychange"));
+    });
+    Object.defineProperty(app.browser.document, "hidden", { configurable: true, value: false });
+    await act(() => {
+      app.browser.document.dispatchEvent(new app.browser.Event("visibilitychange"));
+    });
+    expect(reads.length).toBe(7);
     await app.close();
-    expect(reads[4]?.signal.aborted).toBe(true);
+    expect(reads[5]?.signal.aborted).toBe(true);
   } finally {
     if (app.root.isConnected) await app.close();
   }
@@ -194,7 +207,6 @@ test("changed targets and same-named runtimes cannot inherit late checks or laun
       ),
     );
     await settle();
-    expect(app.root.textContent).toContain("Installation unknown");
     expect(app.root.textContent).toContain("Different runtime denied");
   } finally {
     await app.close();

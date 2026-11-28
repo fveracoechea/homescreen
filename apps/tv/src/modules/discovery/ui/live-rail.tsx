@@ -26,7 +26,7 @@ const styles = tv({
     image: "h-full w-full object-cover",
     copy: "space-y-1 px-1 pt-4",
     title: "line-clamp-2 text-[length:var(--type-card-title)]",
-    card: "motion-safe:animate-[card-reveal_320ms_ease-out]",
+    card: "motion-safe:animate-[card-reveal_140ms_ease-out]",
   },
 });
 const classes = styles();

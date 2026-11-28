@@ -52,10 +52,7 @@ export async function assertIsolatedFavorites(view: Bun.WebView) {
     "Twitch",
   ]);
   expect(await view.evaluate(available)).toEqual([]);
-  expect(await view.evaluate("document.body.textContent.includes('Not read from your TV')")).toBe(
-    true,
-  );
-  expect(await view.evaluate("document.body.textContent.includes('unsupported')")).toBe(true);
+  expect(await view.evaluate("document.querySelector('#app-search')===null")).toBe(true);
 }
 
 export async function assertFavorites(view: Bun.WebView, artifacts: string) {
@@ -68,7 +65,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     `localStorage.setItem(${JSON.stringify(key)},'{"version":1,"favorites":[]}')`,
   );
   await view.reload();
-  await waitFor(view, `${available}.length===9`);
+  await waitFor(view, "document.querySelector('#add-apps')!==null");
   const requests: string[] = [];
   function request(event: Event) {
     const parsed = z
@@ -91,14 +88,15 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     );
     expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
     await view.press("ArrowDown");
+    expect(await view.evaluate("document.activeElement.id")).toBe("add-apps");
+    await view.press("Enter");
+    await view.press("ArrowDown");
     expect(await view.evaluate("document.activeElement.id")).toBe("app-search");
     await view.type("net");
     await view.press("ArrowLeft");
     expect(await view.evaluate("document.activeElement.selectionStart")).toBe(2);
-    await view.press("ArrowUp");
-    expect(await view.evaluate("document.activeElement.id")).toBe("app-search");
     expect(await view.evaluate(available)).toEqual(["Netflix"]);
-    await view.press("Enter");
+    await view.press("ArrowDown");
     await focus(view, "Pin Netflix");
     await view.press("Enter");
     await focus(view, "Unpin Netflix");
@@ -122,11 +120,11 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     expect(await view.evaluate("getComputedStyle(document.activeElement).outlineWidth")).toBe(
       "3px",
     );
-    await assertColumns(view);
+    await assertStackedLists(view);
     await Bun.write(`${artifacts}/picker-1920x1080.png`, await view.screenshot());
     await view.resize(1280, 720);
     await view.scrollTo("#app-search");
-    await assertColumns(view);
+    await assertStackedLists(view);
     await Bun.write(`${artifacts}/picker-1280x720.png`, await view.screenshot());
     await view.reload();
     await waitFor(view, `${names}.length===2`);
@@ -134,7 +132,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await click(view, "nav a:nth-child(2)");
     await waitFor(view, "document.querySelector('h1').textContent==='Settings'");
     await view.evaluate("history.back()");
-    await waitFor(view, "document.querySelector('#app-search')!==null");
+    await waitFor(view, "document.querySelector('#add-apps')!==null");
     expect(await view.evaluate(names)).toEqual(["Netflix", "Aurora"]);
     await click(view, "nav a");
     await waitFor(view, "document.querySelector('#apps-heading')!==null");
@@ -143,6 +141,10 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
         "[...document.querySelectorAll('[aria-label=\"Your Apps\"] button')].map(button=>button.getAttribute('aria-label'))",
       ),
     ).toEqual(["Preview Netflix", "Preview Aurora"]);
+    await waitFor(
+      view,
+      "[...document.querySelectorAll('[aria-label=\"Your Apps\"] img')].filter(img=>img.complete&&img.naturalWidth>0).length===2",
+    );
     await click(view, '[aria-label="Preview Netflix"]');
     await waitFor(
       view,
@@ -153,15 +155,12 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
         "document.querySelector('[aria-labelledby=\"apps-heading\"] output').textContent",
       ),
     ).toContain("Simulated launch; no app was launched");
-    expect(await view.evaluate("document.body.textContent")).toContain(
-      "Installation and launches are simulated",
-    );
     await view.evaluate("history.back()");
-    await waitFor(view, "document.querySelector('#app-search')!==null");
+    await waitFor(view, "document.querySelector('#add-apps')!==null");
     await click(view, '[aria-label="Unpin Netflix"]');
     await focus(view, "Unpin Aurora");
     await click(view, '[aria-label="Unpin Aurora"]');
-    await focus(view, "Pin Aurora");
+    expect(await view.evaluate("document.activeElement.id")).toBe("add-apps");
     expect(await view.evaluate(names)).toEqual([]);
     await click(view, "nav a");
     await waitFor(view, "document.querySelector('#apps-heading')!==null");
@@ -169,7 +168,8 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
       await view.evaluate("document.querySelectorAll('[aria-label=\"Your Apps\"] li').length"),
     ).toBe(0);
     await view.evaluate("history.back()");
-    await waitFor(view, "document.querySelector('#app-search')!==null");
+    await waitFor(view, "document.querySelector('#add-apps')!==null");
+    await click(view, "#add-apps");
     await view.resize(390, 844);
     await pin(view, "Peacock");
     expect(await view.evaluate("document.documentElement.scrollWidth<=innerWidth")).toBe(true);
@@ -178,13 +178,14 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
         "(()=>{const name=document.querySelector('[aria-label=\"Pinned apps\"] h3').getBoundingClientRect();return name.width>=80&&name.height<60})()",
       ),
     ).toBe(true);
-    await view.scrollTo("#pinned-heading");
+    await view.scrollTo('[aria-label="Unpin Peacock"]');
     await Bun.write(`${artifacts}/picker-phone-390.png`, await view.screenshot());
     await view.evaluate(
       `localStorage.setItem(${JSON.stringify(key)},${JSON.stringify(JSON.stringify({ version: 1, favorites: [{ name: "Living room", appId: "netflix" }] }))})`,
     );
     await view.reload();
     await waitFor(view, `${names}.includes('Living room')`);
+    await click(view, "#add-apps");
     await click(view, "#app-search");
     await view.type("net");
     await waitFor(view, `${available}.length===0`);
@@ -201,10 +202,10 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
   }
 }
 
-async function assertColumns(view: Bun.WebView) {
+async function assertStackedLists(view: Bun.WebView) {
   expect(
     await view.evaluate(
-      "(()=>{const a=document.querySelector('#available-heading').getBoundingClientRect();const p=document.querySelector('#pinned-heading').getBoundingClientRect();return a.right<p.left&&Math.abs(a.top-p.top)<2})()",
+      "(()=>{const a=document.querySelector('#app-picker').getBoundingClientRect();const p=document.querySelector('[aria-label=\"Pinned apps\"]').getBoundingClientRect();return a.bottom<p.top&&Math.abs(a.left-p.left)<2})()",
     ),
   ).toBe(true);
   expect(await view.evaluate("document.documentElement.scrollWidth<=innerWidth")).toBe(true);
@@ -225,6 +226,7 @@ async function recovery(view: Bun.WebView, artifacts: string) {
   await view.evaluate(
     "(()=>{window.originalFavoriteSave=Storage.prototype.setItem;Storage.prototype.setItem=function(){throw new DOMException('Synthetic quota','QuotaExceededError')}})()",
   );
+  await click(view, "#add-apps");
   await pin(view, "Netflix");
   expect(await view.evaluate(names)).toEqual(["Netflix"]);
   expect(await view.evaluate("document.querySelector('output').textContent")).toContain(
@@ -232,13 +234,14 @@ async function recovery(view: Bun.WebView, artifacts: string) {
   );
   await click(view, "nav a:nth-child(2)");
   await view.evaluate("history.back()");
-  await waitFor(view, "document.querySelector('#app-search')!==null");
+  await waitFor(view, "document.querySelector('#add-apps')!==null");
   expect(await view.evaluate(names)).toEqual(["Netflix"]);
   expect(await view.evaluate("document.querySelector('output').textContent")).toContain(
     "not saved",
   );
   await Bun.write(`${artifacts}/favorites-unsaved.png`, await view.screenshot());
   await view.evaluate("Storage.prototype.setItem=window.originalFavoriteSave");
+  await click(view, "#add-apps");
   await pin(view, "Peacock");
   expect(await view.evaluate("document.querySelector('output').textContent")).not.toContain(
     "not saved",
@@ -258,6 +261,7 @@ async function recovery(view: Bun.WebView, artifacts: string) {
       view,
       "document.querySelector('output')?.textContent.includes('could not be read')",
     );
+    await click(view, "#add-apps");
     await pin(view, "YouTube");
     expect(await view.evaluate(names)).toEqual(["YouTube"]);
     expect(await view.evaluate("document.querySelector('output').textContent")).toContain(

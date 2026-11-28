@@ -201,7 +201,7 @@ function InstallationCheck(props: InstallationCheckProps) {
                 ? "Not installed. You can still save."
                 : adapter.kind === "demo"
                   ? "Simulated installation. No TV request was made."
-                  : "Installed. This does not guarantee launch."
+                  : "Installed."
               : "Installation not checked."}
       </output>
     </div>

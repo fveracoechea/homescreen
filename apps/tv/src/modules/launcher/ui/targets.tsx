@@ -23,7 +23,6 @@ export function Targets(props: TargetsProps) {
   return (
     <fieldset>
       <legend>{app.name} launch target</legend>
-      <p>Source-backed candidate IDs. C3 compatibility is unverified.</p>
       {catalog.targets.map((target, index) => (
         <div key={target.appId}>
           <Button

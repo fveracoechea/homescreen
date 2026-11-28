@@ -61,7 +61,8 @@ export function desktopAssertions({
       await heading("Settings");
     }
     await Bun.write(`${directory}/settings.png`, await view.screenshot());
-    expect(await view.evaluate("document.querySelector('#app-search')!==null")).toBe(true);
+    expect(await view.evaluate("document.querySelector('#app-search')===null")).toBe(true);
+    expect(await view.evaluate("document.querySelector('#add-apps')!==null")).toBe(true);
     await view.reload();
     await heading("Settings");
     await view.evaluate("history.back()");

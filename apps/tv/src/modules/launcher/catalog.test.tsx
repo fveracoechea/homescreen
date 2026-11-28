@@ -10,6 +10,12 @@ async function settle() {
   });
 }
 
+async function openLaunchOptions(root: HTMLElement, name: string) {
+  await act(() =>
+    root.querySelector<HTMLButtonElement>(`[aria-label="Launch options for ${name}"]`)?.click(),
+  );
+}
+
 test("fresh catalog checks all supported candidates independently without hiding failed or missing favorites", async () => {
   const browser = new Window({ url: "file:///apps/index.html" });
   Object.assign(globalThis, { document: browser.document, window: browser });
@@ -47,24 +53,16 @@ test("fresh catalog checks all supported candidates independently without hiding
         "com.tbsniller.smarttwitchwebostv",
       ].sort(),
     );
-    expect(
-      [...root.querySelectorAll('[aria-label^="Open "]')].map((tile) => tile.textContent),
-    ).toEqual([
-      "YouTube",
-      "NETFLIX",
-      "prime video",
-      "Spotify",
-      "HBO Max",
-      "Aurora",
-      "ViX",
-      "peacock",
-      "Twitch",
-    ]);
+    const logos = [...root.querySelectorAll('[aria-label^="Open "] img')];
+    expect(logos).toHaveLength(9);
+    expect(new Set(logos.map((logo) => logo.getAttribute("src"))).size).toBe(9);
     const max = root.querySelector<HTMLButtonElement>('[aria-label="Open HBO Max"]');
     const netflix = root.querySelector<HTMLButtonElement>('[aria-label="Open Netflix"]');
     expect(max?.disabled).toBe(true);
     expect(netflix?.disabled).toBe(false);
-    expect(root.textContent).toContain("Installation unknown");
+    expect(root.textContent).toContain("Netflix check denied");
+    expect(root.textContent).not.toContain("Retry YouTube check");
+    expect(root.textContent).not.toContain("Retry HBO Max check");
     await act(() => netflix?.click());
     await settle();
     expect(launched).toEqual(["netflix"]);
@@ -114,6 +112,9 @@ test("settings choose installed variants behind one favorite and retain its name
 
   try {
     await act(() => render(composition(), root));
+    expect(root.querySelector('[aria-label^="Use "]') === null).toBe(true);
+    await openLaunchOptions(root, "Evening HBO");
+    await openLaunchOptions(root, "My streams");
     await settle();
     const target = root.querySelector<HTMLButtonElement>(
       '[aria-label="Use com.hbo.hbomax for Evening HBO"]',
@@ -160,6 +161,7 @@ test("settings choose installed variants behind one favorite and retain its name
       const reloadRoot = document.createElement("div");
       document.body.append(reloadRoot);
       await act(() => render(composition(), reloadRoot));
+      await openLaunchOptions(reloadRoot, "Evening HBO");
       await settle();
       expect(
         reloadRoot
@@ -226,6 +228,7 @@ test("late results and disappearing selected variants never substitute another t
     await act(() => root.querySelector<HTMLButtonElement>('[aria-label="Open HBO Max"]')?.click());
     await settle();
     expect(root.textContent).toContain("Opening HBO Max");
+    await openLaunchOptions(root, "HBO Max");
     await act(() =>
       root
         .querySelector<HTMLButtonElement>('[aria-label="Use com.hbo.hbomax for HBO Max"]')
@@ -239,7 +242,7 @@ test("late results and disappearing selected variants never substitute another t
     });
     await settle();
     expect(root.textContent).not.toContain("launch requested");
-    expect(root.querySelector('[aria-label="Your Apps"] li p')?.textContent).toBe("Installed");
+    expect(root.querySelector('[aria-label="Your Apps"] li p') === null).toBe(true);
     expect(root.querySelector<HTMLButtonElement>('[aria-label="Open HBO Max"]')?.disabled).toBe(
       false,
     );
@@ -256,11 +259,12 @@ test("late results and disappearing selected variants never substitute another t
         ?.getAttribute("aria-pressed"),
     ).toBe("true");
     expect(browser.localStorage.getItem(key)).toContain('"appId":"com.hbo.hbomax"');
-    await act(() =>
-      [...root.querySelectorAll<HTMLButtonElement>("button")]
-        .find((button) => button.textContent === "Retry HBO Max check")
-        ?.click(),
-    );
+    for (const hidden of [true, false]) {
+      Object.defineProperty(browser.document, "hidden", { configurable: true, value: hidden });
+      await act(() => {
+        browser.document.dispatchEvent(new browser.Event("visibilitychange"));
+      });
+    }
     await settle();
     expect(root.querySelector<HTMLButtonElement>('[aria-label="Open HBO Max"]')?.disabled).toBe(
       true,
@@ -309,7 +313,9 @@ test("mixed browser preview demonstrates absent, unknown, alternate and failed l
     expect(root.querySelector<HTMLButtonElement>('[aria-label="Preview Spotify"]')?.disabled).toBe(
       false,
     );
-    expect(root.textContent).toContain("Installation unknown");
+    expect(root.textContent).toContain("Simulated check failure");
+    await openLaunchOptions(root, "HBO Max");
+    await settle();
     expect(root.textContent).toContain("Simulated installation");
     await act(() =>
       root
@@ -323,7 +329,6 @@ test("mixed browser preview demonstrates absent, unknown, alternate and failed l
     );
     await settle();
     expect(root.textContent).toContain("Simulated launch failure");
-    expect(root.textContent).toContain("no TV requests");
     expect(nativeRequests).toBe(0);
   } finally {
     await act(() => render(null, root));

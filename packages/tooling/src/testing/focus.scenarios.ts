@@ -32,7 +32,7 @@ export async function assertFocusMotion(view: Bun.WebView, directory: string) {
         );
         if (!entering) return { control: control.id, entering: false };
         entering.pause();
-        entering.currentTime = 110;
+        entering.currentTime = 50;
         const middle = style.outlineColor;
         const offset = style.outlineOffset;
         entering.finish();
@@ -58,7 +58,7 @@ export async function assertFocusMotion(view: Bun.WebView, directory: string) {
       fadesOut: true,
       visible: true,
       stationary: true,
-      duration: 220,
+      duration: 100,
     });
   }
   await view.cdp("Emulation.setEmulatedMedia", {

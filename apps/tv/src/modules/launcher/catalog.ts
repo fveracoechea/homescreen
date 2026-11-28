@@ -8,35 +8,35 @@ export const catalogApps = [
     name: "YouTube",
     appId: "youtube.leanback.v4",
     brand: "youtube",
-    mark: "YouTube",
+    logo: "b3208befe349e933.svg",
     targets: [{ appId: "youtube.leanback.v4", source: connectSdk }],
   },
   {
     name: "Netflix",
     appId: "netflix",
     brand: "netflix",
-    mark: "NETFLIX",
+    logo: "17e17c65e1a0c5df.svg",
     targets: [{ appId: "netflix", source: connectSdk }],
   },
   {
     name: "Prime Video",
     appId: "amazon",
     brand: "prime",
-    mark: "prime video",
+    logo: "6f3ed460ffe0d15b.svg",
     targets: [{ appId: "amazon", source: manufacturer }],
   },
   {
     name: "Spotify",
     appId: "spotify-beehive",
     brand: "spotify",
-    mark: "Spotify",
+    logo: "e144d736072da029.svg",
     targets: [{ appId: "spotify-beehive", source: manufacturer }],
   },
   {
     name: "HBO Max",
     appId: "com.wbd.stream",
     brand: "max",
-    mark: "HBO Max",
+    logo: "04ab1ade343bb55c.svg",
     targets: [
       {
         appId: "com.wbd.stream",
@@ -52,7 +52,7 @@ export const catalogApps = [
     name: "Aurora",
     appId: "com.aurora.gamestream",
     brand: "aurora",
-    mark: "Aurora",
+    logo: "380e4ac382e8bb18.png",
     targets: [
       {
         appId: "com.aurora.gamestream",
@@ -64,21 +64,21 @@ export const catalogApps = [
     name: "ViX",
     appId: "vix",
     brand: "vix",
-    mark: "ViX",
+    logo: "c7810c9ffe24579f.svg",
     targets: [{ appId: "vix", source: manufacturer }],
   },
   {
     name: "Peacock",
     appId: "com.peacock.tv",
     brand: "peacock",
-    mark: "peacock",
+    logo: "f4992d17ebf11ae9.svg",
     targets: [{ appId: "com.peacock.tv", source: manufacturer }],
   },
   {
     name: "Twitch",
     appId: "twitch.adamffdev.v1",
     brand: "twitch",
-    mark: "Twitch",
+    logo: "1c1164234ca6e1b0.svg",
     targets: [
       {
         appId: "twitch.adamffdev.v1",

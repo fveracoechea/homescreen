@@ -11,7 +11,7 @@ const cardButton = tv({
     "relative block w-full scroll-mb-16 rounded-[var(--radius-card)]",
     "bg-[var(--color-panel)] text-left text-[var(--color-text)] leading-none",
     "motion-safe:transition-[transform,background-color,box-shadow,outline-color]",
-    "motion-safe:duration-[220ms] motion-safe:ease-out",
+    "motion-safe:duration-100 motion-safe:ease-out",
     "motion-safe:hover:-translate-y-1 motion-safe:focus-visible:-translate-y-1",
     "hover:bg-[var(--color-panel-hover)] focus-visible:shadow-lg",
     "aria-[pressed=true]:ring-2",

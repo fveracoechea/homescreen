@@ -67,7 +67,7 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
     });
     const behavior = motion === "reduce" ? "auto" : "smooth";
     expect(await view.evaluate("getComputedStyle(document.documentElement).scrollBehavior")).toBe(
-      behavior,
+      "auto",
     );
     expect(
       await view.evaluate(
@@ -82,7 +82,7 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
       document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
       return {page:scrollY>0,carousel:rail.scrollLeft>0};
     })()`);
-    expect(immediate).toEqual({ page: motion === "reduce", carousel: motion === "reduce" });
+    expect(immediate).toEqual({ page: true, carousel: motion === "reduce" });
     await focused(view, "trending-tv-291507");
     await focusVisible(view);
     expect(await view.evaluate("scrollY>0")).toBe(true);
@@ -276,7 +276,17 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.evaluate("history.back()");
   await focused(view, "trending-tv-291507");
   await click(view, "nav a:nth-child(2)");
-  await waitFor(view, "document.querySelector('#app-search')!==null");
+  await waitFor(view, "document.querySelector('#add-apps')!==null");
+  await view.press("ArrowDown");
+  await focused(view, "add-apps");
+  await view.press("ArrowDown");
+  await focused(view, JSON.stringify(["youtube.leanback.v4", "later"]));
+  await view.press("ArrowUp");
+  await view.press("Enter");
+  await view.press("ArrowDown");
+  await focused(view, "app-search");
+  await view.press("ArrowDown");
+  await focused(view, JSON.stringify(["youtube.leanback.v4", "later"]));
   await view.evaluate(
     `(()=>{const key=${JSON.stringify(key)};localStorage.setItem(key,'{"version":1,"favorites":[]}');window.dispatchEvent(new StorageEvent('storage',{key,storageArea:localStorage}))})()`,
   );
@@ -288,7 +298,8 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.press("ArrowLeft");
   expect(await view.evaluate("document.activeElement.selectionStart")).toBe(5);
   await view.press("ArrowUp");
-  await focused(view, "app-search");
+  await focused(view, "add-apps");
+  await view.press("ArrowDown");
   await view.press("Enter");
   await focused(view, "app-search");
   expect(await view.evaluate("document.querySelector('#app-search').value")).toBe("abcdef");
@@ -301,25 +312,31 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await focused(view, JSON.stringify(["com.aurora.gamestream", "pin"]));
   await seed(view, 1);
   const persisted = await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`);
+  await click(view, "#add-apps");
   await view.evaluate("document.querySelector('#app-search').focus()");
   await view.press("Enter");
   await focused(view, JSON.stringify(["com.aurora.gamestream", "pin"]));
-  await view.press("ArrowRight");
+  await view.evaluate("document.querySelector('[aria-label=\"Pin YouTube\"]').focus()");
+  await view.press("ArrowDown");
   await focused(view, favorite(0));
-  await view.press("ArrowLeft");
-  await focused(view, JSON.stringify(["com.aurora.gamestream", "pin"]));
-  await view.press("ArrowRight");
+  await view.press("ArrowUp");
+  await focused(view, JSON.stringify(["youtube.leanback.v4", "pin"]));
+  await view.press("ArrowDown");
   await focused(view, favorite(0));
   expect(await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`)).toBe(persisted);
   await view.evaluate(
     "(()=>{const button=document.createElement('button');button.id='navigation-outside';button.textContent='Outside scope';document.body.append(button)})()",
   );
   await view.press("Tab");
+  await focused(view, "add-custom-app");
+  await view.press("Tab");
   await focused(view, "back-to-top");
   await view.press("Tab");
   expect(await view.evaluate("document.activeElement.id")).toBe("navigation-outside");
   await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, "back-to-top");
+  await view.press("Tab", { modifiers: ["Shift"] });
+  await focused(view, "add-custom-app");
   await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, favorite(0));
   await view.evaluate("document.querySelector('#navigation-outside').remove()");
@@ -366,8 +383,6 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     await view.press("ArrowLeft");
     await focused(view, favorite(1, "later"));
     await view.press("ArrowLeft");
-    await focused(view, JSON.stringify(["com.aurora.gamestream", "pin"]));
-    await view.press("ArrowRight");
     await focused(view, favorite(1, "later"));
     await view.press("ArrowRight");
     await focused(view, favorite(1));
@@ -409,6 +424,8 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     await focused(view, favorite(30));
     await view.press("ArrowDown");
     await focused(view, favorite(31));
+    await view.press("ArrowDown");
+    await focused(view, "add-custom-app");
     await view.press("ArrowDown");
     await focused(view, "back-to-top");
     await focusVisible(view);
@@ -484,13 +501,11 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await click(view, "nav a:nth-child(2)");
   await external(view, [punctuation]);
   await view.evaluate("history.back()");
-  await focused(view, "app-search");
+  await focused(view, "add-apps");
   await view.evaluate(
     "(()=>{history.pushState(null,'','?route=%2Ffavorites%3Fsearch%3Donly');window.dispatchEvent(new PopStateEvent('popstate'))})()",
   );
-  await focused(view, "app-search");
-  await view.press("Tab", { modifiers: ["Shift"] });
-  await focused(view, "add-custom-app");
+  await focused(view, "add-apps");
   await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, "settings");
   await view.press("Enter");

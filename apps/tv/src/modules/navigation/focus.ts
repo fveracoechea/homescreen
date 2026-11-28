@@ -47,21 +47,24 @@ function controls(root: HTMLElement) {
   }, []);
 }
 
-function reveal(node: HTMLElement) {
-  const section = node.closest("section");
+function reveal(node: HTMLElement, section: HTMLElement | null, sectionChanged: boolean) {
   const options: ScrollIntoViewOptions = {
     block: "nearest",
     inline: "nearest",
     behavior: "auto",
   };
-  if (node.getAttribute("role") !== "tab" || !section) node.scrollIntoView(options);
-  section?.scrollIntoView(options);
+  const tab = node.getAttribute("role") === "tab";
+  if (section && (sectionChanged || tab)) section.scrollIntoView(options);
+  if (!tab || !section) node.scrollIntoView(options);
 }
 
 function nativeKey(event: KeyboardEvent, root: HTMLElement) {
   const node = event.target;
   const view = root.ownerDocument.defaultView;
   const element = view && node instanceof view.Element ? node : null;
+  const vertical =
+    (event.key === "ArrowUp" || event.key === "ArrowDown") &&
+    element?.matches("input[data-nav-vertical]");
   return (
     event.defaultPrevented ||
     event.isComposing ||
@@ -69,7 +72,10 @@ function nativeKey(event: KeyboardEvent, root: HTMLElement) {
     event.ctrlKey ||
     event.metaKey ||
     event.shiftKey ||
-    !!element?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+    (!vertical &&
+      !!element?.closest(
+        'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+      ))
   );
 }
 
@@ -132,7 +138,8 @@ export function ownFocus(root: HTMLElement) {
     typeof ResizeObserver === "undefined"
       ? null
       : new ResizeObserver(() => {
-          if (focusedControl && doc.activeElement === focusedControl) reveal(focusedControl);
+          if (focusedControl && doc.activeElement === focusedControl)
+            reveal(focusedControl, observedSection, false);
         });
 
   function record() {
@@ -140,12 +147,13 @@ export function ownFocus(root: HTMLElement) {
     const active = targets.find((target) => target.node === doc.activeElement);
     focusedControl = active?.node;
     const section = focusedControl?.closest("section") ?? null;
-    if (section !== observedSection) {
+    const sectionChanged = section !== observedSection;
+    if (sectionChanged) {
       observer?.disconnect();
       observedSection = section;
       if (section) observer?.observe(section);
     }
-    if (focusedControl) reveal(focusedControl);
+    if (focusedControl) reveal(focusedControl, section, sectionChanged);
     if (!active || active.shell || path === undefined) return;
     lastContent = active.node;
     memory.set(path, {

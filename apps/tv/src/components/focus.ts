@@ -1,6 +1,6 @@
 export const focusTransition = [
   "motion-safe:transition-[outline-color,color,background-color,border-color]",
-  "motion-safe:duration-[220ms] motion-safe:ease-out",
+  "motion-safe:duration-100 motion-safe:ease-out",
 ];
 
 export const focusRing = [

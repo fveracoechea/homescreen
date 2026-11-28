@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { Favorites, Picker } from "./favorites";
-import { Inventory, type InventoryState } from "../inventory";
+import type { InventoryState } from "../inventory";
 import { parseFavorites, type Favorite } from "../policy";
 
 const key = "homescreen.launcher.favorites";
@@ -43,13 +43,18 @@ function names(root: HTMLElement, list: string) {
   return [...root.querySelectorAll(`[aria-label="${list}"] li h3`)].map((item) => item.textContent);
 }
 
+async function openCatalog(root: HTMLElement) {
+  await act(() => root.querySelector<HTMLButtonElement>("#add-apps")?.click());
+}
+
 test("empty editor offers searchable A-Z preview apps without name/ID entry or automatic saves", async () => {
   await editor({
     favorites: [],
     async run(root, browser) {
       expect(root.querySelector("#favorites-heading")?.textContent).toBe("Pinned apps");
-      expect(root.textContent).toContain("Preview apps");
-      expect(root.textContent).toContain("unsupported");
+      expect(root.querySelectorAll("input").length).toBe(0);
+      expect(names(root, "Available apps")).toEqual([]);
+      await openCatalog(root);
       expect(root.querySelectorAll("input").length).toBe(1);
       expect(root.querySelector('label[for="app-search"]')?.textContent).toBe(
         "Search available apps",
@@ -67,7 +72,7 @@ test("empty editor offers searchable A-Z preview apps without name/ID entry or a
       ]);
       expect(names(root, "Pinned apps")).toEqual([]);
       expect(browser.localStorage.getItem(key)).toBe('{"version":1,"favorites":[]}');
-      expect(root.querySelector("img")).toBeNull();
+      expect(root.querySelectorAll("img")).toHaveLength(9);
     },
   });
 });
@@ -76,6 +81,7 @@ test("search matches display names, no results is distinct, clear restores searc
   await editor({
     favorites: [],
     async run(root) {
+      await openCatalog(root);
       const search = root.querySelector<HTMLInputElement>("#app-search");
       if (!search) throw new Error("Missing search");
       for (const [term, expected] of [
@@ -97,10 +103,11 @@ test("search matches display names, no results is distinct, clear restores searc
   });
 });
 
-test("pin/unpin moves between disjoint columns, saves exact order and restores focus", async () => {
+test("pin/unpin moves between disjoint lists, saves exact order and restores focus", async () => {
   await editor({
     favorites: [],
     async run(root, browser) {
+      await openCatalog(root);
       await click(root, "Pin Netflix");
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Pin Peacock");
       await click(root, "Pin Aurora");
@@ -152,6 +159,7 @@ test("unpinning a renamed shortcut focuses its matching inventory result even wh
     await editor({
       favorites: [{ name: "Living room", appId: "netflix" }],
       async run(root, browser) {
+        await openCatalog(root);
         const search = root.querySelector<HTMLInputElement>("#app-search");
         if (!search) throw new Error("Missing search");
         const storage = browser.localStorage;
@@ -192,7 +200,8 @@ test("legacy pins preserve configured names/IDs/order and render text safely", a
     async run(root, browser) {
       expect(names(root, "Pinned apps")).toEqual(["<b>My app</b>", "My Netflix"]);
       expect(root.querySelector("li b")).toBeNull();
-      expect(root.textContent).toContain("Checking installation");
+      expect(root.textContent).not.toContain("Checking installation");
+      await openCatalog(root);
       expect(names(root, "Available apps")).not.toContain("Netflix");
       const buttons = [
         ...root.querySelectorAll<HTMLButtonElement>('[aria-label="Pinned apps"] button'),
@@ -208,7 +217,7 @@ test("legacy pins preserve configured names/IDs/order and render text safely", a
   });
 });
 
-test("external deletion restores next, nearest previous, then search without stealing other focus", async () => {
+test("external deletion restores next, nearest previous, then Add apps without stealing search focus", async () => {
   const favorites = ["Alpha", "Beta", "Gamma"].map((name) => ({ name, appId: name }));
   await editor({
     favorites,
@@ -228,8 +237,9 @@ test("external deletion restores next, nearest previous, then search without ste
       await replace(favorites.filter((app) => app.name === "Alpha"));
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Unpin Alpha");
       await replace([]);
-      expect(document.activeElement?.id).toBe("app-search");
+      expect(document.activeElement?.id).toBe("add-apps");
       await replace(favorites);
+      await openCatalog(root);
       root.querySelector<HTMLInputElement>("#app-search")?.focus();
       await replace([]);
       expect(document.activeElement?.id).toBe("app-search");
@@ -241,6 +251,7 @@ test("failed saves remain editable across remount and the next edit retries", as
   await editor({
     favorites: [],
     async run(root, browser) {
+      await openCatalog(root);
       const storage = browser.localStorage;
       Object.defineProperty(browser, "localStorage", {
         get() {
@@ -255,6 +266,7 @@ test("failed saves remain editable across remount and the next edit retries", as
       expect(names(root, "Pinned apps")).toEqual(["Netflix"]);
       expect(root.querySelector("output")?.textContent).toContain("not saved");
       Object.defineProperty(browser, "localStorage", { value: storage });
+      await openCatalog(root);
       await click(root, "Pin Peacock");
       expect(root.querySelector("output")?.textContent).not.toContain("not saved");
       expect(storage.getItem(key)).toContain("com.peacock.tv");
@@ -262,7 +274,7 @@ test("failed saves remain editable across remount and the next edit retries", as
   });
 });
 
-test("unavailable/empty inventories retain pins with truthful status and no preview substitution", async () => {
+test("unavailable and empty inventories retain pins without preview substitution", async () => {
   for (const inventory of [
     { availability: "loading" },
     { availability: "error" },
@@ -275,15 +287,11 @@ test("unavailable/empty inventories retain pins with truthful status and no prev
       favorites: [{ name: "Old app", appId: "old" }],
       inventory,
       async run(root) {
-        expect(root.textContent).toContain(Inventory.note(inventory));
+        await openCatalog(root);
         expect(names(root, "Pinned apps")).toEqual(["Old app"]);
         expect(names(root, "Available apps")).toEqual([]);
         expect(root.textContent).not.toContain("uninstalled");
-        expect(root.textContent).toContain(
-          inventory.availability === "available"
-            ? "Not in the latest TV app list"
-            : "Installation not checked",
-        );
+        expect(root.textContent).toContain("No apps to add.");
       },
     });
   }

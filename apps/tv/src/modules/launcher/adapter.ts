@@ -5,11 +5,15 @@ export interface TargetRequest {
   signal: AbortSignal;
 }
 
+interface LaunchRequest extends TargetRequest {
+  params?: Record<string, string>;
+}
+
 export interface TvAdapter {
   scope: string;
   kind: "native" | "demo" | "unsupported";
   check(this: void, input: TargetRequest): Promise<"installed" | "missing">;
-  launch(this: void, input: TargetRequest): Promise<void>;
+  launch(this: void, input: LaunchRequest): Promise<void>;
 }
 
 interface ServiceBridge {
@@ -50,10 +54,10 @@ function serviceFailure(code: unknown): Error {
 function nativeRequest(input: {
   Bridge: new () => ServiceBridge;
   method: "getAppLoadStatus" | "launch";
-  target: TargetRequest;
+  target: LaunchRequest;
 }): Promise<unknown> {
   const { Bridge, method, target } = input;
-  const { appId, signal } = target;
+  const { appId, signal, params } = target;
   throwIfAborted(signal);
   return new Promise((resolve, reject) => {
     const bridge = new Bridge();
@@ -95,7 +99,7 @@ function nativeRequest(input: {
     try {
       bridge.call(
         `luna://com.webos.applicationManager/${method}`,
-        JSON.stringify(method === "launch" ? { id: appId } : { appId }),
+        JSON.stringify(method === "launch" ? { id: appId, params } : { appId }),
       );
     } catch {
       finish(new Error("TV integration failed. Try again."));

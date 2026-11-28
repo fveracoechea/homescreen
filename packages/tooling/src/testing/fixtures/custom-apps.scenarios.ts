@@ -2,7 +2,7 @@ import { expect } from "bun:test";
 
 async function waitFor(view: Bun.WebView, expression: string) {
   await view.evaluate(
-    `new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(${expression})resolve(true);else if(Date.now()>end)reject(new Error('Custom app condition timed out'));else requestAnimationFrame(check)}check()})`,
+    `new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(${expression})resolve(true);else if(Date.now()>end)reject(new Error('Custom app condition timed out: '+${JSON.stringify(expression)}));else requestAnimationFrame(check)}check()})`,
   );
 }
 
@@ -15,7 +15,8 @@ async function click(view: Bun.WebView, selector: string) {
 }
 
 async function fill(view: Bun.WebView, selector: string, text: string) {
-  await click(view, selector);
+  await view.evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+  expect(await view.evaluate("document.activeElement.id")).toBe(selector.slice(1));
   await view.press("Home");
   await view.press("End", { modifiers: ["Shift"] });
   await view.type(text);
@@ -25,12 +26,12 @@ async function fill(view: Bun.WebView, selector: string, text: string) {
 }
 
 export async function assertCustomApps(view: Bun.WebView, artifacts: string) {
-  await waitFor(view, "document.querySelector('#app-search')!==null");
+  await waitFor(view, "document.querySelector('#add-apps')!==null");
   await view.evaluate(
     `localStorage.setItem('homescreen.launcher.favorites','{"version":1,"favorites":[]}')`,
   );
   await view.reload();
-  await waitFor(view, "document.querySelector('#app-search')!==null");
+  await waitFor(view, "document.querySelector('#add-apps')!==null");
   await click(view, '[data-nav-id="add-custom-app"]');
   await waitFor(view, "document.activeElement.id==='custom-name'");
   await click(view, '[data-nav-id="save-custom-app"]');
@@ -60,7 +61,8 @@ export async function assertCustomApps(view: Bun.WebView, artifacts: string) {
   await view.press("ArrowUp");
   expect(await view.evaluate("document.activeElement.id")).toBe("custom-app-id");
   await view.press("Enter");
-  await view.press("Enter");
+  await waitFor(view, "document.activeElement.dataset.navId==='check-custom-app'");
+  await view.press("Space");
   await waitFor(
     view,
     "document.querySelector('[aria-label=\"Custom installation status\"]').textContent.includes('Simulated installation')",
@@ -113,7 +115,7 @@ export async function assertCustomApps(view: Bun.WebView, artifacts: string) {
     "document.body.textContent.includes('Simulated launch; no app was launched')",
   );
   await view.evaluate("history.back()");
-  await waitFor(view, "document.querySelector('#app-search')!==null");
+  await waitFor(view, "document.querySelector('#add-apps')!==null");
   await click(view, '[aria-label="Delete Renamed player"]');
   await click(view, '[data-nav-id="confirm-delete-custom-app"]');
   await waitFor(view, "document.querySelector('[aria-label=\"Edit Renamed player\"]')===null");

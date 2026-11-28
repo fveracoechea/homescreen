@@ -71,6 +71,7 @@ test("the finished picker preserves configured text and pins a preview without l
   });
   try {
     await act(() => render(<Launcher.UI.Favorites />, root));
+    await act(() => root.querySelector<HTMLButtonElement>("#add-apps")?.click());
     expect(root.querySelector('label[for="app-search"]')?.textContent).toBe(
       "Search available apps",
     );
@@ -84,8 +85,7 @@ test("the finished picker preserves configured text and pins a preview without l
         (item) => item.textContent,
       ),
     ).toEqual(["<b>My app</b>", "Netflix"]);
-    expect(root.textContent).toContain("Checking installation");
-    expect(root.textContent).toContain("Not read from your TV");
+    expect(root.textContent).not.toContain("Checking installation");
     expect(launches).toBe(0);
   } finally {
     await act(() => render(null, root));
@@ -100,7 +100,7 @@ test("runtime mode never substitutes simulation in an unsupported production bro
   document.body.append(root);
   try {
     await act(() => render(<Launcher.UI.Apps mode="runtime" />, root));
-    expect(root.textContent).toContain("This runtime does not support webOS app launches");
+    expect(root.textContent).toContain("App launching is unavailable on this device");
     const button = root.querySelector<HTMLButtonElement>('[aria-label="Open YouTube"]');
     expect(button).not.toBeNull();
     expect(button?.disabled).toBe(true);
@@ -150,7 +150,7 @@ test("explicit demo makes no native calls even when native capability exists", a
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
     expect(requests).toBe(11);
-    expect(root.textContent).toContain("Installation unknown");
+    expect(root.textContent).toContain("TV security restrictions prevented this request");
     expect(root.textContent).toContain("TV security restrictions");
     expect(root.textContent).not.toContain("does not support");
     expect(root.textContent).not.toContain("simulated");

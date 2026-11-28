@@ -121,7 +121,8 @@ test("a custom definition can be saved, pinned, launched and restored without ma
         "<b>My player</b>",
       );
       await restored.click("Unpin <b>My player</b>");
-      expect(document.activeElement?.getAttribute("aria-label")).toBe("Pin <b>My player</b>");
+      expect(document.activeElement?.id).toBe("add-apps");
+      await act(() => restored.root.querySelector<HTMLButtonElement>("#add-apps")?.click());
       expect(restored.root.querySelector('[aria-label="Pin <b>My player</b>"]') !== null).toBe(
         true,
       );
@@ -415,6 +416,7 @@ test("custom persistence retains a supported variant choice and its favorite pos
     await ui.fill("custom-app-id", "owner.player");
     await ui.click("Save custom app");
     await ui.click("Pin Player");
+    await ui.click("Launch options for My Twitch");
     await ui.click("Use com.tbsniller.smarttwitchwebostv for My Twitch");
     const saved = ui.browser.localStorage.getItem("homescreen.launcher.favorites");
     expect(saved).toBe(

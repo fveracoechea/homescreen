@@ -1,6 +1,7 @@
 import { expect } from "bun:test";
 import { filmFixture } from "@homescreen/tv/testing/media-fixtures";
 import type { BrowserScenario } from "../scenario";
+import { fixtureMedia } from "../media-server";
 
 async function waitFor(view: Bun.WebView, expression: string) {
   await view.evaluate(
@@ -53,8 +54,8 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
         }
         if (url.pathname === "/main.js" || url.pathname === "/styles.css")
           return new Response(Bun.file(new URL(`.${url.pathname}`, fileUrl)));
-        if (/^\/media\/[a-f0-9]+\.(jpg|png)$/.test(url.pathname))
-          return new Response(Bun.file(new URL(`../data${url.pathname}`, import.meta.url)));
+        const media = await fixtureMedia(url.pathname, fileUrl);
+        if (media) return media;
         return new Response(index, { headers: { "content-type": "text/html" } });
       },
     });

@@ -40,12 +40,8 @@
 
   @media (prefers-reduced-motion: no-preference) {
     img[data-media-state="ready"] {
-      animation: image-reveal 320ms ease-out;
+      animation: image-reveal 140ms ease-out;
     }
-  }
-
-  * {
-    scroll-behavior: smooth;
   }
 
   :root {
@@ -167,13 +163,23 @@
   @media (prefers-reduced-motion: no-preference) {
     :where(a, button, input, select, textarea, [tabindex]),
     [data-focus-ring] {
-      transition: outline-color 220ms ease-out;
+      transition: outline-color 100ms ease-out;
     }
   }
 
   @media (max-width: 640px) {
     :root {
       --artwork-shade: linear-gradient(rgba(16, 22, 33, 0.7), rgba(16, 22, 33, 0.7));
+    }
+  }
+
+  @media (min-width: 1024px) {
+    :root {
+      --type-caption: clamp(1rem, 1.05vw, 1.15rem);
+      --type-body: clamp(1.125rem, 1.22vw, 1.35rem);
+      --type-card-title: clamp(1rem, 1.22vw, 1.4rem);
+      --type-card-subtitle: var(--type-caption);
+      --type-heading: clamp(1.375rem, 1.55vw, 1.9rem);
     }
   }
 

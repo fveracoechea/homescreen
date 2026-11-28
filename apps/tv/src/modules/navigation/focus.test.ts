@@ -157,10 +157,11 @@ test("focusing tabs or cards reveals their section and observes content resizing
     tab.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     expect(document.activeElement === title).toBe(true);
     expect(titleScroll).toHaveBeenCalledTimes(1);
-    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).not.toHaveBeenCalled();
     scroll.mockClear();
     resize();
-    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).not.toHaveBeenCalled();
+    expect(titleScroll).toHaveBeenCalledTimes(2);
     scroll.mockClear();
     title.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
     expect(document.activeElement === tab).toBe(true);

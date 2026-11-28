@@ -109,7 +109,8 @@ test("settings edits pinned apps and shows credits without a companion connectio
     expect(page.root.querySelector('[aria-labelledby="credits-heading"]')?.textContent).toContain(
       "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     );
-    expect(page.root.querySelector("#app-search")).not.toBeNull();
+    expect(page.root.querySelector("#add-apps")?.getAttribute("aria-expanded")).toBe("false");
+    expect(page.root.querySelector("#app-search") === null).toBe(true);
     await act(() =>
       page.root.querySelector<HTMLButtonElement>('[aria-label="Move Netflix earlier"]')?.click(),
     );
@@ -117,7 +118,9 @@ test("settings edits pinned apps and shows credits without a companion connectio
       "Netflix",
     );
     await act(() => page.root.querySelector<HTMLAnchorElement>("nav a")?.click());
-    expect(page.root.querySelector('[aria-label="Your Apps"] button')?.textContent).toBe("NETFLIX");
+    expect(
+      page.root.querySelector('[aria-label="Your Apps"] button')?.getAttribute("aria-label"),
+    ).toBe("Preview Netflix");
     expect(page.root.querySelector("#app-search")).toBeNull();
     expect(page.root.textContent).not.toContain("TMDB snapshot");
   } finally {
