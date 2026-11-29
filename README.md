@@ -49,7 +49,7 @@ The server executable is `result-server/bin/app-server`.
 `bun build --compile` embeds the server and Bun in that executable; it needs no separate Bun installation or JavaScript bundle.
 It disables runtime loading of `.env`, `bunfig.toml`, `tsconfig.json`, and `package.json`.
 Nix still supplies its shared-library runtime dependencies.
-The TV artifact is `result-tv/com.homescreen.launcher_0.1.0_all.ipk`.
+The TV artifact is `result-tv/com.homescreen.launcher_0.2.0_all.ipk`.
 The TV build stages fresh assets and uses the official webOS CLI without a second minification pass.
 The TV runs browser JavaScript, so Bun executable compilation does not apply to the IPK.
 Pinned inputs make builds self-contained; IPK byte-for-byte reproducibility is not established.

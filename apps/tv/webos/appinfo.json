@@ -1,6 +1,6 @@
 {
   "id": "com.homescreen.launcher",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "vendor": "Homescreen",
   "type": "web",
   "main": "index.html",
