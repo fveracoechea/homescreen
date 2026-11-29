@@ -22,6 +22,7 @@ const shell = tv({
 const classes = shell();
 const screenNav = segmentedControl();
 const screenLink = "flex min-h-11 items-center justify-center gap-2 sm:min-w-32";
+const homeEntryFocus = { row: Launcher.appTileRow };
 
 function FavoriteSettings() {
   return (
@@ -68,8 +69,9 @@ export function App() {
   const mediaDetails = path.startsWith("/movies/") || path.startsWith("/tv/");
   const home = path === "/";
   const settings = path === "/settings";
+  const entryFocus = home ? homeEntryFocus : mediaDetails ? "overview" : undefined;
   return (
-    <Navigation.UI.Scope path={path} entryFocus={mediaDetails ? "overview" : undefined}>
+    <Navigation.UI.Scope path={path} entryFocus={entryFocus}>
       <Page>
         <header data-slot="screen-header" class={classes.header()}>
           <nav data-slot="screen-tabs" aria-label="Screens" class={screenNav.group()}>

@@ -77,9 +77,7 @@ test("home categories load titles and trailers, preserve their URL, and route TV
     });
     expect(root.querySelector("h1")?.id).toBe("home-heading");
     expect(root.querySelector("#popular-tab-tv")?.getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement === root.querySelector('nav [data-nav-id="overview"]')).toBe(
-      true,
-    );
+    expect(document.activeElement).toBe(root.querySelector('[aria-label="Preview YouTube"]'));
   } finally {
     await act(() => render(null, root));
     client.clear();

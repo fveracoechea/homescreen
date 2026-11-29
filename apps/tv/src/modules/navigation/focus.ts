@@ -12,6 +12,12 @@ interface Memory {
   items: string[];
 }
 
+interface EntryFocusRow {
+  row: string;
+}
+
+export type EntryFocus = string | EntryFocusRow;
+
 export function eligible(node: HTMLElement, root: HTMLElement) {
   if (!node.isConnected || !root.contains(node) || node.matches(":disabled")) return false;
   if (node.closest('[hidden], [inert], [aria-disabled="true"], [aria-busy="true"]')) return false;
@@ -112,6 +118,11 @@ function fallback(targets: readonly Control[], memory: Memory | undefined) {
     targets.find((target) => target.node.dataset.navFallback === "content") ??
     targets.find((target) => target.node.dataset.navFallback === "shell")
   );
+}
+
+function entryTarget(targets: readonly Control[], entry: EntryFocus | undefined) {
+  if (typeof entry === "string") return targets.find((target) => target.id === entry);
+  return entry && targets.find((target) => target.row === entry.row);
 }
 
 export function ownFocus(root: HTMLElement) {
@@ -221,12 +232,16 @@ export function ownFocus(root: HTMLElement) {
     return false;
   }
 
+  function scrollToTop() {
+    view?.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }
+
   doc.addEventListener("keydown", keydown);
   root.addEventListener("focusin", record);
   root.addEventListener("pointerdown", pointerdown);
   view.addEventListener("popstate", popstate);
   return {
-    route(nextPath: string, entryFocus?: string) {
+    route(nextPath: string, entryFocus?: EntryFocus) {
       if (path === nextPath) {
         historyReturn = false;
         return;
@@ -235,14 +250,16 @@ export function ownFocus(root: HTMLElement) {
       pendingRestore = undefined;
       path = nextPath;
       const targets = controls(root);
-      const entry = targets.find((target) => target.id === entryFocus);
+      const entry = entryTarget(targets, entryFocus);
+      const rowEntry = typeof entryFocus === "object";
       let restored = false;
       if (entry && !historyReturn) {
+        if (rowEntry && !initial) scrollToTop();
         entry.node.focus({ preventScroll: true });
       } else restored = restoreRouteFocus(targets, initial, nextPath);
       record();
-      if (!historyReturn && !restored && (!initial || entry))
-        view.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      const resetScroll = entry ? !rowEntry : !initial;
+      if (!historyReturn && !restored && resetScroll) scrollToTop();
       historyReturn = false;
       pointer = false;
     },

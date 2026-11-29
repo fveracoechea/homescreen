@@ -1,10 +1,10 @@
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { ownFocus } from "../focus";
+import { ownFocus, type EntryFocus } from "../focus";
 
 interface ScopeProps {
   path: string;
-  entryFocus?: string | undefined;
+  entryFocus?: EntryFocus | undefined;
   class?: string;
   children: ComponentChildren;
 }

@@ -60,15 +60,13 @@ function checkWelcomeLayout(welcome: Element) {
   expect(welcome.querySelector('[data-slot="home-date"]')?.textContent).toBe(
     "Saturday, November 28",
   );
-  const conditions = welcome.querySelector('[data-slot="weather-current"]');
-  expect(conditions?.textContent).toContain("51°F");
-  expect(conditions?.textContent).toContain("Partly cloudy");
-  const timeAndDate = conditions?.nextElementSibling;
-  expect(timeAndDate?.getAttribute("data-slot")).toBe("home-time-and-date");
-  expect(timeAndDate?.nextElementSibling?.getAttribute("data-slot")).toBe("weather-forecast");
-  expect([...welcome.querySelectorAll("h2")].map((heading) => heading.textContent)).toEqual([
-    "Hourly forecast",
-  ]);
+  const timeAndDate = welcome.querySelector('[data-slot="home-time-and-date"]');
+  const forecast = timeAndDate?.nextElementSibling;
+  expect(forecast?.getAttribute("data-slot")).toBe("weather-forecast");
+  expect(welcome.querySelectorAll('[data-slot="weather-current"]')).toHaveLength(1);
+  const conditions = forecast?.querySelector('h2[data-slot="weather-current"]');
+  expect(conditions?.textContent).toBe("51°F Partly cloudy");
+  expect(conditions?.nextElementSibling?.getAttribute("data-slot")).toBe("weather-chart");
   expect(conditions?.querySelector("a")).toBeNull();
 }
 
@@ -85,9 +83,21 @@ function checkForecastGuides(hourly: Element) {
     (line) => line.getAttribute("y1") === line.getAttribute("y2"),
   );
   expect(vertical).toHaveLength(9);
-  expect(horizontal.length).toBeGreaterThan(0);
+  expect(horizontal).toHaveLength(5);
+  expect(
+    axisLabels.map((label) => label.textContent).filter((label) => label?.endsWith("%")),
+  ).toEqual(["0%", "25%", "50%", "75%", "100%"]);
   expect(gridLines.every((line) => line.getAttribute("stroke-dasharray") === "1 4")).toBe(true);
   expect(gridLines.every((line) => line.getAttribute("stroke-linecap") === "round")).toBe(true);
+}
+
+function checkForecastLegend(hourly: Element) {
+  const conditionRow = hourly.querySelector('[data-slot="weather-chart"]')?.nextElementSibling;
+  expect(conditionRow?.getAttribute("data-slot")).toBe("weather-hourly-conditions");
+  const legend = conditionRow?.nextElementSibling;
+  expect(legend?.getAttribute("data-slot")).toBe("weather-chart-legend");
+  expect(legend?.textContent).toContain("Temperature °F");
+  expect(legend?.textContent).toContain("Humidity %");
 }
 
 test("Home shows the rolling forecast below the clock and date", async () => {
@@ -136,11 +146,7 @@ test("Home shows the rolling forecast below the clock and date", async () => {
         icon.parentElement?.getAttribute("title"),
       );
     expect(conditions()).toEqual(["Clear night", "Rain", "Partly cloudy", "Clear"]);
-    expect(
-      hourly
-        .querySelector('[data-slot="weather-chart"]')
-        ?.nextElementSibling?.getAttribute("data-slot"),
-    ).toBe("weather-hourly-conditions");
+    checkForecastLegend(hourly);
     const readings = hourly.querySelectorAll("li");
     expect(readings).toHaveLength(17);
     expect(readings[1]?.textContent).not.toContain("% humidity");
@@ -158,12 +164,36 @@ test("Home shows the rolling forecast below the clock and date", async () => {
       "current hour: 48°F, 74% humidity",
     );
     expect(requests.filter((path) => path === "/media/weather")).toHaveLength(1);
-    document.activeElement?.dispatchEvent(
-      new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
-    );
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
   } finally {
     clock.mockRestore();
+    await page.dispose();
+  }
+});
+
+test("Home shows current conditions below the date when hourly data is unavailable", async () => {
+  const page = await mount((url) =>
+    url.pathname === "/media/weather"
+      ? Response.json({
+          weather: {
+            temperatureF: 48,
+            conditionCode: 61,
+            isDay: true,
+            timeZone: "UTC",
+            hourly: [],
+            nextDays: [],
+          },
+        })
+      : Response.json({ source: "live", items: [] }),
+  );
+  try {
+    await settle();
+    const forecast = page.root.querySelector(
+      '[data-slot="home-time-and-date"]',
+    )?.nextElementSibling;
+    expect(forecast?.querySelector('[data-slot="weather-current"]')?.textContent).toBe("48°F Rain");
+    expect(forecast?.querySelector('[data-slot="weather-chart"]')).toBeNull();
+  } finally {
     await page.dispose();
   }
 });
@@ -203,6 +233,7 @@ test("Home keeps the clock and apps when weather is off and recommendations fail
     expect(page.root.querySelector("#home-heading")?.closest("[hidden]")).toBeNull();
     expect(page.root.querySelector("time")?.getAttribute("datetime")).toBeTruthy();
     expect(page.root.querySelector("#apps-heading")?.textContent).toBe("Your Apps");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
     expect(page.root.textContent).toContain("Unable to load recommendations");
     expect(page.root.querySelector('[data-slot="weather-forecast"]')).toBeNull();
   } finally {

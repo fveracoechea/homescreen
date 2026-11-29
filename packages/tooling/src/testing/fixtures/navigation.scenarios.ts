@@ -248,8 +248,6 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   ).toBe(true);
   expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
   await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 30, y: 30 });
-  expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
-  await view.press("ArrowDown");
   await focused(view, JSON.stringify(["youtube.leanback.v4", "preview"]));
   await view.press("ArrowDown");
   await focused(view, "trending-tab-today");

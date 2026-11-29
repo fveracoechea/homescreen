@@ -42,6 +42,7 @@ const styles = tv({
 });
 
 const classes = styles();
+export const appTileRow = "app-tiles";
 
 interface AppsProps extends Partial<LauncherRuntime> {
   adapter?: TvAdapter;
@@ -119,7 +120,7 @@ function AppTile(props: AppTileProps) {
         disabled={!supported || missing}
         aria-busy={launch.isPending}
         data-nav-id={JSON.stringify([app.appId, "preview"])}
-        data-nav-row="app-tiles"
+        data-nav-row={appTileRow}
         data-nav-item={app.appId}
         data-nav-action="preview"
         data-nav-fallback="content"

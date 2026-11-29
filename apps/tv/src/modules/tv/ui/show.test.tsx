@@ -338,7 +338,7 @@ test("live TV cards open internal details and Back restores the selected categor
     );
     await flush();
     expect(page.root.querySelector("#popular-tab-tv")?.getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
   } finally {
     await page.dispose();
     wire.mockRestore();

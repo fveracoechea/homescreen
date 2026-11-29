@@ -52,7 +52,11 @@ export function desktopAssertions({
         { page: null, background: "rgba(0, 0, 0, 0)" },
       ]);
       await Bun.write(`${directory}/overview.png`, await view.screenshot());
-      await view.press("Tab");
+      expect(await view.evaluate("document.activeElement.getAttribute('aria-label')")).toBe(
+        "Preview YouTube",
+      );
+      await view.press("Tab", { modifiers: ["Shift"] });
+      await view.press("Tab", { modifiers: ["Shift"] });
       expect(await view.evaluate("document.activeElement?.textContent.trim()")).toBe("Home");
       await view.press("Tab");
       expect(await view.evaluate("document.activeElement?.textContent")).toBe(" Settings");

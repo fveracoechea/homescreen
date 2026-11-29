@@ -79,7 +79,7 @@ test.each(["/", "/settings", "/favorites", "/movies/693134", "/tv/213375", "/mis
   },
 );
 
-test("a fresh home accepts directional input without Tab or pointer focus", async () => {
+test("a fresh home focuses the first app and accepts directional input", async () => {
   const page = await mount();
   function press(key: string) {
     const event = new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
@@ -88,8 +88,6 @@ test("a fresh home accepts directional input without Tab or pointer focus", asyn
   }
 
   try {
-    expect(document.activeElement === document.body).toBe(true);
-    expect(press("ArrowDown")).toBe(true);
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
     expect(press("ArrowRight")).toBe(true);
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview Netflix");
@@ -121,6 +119,7 @@ test("settings edits pinned apps and shows credits without a companion connectio
     expect(
       page.root.querySelector('[aria-label="Your Apps"] button')?.getAttribute("aria-label"),
     ).toBe("Preview Netflix");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview Netflix");
     expect(page.root.querySelector("#app-search")).toBeNull();
     expect(page.root.textContent).not.toContain("TMDB snapshot");
   } finally {
@@ -145,9 +144,9 @@ test("unknown routes preserve Home and Settings navigation", async () => {
 test("shell navigation and search-only history preserve content focus memory", async () => {
   const page = await mount();
   try {
-    const first = page.root.querySelector<HTMLButtonElement>('[data-nav-action="preview"]');
-    first?.focus();
-    const id = first?.dataset.navId;
+    const second = page.root.querySelector<HTMLButtonElement>('[aria-label="Preview Netflix"]');
+    second?.focus();
+    const id = second?.dataset.navId;
     await act(() => {
       const settings = page.root.querySelector<HTMLAnchorElement>("nav a:nth-child(2)");
       settings?.focus();

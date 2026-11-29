@@ -63,7 +63,6 @@ export function Welcome() {
         <h1 id="home-heading" class="sr-only">
           Home
         </h1>
-        <Weather.UI.CurrentConditions />
         <div data-slot="home-time-and-date">
           <time data-slot="home-clock" class={classes.clock()} dateTime={now.toISOString()}>
             <span class={classes.digits()}>{digits}</span>{" "}
