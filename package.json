@@ -11,6 +11,7 @@
     "app-server:start": "bun run --filter @homescreen/server start",
     "media-api:generate": "bun packages/tooling/src/media-api/generate.ts",
     "weather-api:generate": "bun packages/tooling/src/weather-api/generate.ts",
+    "wallpapers:prepare": "bun --no-env-file packages/tooling/src/build/prepare-wallpapers.ts",
     "dev:preview": "bun packages/tooling/src/media-api/develop.ts",
     "preinstall": "bun packages/tooling/src/runtime.ts",
     "postinstall": "bun --no-env-file packages/tooling/src/server-types.ts",

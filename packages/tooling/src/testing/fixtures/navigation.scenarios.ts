@@ -297,6 +297,15 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
       return welcome.getBoundingClientRect().right===document.documentElement.clientWidth/2;
     })()`),
   ).toBe(true);
+  expect(
+    await view.evaluate(`(()=>{
+      const welcome=document.querySelector('[data-slot="home-welcome-content"]');
+      const apps=document.querySelector('[aria-labelledby="apps-heading"]');
+      const shelfGap=parseFloat(getComputedStyle(apps.parentElement).rowGap);
+      return Math.abs(apps.getBoundingClientRect().top-welcome.getBoundingClientRect().bottom
+        -shelfGap)<1;
+    })()`),
+  ).toBe(true);
   expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
   await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 30, y: 30 });
   await focused(view, JSON.stringify(["youtube.leanback.v4", "preview"]));

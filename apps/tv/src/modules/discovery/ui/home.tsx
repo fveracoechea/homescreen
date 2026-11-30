@@ -18,7 +18,7 @@ const classes = home();
 export function Home() {
   const recovery = MediaCatalog.useDiscoveryRecovery();
   return (
-    <div data-slot="home" class={classes.screen()}>
+    <Stack data-slot="home" space="section" class={classes.screen()}>
       <HomeWallpaper />
       <Welcome />
       <Page data-slot="home-shelves" class={classes.shelves()}>
@@ -40,6 +40,6 @@ export function Home() {
           </div>
         </Stack>
       </Page>
-    </div>
+    </Stack>
   );
 }

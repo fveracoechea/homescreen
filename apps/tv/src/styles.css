@@ -219,7 +219,12 @@
 
 @layer components {
   .home-screen {
-    --home-welcome-height: clamp(25rem, 48vh, 36rem);
+    /* Reserve room for Your Apps on shorter screens. */
+    --home-welcome-height: clamp(
+      21rem,
+      min(48vh, 100vh - var(--header-height) - var(--space-section) - 17rem),
+      36rem
+    );
     background: var(--color-ink);
   }
 
