@@ -61,7 +61,7 @@ test("a TV deep link composes series metadata with aggregate cast roles and remo
     );
     expect(root.querySelector("dl")?.textContent).toContain("Series length3 Seasons,");
     expect(root.querySelector("#cast-heading")?.textContent).toBe("Series cast");
-    expect(root.querySelectorAll('[data-nav-row="cast"]')).toHaveLength(10);
+    expect(root.querySelectorAll('article[data-nav-row="cast"]')).toHaveLength(10);
     const galadriel = root.querySelector<HTMLElement>('[data-nav-id="cast-1321628"]');
     expect(galadriel?.getAttribute("aria-label")).toBe("Morfydd Clark, Galadriel");
     galadriel?.focus();
@@ -184,7 +184,7 @@ test("live TV details place informational season cards between watch options and
     expect(additional?.textContent).toContain("NetworksOriginal network");
     expect(additional?.textContent).toContain("Episode runtime45 min");
     expect(additional?.textContent).not.toContain("Creators");
-    const cards = page.root.querySelectorAll<HTMLElement>('[data-nav-row="seasons"]');
+    const cards = page.root.querySelectorAll<HTMLElement>('article[data-nav-row="seasons"]');
     const [first, second, specials] = cards;
     if (!first || !second || !specials) throw new Error("Missing season cards");
     expect(Array.from(cards).map((card) => card.querySelector("h3")?.textContent)).toEqual([
@@ -201,8 +201,9 @@ test("live TV details place informational season cards between watch options and
     expect(second.textContent).toContain("No description available.");
     expect(specials.textContent).not.toContain("episodes");
     expect(specials.querySelector("time")).toBeNull();
-    expect(page.root.querySelectorAll('[data-nav-row="seasons"] a')).toHaveLength(0);
-    expect(page.root.querySelectorAll('[data-nav-row="seasons"] button')).toHaveLength(0);
+    expect(
+      page.root.querySelectorAll('article[data-nav-row="seasons"] :is(a, button)'),
+    ).toHaveLength(0);
     first.focus();
     page.browser.document.dispatchEvent(
       new page.browser.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),

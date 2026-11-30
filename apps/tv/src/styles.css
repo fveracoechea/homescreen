@@ -207,12 +207,37 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
-      transition-duration: 0.01ms !important;
+      transition-duration: 0s !important;
     }
   }
 }
 
 @layer components {
+  .carousel-window {
+    overflow: clip;
+    min-width: 0;
+    margin-inline: calc(-1 * var(--rail-inset, var(--page-gutter)));
+  }
+
+  .carousel-track {
+    --rail-padding: var(--rail-inset, var(--page-gutter));
+    --rail-gap: 1.25rem;
+    --rail-card-width: calc(
+      (100% - (var(--rail-columns) - 1) * var(--rail-gap)) / var(--rail-columns)
+    );
+    --rail-step: calc((100% - 2 * var(--rail-padding) + var(--rail-gap)) / var(--rail-columns));
+    gap: var(--rail-gap);
+    padding-inline: var(--rail-padding);
+    transform: translateX(calc(-1 * var(--rail-index, 0) * var(--rail-step)));
+    transition-property: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .carousel-track[data-nav-slide] {
+      transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
   .home-screen {
     /* Reserve room for Your Apps on shorter screens. */
     --home-welcome-height: clamp(

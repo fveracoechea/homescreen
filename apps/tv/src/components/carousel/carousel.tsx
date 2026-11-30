@@ -1,6 +1,7 @@
-import type { ComponentProps } from "preact";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { toChildArray, type ComponentProps } from "preact";
+import { RotateCcwIcon } from "lucide-preact";
 import { tv, type VariantProps } from "tailwind-variants";
+import { CardButton } from "../card/card";
 import { Skeleton } from "../skeleton/skeleton";
 
 export const carouselImageSizes = {
@@ -19,95 +20,65 @@ export const carouselImageSizes = {
 };
 
 const carousel = tv({
-  base: [
-    "relative -mx-2 grid grid-flow-col list-none gap-5 overflow-x-auto px-2 py-6",
-    "snap-x snap-mandatory scroll-px-2 [scrollbar-width:none]",
-    "[&::-webkit-scrollbar]:hidden",
-  ],
+  base: "carousel-track relative flex list-none py-6",
   variants: {
     size: {
-      pair: "auto-cols-[calc((100%-1.25rem)/2)]",
-      seasons: "auto-cols-[100%] lg:auto-cols-[calc((100%-2.5rem)/3)]",
-      wide: [
-        "auto-cols-[100%] sm:auto-cols-[calc((100%-1.25rem)/2)]",
-        "lg:auto-cols-[calc((100%-2.5rem)/3)]",
-        "2xl:auto-cols-[calc((100%-3.75rem)/4)]",
-      ],
+      pair: "[--rail-columns:2]",
+      seasons: "[--rail-columns:1] lg:[--rail-columns:3]",
+      wide: "[--rail-columns:1] sm:[--rail-columns:2] lg:[--rail-columns:3] 2xl:[--rail-columns:4]",
       compact: [
-        "auto-cols-[calc((100%-1.25rem)/2)]",
-        "sm:auto-cols-[calc((100%-2.5rem)/3)]",
-        "lg:auto-cols-[calc((100%-5rem)/5)]",
-        "2xl:auto-cols-[calc((100%-6.25rem)/6)]",
+        "[--rail-columns:2] sm:[--rail-columns:3]",
+        "lg:[--rail-columns:5] 2xl:[--rail-columns:6]",
       ],
     },
   },
   defaultVariants: { size: "wide" },
 });
-const item = tv({ base: "min-w-0 shrink-0 snap-start" });
-const scrollThumb = tv({
+const item = tv({ base: "min-w-0 shrink-0 basis-[var(--rail-card-width)]" });
+const endCard = tv({
   base: [
-    "pointer-events-none absolute bottom-0 left-0 h-1 rounded-full",
-    "bg-[var(--color-border)] opacity-0",
-    "group-focus-within:opacity-100 motion-safe:transition-opacity",
+    "grid h-full min-h-28 place-content-center gap-3 p-4 text-center leading-snug",
+    "text-[length:var(--type-card-title)]",
   ],
 });
 
 interface CarouselProps
   extends Omit<ComponentProps<"ol">, "class" | "className">, VariantProps<typeof carousel> {
   class?: string;
+  navigationRow?: string | undefined;
 }
 interface CarouselItemProps extends Omit<ComponentProps<"li">, "class" | "className"> {
   class?: string;
 }
 
-/** Native scrolling and snapping; callers compose semantic cards and focus targets. */
 export function Carousel(props: CarouselProps) {
-  const { size, class: className, ref, children, ...rest } = props;
-  const root = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLOListElement>(null);
-  const thumb = useRef<HTMLDivElement>(null);
-  useLayoutEffect(
-    function observeNativeScrolling() {
-      const rail = list.current;
-      const indicator = thumb.current;
-      const container = root.current;
-      if (!rail || !indicator || !container) return;
-      const elements = { rail, indicator, container };
-      function measure() {
-        const { rail, indicator, container } = elements;
-        const range = rail.scrollWidth - rail.clientWidth;
-        const width = (container.clientWidth * rail.clientWidth) / rail.scrollWidth;
-        const progress = range > 0 ? Math.max(0, Math.min(1, rail.scrollLeft / range)) : 0;
-        indicator.style.width = `${width}px`;
-        indicator.style.transform = `translateX(${progress * (container.clientWidth - width)}px)`;
-        indicator.hidden = range <= 0;
-      }
-
-      measure();
-      const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-      observer?.observe(rail);
-      rail.addEventListener("scroll", measure, { passive: true });
-      return () => {
-        observer?.disconnect();
-        rail.removeEventListener("scroll", measure);
-      };
-    },
-    [children],
-  );
+  const { size, class: className, ref, children, navigationRow, ...rest } = props;
+  const cards = toChildArray(children);
   return (
-    <div ref={root} class="group relative min-w-0">
-      <div ref={thumb} class={scrollThumb()} aria-hidden="true" />
+    <div class="carousel-window">
       <ol
         {...rest}
-        data-nav-wrap=""
-        ref={(element) => {
-          list.current = element;
-          if (typeof ref === "function") ref(element);
-          else if (ref) ref.current = element;
-        }}
+        data-nav-carousel=""
+        ref={ref ?? null}
         class={carousel({ size, class: className })}
       >
-        {children}
+        {cards}
+        {navigationRow && cards.length > 1 && (
+          <CarouselItem>
+            <CardButton
+              class={endCard()}
+              data-nav-id={`carousel-end:${navigationRow}`}
+              data-nav-row={navigationRow}
+              data-nav-rail-end=""
+            >
+              <RotateCcwIcon class="mx-auto size-6" aria-hidden="true" focusable="false" />
+              <span class="font-semibold">End of list</span>
+              <span class="text-[length:var(--type-caption)] text-[var(--color-muted)]">
+                Back to first item
+              </span>
+            </CardButton>
+          </CarouselItem>
+        )}
       </ol>
     </div>
   );

@@ -20,8 +20,8 @@ test("fresh launcher shows the owner's ordered favorites without writing prefere
       ),
     );
     expect(
-      [...root.querySelectorAll('[aria-label="Your Apps"] button')].map((button) =>
-        button.getAttribute("aria-label"),
+      [...root.querySelectorAll('[aria-label="Your Apps"] [aria-label^="Preview "]')].map(
+        (button) => button.getAttribute("aria-label"),
       ),
     ).toEqual([
       "Preview YouTube",
@@ -183,8 +183,8 @@ test("default edits update Home and a new window retains the exact order after r
     await act(() => root.querySelector<HTMLButtonElement>('[aria-label="Unpin YouTube"]')?.click());
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Unpin Prime Video");
     expect(
-      [...root.querySelectorAll('[aria-label="Your Apps"] button')].map((button) =>
-        button.getAttribute("aria-label"),
+      [...root.querySelectorAll('[aria-label="Your Apps"] [aria-label^="Preview "]')].map(
+        (button) => button.getAttribute("aria-label"),
       ),
     ).toEqual([
       "Preview Netflix",
@@ -206,8 +206,8 @@ test("default edits update Home and a new window retains the exact order after r
       document.body.append(next);
       await act(() => render(<Launcher.UI.Apps />, next));
       expect(
-        [...next.querySelectorAll('[aria-label="Your Apps"] button')].map((button) =>
-          button.getAttribute("aria-label"),
+        [...next.querySelectorAll('[aria-label="Your Apps"] [aria-label^="Preview "]')].map(
+          (button) => button.getAttribute("aria-label"),
         ),
       ).toEqual([
         "Preview Netflix",

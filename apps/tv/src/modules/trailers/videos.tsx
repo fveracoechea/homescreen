@@ -15,7 +15,7 @@ export function Videos(props: VideosProps) {
   const { title, artwork, videos } = props;
   return (
     <Section title="Videos" headingId="videos-heading">
-      <Stack>
+      <Stack class="lg:[--rail-inset:var(--space-stack)]">
         {videos.length === 0 ? (
           <EmptyState
             icon={<ClapperboardIcon strokeWidth={1.5} />}
@@ -23,7 +23,12 @@ export function Videos(props: VideosProps) {
             description="There are no trailers or clips listed for this title."
           />
         ) : (
-          <Carousel id="official-trailers" aria-label="Official trailers" size="pair">
+          <Carousel
+            id="official-trailers"
+            aria-label="Official trailers"
+            navigationRow="videos"
+            size="pair"
+          >
             {videos.map((video) => (
               <CarouselItem key={video.key}>
                 <VideoCard

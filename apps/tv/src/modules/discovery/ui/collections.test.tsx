@@ -55,7 +55,9 @@ test("home categories load titles and trailers, preserve their URL, and route TV
     expect(root.querySelector("#trailers-panel")?.textContent).not.toBe(popularTrailers);
     expect(root.querySelector("#trailers-panel")?.textContent).toContain("The Simpsons");
     expect(root.querySelectorAll("#trailers-panel a svg").length).toBeGreaterThan(0);
-    expect(root.querySelector("#trailers-panel button")).toBeNull();
+    expect(root.querySelectorAll("#trailers-panel button:not([data-nav-rail-end])")).toHaveLength(
+      0,
+    );
     expect(root.querySelector("#trailers-panel a")?.getAttribute("href")).toStartWith(
       "https://www.youtube.com/watch?v=",
     );

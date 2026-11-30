@@ -138,7 +138,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await waitFor(view, "document.querySelector('#apps-heading')!==null");
     expect(
       await view.evaluate(
-        "[...document.querySelectorAll('[aria-label=\"Your Apps\"] button')].map(button=>button.getAttribute('aria-label'))",
+        "[...document.querySelectorAll('[aria-label=\"Your Apps\"] [aria-label^=\"Preview \"]')].map(button=>button.getAttribute('aria-label'))",
       ),
     ).toEqual(["Preview Netflix", "Preview Aurora"]);
     await waitFor(

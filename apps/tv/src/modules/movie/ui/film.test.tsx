@@ -66,7 +66,7 @@ test("home film links navigate through preact-iso to live details and back", asy
     expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" });
     expect(root.textContent).toContain("Christopher Nolan");
     expect(root.textContent).toContain("Where to watch");
-    expect(root.querySelectorAll('[data-nav-row="cast"]')).toHaveLength(10);
+    expect(root.querySelectorAll('article[data-nav-row="cast"]')).toHaveLength(10);
     expect(root.querySelector('[data-nav-row="cast"]')?.tagName).toBe("ARTICLE");
     expect(root.querySelector('[data-nav-row="cast"] button')).toBeNull();
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");

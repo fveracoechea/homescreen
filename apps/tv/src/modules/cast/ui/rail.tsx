@@ -27,7 +27,7 @@ export function Rail(props: RailProps) {
           description="Cast and character details aren't available for this title."
         />
       ) : (
-        <Carousel size="compact" aria-labelledby="cast-heading">
+        <Carousel size="compact" aria-labelledby="cast-heading" navigationRow="cast">
           {members.map((member) => (
             <CarouselItem key={member.id}>
               <PortraitCard

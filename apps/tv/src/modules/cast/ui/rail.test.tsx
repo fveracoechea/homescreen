@@ -20,15 +20,15 @@ test("the cast rail owns roles, portrait fallback and remote targets", async () 
       root,
     );
     expect(root.querySelector("h2")?.textContent).toBe("Series cast");
-    expect(root.querySelectorAll('ol[aria-labelledby="cast-heading"] > li')).toHaveLength(2);
-    const roles = root.querySelectorAll<HTMLElement>('[data-nav-row="cast"]');
+    expect(root.querySelectorAll('ol[aria-labelledby="cast-heading"] > li')).toHaveLength(3);
+    const roles = root.querySelectorAll<HTMLElement>('article[data-nav-row="cast"]');
     expect(roles).toHaveLength(2);
     expect(roles[0]?.getAttribute("aria-label")).toBe("Amy Adams, Louise Banks");
     expect(roles[1]?.getAttribute("aria-label")).toBe("Jeremy Renner, Role not listed");
     expect(roles[1]?.dataset.navId).toBe("cast-2");
     roles[1]?.focus();
     expect(document.activeElement === roles[1]).toBe(true);
-    expect(root.querySelectorAll("a, button")).toHaveLength(0);
+    expect(root.querySelectorAll("article :is(a, button)")).toHaveLength(0);
     expect(roles[1]?.textContent).toContain("JR");
     const image = root.querySelector("img");
     expect(image?.alt).toBe("");

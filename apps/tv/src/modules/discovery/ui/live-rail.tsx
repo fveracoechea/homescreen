@@ -94,7 +94,12 @@ function Rail(props: RailProps) {
   if (result.isError) return null;
   if (result.data.items.length === 0) return <span data-empty-rail hidden />;
   return (
-    <Carousel key={category} size={section === "trailers" ? "wide" : "compact"} aria-label={label}>
+    <Carousel
+      key={category}
+      size={section === "trailers" ? "wide" : "compact"}
+      aria-label={label}
+      navigationRow={section}
+    >
       {result.data.items.map((item) => (
         <CarouselItem key={`${item.kind}-${item.id}`} class={classes.card()}>
           {section === "trailers" && item.trailer ? (

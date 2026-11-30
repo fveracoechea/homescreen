@@ -41,8 +41,10 @@ test("discovery uses live requests without mode configuration and preserves laun
     expect(root.querySelector("h1")?.id).toBe("home-heading");
     expect(root.querySelector("#trending-panel")?.textContent).toContain("Dune: Part Two");
     expect(root.querySelectorAll("input, form")).toHaveLength(0);
-    expect(root.querySelectorAll('[data-nav-row="trending"]')).toHaveLength(7);
-    expect(root.querySelectorAll('[data-nav-row="app-tiles"]')).toHaveLength(9);
+    expect(root.querySelectorAll('a[data-nav-row="trending"]')).toHaveLength(7);
+    expect(
+      root.querySelectorAll('[data-nav-row="app-tiles"][aria-label^="Preview "]'),
+    ).toHaveLength(9);
     expect(root.textContent).not.toContain("TMDB snapshot");
     expect(root.textContent).toContain("not endorsed or certified by TMDB");
     expect(root.querySelector('[data-nav-id="browse-films"]')).toBeNull();

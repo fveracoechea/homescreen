@@ -69,7 +69,7 @@ export function Seasons(props: SeasonsProps) {
       }
       headingId="seasons-heading"
     >
-      <Carousel size="seasons" aria-labelledby="seasons-heading">
+      <Carousel size="seasons" aria-labelledby="seasons-heading" navigationRow="seasons">
         {seasons.map((season) => {
           const date = seasonDate(season.airDate);
           const unreleased = date !== null && season.airDate !== null && season.airDate > today;

@@ -1,4 +1,5 @@
-import { destination, type Direction, type Target } from "./direction";
+import { destination, type Target } from "./direction";
+import { ownScrollMotion } from "./scroll-motion";
 
 interface Control extends Target {
   node: HTMLElement;
@@ -10,6 +11,7 @@ interface Memory {
   id: string;
   item: string | undefined;
   items: string[];
+  rails: Map<string, string>;
 }
 
 interface EntryFocusRow {
@@ -54,44 +56,63 @@ function controls(root: HTMLElement) {
 }
 
 const nearest: ScrollIntoViewOptions = { block: "nearest", inline: "nearest", behavior: "instant" };
+const carousel = "ol[data-nav-carousel]";
 
-function revealCarousel(node: HTMLElement, section: HTMLElement | null, align: boolean) {
-  const rail = node.closest<HTMLOListElement>("ol[data-nav-wrap]");
+interface DirectionalReveal {
+  node: HTMLElement;
+  slideRail: boolean;
+  slidePage?: ((target: HTMLElement) => void) | undefined;
+}
+
+function selectCarouselItem(rail: HTMLElement, node: HTMLElement, slide: boolean) {
   const item = node.closest("li");
-  const first = rail?.querySelector<HTMLLIElement>(":scope > li");
-  if (!rail || item?.parentElement !== rail || !first) return false;
+  if (item?.parentElement !== rail) return;
+  const index = Array.from(rail.children).indexOf(item);
+  rail.toggleAttribute("data-nav-slide", slide);
+  rail.style.setProperty("--rail-index", String(index));
+}
+
+function revealCarousel(
+  node: HTMLElement,
+  section: HTMLElement | null,
+  move: DirectionalReveal | undefined,
+  keepRail: boolean,
+) {
+  const rail = node.closest<HTMLOListElement>(carousel);
+  if (!rail) return false;
 
   const height = node.ownerDocument.documentElement.clientHeight;
   const pageTarget =
     section && section.offsetHeight <= height ? section : rail.offsetHeight <= height ? rail : node;
-  pageTarget.scrollIntoView(nearest);
 
-  const inset = first.offsetLeft;
-  const start = item.offsetLeft - inset;
-  const left = rail.scrollLeft;
-  const end = start + item.offsetWidth;
-  const visible = start >= left - 1 && end <= left + rail.clientWidth - 2 * inset + 1;
-  if (align || !visible) rail.scrollTo({ left: start, behavior: "instant" });
+  if (move?.slidePage && pageTarget.offsetHeight > 0) move.slidePage(pageTarget);
+  else pageTarget.scrollIntoView(nearest);
+  if (!keepRail) selectCarouselItem(rail, node, move?.slideRail ?? false);
   return true;
 }
 
-function reveal(node: HTMLElement, alignRail = false) {
+function reveal(node: HTMLElement, move?: DirectionalReveal, keepRail = false) {
   const section = node.closest("section");
-  if (revealCarousel(node, section, alignRail)) return;
-  if (node.getAttribute("role") !== "tab" || !section) node.scrollIntoView(nearest);
+  if (revealCarousel(node, section, move, keepRail)) return;
+  const tab = node.getAttribute("role") === "tab";
+  if (
+    move?.slidePage &&
+    section &&
+    section.offsetHeight > 0 &&
+    !node.closest('[data-slot="rail"]')
+  ) {
+    const height = node.ownerDocument.documentElement.clientHeight;
+    move.slidePage(section.offsetHeight <= height ? section : node);
+    return;
+  }
+  if (!tab || !section) node.scrollIntoView(nearest);
   section?.scrollIntoView(nearest);
 }
 
 function focusInView(node: HTMLElement) {
   const viewport = node.ownerDocument.documentElement;
   const box = node.getBoundingClientRect();
-  const rail = node.closest("ol[data-nav-wrap]")?.getBoundingClientRect();
-  return (
-    box.top >= 0 &&
-    box.bottom <= viewport.clientHeight &&
-    box.left >= (rail?.left ?? 0) &&
-    box.right <= (rail?.right ?? viewport.clientWidth)
-  );
+  return box.top >= 0 && box.bottom <= viewport.clientHeight;
 }
 
 function nativeKey(event: KeyboardEvent, root: HTMLElement) {
@@ -115,15 +136,17 @@ function nativeKey(event: KeyboardEvent, root: HTMLElement) {
   );
 }
 
-function directionalDestination(targets: readonly Control[], origin: Control, key: Direction) {
-  const next = destination(targets, origin, key);
-  if (next || (key !== "ArrowLeft" && key !== "ArrowRight")) return next;
-  const carousel = origin.node.closest("[data-nav-wrap]");
-  if (!carousel) return;
-  const siblings = targets.filter(
-    (target) => target.row === origin.row && carousel.contains(target.node),
-  );
-  return key === "ArrowLeft" ? siblings.at(-1) : siblings[0];
+function rememberedTarget(
+  targets: readonly Control[],
+  origin: Control,
+  next: Control,
+  memory: Memory | undefined,
+) {
+  if (next.row === origin.row) return next;
+  const id = memory?.rails.get(next.row);
+  const rail = next.node.closest(carousel);
+  if (id === undefined || !rail) return next;
+  return targets.find((target) => target.id === id && rail.contains(target.node)) ?? next;
 }
 
 function fallback(targets: readonly Control[], memory: Memory | undefined) {
@@ -159,13 +182,14 @@ export function ownFocus(root: HTMLElement) {
   const doc = root.ownerDocument;
   const view = doc.defaultView;
   if (!view) throw new Error("Navigation requires a document window");
+  const motion = ownScrollMotion(view);
   const memory = new Map<string, Memory>();
   let path: string | undefined;
   let lastContent: HTMLElement | undefined;
   let historyReturn = false;
   let pointer = false;
   let focusedControl: HTMLElement | undefined;
-  let alignRailTarget: HTMLElement | undefined;
+  let directionalReveal: DirectionalReveal | undefined;
   let pendingRestore: { path: string; id: string } | undefined;
   const contentObserver = new view.MutationObserver(() => {
     if (!pendingRestore || pendingRestore.path !== path) return;
@@ -183,12 +207,14 @@ export function ownFocus(root: HTMLElement) {
           if (
             focusedControl &&
             doc.activeElement === focusedControl &&
+            !motion.isActive() &&
             !focusInView(focusedControl)
           )
-            reveal(focusedControl);
+            reveal(focusedControl, undefined, true);
         });
 
   function record() {
+    motion.cancel();
     const targets = controls(root);
     const active = targets.find((target) => target.node === doc.activeElement);
     focusedControl = active?.node;
@@ -198,15 +224,27 @@ export function ownFocus(root: HTMLElement) {
       observedSection = section;
       if (section) observer?.observe(section);
     }
-    if (focusedControl) reveal(focusedControl, focusedControl === alignRailTarget);
+    if (focusedControl)
+      reveal(
+        focusedControl,
+        focusedControl === directionalReveal?.node ? directionalReveal : undefined,
+        pointer,
+      );
+    remember(active, targets);
+  }
+
+  function remember(active: Control | undefined, targets: readonly Control[]) {
     if (!active || active.shell || path === undefined) return;
     lastContent = active.node;
+    const rails = memory.get(path)?.rails ?? new Map<string, string>();
+    if (active.node.closest(carousel)) rails.set(active.row, active.id);
     memory.set(path, {
       id: active.id,
       item: active.item,
       items: [
         ...new Set(targets.flatMap((target) => (target.item === undefined ? [] : [target.item]))),
       ],
+      rails,
     });
   }
 
@@ -238,22 +276,55 @@ export function ownFocus(root: HTMLElement) {
     const origin = targets.find((target) => target.node === active);
     if (!origin) return claimDirectionalFocus(event, active, targets);
     event.preventDefault();
-    const next = directionalDestination(targets, origin, key);
+    const next = destination(targets, origin, key);
     if (!next) return;
-    if (key === "ArrowLeft" || key === "ArrowRight") alignRailTarget = next.node;
+    const saved = path === undefined ? undefined : memory.get(path);
+    moveDirectionalFocus(origin, rememberedTarget(targets, origin, next, saved), !event.repeat);
+  }
+
+  function moveDirectionalFocus(origin: Control, target: Control, singleStep: boolean) {
+    const slide = singleStep && motion.allowsAnimation();
+    const sectionChanged = origin.node.closest("section") !== target.node.closest("section");
+    directionalReveal = {
+      node: target.node,
+      slideRail: slide,
+      slidePage:
+        slide && (sectionChanged || target.node.closest(carousel)) && !motion.isActive()
+          ? motion.start
+          : undefined,
+    };
     try {
-      next.node.focus({ preventScroll: true });
+      target.node.focus({ preventScroll: true });
     } finally {
-      alignRailTarget = undefined;
+      directionalReveal = undefined;
     }
   }
 
   function pointerdown() {
+    motion.cancel();
     pendingRestore = undefined;
     pointer = true;
   }
 
+  function click(event: MouseEvent) {
+    if (!view || !(event.target instanceof view.Element)) return;
+    const rail = event.target.closest<HTMLOListElement>(carousel);
+    if (!rail) return;
+    const end = event.target.closest<HTMLButtonElement>("[data-nav-rail-end]");
+    if (end) {
+      const first = controls(root).find(
+        (target) =>
+          target.node !== end && target.row === end.dataset.navRow && rail.contains(target.node),
+      );
+      pointer = false;
+      first?.node.focus({ preventScroll: true });
+    } else if (pointer && focusedControl?.contains(event.target)) {
+      selectCarouselItem(rail, focusedControl, true);
+    }
+  }
+
   function popstate() {
+    motion.cancel();
     historyReturn = true;
     pointer = false;
   }
@@ -281,6 +352,8 @@ export function ownFocus(root: HTMLElement) {
   doc.addEventListener("keydown", keydown);
   root.addEventListener("focusin", record);
   root.addEventListener("pointerdown", pointerdown);
+  root.addEventListener("click", click);
+  doc.addEventListener("wheel", motion.cancel, { passive: true });
   view.addEventListener("popstate", popstate);
   return {
     route(nextPath: string, entryFocus?: EntryFocus) {
@@ -306,12 +379,15 @@ export function ownFocus(root: HTMLElement) {
       pointer = false;
     },
     dispose() {
+      motion.cancel();
       contentObserver.disconnect();
       observer?.disconnect();
       focusedControl = undefined;
       doc.removeEventListener("keydown", keydown);
       root.removeEventListener("focusin", record);
       root.removeEventListener("pointerdown", pointerdown);
+      root.removeEventListener("click", click);
+      doc.removeEventListener("wheel", motion.cancel);
       view.removeEventListener("popstate", popstate);
       memory.clear();
     },

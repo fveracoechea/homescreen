@@ -28,7 +28,7 @@ test("detail trailers use artwork cards in the official trailer carousel", () =>
   expect(markup).not.toContain('aria-label="Next videos"');
 });
 
-test.each([0, 1, 2, 3, 4])("%i videos use native scrolling without navigation buttons", (count) => {
+test.each([0, 1, 2, 3, 4])("%i videos only show a restart action on multi-item rails", (count) => {
   const videos = [
     { key: "X1aFkAkFASk", name: "Trailer 1" },
     { key: "Way9Dexny3w", name: "Trailer 2" },
@@ -36,13 +36,9 @@ test.each([0, 1, 2, 3, 4])("%i videos use native scrolling without navigation bu
     { key: "aqz-KE-bpKQ", name: "Trailer 4" },
   ].slice(0, count);
   const markup = render(<Trailers.UI.Videos title="A film" artwork={null} videos={videos} />);
-  expect(markup).not.toContain("<button");
-  expect(markup.match(/data-nav-row="videos"/g) ?? []).toHaveLength(count);
-  if (count > 0) {
-    expect(markup).toContain('id="official-trailers"');
-    expect(markup).toContain("snap-mandatory");
-    expect(markup).toContain("overflow-x-auto");
-  }
+  expect(markup.match(/data-nav-id="video-/g) ?? []).toHaveLength(count);
+  expect(markup.includes("Back to first item")).toBe(count > 1);
+  if (count > 0) expect(markup).toContain('id="official-trailers"');
 });
 
 test("detail trailers handle missing artwork and empty video collections", () => {

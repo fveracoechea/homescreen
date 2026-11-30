@@ -4,7 +4,8 @@ import {
   assertHistory,
   assertScrolling,
   assertCarouselSnapping,
-  assertCarouselWrapping,
+  assertCarouselEdges,
+  assertCarouselReturn,
   assertWallpaperRotation,
 } from "./navigation.scenarios";
 import type { BrowserScenario } from "../scenario";
@@ -22,12 +23,22 @@ export const scenarios = [
     },
   },
   {
-    name: "navigation-carousel-wrapping",
+    name: "navigation-carousel-return",
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup({ fileUrl, artifacts }) {
       return {
         ...serveMediaFixture(fileUrl),
-        run: (view) => assertCarouselWrapping(view, artifacts),
+        run: (view) => assertCarouselReturn(view, artifacts),
+      };
+    },
+  },
+  {
+    name: "navigation-carousel-edges",
+    source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+    async setup({ fileUrl, artifacts }) {
+      return {
+        ...serveMediaFixture(fileUrl),
+        run: (view) => assertCarouselEdges(view, artifacts),
       };
     },
   },

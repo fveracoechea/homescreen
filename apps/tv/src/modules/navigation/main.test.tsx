@@ -52,10 +52,7 @@ test("the public scope moves actual focus across semantic rows without wrapping"
   }
 });
 
-test.each([
-  { key: "ArrowLeft", start: "first", end: "last" },
-  { key: "ArrowRight", start: "last", end: "first" },
-])("carousel $key wraps focus to the opposite eligible item", async ({ key, start, end }) => {
+test("the end action takes focus back to the first eligible item", async () => {
   const browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
@@ -64,8 +61,8 @@ test.each([
     await act(() =>
       render(
         <Navigation.UI.Scope path="/">
-          <Carousel aria-label="Titles">
-            {["first", "last", "disabled"].map((id) => (
+          <Carousel aria-label="Titles" navigationRow="titles">
+            {["disabled", "first", "last"].map((id) => (
               <CarouselItem key={id}>
                 <button
                   data-nav-id={id}
@@ -82,15 +79,17 @@ test.each([
         root,
       ),
     );
-    root.querySelector<HTMLButtonElement>(`[data-nav-id="${start}"]`)?.focus();
+    root.querySelector<HTMLButtonElement>('[data-nav-id="last"]')?.focus();
     const event = new window.KeyboardEvent("keydown", {
-      key,
+      key: "ArrowRight",
       bubbles: true,
       cancelable: true,
     });
     document.activeElement?.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe(end);
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("carousel-end:titles");
+    root.querySelector<HTMLButtonElement>("[data-nav-rail-end]")?.click();
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("first");
   } finally {
     render(null, root);
     await browser.happyDOM.close();

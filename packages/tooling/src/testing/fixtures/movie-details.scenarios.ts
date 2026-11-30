@@ -38,7 +38,13 @@ export async function assertDetails(input: {
   ).toBe(width >= 1024);
   expect(
     await view.evaluate(
-      "(()=>{const l=document.querySelector('#official-trailers'),a=l.children[0].getBoundingClientRect(),b=l.children[1].getBoundingClientRect(),r=l.getBoundingClientRect();return Math.abs(a.width-b.width)<1&&a.left>=r.left&&b.right<=r.right+1&&l.scrollWidth<=l.clientWidth+1})()",
+      `(()=>{
+        const track=document.querySelector('#official-trailers');
+        const bounds=track.parentElement.getBoundingClientRect();
+        const a=track.children[0].getBoundingClientRect(),b=track.children[1].getBoundingClientRect();
+        return Math.abs(a.width-b.width)<1 && a.left>=bounds.left && b.right<=bounds.right+1 &&
+          getComputedStyle(track.parentElement).overflowX==='clip';
+      })()`,
     ),
   ).toBe(true);
   expect(await view.evaluate("document.querySelector('[aria-label=\"Next videos\"]')===null")).toBe(
@@ -79,27 +85,22 @@ export async function assertDetails(input: {
   expect(await view.evaluate("document.querySelector('[data-nav-id=watch-source]')")).toBeNull();
   await Bun.write(`${artifacts}/providers.png`, await view.screenshot());
   await view.scrollTo('ol[aria-labelledby="cast-heading"]');
-  expect(
-    await view.evaluate(
-      "getComputedStyle(document.querySelector('ol[aria-labelledby=cast-heading]')).scrollSnapType",
-    ),
-  ).toBe("x mandatory");
-  expect(
-    await view.evaluate(
-      "getComputedStyle(document.querySelector('ol[aria-labelledby=cast-heading] > li')).scrollSnapAlign",
-    ),
-  ).toBe("start");
-  expect(
-    await view.evaluate(
-      "(()=>{const l=document.querySelector('ol[aria-labelledby=cast-heading]');return l.scrollWidth>l.clientWidth&&getComputedStyle(l).overflowX==='auto'})()",
-    ),
-  ).toBe(true);
+  const cast = "document.querySelector('ol[aria-labelledby=cast-heading]')";
+  expect(await view.evaluate(`getComputedStyle(${cast}.parentElement).overflowX`)).toBe("clip");
   await view.evaluate("document.querySelector('[data-nav-row=cast]').focus({preventScroll:true})");
   const vertical = z.number().parse(await view.evaluate("scrollY"));
-  for (let index = 0; index < 9; index += 1) await view.press("ArrowRight");
+  const count = z.number().parse(await view.evaluate(`${cast}.children.length-1`));
+  expect(count).toBeGreaterThan(1);
+  for (let index = 1; index < count; index += 1) await view.press("ArrowRight");
   await waitFor(
     view,
-    "(()=>{const l=document.querySelector('ol[aria-labelledby=cast-heading]');return l.scrollLeft>0&&l.scrollLeft>=l.scrollWidth-l.clientWidth-2})()",
+    `(()=>{
+      const track=${cast},card=document.activeElement.closest('li');
+      const anchor=track.parentElement.getBoundingClientRect().left+
+        parseFloat(getComputedStyle(track).paddingLeft);
+      return card===track.lastElementChild.previousElementSibling&&
+        Math.abs(card.getBoundingClientRect().left-anchor)<1;
+    })()`,
   );
   expect(await view.evaluate("scrollY")).toBe(vertical);
   expect(
@@ -112,17 +113,14 @@ export async function assertDetails(input: {
   await view.cdp("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: "reduce" }],
   });
-  expect(await view.evaluate("getComputedStyle(document.documentElement).scrollBehavior")).toBe(
-    "auto",
-  );
-  await view.evaluate(
-    "document.querySelector('ol[aria-labelledby=cast-heading]').scrollTo({left:0,behavior:'instant'})",
-  );
+  await view.scroll(0, -120);
+  await waitFor(view, `scrollY<${vertical}`);
+  const transform = await view.evaluate(`getComputedStyle(${cast}).transform`);
   const point = z
     .object({ x: z.number(), y: z.number() })
     .parse(
       await view.evaluate(
-        "(()=>{const r=document.querySelector('ol[aria-labelledby=cast-heading]').getBoundingClientRect();return {x:r.right-40,y:r.top+80}})()",
+        `(()=>{const r=${cast}.parentElement.getBoundingClientRect();return {x:r.right-40,y:r.top+80}})()`,
       ),
     );
   await view.cdp("Input.dispatchMouseEvent", {
@@ -132,55 +130,11 @@ export async function assertDetails(input: {
     deltaX: 400,
     deltaY: 0,
   });
-  await waitFor(view, "document.querySelector('ol[aria-labelledby=cast-heading]').scrollLeft>0");
-  expect(await view.evaluate("scrollY")).toBe(vertical);
-  await waitFor(
-    view,
-    "(()=>{const l=document.querySelector('ol[aria-labelledby=cast-heading]');return Array.from(l.children).some(item=>Math.abs(l.scrollLeft-(item.offsetLeft-l.firstElementChild.offsetLeft))<2)||Math.abs(l.scrollLeft-(l.scrollWidth-l.clientWidth))<2})()",
-  );
   await view.evaluate(
-    "document.querySelector('ol[aria-labelledby=cast-heading]').scrollTo({left:0,behavior:'instant'})",
+    "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
   );
-  await view.cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
-  await Bun.write(
-    `${artifacts}/touch-before.json`,
-    JSON.stringify(
-      await view.evaluate(
-        "(()=>{const l=document.querySelector('ol[aria-labelledby=cast-heading]'),r=l.getBoundingClientRect();return {left:l.scrollLeft,y:scrollY,top:r.top,right:r.right,bottom:r.bottom}})()",
-      ),
-    ),
-  );
-  await view.cdp("Input.dispatchTouchEvent", {
-    type: "touchStart",
-    touchPoints: [{ x: point.x, y: point.y }],
-  });
-  for (let step = 1; step <= 6; step += 1) {
-    await view.cdp("Input.dispatchTouchEvent", {
-      type: "touchMove",
-      touchPoints: [{ x: point.x - step * 40, y: point.y }],
-    });
-    await view.evaluate("new Promise(resolve=>requestAnimationFrame(resolve))");
-  }
-  await view.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await Bun.write(
-    `${artifacts}/touch-after.json`,
-    JSON.stringify(
-      await view.evaluate(
-        "(()=>{const l=document.querySelector('ol[aria-labelledby=cast-heading]'),r=l.getBoundingClientRect();return {left:l.scrollLeft,y:scrollY,top:r.top,right:r.right,bottom:r.bottom}})()",
-      ),
-    ),
-  );
-  await waitFor(view, "document.querySelector('ol[aria-labelledby=cast-heading]').scrollLeft>0");
-  await view.cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
-  expect(await view.evaluate("scrollY")).toBe(vertical);
-  await view.cdp("Input.dispatchMouseEvent", {
-    type: "mouseWheel",
-    x: point.x,
-    y: point.y,
-    deltaX: 0,
-    deltaY: -120,
-  });
-  await waitFor(view, `scrollY<${vertical}`);
+  expect(await view.evaluate(`getComputedStyle(${cast}).transform`)).toBe(transform);
+  expect(await view.evaluate(`${cast}.parentElement.scrollLeft`)).toBe(0);
   await view.evaluate("history.back()");
   await waitFor(view, "document.querySelector('#home-heading')!==null");
   expect(await view.evaluate("document.activeElement.dataset.navRow")).toBe("app-tiles");
@@ -194,14 +148,12 @@ export async function assertDetails(input: {
   await view.evaluate("history.back()");
   await waitFor(view, "document.activeElement.dataset.navId==='trending-tv-291507'");
   await Bun.write(
-    `${artifacts}/native-scroll.json`,
+    `${artifacts}/anchored-carousel.json`,
     JSON.stringify({
       width,
       height,
-      cssSnap: true,
-      directionalOffscreenFocus: true,
-      wheelHorizontal: true,
-      touchHorizontal: true,
+      lastCardAnchored: true,
+      horizontalWheelIgnored: true,
       verticalWheelPreserved: true,
       reducedMotion: true,
     }),
