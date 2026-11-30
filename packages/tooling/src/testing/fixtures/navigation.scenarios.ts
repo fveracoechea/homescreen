@@ -25,6 +25,57 @@ async function focusVisible(view: Bun.WebView) {
   );
 }
 
+export async function assertWallpaperRotation(view: Bun.WebView, artifacts: string) {
+  await view.resize(1920, 1080);
+  await view.cdp("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+  });
+  await waitFor(view, `${wallpaperElement} !== null`);
+  const changed = await view.evaluate(`new Promise((resolve, reject) => {
+    const original = ${wallpaperElement};
+    const initialImage = ${wallpaper};
+    const start = performance.now();
+    const timeout = setTimeout(() => reject(new Error('Home wallpaper did not change')), 10000);
+    function check() {
+      const next = ${wallpaperElement};
+      if (next === original) return requestAnimationFrame(check);
+      clearTimeout(timeout);
+      const incoming = next.parentElement;
+      const outgoing = original.parentElement;
+      const [fade] = incoming.getAnimations();
+      fade.pause();
+      fade.currentTime = 400;
+      const opacity = Number(getComputedStyle(incoming).opacity);
+      resolve({
+        onTime: performance.now() - start >= 7000,
+        differentImage: ${wallpaper} !== initialImage,
+        fadingIn: opacity > 0 && opacity < 1,
+        previousVisible: original.isConnected && getComputedStyle(outgoing).opacity === '1',
+        focus: document.activeElement.getAttribute('aria-label'),
+      });
+    }
+    check();
+  })`);
+  expect(changed).toEqual({
+    onTime: true,
+    differentImage: true,
+    fadingIn: true,
+    previousVisible: true,
+    focus: "Preview YouTube",
+  });
+  await Bun.write(`${artifacts}/wallpaper-fade.png`, await view.screenshot());
+  await view.cdp("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  expect(
+    await view.evaluate(
+      `parseFloat(getComputedStyle(${wallpaperElement}.parentElement).animationDuration) < 0.001`,
+    ),
+  ).toBe(true);
+  await view.evaluate(`${wallpaperElement}.parentElement.getAnimations()[0]?.finish()`);
+  await waitFor(view, "document.querySelectorAll('.home-wallpaper-frame').length === 1");
+}
+
 export async function assertCarouselSnapping(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('[data-nav-id=trending-movie-1368337]')!==null");
   await view.cdp("Emulation.setEmulatedMedia", {

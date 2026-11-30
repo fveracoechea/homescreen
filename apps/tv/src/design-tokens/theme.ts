@@ -76,8 +76,7 @@ export function activateTheme(root: HTMLElement) {
   const alternatives = wallpapers.filter(({ file }) => file !== previous);
   const wallpaper = alternatives[Math.floor(Math.random() * alternatives.length)] ?? wallpapers[0];
   root.dataset.theme = theme;
-  root.style.setProperty("--home-wallpaper-image", `url("./media/${wallpaper.file}")`);
-  root.style.setProperty("--home-wallpaper-ratio", `${wallpaper.width} / ${wallpaper.height}`);
+  root.dataset.homeWallpaper = wallpaper.file;
 
   try {
     storage?.setItem(key, wallpaper.file);

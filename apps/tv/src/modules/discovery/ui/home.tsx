@@ -5,11 +5,11 @@ import { Launcher } from "../../launcher/main";
 import { MediaCatalog } from "../../media-catalog/main";
 import { Trending, TrailerCollection, PopularCollection } from "./collections";
 import { Welcome } from "./welcome";
+import { HomeWallpaper } from "./home-wallpaper";
 
 const home = tv({
   slots: {
     screen: "home-screen relative",
-    wallpaper: "home-wallpaper pointer-events-none absolute",
     shelves: "relative pb-10",
   },
 });
@@ -19,7 +19,7 @@ export function Home() {
   const recovery = MediaCatalog.useDiscoveryRecovery();
   return (
     <div data-slot="home" class={classes.screen()}>
-      <div data-slot="home-wallpaper" class={classes.wallpaper()} aria-hidden="true" />
+      <HomeWallpaper />
       <Welcome />
       <Page data-slot="home-shelves" class={classes.shelves()}>
         <Stack space="section">

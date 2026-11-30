@@ -223,12 +223,32 @@
     background: var(--color-ink);
   }
 
-  .home-wallpaper {
+  .home-wallpapers {
     top: calc(-1 * var(--header-height));
     right: 0;
     left: 42%;
-    aspect-ratio: var(--home-wallpaper-ratio);
-    background-image: var(--home-wallpaper-image);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-wallpaper-frame {
+    grid-area: 1 / 1;
+    background: var(--color-ink);
+  }
+
+  .home-wallpaper-frame[data-entering] {
+    animation: home-wallpaper-fade 800ms ease-out both;
+  }
+
+  @keyframes home-wallpaper-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .home-wallpaper {
     background-size: 100% auto;
     background-repeat: no-repeat;
   }

@@ -5,11 +5,22 @@ import {
   assertScrolling,
   assertCarouselSnapping,
   assertCarouselWrapping,
+  assertWallpaperRotation,
 } from "./navigation.scenarios";
 import type { BrowserScenario } from "../scenario";
 import { serveMediaFixture } from "../media-server";
 
 export const scenarios = [
+  {
+    name: "home-wallpaper-rotation",
+    source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+    async setup({ fileUrl, artifacts }) {
+      return {
+        ...serveMediaFixture(fileUrl),
+        run: (view) => assertWallpaperRotation(view, artifacts),
+      };
+    },
+  },
   {
     name: "navigation-carousel-wrapping",
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
