@@ -94,4 +94,33 @@ export async function assertFocusMotion(view: Bun.WebView, directory: string) {
     await view.evaluate("getComputedStyle(document.querySelector('#focus-portrait')).outlineColor"),
   ).toBe("rgba(0, 0, 0, 0)");
   await Bun.write(`${directory}/focus-reduced-motion.png`, await view.screenshot());
+
+  await view.click("#enabled");
+  expect(
+    await view.evaluate(`(() => {
+      const tab = document.querySelector('#focus-tabs-tab-first');
+      tab.focus();
+      const style = getComputedStyle(tab);
+      return {
+        focused: document.activeElement === tab,
+        focusVisible: tab.matches(':focus-visible'),
+        color: style.outlineColor,
+        outline: style.outlineStyle,
+        width: style.outlineWidth,
+      };
+    })()`),
+  ).toEqual({
+    focused: true,
+    focusVisible: false,
+    color: "rgb(136, 192, 208)",
+    outline: "solid",
+    width: "3px",
+  });
+  expect(
+    await view.evaluate(`(() => {
+      const tab = document.querySelector('#focus-tabs-tab-first');
+      tab.blur();
+      return getComputedStyle(tab).outlineColor;
+    })()`),
+  ).toBe("rgba(0, 0, 0, 0)");
 }

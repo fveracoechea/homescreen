@@ -7,6 +7,7 @@ export const segmentedControl = tv({
     item: [
       "min-h-10 rounded-[var(--radius-control)] px-5 py-0.5",
       "text-[length:var(--type-caption)] font-semibold leading-none",
+      "focus:[outline-color:var(--color-focus)]",
       focusTransition,
     ],
   },
