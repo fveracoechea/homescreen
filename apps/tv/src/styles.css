@@ -44,10 +44,6 @@
     }
   }
 
-  * {
-    scroll-behavior: smooth;
-  }
-
   :root {
     font-size: clamp(16px, 0.78125vw, 30px);
     --color-play-overlay: var(--color-ink);
@@ -210,7 +206,6 @@
     *,
     *::before,
     *::after {
-      scroll-behavior: auto !important;
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }

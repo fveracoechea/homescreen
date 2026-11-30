@@ -83,7 +83,7 @@ test("an initial arrow recovers eligible content focus from the document without
     expect(scroll).toHaveBeenLastCalledWith({
       block: "nearest",
       inline: "nearest",
-      behavior: "auto",
+      behavior: "instant",
     });
   } finally {
     owner.dispose();
@@ -123,6 +123,13 @@ test("focusing tabs or cards reveals their section and observes content resizing
   const title = root.querySelector<HTMLButtonElement>('[data-nav-id="title"]');
   const section = root.querySelector("section");
   if (!movie || !tab || !title || !section) throw new Error("Missing tab section");
+  let top = 0;
+  const tabBox = spyOn(tab, "getBoundingClientRect").mockImplementation(
+    () => new window.DOMRect(0, top, 0, 0),
+  );
+  const titleBox = spyOn(title, "getBoundingClientRect").mockImplementation(
+    () => new window.DOMRect(0, top, 0, 0),
+  );
   const scroll = spyOn(section, "scrollIntoView");
   const tabScroll = spyOn(tab, "scrollIntoView");
   const titleScroll = spyOn(title, "scrollIntoView");
@@ -141,11 +148,14 @@ test("focusing tabs or cards reveals their section and observes content resizing
     expect(scroll).toHaveBeenCalledWith({
       block: "nearest",
       inline: "nearest",
-      behavior: "auto",
+      behavior: "instant",
     });
     expect(tabScroll).not.toHaveBeenCalled();
     expect(observe.mock.calls[0]?.[0] === section).toBe(true);
     scroll.mockClear();
+    resize();
+    expect(scroll).not.toHaveBeenCalled();
+    top = -100;
     resize();
     expect(scroll).toHaveBeenCalledTimes(1);
     tab.blur();
@@ -181,6 +191,8 @@ test("focusing tabs or cards reveals their section and observes content resizing
     scroll.mockRestore();
     tabScroll.mockRestore();
     titleScroll.mockRestore();
+    tabBox.mockRestore();
+    titleBox.mockRestore();
     await browser.happyDOM.close();
   }
 });
@@ -333,7 +345,7 @@ test("owned repeated keys move once, scroll nearest, and dispose all listeners",
     expect(scroll).toHaveBeenCalledWith({
       block: "nearest",
       inline: "nearest",
-      behavior: "auto",
+      behavior: "instant",
     });
     b.dispatchEvent(
       new window.KeyboardEvent("keydown", {

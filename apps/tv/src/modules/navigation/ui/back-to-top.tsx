@@ -13,7 +13,7 @@ export function BackToTop() {
           doc.querySelector<HTMLElement>('[data-nav-shell][aria-current="page"]') ??
           doc.querySelector<HTMLElement>('[data-nav-fallback="shell"]');
         target?.focus({ preventScroll: true });
-        doc.defaultView?.scrollTo({ top: 0, left: 0, behavior: "auto" });
+        doc.defaultView?.scrollTo({ top: 0, left: 0, behavior: "instant" });
       }}
     >
       <ArrowUpIcon class="h-5 w-5" aria-hidden="true" focusable="false" />

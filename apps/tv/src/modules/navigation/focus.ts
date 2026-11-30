@@ -53,15 +53,45 @@ function controls(root: HTMLElement) {
   }, []);
 }
 
-function reveal(node: HTMLElement) {
+const nearest: ScrollIntoViewOptions = { block: "nearest", inline: "nearest", behavior: "instant" };
+
+function revealCarousel(node: HTMLElement, section: HTMLElement | null, align: boolean) {
+  const rail = node.closest<HTMLOListElement>("ol[data-nav-wrap]");
+  const item = node.closest("li");
+  const first = rail?.querySelector<HTMLLIElement>(":scope > li");
+  if (!rail || item?.parentElement !== rail || !first) return false;
+
+  const height = node.ownerDocument.documentElement.clientHeight;
+  const pageTarget =
+    section && section.offsetHeight <= height ? section : rail.offsetHeight <= height ? rail : node;
+  pageTarget.scrollIntoView(nearest);
+
+  const inset = first.offsetLeft;
+  const start = item.offsetLeft - inset;
+  const left = rail.scrollLeft;
+  const end = start + item.offsetWidth;
+  const visible = start >= left - 1 && end <= left + rail.clientWidth - 2 * inset + 1;
+  if (align || !visible) rail.scrollTo({ left: start, behavior: "instant" });
+  return true;
+}
+
+function reveal(node: HTMLElement, alignRail = false) {
   const section = node.closest("section");
-  const options: ScrollIntoViewOptions = {
-    block: "nearest",
-    inline: "nearest",
-    behavior: "auto",
-  };
-  if (node.getAttribute("role") !== "tab" || !section) node.scrollIntoView(options);
-  section?.scrollIntoView(options);
+  if (revealCarousel(node, section, alignRail)) return;
+  if (node.getAttribute("role") !== "tab" || !section) node.scrollIntoView(nearest);
+  section?.scrollIntoView(nearest);
+}
+
+function focusInView(node: HTMLElement) {
+  const viewport = node.ownerDocument.documentElement;
+  const box = node.getBoundingClientRect();
+  const rail = node.closest("ol[data-nav-wrap]")?.getBoundingClientRect();
+  return (
+    box.top >= 0 &&
+    box.bottom <= viewport.clientHeight &&
+    box.left >= (rail?.left ?? 0) &&
+    box.right <= (rail?.right ?? viewport.clientWidth)
+  );
 }
 
 function nativeKey(event: KeyboardEvent, root: HTMLElement) {
@@ -135,6 +165,7 @@ export function ownFocus(root: HTMLElement) {
   let historyReturn = false;
   let pointer = false;
   let focusedControl: HTMLElement | undefined;
+  let alignRailTarget: HTMLElement | undefined;
   let pendingRestore: { path: string; id: string } | undefined;
   const contentObserver = new view.MutationObserver(() => {
     if (!pendingRestore || pendingRestore.path !== path) return;
@@ -149,7 +180,12 @@ export function ownFocus(root: HTMLElement) {
     typeof ResizeObserver === "undefined"
       ? null
       : new ResizeObserver(() => {
-          if (focusedControl && doc.activeElement === focusedControl) reveal(focusedControl);
+          if (
+            focusedControl &&
+            doc.activeElement === focusedControl &&
+            !focusInView(focusedControl)
+          )
+            reveal(focusedControl);
         });
 
   function record() {
@@ -162,7 +198,7 @@ export function ownFocus(root: HTMLElement) {
       observedSection = section;
       if (section) observer?.observe(section);
     }
-    if (focusedControl) reveal(focusedControl);
+    if (focusedControl) reveal(focusedControl, focusedControl === alignRailTarget);
     if (!active || active.shell || path === undefined) return;
     lastContent = active.node;
     memory.set(path, {
@@ -203,7 +239,13 @@ export function ownFocus(root: HTMLElement) {
     if (!origin) return claimDirectionalFocus(event, active, targets);
     event.preventDefault();
     const next = directionalDestination(targets, origin, key);
-    next?.node.focus({ preventScroll: true });
+    if (!next) return;
+    if (key === "ArrowLeft" || key === "ArrowRight") alignRailTarget = next.node;
+    try {
+      next.node.focus({ preventScroll: true });
+    } finally {
+      alignRailTarget = undefined;
+    }
   }
 
   function pointerdown() {

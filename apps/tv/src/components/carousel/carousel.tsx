@@ -20,7 +20,7 @@ export const carouselImageSizes = {
 
 const carousel = tv({
   base: [
-    "-mx-2 grid grid-flow-col list-none gap-5 overflow-x-auto px-2 py-6",
+    "relative -mx-2 grid grid-flow-col list-none gap-5 overflow-x-auto px-2 py-6",
     "snap-x snap-mandatory scroll-px-2 [scrollbar-width:none]",
     "[&::-webkit-scrollbar]:hidden",
   ],

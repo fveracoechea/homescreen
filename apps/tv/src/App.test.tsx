@@ -70,7 +70,7 @@ test.each(["/", "/settings", "/favorites", "/movies/693134", "/tv/213375", "/mis
       expect(document.activeElement?.getAttribute("data-nav-id")).toBe(
         path === "/settings" ? "settings" : "overview",
       );
-      expect(scroll).toHaveBeenLastCalledWith({ top: 0, left: 0, behavior: "auto" });
+      expect(scroll).toHaveBeenLastCalledWith({ top: 0, left: 0, behavior: "instant" });
       expect(window.location.href).toBe(location);
     } finally {
       scroll.mockRestore();
