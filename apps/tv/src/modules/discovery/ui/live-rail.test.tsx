@@ -43,6 +43,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     IntersectionObserver: observeVisibility,
   });
   const requests: URL[] = [];
+  const trending = Promise.withResolvers<void>();
   const pending = Promise.withResolvers<Response>();
   let cancelled = false;
   const wire = spyOn(globalThis, "fetch").mockImplementation(
@@ -52,6 +53,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
         const url = new URL(request.url);
         if (url.pathname === "/media/weather") return Response.json({ weather: null });
         requests.push(url);
+        if (url.searchParams.get("section") === "trending") await trending.promise;
         if (url.searchParams.get("category") === "tv") {
           request.signal.addEventListener("abort", () => {
             cancelled = true;
@@ -103,6 +105,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     expect(root.querySelector("#trailers-panel output .aspect-video") !== null).toBe(true);
     expect(root.querySelectorAll('#trailers-panel [aria-hidden="true"] > li')).toHaveLength(4);
     expect(root.querySelector("#popular-panel output [data-nav-id]")).toBeNull();
+    trending.resolve();
     await flush();
     await flush();
     expect(requests.map((url) => url.searchParams.get("section"))).toEqual(["trending"]);
@@ -149,6 +152,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     expect(requests.at(-1)?.searchParams.get("category")).toBe("week");
     expect(browser.location.search).toContain("trending%3Dweek");
   } finally {
+    trending.resolve();
     await act(async () => rootView.unmount());
     history.destroy();
     client.clear();
