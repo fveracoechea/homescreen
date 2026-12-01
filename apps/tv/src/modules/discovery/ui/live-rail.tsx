@@ -12,7 +12,7 @@ import {
   carouselImageSizes,
 } from "../../../components/carousel/carousel";
 import { Text } from "../../../components/typography/typography";
-import { routeHref } from "../../../lib/file-location";
+import { routeHref } from "../../../lib/file-history";
 import { MediaCatalog, type DiscoveryQuery } from "../../media-catalog/main";
 import { Navigation } from "../../navigation/main";
 import { Trailers } from "../../trailers/main";

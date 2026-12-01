@@ -3,7 +3,8 @@ import { Window } from "happy-dom";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { useLocation } from "preact-iso";
-import { FileLocationProvider, routeHref } from "./file-location";
+import { FileLocationProvider } from "./file-location";
+import { routeHref } from "./file-history";
 
 let context: ReturnType<typeof useLocation> | undefined;
 const browser = new Window({ url: "file:///desktop/index.html?route=%2Fsettings" });
@@ -69,6 +70,7 @@ test("logical URLs canonicalize without changing the packaged filename", () => {
 });
 
 test("file transport supplies the stock location context and keeps the entry filename", async () => {
+  window.history.replaceState(null, "", "file:///desktop/index.html?route=%2Fsettings");
   await act(() => {
     render(
       <FileLocationProvider>
