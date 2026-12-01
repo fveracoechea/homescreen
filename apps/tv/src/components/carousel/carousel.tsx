@@ -41,6 +41,20 @@ const endCard = tv({
     "text-[length:var(--type-card-title)]",
   ],
 });
+const skeletonCard = tv({
+  slots: {
+    image: "",
+    copy: "space-y-1 px-1 pt-4",
+    title: "h-[2.6em] w-4/5 text-[length:var(--type-card-title)]",
+    subtitle: "h-[1.35em] w-1/2 text-[length:var(--type-card-subtitle)]",
+  },
+  variants: {
+    size: {
+      wide: { image: "aspect-video" },
+      compact: { image: "aspect-[2/3]" },
+    },
+  },
+});
 
 interface CarouselProps
   extends Omit<ComponentProps<"ol">, "className">, VariantProps<typeof carousel> {
@@ -96,20 +110,17 @@ interface CarouselSkeletonProps {
 
 export function CarouselSkeleton(props: CarouselSkeletonProps) {
   const { label, size } = props;
+  const { image, copy, title, subtitle } = skeletonCard({ size });
   return (
     <output className="block" aria-busy="true">
       <span className="sr-only">Loading {label.toLowerCase()}…</span>
       <Carousel size={size} aria-hidden="true">
         {Array.from({ length: size === "wide" ? 4 : 6 }, (_, index) => (
           <CarouselItem key={index}>
-            <Skeleton className={size === "wide" ? "aspect-video" : "aspect-[2/3]"} />
-            <div className="space-y-1 px-1 pt-4">
-              <Skeleton className="h-[2.6em] w-4/5 text-[length:var(--type-card-title)]" />
-              <Skeleton
-                className={["h-[1.35em] w-1/2", "text-[length:var(--type-card-subtitle)]"].join(
-                  " ",
-                )}
-              />
+            <Skeleton className={image()} />
+            <div className={copy()}>
+              <Skeleton className={title()} />
+              <Skeleton className={subtitle()} />
             </div>
           </CarouselItem>
         ))}

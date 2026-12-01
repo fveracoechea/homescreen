@@ -5,6 +5,25 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { createTvRouter } from "./router";
 import { mediaResponse } from "./testing/media-fixtures";
 
+test("Home route search rejects unknown categories without losing valid selections", async () => {
+  const history = createMemoryHistory({
+    initialEntries: ["/?trending=week&trailers=invalid&popular=popular"],
+  });
+  const client = new QueryClient();
+  const router = createTvRouter(client, history);
+  try {
+    await router.load();
+    expect(router.state.matches.at(-1)?.search).toMatchObject({
+      trending: "week",
+      trailers: undefined,
+      popular: undefined,
+    });
+  } finally {
+    client.clear();
+    history.destroy();
+  }
+});
+
 test.each([
   ["/movies/$id", "693134", "film"],
   ["/tv/$id", "84773", "show"],

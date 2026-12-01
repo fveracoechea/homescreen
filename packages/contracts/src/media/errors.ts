@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { FilmId } from "./film";
+import { MediaIdText } from "./schemas";
 import { ShowInput } from "./show";
 
 export class MediaUnavailable extends Schema.TaggedError<
@@ -10,4 +10,4 @@ export class MediaUnavailable extends Schema.TaggedError<
 export class MediaNotFound extends Schema.TaggedError<
   MediaNotFound,
   { readonly brand: unique symbol }
->()("MediaNotFound", { id: Schema.Union([FilmId, ShowInput.fields.id]) }) {}
+>()("MediaNotFound", { id: Schema.Union([MediaIdText, ShowInput.fields.id]) }) {}

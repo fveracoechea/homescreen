@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+export const MediaIdText = Schema.String.check(Schema.isPattern(/^[1-9]\d{0,8}$/));
+
 export const Image = Schema.NullOr(
   Schema.String.check(
     Schema.isPattern(

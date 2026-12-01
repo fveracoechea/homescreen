@@ -18,7 +18,7 @@ export { FilmInput, FilmOutput } from "./film";
 
 export { DiscoveryInput, DiscoveryItem, DiscoveryOutput, TrendingTodayInput } from "./schemas";
 
-export { CatalogInput, CatalogOutput } from "./schemas";
+export { CatalogInput, CatalogOutput, MediaIdText } from "./schemas";
 
 export { ShowInput, ShowOutput } from "./show";
 

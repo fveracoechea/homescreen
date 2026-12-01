@@ -1,11 +1,10 @@
 import { Schema } from "effect";
-
-export const FilmId = Schema.String.check(Schema.isPattern(/^[1-9]\d{0,8}$/));
+import { MediaIdText } from "./schemas";
 
 const Region = Schema.Literals(["US", "GB", "CA"]);
 
 export const FilmInput = Schema.Struct({
-  id: FilmId,
+  id: MediaIdText,
   region: Schema.optionalKey(Region),
 });
 

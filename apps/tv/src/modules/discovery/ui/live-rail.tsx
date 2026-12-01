@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useRouter } from "@tanstack/react-router";
+import { linkOptions, useLocation, useRouter } from "@tanstack/react-router";
 import { tv } from "tailwind-variants";
 import { ClapperboardIcon, TvIcon } from "lucide-react";
 import { CardLink } from "../../../components/card/card";
@@ -91,6 +91,7 @@ function Rail(props: LiveRailProps & RailQueryResult) {
   const { section, category, label, result } = props;
   const url = useLocation({ select: (location) => location.href });
   const router = useRouter();
+  const returnTo = Navigation.links.home({ returnTo: url });
   if (result.isPending) return <RailSkeleton section={section} label={label} />;
   if (result.isError) return null;
   if (result.data.items.length === 0) return <span data-empty-rail hidden />;
@@ -101,67 +102,64 @@ function Rail(props: LiveRailProps & RailQueryResult) {
       aria-label={label}
       navigationRow={section}
     >
-      {result.data.items.map((item) => (
-        <CarouselItem key={`${item.kind}-${item.id}`} className={classes.card()}>
-          {section === "trailers" && item.trailer ? (
-            <Trailers.UI.VideoCard
-              title={item.title}
-              artwork={item.artwork}
-              video={item.trailer}
-              navId={`trailer-${item.kind}-${item.id}`}
-              row="trailers"
-            />
-          ) : (
-            <>
-              <CardLink
-                href={routeHref(
-                  Navigation.links.detail({
-                    path: `/${item.kind === "tv" ? "tv" : "movies"}/${item.id}`,
-                    returnTo: url,
-                  }),
-                )}
-                onFocus={() => {
-                  void router
-                    .preloadRoute({
-                      to: item.kind === "tv" ? "/tv/$id" : "/movies/$id",
-                      params: { id: String(item.id) },
-                    })
-                    .catch(() => {});
-                }}
-                aria-label={`Explore ${item.title}`}
-                data-nav-id={`${section}-${item.kind}-${item.id}`}
-                data-nav-row={section}
-              >
-                <span className={classes.poster()}>
-                  {item.poster ? (
-                    <MediaImage
-                      className={classes.image()}
-                      src={item.poster}
-                      kind="poster"
-                      sizes={carouselImageSizes.compact}
-                      alt=""
-                      loading="lazy"
-                    />
-                  ) : (
-                    <span>No poster</span>
-                  )}
-                  <CardCorner>
-                    {item.kind === "movie" ? <ClapperboardIcon /> : <TvIcon />}
-                  </CardCorner>
-                </span>
-              </CardLink>
-              <div className={classes.copy()}>
-                <div className={classes.title()}>
-                  <Text as="h3" size="cardTitle">
-                    {item.title}
-                    {item.year && <span className="text-[var(--color-muted)]"> {item.year}</span>}
-                  </Text>
+      {result.data.items.map((item) => {
+        const destination = linkOptions({
+          to: item.kind === "tv" ? "/tv/$id" : "/movies/$id",
+          params: { id: String(item.id) },
+          search: returnTo === "/" ? {} : { returnTo },
+        });
+        return (
+          <CarouselItem key={`${item.kind}-${item.id}`} className={classes.card()}>
+            {section === "trailers" && item.trailer ? (
+              <Trailers.UI.VideoCard
+                title={item.title}
+                artwork={item.artwork}
+                video={item.trailer}
+                navId={`trailer-${item.kind}-${item.id}`}
+                row="trailers"
+              />
+            ) : (
+              <>
+                <CardLink
+                  href={routeHref(router.buildLocation(destination).href)}
+                  onFocus={() => {
+                    void router.preloadRoute(destination).catch(() => {});
+                  }}
+                  aria-label={`Explore ${item.title}`}
+                  data-nav-id={`${section}-${item.kind}-${item.id}`}
+                  data-nav-row={section}
+                >
+                  <span className={classes.poster()}>
+                    {item.poster ? (
+                      <MediaImage
+                        className={classes.image()}
+                        src={item.poster}
+                        kind="poster"
+                        sizes={carouselImageSizes.compact}
+                        alt=""
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span>No poster</span>
+                    )}
+                    <CardCorner>
+                      {item.kind === "movie" ? <ClapperboardIcon /> : <TvIcon />}
+                    </CardCorner>
+                  </span>
+                </CardLink>
+                <div className={classes.copy()}>
+                  <div className={classes.title()}>
+                    <Text as="h3" size="cardTitle">
+                      {item.title}
+                      {item.year && <span className="text-[var(--color-muted)]"> {item.year}</span>}
+                    </Text>
+                  </div>
                 </div>
-              </div>
-            </>
-          )}
-        </CarouselItem>
-      ))}
+              </>
+            )}
+          </CarouselItem>
+        );
+      })}
     </Carousel>
   );
 }

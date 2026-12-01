@@ -15,8 +15,36 @@ async function flush() {
   });
 }
 
-test("home categories and detail return links work without URLSearchParams.size", async () => {
-  const browser = new Window({ url: "http://localhost/" });
+function expectDefaultCategories(root: HTMLElement) {
+  for (const id of ["trending-tab-today", "trailers-tab-popular", "popular-tab-streaming"]) {
+    expect(root.querySelector(`#${id}`)?.getAttribute("aria-selected")).toBe("true");
+  }
+}
+
+async function focusShowCard(root: HTMLElement, client: QueryClient) {
+  const show = root.querySelector<HTMLAnchorElement>('[data-nav-row="popular"]');
+  if (!show) throw new Error("Missing show card");
+  const destination = new URL(
+    new URL(show.href).searchParams.get("route") ?? "/",
+    "http://localhost",
+  );
+  expect(destination.pathname).toStartWith("/tv/");
+  expect(destination.searchParams.get("returnTo")).toBe("/?popular=tv&trailers=tv");
+  await act(async () => show.focus());
+  const id = destination.pathname.slice("/tv/".length);
+  const prefetch = client.getQueryCache().find({
+    queryKey: ["live-media", "show", id, "US"],
+    exact: true,
+  });
+  await prefetch?.promise;
+  expect(prefetch?.state.data).toHaveProperty("show.id", Number(id));
+  return show;
+}
+
+test("Home defaults, category URLs and detail return links work without URLSearchParams.size", async () => {
+  const entry = new URL("http://localhost/");
+  entry.searchParams.set("route", "/?trending=invalid&trailers=week&popular=popular");
+  const browser = new Window({ url: entry.href });
   Object.assign(globalThis, {
     window: browser,
     document: browser.document,
@@ -50,6 +78,7 @@ test("home categories and detail return links work without URLSearchParams.size"
     );
     await flush();
     await flush();
+    expectDefaultCategories(root);
     const homeHistoryLength = browser.history.length;
     const streaming = root.querySelector("#popular-panel")?.textContent;
     expect(streaming).not.toContain("listings in");
@@ -77,11 +106,9 @@ test("home categories and detail return links work without URLSearchParams.size"
     expect(new URL(browser.location.href).searchParams.get("route")).toBe(
       "/?popular=tv&trailers=tv",
     );
-    const show = root.querySelector<HTMLAnchorElement>('[data-nav-row="popular"]');
-    expect(show?.href).toContain("%2Ftv%2F");
+    const show = await focusShowCard(root, client);
     await act(async () => {
-      show?.focus();
-      show?.click();
+      show.click();
     });
     await flush();
     expect(root.querySelector("#show-title")?.textContent?.length).toBeGreaterThan(0);

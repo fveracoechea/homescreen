@@ -1,7 +1,8 @@
 import { useQuery, queryOptions, useQueryClient, type QueryState } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import {
+  MediaIdText,
   MediaUnavailable,
   type DiscoveryInput,
   type DiscoveryItem as DiscoveryItemSchema,
@@ -12,6 +13,7 @@ import {
 } from "@homescreen/contracts/media/main";
 import { MediaApi } from "../media-api/main";
 import { runtime } from "../../runtime";
+import { detailValue, InvalidMediaId, type DetailQueryError } from "./detail-error";
 export type LiveFilmDetails = typeof FilmOutput.Type;
 
 export type LiveShowDetails = typeof ShowOutput.Type;
@@ -50,23 +52,22 @@ const liveReadOptions = {
 } as const;
 
 const discoveryKey = ["live-media", "discovery"] as const;
+const isMediaId = Schema.is(MediaIdText);
 
 function film<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
   const { id, region = "US", select } = input;
-  return queryOptions({
+  return queryOptions<LiveFilmDetails, DetailQueryError, Selected>({
     queryKey: ["live-media", "film", id, region],
     queryFn: async ({ signal }) => {
-      if (!id) throw new Error("Choose a film");
-      return runtime.runPromise(
+      if (!isMediaId(id)) throw new InvalidMediaId();
+      const exit = await runtime.runPromiseExit(
         Effect.gen(function* () {
           const api = yield* MediaApi;
           return yield* api.Film({ id, region });
-        }).pipe(
-          Effect.catchTag("RpcClientError", () => new MediaUnavailable()),
-          Effect.catchDefect(() => new MediaUnavailable()),
-        ),
+        }),
         { signal },
       );
+      return detailValue(exit);
     },
     ...liveReadOptions,
     ...(select ? { select } : {}),
@@ -96,21 +97,18 @@ function discovery(input: DiscoveryQuery) {
 
 function show(input: ShowInput) {
   const { id, region } = input;
-  return queryOptions({
+  return queryOptions<LiveShowDetails, DetailQueryError>({
     queryKey: ["live-media", "show", id, region],
     queryFn: async ({ signal }) => {
-      if (!id) throw new Error("Choose a TV show");
-      if (!/^[1-9]\d{0,8}$/.test(id)) throw new MediaUnavailable();
-      return runtime.runPromise(
+      if (!isMediaId(id)) throw new InvalidMediaId();
+      const exit = await runtime.runPromiseExit(
         Effect.gen(function* () {
           const api = yield* MediaApi;
           return yield* api.Show({ id: Number(id), ...(region === undefined ? {} : { region }) });
-        }).pipe(
-          Effect.catchTag("RpcClientError", () => new MediaUnavailable()),
-          Effect.catchDefect(() => new MediaUnavailable()),
-        ),
+        }),
         { signal },
       );
+      return detailValue(exit);
     },
     ...liveReadOptions,
   });

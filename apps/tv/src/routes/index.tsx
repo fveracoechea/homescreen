@@ -1,14 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Schema } from "effect";
 import { Discovery } from "../modules/discovery/main";
 
-const homeSearch = Schema.Struct({
-  trending: Schema.optionalKey(Schema.String),
-  trailers: Schema.optionalKey(Schema.String),
-  popular: Schema.optionalKey(Schema.String),
+export const Route = createFileRoute("/")({
+  validateSearch: Discovery.categories.search,
+  component: HomeRoute,
 });
 
-export const Route = createFileRoute("/")({
-  validateSearch: Schema.toStandardSchemaV1(homeSearch),
-  component: Discovery.UI.Home,
-});
+function HomeRoute() {
+  const search = Route.useSearch();
+  return <Discovery.UI.Home categories={Discovery.categories.resolve(search)} />;
+}

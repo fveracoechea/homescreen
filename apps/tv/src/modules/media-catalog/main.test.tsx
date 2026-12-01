@@ -10,11 +10,65 @@ import { createTvRouter } from "../../router";
 import {
   discoveryRpcResponse,
   filmRpcResponse,
+  mediaResponse,
   weatherRpcResponse,
 } from "../../testing/media-fixtures";
 import { MediaCatalog as LiveMedia, type LiveFilmDetails } from "./main";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+test.each([undefined, "", "01", "1000000000"])(
+  "detail queries reject invalid IDs (%s) without a request",
+  async (id) => {
+    const queryClient = new QueryClient();
+    const wire = spyOn(globalThis, "fetch");
+    try {
+      const film = await queryClient
+        .fetchQuery(LiveMedia.film({ id }))
+        .catch((error: unknown) => error);
+      const show = await queryClient
+        .fetchQuery(LiveMedia.show({ id, region: undefined }))
+        .catch((error: unknown) => error);
+      expect(film).toHaveProperty("_tag", "InvalidMediaId");
+      expect(show).toHaveProperty("_tag", "InvalidMediaId");
+      expect(wire).not.toHaveBeenCalled();
+    } finally {
+      wire.mockRestore();
+      queryClient.clear();
+    }
+  },
+);
+
+test("detail queries keep a missing title distinct from a failed request", async () => {
+  const queryClient = new QueryClient();
+  const browser = new Window({ url: "http://localhost/" });
+  Object.assign(globalThis, { location: browser.location });
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign((input: RequestInfo | URL, init?: RequestInit) => mediaResponse(input, init), {
+      preconnect: globalThis.fetch.preconnect,
+    }),
+  );
+  try {
+    const id = "999999999";
+    const film = await queryClient
+      .fetchQuery(LiveMedia.film({ id }))
+      .catch((error: unknown) => error);
+    const show = await queryClient
+      .fetchQuery(LiveMedia.show({ id, region: undefined }))
+      .catch((error: unknown) => error);
+    expect(film).toMatchObject({ _tag: "MediaNotFound", id });
+    expect(show).toMatchObject({ _tag: "MediaNotFound", id: Number(id) });
+    wire.mockRejectedValue(new Error("private upstream detail"));
+    const unavailable = await queryClient
+      .fetchQuery(LiveMedia.show({ id: "1", region: "US" }))
+      .catch((error: unknown) => error);
+    expect(unavailable).toMatchObject({ _tag: "MediaUnavailable" });
+  } finally {
+    wire.mockRestore();
+    queryClient.clear();
+    await browser.happyDOM.close();
+  }
+});
 
 const movie = {
   id: 11,

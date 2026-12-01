@@ -1,32 +1,17 @@
 import { Section } from "../../../components/section/section";
 import { Stack } from "../../../components/layout/layout";
 import { Tabs } from "../../../components/tabs/tabs";
-import { useCategory } from "../category-state";
+import { categories, type HomeCategories } from "../categories";
+import { useSelectCategory } from "../category-state";
 import { DeferredRail, LiveRail } from "./live-rail";
-const trendingTabs = [
-  { value: "today", label: "Today" },
-  { value: "week", label: "This week" },
-] as const;
-const trailerTabs = [
-  { value: "popular", label: "Popular" },
-  { value: "streaming", label: "Streaming" },
-  { value: "tv", label: "On TV" },
-  { value: "rent", label: "For rent" },
-  { value: "theaters", label: "In theaters" },
-] as const;
-const popularTabs = [
-  { value: "streaming", label: "Streaming" },
-  { value: "tv", label: "On TV" },
-  { value: "rent", label: "For rent" },
-  { value: "theaters", label: "In theaters" },
-] as const;
 
-export function Trending() {
-  const { value: category, select } = useCategory({
-    name: "trending",
-    fallback: "today",
-    options: trendingTabs,
-  });
+interface CollectionProps<Section extends keyof HomeCategories> {
+  category: HomeCategories[Section];
+}
+
+export function Trending(props: CollectionProps<"trending">) {
+  const { category } = props;
+  const select = useSelectCategory("trending");
   return (
     <Section
       className="has-[[data-empty-rail]]:hidden"
@@ -36,7 +21,7 @@ export function Trending() {
         <Tabs
           id="trending"
           label="Trending period"
-          options={trendingTabs}
+          options={categories.tabs.trending}
           value={category}
           onSelect={select}
         />
@@ -49,12 +34,9 @@ export function Trending() {
   );
 }
 
-export function TrailerCollection() {
-  const { value: category, select: setCategory } = useCategory({
-    name: "trailers",
-    fallback: "popular",
-    options: trailerTabs,
-  });
+export function TrailerCollection(props: CollectionProps<"trailers">) {
+  const { category } = props;
+  const select = useSelectCategory("trailers");
   return (
     <Section
       className="has-[[data-empty-rail]]:hidden"
@@ -64,9 +46,9 @@ export function TrailerCollection() {
         <Tabs
           id="trailers"
           label="Trailer categories"
-          options={trailerTabs}
+          options={categories.tabs.trailers}
           value={category}
-          onSelect={setCategory}
+          onSelect={select}
         />
       }
     >
@@ -81,12 +63,9 @@ export function TrailerCollection() {
   );
 }
 
-export function PopularCollection() {
-  const { value: category, select: setCategory } = useCategory({
-    name: "popular",
-    fallback: "streaming",
-    options: popularTabs,
-  });
+export function PopularCollection(props: CollectionProps<"popular">) {
+  const { category } = props;
+  const select = useSelectCategory("popular");
   return (
     <Section
       className="has-[[data-empty-rail]]:hidden"
@@ -96,9 +75,9 @@ export function PopularCollection() {
         <Tabs
           id="popular"
           label="Popular categories"
-          options={popularTabs}
+          options={categories.tabs.popular}
           value={category}
-          onSelect={setCategory}
+          onSelect={select}
         />
       }
     >

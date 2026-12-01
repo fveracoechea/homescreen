@@ -1,4 +1,5 @@
 import { tv } from "tailwind-variants";
+import { Match } from "effect";
 import { NetworkFailure } from "../../../components/network-failure/network-failure";
 import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
 import { DetailFacts } from "../../../components/detail-intro/detail-facts";
@@ -33,7 +34,15 @@ export function Film(props: FilmProps) {
     return (
       <Page>
         <NetworkFailure
-          title="Unable to load movie details"
+          title={Match.value(result.error).pipe(
+            Match.tag(
+              "InvalidMediaId",
+              "MediaNotFound",
+              "MediaUnavailable",
+              () => "Unable to load movie details",
+            ),
+            Match.exhaustive,
+          )}
           navId="retry-movie-details"
           onRetry={() => {
             result.refetch().catch(() => {});

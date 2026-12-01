@@ -1,15 +1,15 @@
 import { segmentedControl } from "../segmented-control";
 
 const classes = segmentedControl();
-interface TabsProps {
+interface TabsProps<Value extends string> {
   id: string;
   label: string;
-  options: readonly { value: string; label: string }[];
-  value: string;
-  onSelect: (value: string) => void;
+  options: readonly { value: Value; label: string }[];
+  value: NoInfer<Value>;
+  onSelect: (value: NoInfer<Value>) => void;
 }
 
-export function Tabs(props: TabsProps) {
+export function Tabs<Value extends string>(props: TabsProps<Value>) {
   const { id, label, options, value, onSelect } = props;
   return (
     <div
