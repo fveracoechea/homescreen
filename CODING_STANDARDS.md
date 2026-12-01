@@ -52,3 +52,19 @@ The TV imports wire contracts from public package exports, not relative paths or
 The local import boundary check follows literal imports and re-exports, including type-only ones; it does not prove bundle isolation.
 See [ADR-0002](docs/adr/0002-use-oxlint-and-oxfmt.md) for the lint policy.
 Each workspace keeps its own file selections in local TypeScript configs; shared presets contain compiler options only.
+
+### Effect service entries
+
+Declare and export one `Context.Service` class from the service module's `main.ts`.
+Put Layers and `Context.Reference` settings on the class.
+Re-export only the schemas and tagged errors that callers need, by name from `./schemas.ts` and `./errors.ts`.
+Do not use either file as a separate public entry.
+
+Effect TSGo checks service IDs with `deterministicKeys` and method requirements with `leakingRequirements`.
+Oxlint checks the entry shape under `apps/server/src/modules/` and `apps/tv/src/modules/`.
+It recognizes top-level class declarations that extend a direct Effect `Context.Service` call, including import aliases.
+It also rejects direct exports of `Context.Service` keys and service class expressions, including exports through a named local binding.
+It does not follow assignments or infer service types from wrapper functions or re-exports.
+Type-only exports are allowed, and plain features and unmigrated modules keep their existing entry shape.
+Test and browser probe files are outside this check.
+Generated `*.generated.ts` files are exempt because generators own their exports.

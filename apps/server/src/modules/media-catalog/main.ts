@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { Context, Effect, Layer, Schema } from "effect";
+import { DiscoveryItem, DiscoveryOutput } from "@homescreen/contracts/media/main";
 import {
   CatalogOutput,
   CatalogQuery,
@@ -10,8 +12,11 @@ import {
 } from "@homescreen/contracts/media-catalog/schemas";
 import { Tmdb } from "../tmdb/main";
 import { card, detail } from "./normalize";
-import { discovery } from "./discovery";
+import { discovery, trendingCards } from "./discovery";
 import { showDetail } from "./show";
+import { DiscoveryError } from "./errors";
+
+export { DiscoveryError } from "./errors";
 
 interface CatalogInput {
   category: z.input<typeof CatalogQuery>["category"];
@@ -23,7 +28,7 @@ interface FilmInput {
   signal: AbortSignal;
 }
 
-export const MediaCatalog = {
+const legacy = {
   async show(input: FilmInput) {
     const { id } = ShowParams.parse({ id: input.id });
     const { region } = ShowQuery.parse({ region: input.region });
@@ -107,3 +112,42 @@ export const MediaCatalog = {
     return detail({ film, credits, videos, providers, releases, region });
   },
 };
+
+export class MediaCatalog extends Context.Service<
+  MediaCatalog,
+  { readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError> }
+>()("@homescreen/server/media-catalog/main/MediaCatalog") {
+  static readonly legacy = legacy;
+
+  static readonly layer = Layer.effect(
+    MediaCatalog,
+    Effect.gen(function* () {
+      const tmdb = yield* Tmdb;
+      const trendingToday = Effect.gen(function* () {
+        const { results } = yield* tmdb.trendingToday;
+        if (!results) return yield* new DiscoveryError({ reason: "missing-results" });
+        const cards = yield* Schema.decodeUnknownEffect(Schema.Array(DiscoveryItem))(
+          trendingCards(results),
+        );
+        return { source: "live" as const, items: cards.slice(0, 20) };
+      }).pipe(
+        Effect.withSpan("MediaCatalog.trendingToday"),
+        Effect.timeout("8 seconds"),
+        Effect.mapError(
+          (cause) =>
+            new DiscoveryError({
+              reason:
+                cause instanceof DiscoveryError
+                  ? cause.reason
+                  : cause._tag === "TmdbError"
+                    ? cause.reason
+                    : cause._tag === "TimeoutError"
+                      ? "TimeoutError"
+                      : "invalid-card",
+            }),
+        ),
+      );
+      return MediaCatalog.of({ trendingToday });
+    }),
+  ).pipe(Layer.provide(Tmdb.layer));
+}

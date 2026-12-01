@@ -5,7 +5,7 @@ import {
   DiscoveryQuery,
 } from "@homescreen/contracts/media-catalog/schemas";
 import { Tmdb } from "../tmdb/main";
-import { card } from "./normalize";
+import { card, cardFields, type CardInput } from "./normalize";
 
 interface DiscoveryRequest {
   signal: AbortSignal;
@@ -14,27 +14,40 @@ type DiscoveryInput = z.output<typeof DiscoveryQuery> & DiscoveryRequest;
 
 async function trending(input: DiscoveryInput) {
   const { category, signal } = input;
-  const entries: z.output<typeof DiscoveryItem>[] = [];
   const data = await Tmdb.fetch("@get/3/trending/all/:time_window", {
     params: { time_window: category === "today" ? "day" : "week" },
     query: { language: "en-US" },
     signal,
   });
   if (!data.results) throw new Error("Missing trending results");
-  for (const item of data.results) {
-    if (item.adult || (item.media_type !== "movie" && item.media_type !== "tv")) continue;
-    const kind = item.media_type;
-    entries.push({
-      ...card({
-        ...item,
-        title: kind === "tv" ? item.name : item.title,
-        release_date: kind === "tv" ? item.first_air_date : item.release_date,
-      }),
-      kind,
-      trailer: null,
-    });
-  }
-  return entries.slice(0, 20);
+  return trendingCards(data.results)
+    .map((item) => DiscoveryItem.parse(item))
+    .slice(0, 20);
+}
+
+interface TrendingTitle extends CardInput {
+  adult?: boolean | undefined;
+  media_type?: string | undefined;
+  name?: string | undefined;
+  first_air_date?: string | undefined;
+}
+
+export function trendingCards(results: readonly TrendingTitle[]) {
+  return results.flatMap((item) => {
+    const { media_type: kind } = item;
+    if (item.adult || (kind !== "movie" && kind !== "tv")) return [];
+    return [
+      {
+        ...cardFields({
+          ...item,
+          title: kind === "tv" ? item.name : item.title,
+          release_date: kind === "tv" ? item.first_air_date : item.release_date,
+        }),
+        kind,
+        trailer: null,
+      },
+    ];
+  });
 }
 
 async function television(input: DiscoveryInput) {
