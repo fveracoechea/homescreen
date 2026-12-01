@@ -13,6 +13,10 @@
       "specifier": "./packages/tooling/src/lint/test-plugin.ts"
     },
     {
+      "name": "tv-effect",
+      "specifier": "./packages/tooling/src/lint/tv-effect-plugin.ts"
+    },
+    {
       "name": "stylistic",
       "specifier": "./packages/tooling/src/lint/stylistic-plugin.ts"
     }
@@ -53,6 +57,7 @@
     "query/no-rest-destructuring": "error",
     "query/infinite-query-property-order": "error",
     "query/mutation-property-order": "error",
+    "tv-effect/boundary": "error",
     "complexity": [
       "error",
       {
