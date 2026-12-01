@@ -1,9 +1,11 @@
 import { useForm } from "@tanstack/preact-form";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Result } from "effect";
 import { Button } from "../../../components/button/button";
 import { Field, Form, Input } from "../../../components/form/form";
 import { favoritesFor } from "../store";
-import { favoriteFieldErrors, type Favorite } from "../policy";
+import { favoriteFormSchema, isFavoriteAppId, type Favorite } from "../policy";
+import { editFailureMessage } from "./edit-feedback";
 import type { TvAdapter } from "../adapter";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/preact-query";
 import { checkOptions, scopeFor } from "../checks";
@@ -12,12 +14,6 @@ interface CustomEditorProps {
   app: Favorite | null;
   adapter: TvAdapter;
   complete(this: void, appId?: string): void;
-}
-
-function validateCustom(input: { value: Favorite }) {
-  const { value } = input;
-  const fields = favoriteFieldErrors(value);
-  return fields.name || fields.appId ? { fields } : undefined;
 }
 
 export function CustomEditor(props: CustomEditorProps) {
@@ -35,12 +31,16 @@ function EditorForm(props: CustomEditorProps) {
   const [error, setError] = useState("");
   const form = useForm({
     defaultValues: { name: app?.name ?? "", appId: app?.appId ?? "" },
-    validators: { onSubmit: validateCustom, onChange: validateCustom },
+    validators: { onSubmit: favoriteFormSchema, onChange: favoriteFormSchema },
     onSubmit: ({ value }) => {
-      const problem = favoritesFor(window).saveCustom(value, app?.appId);
-      setError(problem);
-      if (problem) root.current?.querySelector<HTMLElement>("#custom-app-id")?.focus();
-      else complete(value.appId.trim());
+      const result = favoritesFor(window).saveCustom(value, app?.appId);
+      if (Result.isFailure(result)) {
+        setError(editFailureMessage(result.failure));
+        root.current?.querySelector<HTMLElement>("#custom-app-id")?.focus();
+        return;
+      }
+      setError("");
+      complete(result.success.appId);
     },
   });
   useLayoutEffect(function focusCustomName() {
@@ -79,10 +79,9 @@ function EditorForm(props: CustomEditorProps) {
         form
           .handleSubmit()
           .then(() => {
-            const problem = validateCustom({ value: form.state.values });
-            const selector = problem?.fields.name
+            const selector = form.getFieldMeta("name")?.errors.length
               ? "#custom-name"
-              : problem?.fields.appId
+              : form.getFieldMeta("appId")?.errors.length
                 ? "#custom-app-id"
                 : null;
             if (selector) root.current?.querySelector<HTMLElement>(selector)?.focus();
@@ -108,7 +107,7 @@ function EditorForm(props: CustomEditorProps) {
               data-nav-row="custom-name"
             />
             <p id="custom-name-error" role="alert">
-              {field.state.meta.errors.join(" ")}
+              {field.state.meta.errors.length > 0 && "Display name must be 1-80 characters."}
             </p>
           </Field>
         )}
@@ -131,7 +130,8 @@ function EditorForm(props: CustomEditorProps) {
               data-nav-row="custom-app-id"
             />
             <p id="custom-app-id-error" role="alert">
-              {field.state.meta.errors.join(" ")}
+              {field.state.meta.errors.length > 0 &&
+                "App ID must be 1-256 characters without whitespace or controls."}
             </p>
           </Field>
         )}
@@ -141,7 +141,7 @@ function EditorForm(props: CustomEditorProps) {
           <InstallationCheck
             key={value.appId.trim()}
             appId={value.appId.trim()}
-            invalid={!!favoriteFieldErrors(value).appId}
+            invalid={!isFavoriteAppId(value.appId.trim())}
             adapter={adapter}
           />
         )}

@@ -341,6 +341,7 @@ test("custom errors identify invalid fields and duplicate targets without changi
     await ui.click("Add custom app");
     await ui.click("Save custom app");
     expect(ui.root.querySelector("#custom-name")?.getAttribute("aria-invalid")).toBe("true");
+    expect(ui.root.querySelector("#custom-app-id")?.getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement?.id).toBe("custom-name");
     expect(ui.root.textContent).toContain("Display name must be 1-80 characters.");
     await ui.fill("custom-name", "A".repeat(81));
@@ -354,6 +355,7 @@ test("custom errors identify invalid fields and duplicate targets without changi
         ui.root.querySelector<HTMLButtonElement>('[data-nav-id="check-custom-app"]')?.disabled,
       ).toBe(true);
       await ui.click("Save custom app");
+      expect(document.activeElement?.id).toBe("custom-app-id");
       expect(ui.root.textContent).toContain(
         "App ID must be 1-256 characters without whitespace or controls.",
       );

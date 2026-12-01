@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
 import { ArrowDownIcon, ArrowUpIcon, PinIcon, XIcon } from "lucide-preact";
 import { tv } from "tailwind-variants";
+import { Result } from "effect";
 import { Button } from "../../../components/button/button";
 import { Card } from "../../../components/card/card";
 import { Field, Input } from "../../../components/form/form";
@@ -17,6 +18,7 @@ import { Targets } from "./targets";
 import { CustomEditor } from "./custom-editor";
 import { DeleteConfirmation } from "./delete-confirmation";
 import { AppLogo } from "./app-logo";
+import { editFailureMessage, preferenceWarnings } from "./edit-feedback";
 
 const styles = tv({
   slots: {
@@ -330,9 +332,12 @@ export function Picker(props: PickerProps) {
   });
 
   function pin(app: Favorite) {
-    const problem = store.add(app);
-    setError(problem);
-    if (problem) return;
+    const result = store.add(app);
+    if (Result.isFailure(result)) {
+      setError(editFailureMessage(result.failure));
+      return;
+    }
+    setError("");
     const index = available.findIndex((item) => item.appId === app.appId);
     const next = available[index + 1] ?? available[index - 1];
     pendingFocus.current = next
@@ -346,7 +351,7 @@ export function Picker(props: PickerProps) {
     const app = favorites[index];
     if (!app) return;
     const next = favorites[index + 1] ?? favorites[index - 1];
-    store.remove(appId);
+    void store.remove(appId);
     const visible = Inventory.available({
       inventory: pickerInventory,
       favorites: store.getSnapshot().favorites,
@@ -406,7 +411,7 @@ export function Picker(props: PickerProps) {
 
   function completeDelete(confirmed: boolean) {
     if (editor?.kind !== "delete") return;
-    if (confirmed) store.deleteCustom(editor.app.appId);
+    if (confirmed) void store.deleteCustom(editor.app.appId);
     pendingFocus.current = confirmed ? "add-custom" : { appId: editor.app.appId, action: "delete" };
     setEditor(null);
     setNotice(confirmed ? "Custom app and its favorite deleted." : "Custom app kept.");
@@ -436,7 +441,7 @@ export function Picker(props: PickerProps) {
           section.current?.querySelector<HTMLButtonElement>("button:focus") ?? null;
       }}
     >
-      {warning && <output>{warning}</output>}
+      {warning && <output>{preferenceWarnings[warning]}</output>}
       {error && <p role="alert">{error}</p>}
       <div id="app-picker" hidden={!adding}>
         {adding && (
