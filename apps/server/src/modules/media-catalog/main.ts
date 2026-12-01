@@ -7,6 +7,8 @@ import {
   DiscoveryOutput,
   type FilmInput as FilmRequest,
   type FilmOutput,
+  type ShowInput,
+  type ShowOutput,
 } from "@homescreen/contracts/media/main";
 import {
   CatalogOutput,
@@ -16,6 +18,7 @@ import {
   DiscoveryQuery,
   ShowParams,
   ShowQuery,
+  ShowOutput as LegacyShowOutput,
 } from "@homescreen/contracts/media-catalog/schemas";
 import { Tmdb } from "../tmdb/main";
 import { card, cardFields, detail, type CardInput } from "./normalize";
@@ -24,6 +27,7 @@ import { discoveryRead } from "./discovery-read";
 import { showDetail } from "./show";
 import { CatalogError, DiscoveryError, type FilmError } from "./errors";
 import { readFilm } from "./film";
+import { readShow, type ShowError } from "./show-read";
 
 export { DiscoveryError, FilmError } from "./errors";
 
@@ -62,7 +66,9 @@ const legacy = {
     if (show.id !== Number(id) || show.adult === true) throw new Error("Invalid TV show");
     if (!credits.cast || !videos.results || !providers.results)
       throw new Error("Incomplete TV details");
-    return showDetail({ show, credits, videos, providers, certifications, region });
+    return LegacyShowOutput.parse(
+      showDetail({ show, credits, videos, providers, certifications, region }),
+    );
   },
   discovery(input: z.input<typeof DiscoveryQuery> & { signal: AbortSignal }) {
     const { signal, ...filters } = input;
@@ -129,6 +135,7 @@ export class MediaCatalog extends Context.Service<
     readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError>;
     readonly discovery: ReturnType<typeof discoveryRead>;
     film(input: typeof FilmRequest.Type): Effect.Effect<typeof FilmOutput.Type, FilmError>;
+    show(input: typeof ShowInput.Type): Effect.Effect<typeof ShowOutput.Type, ShowError>;
     catalog(
       input: typeof CatalogRpcInput.Type,
     ): Effect.Effect<typeof CatalogRpcOutput.Type, CatalogError>;
@@ -182,6 +189,7 @@ export class MediaCatalog extends Context.Service<
         catalog,
         discovery: discoveryRead(tmdb.discovery),
         film: readFilm(tmdb),
+        show: readShow(tmdb),
       });
     }),
   ).pipe(Layer.provide(Tmdb.layer));

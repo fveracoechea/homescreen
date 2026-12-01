@@ -1272,6 +1272,575 @@ export const TvSeriesOnTheAirListResponse = S.Struct({
 });
 
 /**
+ * Get the details of a TV show.
+ * @summary Details
+ */
+export const tvSeriesDetailsResponseCreatedByItemIdMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseCreatedByItemIdMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseCreatedByItemIdMultipleOf = 1;
+
+export const tvSeriesDetailsResponseCreatedByItemGenderMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseCreatedByItemGenderMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseCreatedByItemGenderMultipleOf = 1;
+
+export const tvSeriesDetailsResponseEpisodeRunTimeItemMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseEpisodeRunTimeItemMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseEpisodeRunTimeItemMultipleOf = 1;
+
+export const tvSeriesDetailsResponseGenresItemIdMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseGenresItemIdMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseGenresItemIdMultipleOf = 1;
+
+export const tvSeriesDetailsResponseIdMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseIdMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseIdMultipleOf = 1;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneIdMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneIdMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneIdMultipleOf = 1;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneVoteCountMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneVoteCountMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneVoteCountMultipleOf = 1;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneEpisodeNumberMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneEpisodeNumberMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneEpisodeNumberMultipleOf = 1;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneRuntimeMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneRuntimeMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneRuntimeMultipleOf = 1;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneSeasonNumberMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneSeasonNumberMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneSeasonNumberMultipleOf = 1;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneShowIdMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneShowIdMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseLastEpisodeToAirOneShowIdMultipleOf = 1;
+
+export const tvSeriesDetailsResponseNetworksItemIdMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseNetworksItemIdMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseNetworksItemIdMultipleOf = 1;
+
+export const tvSeriesDetailsResponseNumberOfEpisodesMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseNumberOfEpisodesMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseNumberOfEpisodesMultipleOf = 1;
+
+export const tvSeriesDetailsResponseNumberOfSeasonsMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseNumberOfSeasonsMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseNumberOfSeasonsMultipleOf = 1;
+
+export const tvSeriesDetailsResponseProductionCompaniesItemIdMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseProductionCompaniesItemIdMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseProductionCompaniesItemIdMultipleOf = 1;
+
+export const tvSeriesDetailsResponseSeasonsItemEpisodeCountMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseSeasonsItemEpisodeCountMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseSeasonsItemEpisodeCountMultipleOf = 1;
+
+export const tvSeriesDetailsResponseSeasonsItemIdMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseSeasonsItemIdMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseSeasonsItemIdMultipleOf = 1;
+
+export const tvSeriesDetailsResponseSeasonsItemSeasonNumberMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseSeasonsItemSeasonNumberMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseSeasonsItemSeasonNumberMultipleOf = 1;
+
+export const tvSeriesDetailsResponseVoteCountMin = -9007199254740991;
+
+export const tvSeriesDetailsResponseVoteCountMax = 9007199254740991;
+
+export const tvSeriesDetailsResponseVoteCountMultipleOf = 1;
+
+export const TvSeriesDetailsResponse = S.Struct({
+  adult: S.optional(S.Boolean),
+  backdrop_path: S.optional(S.Union([S.String, S.Null])),
+  created_by: S.optional(
+    S.Array(
+      S.Struct({
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseCreatedByItemIdMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseCreatedByItemIdMax),
+            S.isMultipleOf(tvSeriesDetailsResponseCreatedByItemIdMultipleOf),
+          ),
+        ),
+        credit_id: S.optional(S.String),
+        name: S.optional(S.String),
+        gender: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseCreatedByItemGenderMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseCreatedByItemGenderMax),
+            S.isMultipleOf(tvSeriesDetailsResponseCreatedByItemGenderMultipleOf),
+          ),
+        ),
+        profile_path: S.optional(S.Union([S.String, S.Null])),
+      }),
+    ),
+  ),
+  episode_run_time: S.optional(
+    S.Array(
+      S.Finite.check(
+        S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseEpisodeRunTimeItemMin),
+        S.isLessThanOrEqualTo(tvSeriesDetailsResponseEpisodeRunTimeItemMax),
+        S.isMultipleOf(tvSeriesDetailsResponseEpisodeRunTimeItemMultipleOf),
+      ),
+    ),
+  ),
+  first_air_date: S.optional(S.Union([S.String, S.Null])),
+  genres: S.optional(
+    S.Array(
+      S.Struct({
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseGenresItemIdMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseGenresItemIdMax),
+            S.isMultipleOf(tvSeriesDetailsResponseGenresItemIdMultipleOf),
+          ),
+        ),
+        name: S.optional(S.String),
+      }),
+    ),
+  ),
+  homepage: S.optional(S.Union([S.String, S.Null])),
+  id: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseIdMin),
+      S.isLessThanOrEqualTo(tvSeriesDetailsResponseIdMax),
+      S.isMultipleOf(tvSeriesDetailsResponseIdMultipleOf),
+    ),
+  ),
+  in_production: S.optional(S.Boolean),
+  languages: S.optional(S.Array(S.String)),
+  last_air_date: S.optional(S.Union([S.String, S.Null])),
+  last_episode_to_air: S.optional(
+    S.Union([
+      S.Struct({
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseLastEpisodeToAirOneIdMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseLastEpisodeToAirOneIdMax),
+            S.isMultipleOf(tvSeriesDetailsResponseLastEpisodeToAirOneIdMultipleOf),
+          ),
+        ),
+        name: S.optional(S.String),
+        overview: S.optional(S.String),
+        vote_average: S.optional(S.Finite),
+        vote_count: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseLastEpisodeToAirOneVoteCountMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseLastEpisodeToAirOneVoteCountMax),
+            S.isMultipleOf(tvSeriesDetailsResponseLastEpisodeToAirOneVoteCountMultipleOf),
+          ),
+        ),
+        air_date: S.optional(S.Union([S.String, S.Null])),
+        episode_number: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseLastEpisodeToAirOneEpisodeNumberMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseLastEpisodeToAirOneEpisodeNumberMax),
+            S.isMultipleOf(tvSeriesDetailsResponseLastEpisodeToAirOneEpisodeNumberMultipleOf),
+          ),
+        ),
+        production_code: S.optional(S.Union([S.String, S.Null])),
+        runtime: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseLastEpisodeToAirOneRuntimeMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseLastEpisodeToAirOneRuntimeMax),
+            S.isMultipleOf(tvSeriesDetailsResponseLastEpisodeToAirOneRuntimeMultipleOf),
+          ),
+        ),
+        season_number: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseLastEpisodeToAirOneSeasonNumberMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseLastEpisodeToAirOneSeasonNumberMax),
+            S.isMultipleOf(tvSeriesDetailsResponseLastEpisodeToAirOneSeasonNumberMultipleOf),
+          ),
+        ),
+        show_id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseLastEpisodeToAirOneShowIdMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseLastEpisodeToAirOneShowIdMax),
+            S.isMultipleOf(tvSeriesDetailsResponseLastEpisodeToAirOneShowIdMultipleOf),
+          ),
+        ),
+        still_path: S.optional(S.String),
+      }),
+      S.Null,
+    ]),
+  ),
+  name: S.optional(S.String),
+  next_episode_to_air: S.optional(S.Unknown),
+  networks: S.optional(
+    S.Array(
+      S.Struct({
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseNetworksItemIdMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseNetworksItemIdMax),
+            S.isMultipleOf(tvSeriesDetailsResponseNetworksItemIdMultipleOf),
+          ),
+        ),
+        logo_path: S.optional(S.Union([S.String, S.Null])),
+        name: S.optional(S.String),
+        origin_country: S.optional(S.String),
+      }),
+    ),
+  ),
+  number_of_episodes: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseNumberOfEpisodesMin),
+      S.isLessThanOrEqualTo(tvSeriesDetailsResponseNumberOfEpisodesMax),
+      S.isMultipleOf(tvSeriesDetailsResponseNumberOfEpisodesMultipleOf),
+    ),
+  ),
+  number_of_seasons: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseNumberOfSeasonsMin),
+      S.isLessThanOrEqualTo(tvSeriesDetailsResponseNumberOfSeasonsMax),
+      S.isMultipleOf(tvSeriesDetailsResponseNumberOfSeasonsMultipleOf),
+    ),
+  ),
+  origin_country: S.optional(S.Array(S.String)),
+  original_language: S.optional(S.String),
+  original_name: S.optional(S.String),
+  overview: S.optional(S.String),
+  popularity: S.optional(S.Finite),
+  poster_path: S.optional(S.Union([S.String, S.Null])),
+  production_companies: S.optional(
+    S.Array(
+      S.Struct({
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseProductionCompaniesItemIdMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseProductionCompaniesItemIdMax),
+            S.isMultipleOf(tvSeriesDetailsResponseProductionCompaniesItemIdMultipleOf),
+          ),
+        ),
+        logo_path: S.optional(S.Union([S.String, S.Null])),
+        name: S.optional(S.String),
+        origin_country: S.optional(S.String),
+      }),
+    ),
+  ),
+  production_countries: S.optional(
+    S.Array(
+      S.Struct({
+        iso_3166_1: S.optional(S.String),
+        name: S.optional(S.String),
+      }),
+    ),
+  ),
+  seasons: S.optional(
+    S.Array(
+      S.Struct({
+        air_date: S.optional(S.Union([S.String, S.Null])),
+        episode_count: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseSeasonsItemEpisodeCountMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseSeasonsItemEpisodeCountMax),
+            S.isMultipleOf(tvSeriesDetailsResponseSeasonsItemEpisodeCountMultipleOf),
+          ),
+        ),
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseSeasonsItemIdMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseSeasonsItemIdMax),
+            S.isMultipleOf(tvSeriesDetailsResponseSeasonsItemIdMultipleOf),
+          ),
+        ),
+        name: S.optional(S.String),
+        overview: S.optional(S.String),
+        poster_path: S.optional(S.Union([S.String, S.Null])),
+        season_number: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseSeasonsItemSeasonNumberMin),
+            S.isLessThanOrEqualTo(tvSeriesDetailsResponseSeasonsItemSeasonNumberMax),
+            S.isMultipleOf(tvSeriesDetailsResponseSeasonsItemSeasonNumberMultipleOf),
+          ),
+        ),
+        vote_average: S.optional(S.Finite),
+      }),
+    ),
+  ),
+  spoken_languages: S.optional(
+    S.Array(
+      S.Struct({
+        english_name: S.optional(S.String),
+        iso_639_1: S.optional(S.String),
+        name: S.optional(S.String),
+      }),
+    ),
+  ),
+  status: S.optional(S.String),
+  tagline: S.optional(S.String),
+  type: S.optional(S.String),
+  vote_average: S.optional(S.Finite),
+  vote_count: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(tvSeriesDetailsResponseVoteCountMin),
+      S.isLessThanOrEqualTo(tvSeriesDetailsResponseVoteCountMax),
+      S.isMultipleOf(tvSeriesDetailsResponseVoteCountMultipleOf),
+    ),
+  ),
+});
+
+/**
+ * Get the aggregate credits (cast and crew) that have been added to a TV show.
+ * @summary Aggregate Credits
+ */
+export const tvSeriesAggregateCreditsResponseCastItemGenderMin = -9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCastItemGenderMax = 9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCastItemGenderMultipleOf = 1;
+
+export const tvSeriesAggregateCreditsResponseCastItemIdMin = -9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCastItemIdMax = 9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCastItemIdMultipleOf = 1;
+
+export const tvSeriesAggregateCreditsResponseCastItemRolesItemEpisodeCountMin = -9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCastItemRolesItemEpisodeCountMax = 9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCastItemRolesItemEpisodeCountMultipleOf = 1;
+
+export const tvSeriesAggregateCreditsResponseCastItemTotalEpisodeCountMin = -9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCastItemTotalEpisodeCountMax = 9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCastItemTotalEpisodeCountMultipleOf = 1;
+
+export const tvSeriesAggregateCreditsResponseCastItemOrderMin = -9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCastItemOrderMax = 9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCastItemOrderMultipleOf = 1;
+
+export const tvSeriesAggregateCreditsResponseCrewItemGenderMin = -9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCrewItemGenderMax = 9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCrewItemGenderMultipleOf = 1;
+
+export const tvSeriesAggregateCreditsResponseCrewItemIdMin = -9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCrewItemIdMax = 9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCrewItemIdMultipleOf = 1;
+
+export const tvSeriesAggregateCreditsResponseCrewItemJobsItemEpisodeCountMin = -9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCrewItemJobsItemEpisodeCountMax = 9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCrewItemJobsItemEpisodeCountMultipleOf = 1;
+
+export const tvSeriesAggregateCreditsResponseCrewItemTotalEpisodeCountMin = -9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCrewItemTotalEpisodeCountMax = 9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseCrewItemTotalEpisodeCountMultipleOf = 1;
+
+export const tvSeriesAggregateCreditsResponseIdMin = -9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseIdMax = 9007199254740991;
+
+export const tvSeriesAggregateCreditsResponseIdMultipleOf = 1;
+
+export const TvSeriesAggregateCreditsResponse = S.Struct({
+  cast: S.optional(
+    S.Array(
+      S.Struct({
+        adult: S.optional(S.Boolean),
+        gender: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesAggregateCreditsResponseCastItemGenderMin),
+            S.isLessThanOrEqualTo(tvSeriesAggregateCreditsResponseCastItemGenderMax),
+            S.isMultipleOf(tvSeriesAggregateCreditsResponseCastItemGenderMultipleOf),
+          ),
+        ),
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesAggregateCreditsResponseCastItemIdMin),
+            S.isLessThanOrEqualTo(tvSeriesAggregateCreditsResponseCastItemIdMax),
+            S.isMultipleOf(tvSeriesAggregateCreditsResponseCastItemIdMultipleOf),
+          ),
+        ),
+        known_for_department: S.optional(S.String),
+        name: S.optional(S.String),
+        original_name: S.optional(S.String),
+        popularity: S.optional(S.Finite),
+        profile_path: S.optional(S.Union([S.String, S.Null])),
+        roles: S.optional(
+          S.Array(
+            S.Struct({
+              credit_id: S.optional(S.String),
+              character: S.optional(S.String),
+              episode_count: S.optional(
+                S.Finite.check(
+                  S.isGreaterThanOrEqualTo(
+                    tvSeriesAggregateCreditsResponseCastItemRolesItemEpisodeCountMin,
+                  ),
+                  S.isLessThanOrEqualTo(
+                    tvSeriesAggregateCreditsResponseCastItemRolesItemEpisodeCountMax,
+                  ),
+                  S.isMultipleOf(
+                    tvSeriesAggregateCreditsResponseCastItemRolesItemEpisodeCountMultipleOf,
+                  ),
+                ),
+              ),
+            }),
+          ),
+        ),
+        total_episode_count: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesAggregateCreditsResponseCastItemTotalEpisodeCountMin),
+            S.isLessThanOrEqualTo(tvSeriesAggregateCreditsResponseCastItemTotalEpisodeCountMax),
+            S.isMultipleOf(tvSeriesAggregateCreditsResponseCastItemTotalEpisodeCountMultipleOf),
+          ),
+        ),
+        order: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesAggregateCreditsResponseCastItemOrderMin),
+            S.isLessThanOrEqualTo(tvSeriesAggregateCreditsResponseCastItemOrderMax),
+            S.isMultipleOf(tvSeriesAggregateCreditsResponseCastItemOrderMultipleOf),
+          ),
+        ),
+      }),
+    ),
+  ),
+  crew: S.optional(
+    S.Array(
+      S.Struct({
+        adult: S.optional(S.Boolean),
+        gender: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesAggregateCreditsResponseCrewItemGenderMin),
+            S.isLessThanOrEqualTo(tvSeriesAggregateCreditsResponseCrewItemGenderMax),
+            S.isMultipleOf(tvSeriesAggregateCreditsResponseCrewItemGenderMultipleOf),
+          ),
+        ),
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesAggregateCreditsResponseCrewItemIdMin),
+            S.isLessThanOrEqualTo(tvSeriesAggregateCreditsResponseCrewItemIdMax),
+            S.isMultipleOf(tvSeriesAggregateCreditsResponseCrewItemIdMultipleOf),
+          ),
+        ),
+        known_for_department: S.optional(S.String),
+        name: S.optional(S.String),
+        original_name: S.optional(S.String),
+        popularity: S.optional(S.Finite),
+        profile_path: S.optional(S.Union([S.String, S.Null])),
+        jobs: S.optional(
+          S.Array(
+            S.Struct({
+              credit_id: S.optional(S.String),
+              job: S.optional(S.String),
+              episode_count: S.optional(
+                S.Finite.check(
+                  S.isGreaterThanOrEqualTo(
+                    tvSeriesAggregateCreditsResponseCrewItemJobsItemEpisodeCountMin,
+                  ),
+                  S.isLessThanOrEqualTo(
+                    tvSeriesAggregateCreditsResponseCrewItemJobsItemEpisodeCountMax,
+                  ),
+                  S.isMultipleOf(
+                    tvSeriesAggregateCreditsResponseCrewItemJobsItemEpisodeCountMultipleOf,
+                  ),
+                ),
+              ),
+            }),
+          ),
+        ),
+        department: S.optional(S.String),
+        total_episode_count: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(tvSeriesAggregateCreditsResponseCrewItemTotalEpisodeCountMin),
+            S.isLessThanOrEqualTo(tvSeriesAggregateCreditsResponseCrewItemTotalEpisodeCountMax),
+            S.isMultipleOf(tvSeriesAggregateCreditsResponseCrewItemTotalEpisodeCountMultipleOf),
+          ),
+        ),
+      }),
+    ),
+  ),
+  id: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(tvSeriesAggregateCreditsResponseIdMin),
+      S.isLessThanOrEqualTo(tvSeriesAggregateCreditsResponseIdMax),
+      S.isMultipleOf(tvSeriesAggregateCreditsResponseIdMultipleOf),
+    ),
+  ),
+});
+
+/**
+ * Get the content ratings that have been added to a TV show.
+ * @summary Content Ratings
+ */
+export const tvSeriesContentRatingsResponseIdMin = -9007199254740991;
+
+export const tvSeriesContentRatingsResponseIdMax = 9007199254740991;
+
+export const tvSeriesContentRatingsResponseIdMultipleOf = 1;
+
+export const TvSeriesContentRatingsResponse = S.Struct({
+  results: S.optional(
+    S.Array(
+      S.Struct({
+        descriptors: S.optional(S.Array(S.Unknown)),
+        iso_3166_1: S.optional(S.String),
+        rating: S.optional(S.String),
+      }),
+    ),
+  ),
+  id: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(tvSeriesContentRatingsResponseIdMin),
+      S.isLessThanOrEqualTo(tvSeriesContentRatingsResponseIdMax),
+      S.isMultipleOf(tvSeriesContentRatingsResponseIdMultipleOf),
+    ),
+  ),
+});
+
+/**
  * Get the videos that belong to a TV show.
  * @summary Videos
  */
@@ -1314,6 +1883,249 @@ export const TvSeriesVideosResponse = S.Struct({
         official: S.optional(S.Boolean),
         published_at: S.optional(S.String),
         id: S.optional(S.String),
+      }),
+    ),
+  ),
+});
+
+/**
+ * Get the list of streaming providers we have for a TV show.
+ * @summary Watch Providers
+ */
+export const tvSeriesWatchProvidersResponseIdMin = -9007199254740991;
+
+export const tvSeriesWatchProvidersResponseIdMax = 9007199254740991;
+
+export const tvSeriesWatchProvidersResponseIdMultipleOf = 1;
+
+export const tvSeriesWatchProvidersResponseResultsFlatrateItemProviderIdMin = -9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsFlatrateItemProviderIdMax = 9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsFlatrateItemProviderIdMultipleOf = 1;
+
+export const tvSeriesWatchProvidersResponseResultsFlatrateItemDisplayPriorityMin =
+  -9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsFlatrateItemDisplayPriorityMax = 9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsFlatrateItemDisplayPriorityMultipleOf = 1;
+
+export const tvSeriesWatchProvidersResponseResultsBuyItemProviderIdMin = -9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsBuyItemProviderIdMax = 9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsBuyItemProviderIdMultipleOf = 1;
+
+export const tvSeriesWatchProvidersResponseResultsBuyItemDisplayPriorityMin = -9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsBuyItemDisplayPriorityMax = 9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsBuyItemDisplayPriorityMultipleOf = 1;
+
+export const tvSeriesWatchProvidersResponseResultsRentItemProviderIdMin = -9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsRentItemProviderIdMax = 9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsRentItemProviderIdMultipleOf = 1;
+
+export const tvSeriesWatchProvidersResponseResultsRentItemDisplayPriorityMin = -9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsRentItemDisplayPriorityMax = 9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsRentItemDisplayPriorityMultipleOf = 1;
+
+export const tvSeriesWatchProvidersResponseResultsAdsItemProviderIdMin = -9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsAdsItemProviderIdMax = 9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsAdsItemProviderIdMultipleOf = 1;
+
+export const tvSeriesWatchProvidersResponseResultsAdsItemDisplayPriorityMin = -9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsAdsItemDisplayPriorityMax = 9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsAdsItemDisplayPriorityMultipleOf = 1;
+
+export const tvSeriesWatchProvidersResponseResultsFreeItemProviderIdMin = -9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsFreeItemProviderIdMax = 9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsFreeItemProviderIdMultipleOf = 1;
+
+export const tvSeriesWatchProvidersResponseResultsFreeItemDisplayPriorityMin = -9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsFreeItemDisplayPriorityMax = 9007199254740991;
+
+export const tvSeriesWatchProvidersResponseResultsFreeItemDisplayPriorityMultipleOf = 1;
+
+export const TvSeriesWatchProvidersResponse = S.Struct({
+  id: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(tvSeriesWatchProvidersResponseIdMin),
+      S.isLessThanOrEqualTo(tvSeriesWatchProvidersResponseIdMax),
+      S.isMultipleOf(tvSeriesWatchProvidersResponseIdMultipleOf),
+    ),
+  ),
+  results: S.optional(
+    S.Record(
+      S.String,
+      S.Struct({
+        link: S.optional(S.String),
+        flatrate: S.optional(
+          S.Array(
+            S.Struct({
+              logo_path: S.optional(S.Union([S.String, S.Null])),
+              provider_id: S.optional(
+                S.Finite.check(
+                  S.isGreaterThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsFlatrateItemProviderIdMin,
+                  ),
+                  S.isLessThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsFlatrateItemProviderIdMax,
+                  ),
+                  S.isMultipleOf(
+                    tvSeriesWatchProvidersResponseResultsFlatrateItemProviderIdMultipleOf,
+                  ),
+                ),
+              ),
+              provider_name: S.optional(S.String),
+              display_priority: S.optional(
+                S.Finite.check(
+                  S.isGreaterThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsFlatrateItemDisplayPriorityMin,
+                  ),
+                  S.isLessThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsFlatrateItemDisplayPriorityMax,
+                  ),
+                  S.isMultipleOf(
+                    tvSeriesWatchProvidersResponseResultsFlatrateItemDisplayPriorityMultipleOf,
+                  ),
+                ),
+              ),
+            }),
+          ),
+        ),
+        buy: S.optional(
+          S.Array(
+            S.Struct({
+              logo_path: S.optional(S.Union([S.String, S.Null])),
+              provider_id: S.optional(
+                S.Finite.check(
+                  S.isGreaterThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsBuyItemProviderIdMin,
+                  ),
+                  S.isLessThanOrEqualTo(tvSeriesWatchProvidersResponseResultsBuyItemProviderIdMax),
+                  S.isMultipleOf(tvSeriesWatchProvidersResponseResultsBuyItemProviderIdMultipleOf),
+                ),
+              ),
+              provider_name: S.optional(S.String),
+              display_priority: S.optional(
+                S.Finite.check(
+                  S.isGreaterThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsBuyItemDisplayPriorityMin,
+                  ),
+                  S.isLessThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsBuyItemDisplayPriorityMax,
+                  ),
+                  S.isMultipleOf(
+                    tvSeriesWatchProvidersResponseResultsBuyItemDisplayPriorityMultipleOf,
+                  ),
+                ),
+              ),
+            }),
+          ),
+        ),
+        rent: S.optional(
+          S.Array(
+            S.Struct({
+              logo_path: S.optional(S.Union([S.String, S.Null])),
+              provider_id: S.optional(
+                S.Finite.check(
+                  S.isGreaterThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsRentItemProviderIdMin,
+                  ),
+                  S.isLessThanOrEqualTo(tvSeriesWatchProvidersResponseResultsRentItemProviderIdMax),
+                  S.isMultipleOf(tvSeriesWatchProvidersResponseResultsRentItemProviderIdMultipleOf),
+                ),
+              ),
+              provider_name: S.optional(S.String),
+              display_priority: S.optional(
+                S.Finite.check(
+                  S.isGreaterThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsRentItemDisplayPriorityMin,
+                  ),
+                  S.isLessThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsRentItemDisplayPriorityMax,
+                  ),
+                  S.isMultipleOf(
+                    tvSeriesWatchProvidersResponseResultsRentItemDisplayPriorityMultipleOf,
+                  ),
+                ),
+              ),
+            }),
+          ),
+        ),
+        ads: S.optional(
+          S.Array(
+            S.Struct({
+              logo_path: S.optional(S.Union([S.String, S.Null])),
+              provider_id: S.optional(
+                S.Finite.check(
+                  S.isGreaterThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsAdsItemProviderIdMin,
+                  ),
+                  S.isLessThanOrEqualTo(tvSeriesWatchProvidersResponseResultsAdsItemProviderIdMax),
+                  S.isMultipleOf(tvSeriesWatchProvidersResponseResultsAdsItemProviderIdMultipleOf),
+                ),
+              ),
+              provider_name: S.optional(S.String),
+              display_priority: S.optional(
+                S.Finite.check(
+                  S.isGreaterThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsAdsItemDisplayPriorityMin,
+                  ),
+                  S.isLessThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsAdsItemDisplayPriorityMax,
+                  ),
+                  S.isMultipleOf(
+                    tvSeriesWatchProvidersResponseResultsAdsItemDisplayPriorityMultipleOf,
+                  ),
+                ),
+              ),
+            }),
+          ),
+        ),
+        free: S.optional(
+          S.Array(
+            S.Struct({
+              logo_path: S.optional(S.Union([S.String, S.Null])),
+              provider_id: S.optional(
+                S.Finite.check(
+                  S.isGreaterThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsFreeItemProviderIdMin,
+                  ),
+                  S.isLessThanOrEqualTo(tvSeriesWatchProvidersResponseResultsFreeItemProviderIdMax),
+                  S.isMultipleOf(tvSeriesWatchProvidersResponseResultsFreeItemProviderIdMultipleOf),
+                ),
+              ),
+              provider_name: S.optional(S.String),
+              display_priority: S.optional(
+                S.Finite.check(
+                  S.isGreaterThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsFreeItemDisplayPriorityMin,
+                  ),
+                  S.isLessThanOrEqualTo(
+                    tvSeriesWatchProvidersResponseResultsFreeItemDisplayPriorityMax,
+                  ),
+                  S.isMultipleOf(
+                    tvSeriesWatchProvidersResponseResultsFreeItemDisplayPriorityMultipleOf,
+                  ),
+                ),
+              ),
+            }),
+          ),
+        ),
       }),
     ),
   ),

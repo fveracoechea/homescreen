@@ -119,7 +119,15 @@ export function detailFields(input: DetailInput) {
   };
 }
 
-export function trailersFor(videos: (typeof MovieVideosResponse.Type)["results"]) {
+interface VideoInput {
+  site?: string | undefined;
+  type?: string | undefined;
+  official?: boolean | undefined;
+  key?: string | undefined;
+  name?: string | undefined;
+}
+
+export function trailersFor(videos: readonly VideoInput[] | undefined) {
   return (videos ?? [])
     .filter(
       (video) =>

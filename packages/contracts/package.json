@@ -7,9 +7,7 @@
     "./json/schemas": "./src/json/schemas.ts",
     "./media/main": "./src/media/main.ts",
     "./media-catalog/schemas": "./src/media-catalog/schemas.ts",
-    "./open-meteo/schemas": "./src/open-meteo/schemas.ts",
-    "./tmdb/*": "./src/tmdb/*.ts",
-    "./weather/schemas": "./src/weather/schemas.ts"
+    "./tmdb/*": "./src/tmdb/*.ts"
   },
   "dependencies": {
     "effect": "catalog:",

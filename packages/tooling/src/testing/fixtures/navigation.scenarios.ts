@@ -47,13 +47,14 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
       const path = new URL(request.url).pathname;
       if (path === '/media/rpc' && request.method === 'POST') {
         const { tag, payload } = await request.clone().json();
-        if (tag === 'Film' && payload.id === '693134') {
+        if (tag === 'Film' && payload.id === '693134' && payload.region === 'US') {
           window.detailRequests.films++;
           if (window.detailRequests.films === 1) return new Response(null, { status: 503 });
           await retry;
         }
+        if (tag === 'Show' && payload.id === 291507 && payload.region === 'US')
+          window.detailRequests.shows++;
       }
-      if (path === '/media/tv/291507') window.detailRequests.shows++;
       return fetchMedia(request);
     };
   })()`);

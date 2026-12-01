@@ -7,7 +7,11 @@ import { isCancelledError, QueryClient, QueryClientProvider } from "@tanstack/re
 import { RouterProvider } from "@tanstack/react-router";
 import { createFileHistory } from "../../lib/file-history";
 import { createTvRouter } from "../../router";
-import { discoveryRpcResponse, filmRpcResponse } from "../../testing/media-fixtures";
+import {
+  discoveryRpcResponse,
+  filmRpcResponse,
+  weatherRpcResponse,
+} from "../../testing/media-fixtures";
 import { MediaCatalog as LiveMedia, type LiveFilmDetails } from "./main";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -51,11 +55,12 @@ const detail: LiveFilmDetails = {
 async function recommendationsResponse(request: Request) {
   const { pathname } = new URL(request.url);
   const rail = { source: "live", items: [discoveryMovie] };
+  const weather = await weatherRpcResponse(request);
+  if (weather) return weather;
   if (pathname === "/media/rpc")
     return (
       (await filmRpcResponse(request.clone(), () => detail)) ?? discoveryRpcResponse(request, rail)
     );
-  if (pathname === "/media/weather") return Response.json({ weather: null });
   return Response.json(rail);
 }
 
@@ -495,22 +500,24 @@ test("live Home opens film details through RPC", async () => {
       "https://www.youtube.com/watch?v=AbCdEfGhI_1",
     );
     expect(root.textContent).not.toContain("Check options on TMDB");
-    expect(requests.length).toBe(5);
-    const rpc = requests.filter((request) => request.method === "POST");
-    expect(await Promise.all(rpc.map((request) => request.json()))).toMatchObject([
+    expect(await Promise.all(requests.map((request) => request.json()))).toMatchObject([
       { tag: "TrendingToday", payload: { region: "US" } },
       { tag: "Discovery", payload: { section: "trailers", category: "popular", region: "US" } },
       { tag: "Discovery", payload: { section: "popular", category: "streaming", region: "US" } },
       { tag: "Film", payload: { id: "11", region: "US" } },
+      { tag: "Weather", payload: {} },
     ]);
     expect(
-      rpc.every((request) => !request.headers.has("traceparent") && !request.headers.has("b3")),
+      requests.every(
+        (request) => !request.headers.has("traceparent") && !request.headers.has("b3"),
+      ),
     ).toBe(true);
     expect(
       requests.every(
         (request) =>
           new URL(request.url).origin === "http://127.0.0.1:3012" &&
-          (request.method === "GET" || new URL(request.url).pathname === "/media/rpc") &&
+          request.method === "POST" &&
+          new URL(request.url).pathname === "/media/rpc" &&
           !request.headers.has("authorization"),
       ),
     ).toBe(true);

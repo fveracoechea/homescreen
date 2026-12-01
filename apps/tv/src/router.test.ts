@@ -39,15 +39,12 @@ test.each([
     expect(received).toHaveLength(1);
     const [request] = received;
     if (!request) throw new Error("Missing prefetch request");
-    if (kind === "film") {
-      expect(request.method).toBe("POST");
-      expect(new URL(request.url).pathname).toBe("/media/rpc");
-      expect(await request.json()).toMatchObject({ tag: "Film", payload: { id, region: "US" } });
-    } else {
-      expect(request.method).toBe("GET");
-      const url = new URL(request.url);
-      expect(url.pathname + url.search).toBe(`/media/tv/${id}?region=US`);
-    }
+    expect(request.method).toBe("POST");
+    expect(new URL(request.url).pathname).toBe("/media/rpc");
+    expect(await request.json()).toMatchObject({
+      tag: kind === "film" ? "Film" : "Show",
+      payload: { id: kind === "film" ? id : Number(id), region: "US" },
+    });
     await router.preloadRoute({ to, params: { id } });
     expect(received).toHaveLength(1);
     expect(history.location.pathname).toBe("/");

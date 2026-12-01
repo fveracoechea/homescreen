@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { createFileHistory } from "../../../lib/file-history";
 import { createTvRouter } from "../../../router";
+import { discoveryRpcResponse, weatherRpcResponse } from "../../../testing/media-fixtures";
 
 async function settle() {
   await act(async () => {
@@ -20,7 +21,13 @@ function advanceClock(milliseconds: number) {
   });
 }
 
-async function mount(respond: (url: URL) => Response) {
+interface WelcomeFixture {
+  weatherExit?: unknown;
+  onWeather?: () => void;
+  recommendationsUnavailable?: boolean;
+}
+
+async function mount(fixture: WelcomeFixture = {}) {
   const browser = new Window({ url: "http://localhost/" });
   Object.assign(globalThis, {
     window: browser,
@@ -28,9 +35,22 @@ async function mount(respond: (url: URL) => Response) {
     location: browser.location,
   });
   const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(async (input: RequestInfo | URL) => respond(new URL(new Request(input).url)), {
-      preconnect: globalThis.fetch.preconnect,
-    }),
+    Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        const weather = await weatherRpcResponse(request, fixture.weatherExit);
+        if (weather) {
+          fixture.onWeather?.();
+          return weather;
+        }
+        if (fixture.recommendationsUnavailable) return new Response(null, { status: 503 });
+        const rail = { source: "live", items: [] };
+        return request.method === "POST"
+          ? discoveryRpcResponse(request, rail)
+          : Response.json(rail);
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
   );
   const client = new QueryClient();
   const root = document.createElement("div");
@@ -108,27 +128,30 @@ test("Home shows the rolling forecast below the clock and date", async () => {
   const clock = spyOn(Date, "now").mockReturnValue(now);
   const firstHour = new Date(2026, 10, 28, 1).getTime();
   const hour = 60 * 60 * 1000;
-  const requests: string[] = [];
-  const page = await mount((url) => {
-    requests.push(url.pathname);
-    return url.pathname === "/media/weather"
-      ? Response.json({
-          weather: {
-            temperatureF: 51.4,
-            conditionCode: 2,
-            isDay: true,
-            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            hourly: Array.from({ length: 19 }, (_, index) => ({
-              timestamp: firstHour + index * hour,
-              temperatureF: 42 + index,
-              humidityPercent: index === 2 ? null : 80 - index,
-              conditionCode: [undefined, 0, 3, 61, undefined, 2, undefined, 0][index],
-              isDay: index >= 5,
-            })),
-            nextDays: [{ date: "2026-11-29", highF: 58, lowF: 42, conditionCode: 61 }],
-          },
-        })
-      : Response.json({ source: "live", items: [] });
+  let requests = 0;
+  const page = await mount({
+    weatherExit: {
+      _tag: "Success",
+      value: {
+        weather: {
+          temperatureF: 51.4,
+          conditionCode: 2,
+          isDay: true,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          hourly: Array.from({ length: 19 }, (_, index) => ({
+            timestamp: firstHour + index * hour,
+            temperatureF: 42 + index,
+            humidityPercent: index === 2 ? null : 80 - index,
+            conditionCode: [undefined, 0, 3, 61, undefined, 2, undefined, 0][index],
+            isDay: index >= 5,
+          })),
+          nextDays: [{ date: "2026-11-29", highF: 58, lowF: 42, conditionCode: 61 }],
+        },
+      },
+    },
+    onWeather: () => {
+      requests += 1;
+    },
   });
   try {
     await settle();
@@ -166,7 +189,7 @@ test("Home shows the rolling forecast below the clock and date", async () => {
     expect(hourly.querySelectorAll("li")[4]?.textContent).toContain(
       "current hour: 48°F, 74% humidity",
     );
-    expect(requests.filter((path) => path === "/media/weather")).toHaveLength(1);
+    expect(requests).toBe(1);
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
   } finally {
     clock.mockRestore();
@@ -175,20 +198,21 @@ test("Home shows the rolling forecast below the clock and date", async () => {
 });
 
 test("Home shows current conditions below the date when hourly data is unavailable", async () => {
-  const page = await mount((url) =>
-    url.pathname === "/media/weather"
-      ? Response.json({
-          weather: {
-            temperatureF: 48,
-            conditionCode: 61,
-            isDay: true,
-            timeZone: "UTC",
-            hourly: [],
-            nextDays: [],
-          },
-        })
-      : Response.json({ source: "live", items: [] }),
-  );
+  const page = await mount({
+    weatherExit: {
+      _tag: "Success",
+      value: {
+        weather: {
+          temperatureF: 48,
+          conditionCode: 61,
+          isDay: true,
+          timeZone: "UTC",
+          hourly: [],
+          nextDays: [],
+        },
+      },
+    },
+  });
   try {
     await settle();
     const forecast = page.root.querySelector(
@@ -204,11 +228,7 @@ test("Home shows current conditions below the date when hourly data is unavailab
 test("Home updates the clock at noon without reloading", async () => {
   vi.useFakeTimers({ now: new Date(2026, 9, 30, 11, 59, 59) });
   try {
-    const page = await mount((url) =>
-      url.pathname === "/media/weather"
-        ? Response.json({ weather: null })
-        : Response.json({ source: "live", items: [] }),
-    );
+    const page = await mount();
     try {
       const clock = page.root.querySelector('[data-slot="home-clock"]');
       expect(clock?.textContent).toBe("11:59 AM");
@@ -225,21 +245,39 @@ test("Home updates the clock at noon without reloading", async () => {
   }
 });
 
-test("Home keeps the clock and apps when weather is off and recommendations fail", async () => {
-  const page = await mount((url) =>
-    url.pathname === "/media/weather"
-      ? Response.json({ weather: null })
-      : new Response(null, { status: 503 }),
-  );
-  try {
-    await settle();
-    expect(page.root.querySelector("#home-heading")?.closest("[hidden]")).toBeNull();
-    expect(page.root.querySelector("time")?.getAttribute("datetime")).toBeTruthy();
-    expect(page.root.querySelector("#apps-heading")?.textContent).toBe("Your Apps");
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
-    expect(page.root.textContent).toContain("Unable to load recommendations");
-    expect(page.root.querySelector('[data-slot="weather-forecast"]')).toBeNull();
-  } finally {
-    await page.dispose();
-  }
-});
+test.each([
+  ["off", { _tag: "Success", value: { weather: null } }],
+  [
+    "unavailable",
+    { _tag: "Failure", cause: [{ _tag: "Fail", error: { _tag: "WeatherUnavailable" } }] },
+  ],
+  [
+    "malformed",
+    { _tag: "Success", value: { weather: { temperatureF: "private upstream value" } } },
+  ],
+])(
+  "Home keeps the clock and apps when weather is %s and recommendations fail",
+  async (_mode, exit) => {
+    let requests = 0;
+    const page = await mount({
+      weatherExit: exit,
+      onWeather: () => {
+        requests += 1;
+      },
+      recommendationsUnavailable: true,
+    });
+    try {
+      await settle();
+      expect(page.root.querySelector("#home-heading")?.closest("[hidden]")).toBeNull();
+      expect(page.root.querySelector("time")?.getAttribute("datetime")).toBeTruthy();
+      expect(page.root.querySelector("#apps-heading")?.textContent).toBe("Your Apps");
+      expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
+      expect(page.root.textContent).toContain("Unable to load recommendations");
+      expect(page.root.textContent).not.toContain("private upstream value");
+      expect(page.root.querySelector('[data-slot="weather-forecast"]')).toBeNull();
+      expect(requests).toBe(1);
+    } finally {
+      await page.dispose();
+    }
+  },
+);

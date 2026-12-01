@@ -3,7 +3,7 @@ import { logger } from "hono/logger";
 import { cors } from "hono/cors";
 import { validator } from "hono/validator";
 import { bodyLimit } from "hono/body-limit";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, ManagedRuntime } from "effect";
 import { HttpRouter } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import { MediaNotFound, MediaRpcs, MediaUnavailable } from "@homescreen/contracts/media/main";
@@ -15,16 +15,22 @@ import {
   ShowParams,
   ShowQuery,
 } from "@homescreen/contracts/media-catalog/schemas";
-import { WeatherOutput } from "@homescreen/contracts/weather/schemas";
 import { MediaCatalog } from "./modules/media-catalog/main";
 import { Weather } from "./modules/weather/main";
 import { Env } from "./env";
 import { admitRpc } from "./rpc-http";
 import { discoveryHandler } from "./discovery-rails-rpc";
+import { handleShow } from "./show-rpc";
+import { readWeatherRpc } from "./weather-rpc";
+
+// The retained GET and RPC use the same weather cache.
+const memoMap = Layer.makeMemoMapUnsafe();
+const weatherRuntime = ManagedRuntime.make(Weather.layer, { memoMap });
 
 const mediaHandlers = MediaRpcs.toLayer(
   Effect.gen(function* () {
     const catalog = yield* MediaCatalog;
+    const weather = yield* Weather;
     return MediaRpcs.of({
       Discovery: discoveryHandler(catalog.discovery),
       Film: (input) =>
@@ -65,6 +71,8 @@ const mediaHandlers = MediaRpcs.toLayer(
             }),
           ),
         ),
+      Show: (input) => handleShow(catalog, input),
+      Weather: () => readWeatherRpc(weather),
     });
   }),
 );
@@ -73,8 +81,9 @@ const rpc = HttpRouter.toWebHandler(
   RpcServer.layerHttp({ group: MediaRpcs, path: MediaRpcs.path, protocol: "http" }).pipe(
     Layer.provide([mediaHandlers, RpcSerialization.layerJson]),
     Layer.provide(MediaCatalog.layer),
+    Layer.provide(Weather.layer),
   ),
-  { disableLogger: true },
+  { disableLogger: true, memoMap },
 );
 const getCors = cors({ origin: "*", allowMethods: ["GET", "OPTIONS"], credentials: false });
 const rpcCors = cors({
@@ -104,7 +113,14 @@ export const mediaApp = new Hono()
   )
   .get("/weather", async (context) => {
     try {
-      return context.json(WeatherOutput.parse({ weather: await Weather.read() }));
+      return context.json(
+        await weatherRuntime.runPromise(
+          Effect.gen(function* () {
+            const weather = yield* Weather;
+            return yield* weather.read;
+          }),
+        ),
+      );
     } catch {
       return context.json({ error: "Weather is unavailable" }, 503);
     }
@@ -179,6 +195,7 @@ export const mediaApp = new Hono()
 export type MediaAppType = typeof mediaApp;
 
 if (import.meta.main) {
+  await weatherRuntime.context();
   const server = Bun.serve({
     hostname: Env.MEDIA_HOST,
     port: Env.MEDIA_PORT,

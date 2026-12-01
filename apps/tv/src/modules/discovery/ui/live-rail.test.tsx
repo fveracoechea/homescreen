@@ -7,7 +7,7 @@ import { Window } from "happy-dom";
 import { RouterProvider } from "@tanstack/react-router";
 import { createFileHistory } from "../../../lib/file-history";
 import { createTvRouter } from "../../../router";
-import { discoveryRpcFixture } from "../../../testing/media-fixtures";
+import { discoveryRpcFixture, weatherRpcResponse } from "../../../testing/media-fixtures";
 import type { DiscoveryQuery } from "../../media-catalog/main";
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -53,7 +53,8 @@ test("home loads rows on visibility, fetches only the changed category, and reus
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
         const url = new URL(request.url);
-        if (url.pathname === "/media/weather") return Response.json({ weather: null });
+        const weather = await weatherRpcResponse(request);
+        if (weather) return weather;
         expect(url.pathname).toBe("/media/rpc");
         return discoveryRpcFixture(request, async (query) => {
           requests.push(query);

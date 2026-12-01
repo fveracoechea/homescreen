@@ -3,6 +3,7 @@ import {
   DiscoveryInput,
   FilmInput,
   FilmOutput,
+  ShowOutput,
   TrendingTodayInput,
 } from "@homescreen/contracts/media/main";
 import type {
@@ -12,6 +13,7 @@ import type {
   LiveShowDetails,
 } from "../modules/media-catalog/main";
 import type { WatchAvailability } from "../modules/watch-guide/main";
+import { showRpcResponse } from "./show-rpc-fixture";
 import movies from "./data/movies.json";
 import details from "./data/movie-details.json";
 import shows from "./data/shows.json";
@@ -27,17 +29,18 @@ const films = new Map(
 );
 const series = new Map(shows.shows.map((show) => [show.id, show]));
 const groups = new Map(discovery.categories.map((category) => [category.key, category.items]));
+const decodeShow = Schema.decodeUnknownSync(ShowOutput);
 
-function availability(providers: Record<string, WatchAvailability | null>) {
-  const us = providers.US;
-  if (!us) return null;
+function availability(providers: Record<string, WatchAvailability | null>, region = "US") {
+  const listings = providers[region];
+  if (!listings) return null;
   return {
-    ...us,
-    flatrate: us.flatrate.map((provider) => ({ ...provider, logo: null })),
-    rent: us.rent.map((provider) => ({ ...provider, logo: null })),
-    buy: us.buy.map((provider) => ({ ...provider, logo: null })),
-    free: us.free.map((provider) => ({ ...provider, logo: null })),
-    ads: us.ads.map((provider) => ({ ...provider, logo: null })),
+    ...listings,
+    flatrate: listings.flatrate.map((provider) => ({ ...provider, logo: null })),
+    rent: listings.rent.map((provider) => ({ ...provider, logo: null })),
+    buy: listings.buy.map((provider) => ({ ...provider, logo: null })),
+    free: listings.free.map((provider) => ({ ...provider, logo: null })),
+    ads: listings.ads.map((provider) => ({ ...provider, logo: null })),
   };
 }
 
@@ -52,14 +55,15 @@ export function filmFixture(id = 693134): LiveFilmDetails {
   };
 }
 
-export function showFixture(id = 84773): LiveShowDetails {
+function showFixture(id: number, region: LiveShowDetails["region"] = "US"): LiveShowDetails {
   const show = series.get(id);
   if (!show) throw new Error("Missing test series");
+  const { providers, ...details } = show;
   return {
     source: "live",
-    region: "US",
-    availability: availability(show.providers),
-    show: { ...show, originalLanguage: null, certification: null, seasonSummaries: [] },
+    region,
+    availability: availability(providers, region),
+    show: { ...details, originalLanguage: null, certification: null, seasonSummaries: [] },
   };
 }
 
@@ -92,8 +96,27 @@ export async function mediaResponse(input: RequestInfo | URL, init?: RequestInit
   const request = new Request(input, init);
   const url = new URL(request.url);
   if (url.pathname === "/media/rpc") {
+    const weather = await weatherRpcResponse(request);
+    if (weather) return weather;
     const film = await filmRpcResponse(request.clone(), filmRpcFixture);
     if (film) return film;
+    const showResponse = await showRpcResponse(request, ({ id, region }) => {
+      if (!series.has(id)) return;
+      const data = showFixture(id, region);
+      return decodeShow({
+        ...data,
+        show: {
+          ...data.show,
+          artwork: tmdbImage(data.show.artwork, "w780"),
+          poster: tmdbImage(data.show.poster, "w500"),
+          cast: data.show.cast.map((person) => ({
+            ...person,
+            portrait: tmdbImage(person.portrait, "w185"),
+          })),
+        },
+      });
+    });
+    if (showResponse) return showResponse;
     return discoveryRpcFixture(request, ({ section, category }) => {
       const data = discoveryData(section, category);
       return {
@@ -108,7 +131,6 @@ export async function mediaResponse(input: RequestInfo | URL, init?: RequestInit
       };
     });
   }
-  if (url.pathname === "/media/weather") return Response.json({ weather: null });
   const id = Number(url.pathname.split("/").at(-1));
   if (url.pathname.startsWith("/media/movies/"))
     return films.has(id)
@@ -198,6 +220,24 @@ export async function discoveryRpcFixture(
   const value = await fixture(message.query);
   if (value instanceof Response) return value;
   return Response.json([{ _tag: "Exit", requestId: message.id, exit: { _tag: "Success", value } }]);
+}
+
+export async function weatherRpcResponse(
+  request: Request,
+  exit: unknown = { _tag: "Success", value: { weather: null } },
+) {
+  if (request.method !== "POST" || new URL(request.url).pathname !== "/media/rpc") return;
+  const message: unknown = await request.clone().json();
+  if (
+    message &&
+    typeof message === "object" &&
+    "tag" in message &&
+    message.tag === "Weather" &&
+    "id" in message &&
+    (typeof message.id === "number" || typeof message.id === "string")
+  ) {
+    return Response.json([{ _tag: "Exit", requestId: message.id, exit }]);
+  }
 }
 
 function discoveryData(section: string | null, category: string) {

@@ -1,13 +1,35 @@
 import { defineConfig } from "orval";
-import { zodSchemas } from "../openapi/zod-schemas";
+import { transformDocument } from "./operation-model";
+
+function effectSchemas(target: string) {
+  return {
+    client: "effect",
+    mode: "single",
+    target,
+    override: {
+      header: false,
+      effect: {
+        version: 4,
+        generate: { param: false, query: false, header: false, body: false, response: true },
+      },
+    },
+  } as const;
+}
 
 export default defineConfig({
   forecast: {
-    input: "packages/tooling/src/weather-api/pinned/forecast.openapi",
-    output: zodSchemas("packages/contracts/src/open-meteo/forecast.generated.ts"),
+    input: {
+      target: "packages/tooling/src/weather-api/pinned/forecast.openapi",
+      override: { transformer: transformDocument },
+    },
+    output: effectSchemas("apps/server/src/modules/open-meteo/forecast.generated.ts"),
   },
   geocoding: {
-    input: "packages/tooling/src/weather-api/pinned/geocoding.openapi",
-    output: zodSchemas("packages/contracts/src/open-meteo/geocoding.generated.ts", false),
+    input: {
+      target: "packages/tooling/src/weather-api/pinned/geocoding.openapi",
+      filters: { mode: "include", operationIds: ["searchLocations"] },
+      override: { transformer: transformDocument },
+    },
+    output: effectSchemas("apps/server/src/modules/open-meteo/geocoding.generated.ts"),
   },
 });
