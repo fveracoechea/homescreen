@@ -30,7 +30,8 @@ export function createTvRouter(queryClient: QueryClient, history: RouterHistory)
       for (const [key, value] of Object.entries(search)) {
         if (typeof value === "string") params.set(key, value);
       }
-      return params.size ? `?${params}` : "";
+      const query = params.toString();
+      return query ? `?${query}` : "";
     },
   });
 }

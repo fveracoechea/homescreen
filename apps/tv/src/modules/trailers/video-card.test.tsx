@@ -50,11 +50,17 @@ test("missing YouTube thumbnails fall back to a smaller thumbnail, then artwork"
     const image = root.querySelector("img");
     expect(image?.getAttribute("src")).toBe("https://i.ytimg.com/vi/X1aFkAkFASk/maxresdefault.jpg");
     Object.defineProperty(image, "naturalWidth", { value: 120 });
-    image?.dispatchEvent(new window.Event("load"));
+    act(() => {
+      image?.dispatchEvent(new window.Event("load"));
+    });
     expect(image?.getAttribute("src")).toBe("https://i.ytimg.com/vi/X1aFkAkFASk/hqdefault.jpg");
-    image?.dispatchEvent(new window.Event("error"));
+    act(() => {
+      image?.dispatchEvent(new window.Event("error"));
+    });
     expect(image?.getAttribute("src")).toBe("/media/dune.jpg");
-    image?.dispatchEvent(new window.Event("error"));
+    act(() => {
+      image?.dispatchEvent(new window.Event("error"));
+    });
     expect(image?.hidden).toBe(true);
     expect(root.querySelector("a")?.getAttribute("href")).toContain("X1aFkAkFASk");
   } finally {

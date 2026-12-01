@@ -216,8 +216,10 @@ test("failed live refresh hides retained recommendations and remote navigation r
     await flush();
     expect(fixture.root.querySelector("#trending-panel")?.textContent).toContain(movie.title);
     wire.mockRejectedValue(new Error("upstream unavailable"));
-    await client.refetchQueries({
-      queryKey: LiveMedia.discovery({ section: "trending", category: "today" }).queryKey,
+    await act(async () => {
+      await client.refetchQueries({
+        queryKey: LiveMedia.discovery({ section: "trending", category: "today" }).queryKey,
+      });
     });
     await flush();
     expect(

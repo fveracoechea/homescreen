@@ -37,7 +37,9 @@ test("a static portrait is a readable remote focus target with initials when an 
     expect(root.querySelectorAll("button, a")).toHaveLength(0);
     expect(root.textContent).toContain("AA");
     const image = root.querySelector("img");
-    image?.dispatchEvent(new window.Event("error"));
+    act(() => {
+      image?.dispatchEvent(new window.Event("error"));
+    });
     expect(image?.hidden).toBe(true);
     expect(root.textContent).toContain("Louise Banks");
   } finally {

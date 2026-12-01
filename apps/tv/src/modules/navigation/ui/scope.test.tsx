@@ -82,9 +82,7 @@ test("native edits, composition, handled and modified keys remain native inside 
           <select data-nav-id="select" data-nav-row="select">
             <option>One</option>
           </select>
-          <div contentEditable="true" data-nav-id="editor" data-nav-row="editor">
-            <span>Editable</span>
-          </div>
+          <div contentEditable="true" data-nav-id="editor" data-nav-row="editor" />
           <button data-nav-id="button" data-nav-row="button">
             Button
           </button>

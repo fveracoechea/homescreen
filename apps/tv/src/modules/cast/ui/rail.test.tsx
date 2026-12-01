@@ -36,7 +36,9 @@ test("the cast rail owns roles, portrait fallback and remote targets", async () 
     expect(roles[1]?.textContent).toContain("JR");
     const image = root.querySelector("img");
     expect(image?.alt).toBe("");
-    image?.dispatchEvent(new window.Event("error"));
+    act(() => {
+      image?.dispatchEvent(new window.Event("error"));
+    });
     expect(image?.hidden).toBe(true);
     expect(roles[0]?.textContent).toContain("AA");
   } finally {

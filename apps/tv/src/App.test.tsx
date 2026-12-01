@@ -168,8 +168,8 @@ test("shell navigation and search-only history preserve content focus memory", a
     expect(page.root.querySelector("h1")?.id).toBe("home-heading");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe(id);
     const remembered = document.activeElement;
-    page.browser.history.pushState(null, "", "?route=%2F%3Fsearch%3Donly");
     await act(async () => {
+      page.browser.history.pushState(null, "", "?route=%2F%3Fsearch%3Donly");
       page.browser.dispatchEvent(new page.browser.PopStateEvent("popstate"));
     });
     expect(document.activeElement === remembered).toBe(true);

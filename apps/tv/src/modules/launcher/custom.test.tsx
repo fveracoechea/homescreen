@@ -65,7 +65,9 @@ test("OK leaves native text editing and D-pad navigation reaches custom form act
       cancelable: true,
       ...options,
     });
-    document.activeElement?.dispatchEvent(event);
+    act(() => {
+      document.activeElement?.dispatchEvent(event);
+    });
     return event.defaultPrevented;
   }
 
@@ -388,17 +390,21 @@ test("a duplicate target stays correctable and returns to D-pad actions after co
     await ui.fill("custom-app-id", "owner.corrected");
     expect(ui.root.querySelector("#custom-save-error")?.textContent).toBe("");
     expect(document.activeElement?.getAttribute("aria-invalid")).toBe("false");
-    document.activeElement?.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Enter",
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    await act(async () => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("check-custom-app");
-    document.activeElement?.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
-    );
+    await act(async () => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+      );
+    });
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("save-custom-app");
     await ui.click("Save custom app");
     expect(ui.root.querySelector('[aria-label="Pin Player"]') !== null).toBe(true);

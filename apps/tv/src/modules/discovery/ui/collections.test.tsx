@@ -15,7 +15,7 @@ async function flush() {
   });
 }
 
-test("home categories load titles and trailers, preserve their URL, and route TV cards correctly", async () => {
+test("home categories and detail return links work without URLSearchParams.size", async () => {
   const browser = new Window({ url: "http://localhost/" });
   Object.assign(globalThis, {
     window: browser,
@@ -33,7 +33,11 @@ test("home categories load titles and trailers, preserve their URL, and route TV
   const history = createFileHistory();
   const router = createTvRouter(client, history);
   document.body.append(root);
+  const paramsPrototype = URLSearchParams.prototype;
+  const size = Object.getOwnPropertyDescriptor(paramsPrototype, "size");
   try {
+    Reflect.deleteProperty(paramsPrototype, "size");
+    expect("size" in new URLSearchParams()).toBe(false);
     await act(async () =>
       rootView.render(
         <QueryClientProvider client={client}>
@@ -72,8 +76,10 @@ test("home categories load titles and trailers, preserve their URL, and route TV
     );
     const show = root.querySelector<HTMLAnchorElement>('[data-nav-row="popular"]');
     expect(show?.href).toContain("%2Ftv%2F");
-    show?.focus();
-    await act(async () => show?.click());
+    await act(async () => {
+      show?.focus();
+      show?.click();
+    });
     await flush();
     expect(root.querySelector("#show-title")?.textContent?.length).toBeGreaterThan(0);
     expect(root.textContent).toContain("Series cast");
@@ -88,6 +94,7 @@ test("home categories load titles and trailers, preserve their URL, and route TV
     expect(root.querySelector("#popular-tab-tv")?.getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(root.querySelector('[aria-label="Preview YouTube"]'));
   } finally {
+    if (size) Object.defineProperty(paramsPrototype, "size", size);
     await act(async () => rootView.unmount());
     history.destroy();
     client.clear();
