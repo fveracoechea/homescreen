@@ -9,6 +9,10 @@
       "specifier": "./packages/tooling/src/lint/effect-module-plugin.ts"
     },
     {
+      "name": "import-boundaries",
+      "specifier": "./packages/tooling/src/lint/import-boundaries.ts"
+    },
+    {
       "name": "query",
       "specifier": "./packages/tooling/src/lint/query-plugin.ts"
     },
@@ -36,6 +40,7 @@
     }
   },
   "rules": {
+    "import-boundaries/public-import": "error",
     "stylistic/padding-line-between-statements": [
       "error",
       {
@@ -151,6 +156,103 @@
     ".quality-probes"
   ],
   "overrides": [
+    {
+      "files": ["packages/contracts/src/**", "apps/tv/src/**"],
+      "rules": {
+        "import/no-nodejs-modules": "error"
+      }
+    },
+    {
+      "files": ["packages/contracts/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(?:@homescreen/(?:server|tv|tooling)|@effect/platform-(?:bun|node)|hono)(?:/|$)",
+                "message": "Keep wire contracts independent of apps and host runtimes. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              },
+              {
+                "regex": "^@homescreen/contracts/(?:tmdb|open-meteo)(?:/|$)",
+                "message": "Use shared wire contracts, not upstream-only schemas. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              },
+              {
+                "regex": "^bun:",
+                "message": "Keep wire contracts independent of Bun. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/contracts/src/**/*.test.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(?:@homescreen/(?:server|tv|tooling)|@effect/platform-(?:bun|node)|hono)(?:/|$)",
+                "message": "Keep wire contracts independent of apps and host runtimes. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              },
+              {
+                "regex": "^@homescreen/contracts/(?:tmdb|open-meteo)(?:/|$)",
+                "message": "Use shared wire contracts, not upstream-only schemas. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              },
+              {
+                "group": ["bun:*", "!bun:test"],
+                "message": "Keep wire contracts independent of Bun. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/tv/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@homescreen/server/rpc",
+                "allowTypeImports": true,
+                "message": "Use only types from the legacy RPC entry. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              },
+              {
+                "name": "hono",
+                "message": "Use hono/client for legacy RPC. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@homescreen/server", "@homescreen/server/**", "!@homescreen/server/rpc"],
+                "message": "Use shared wire contracts, not the server runtime. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              },
+              {
+                "group": ["hono/**", "!hono/client"],
+                "message": "Use hono/client for legacy RPC. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              },
+              {
+                "regex": "^(?:@homescreen/tooling|@effect/platform-(?:bun|node))(?:/|$)",
+                "message": "Keep TV code independent of host runtimes. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              },
+              {
+                "regex": "^@homescreen/contracts/(?:tmdb|open-meteo)(?:/|$)",
+                "message": "Use shared wire contracts, not upstream-only schemas. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              },
+              {
+                "group": ["bun:*", "!bun:test"],
+                "message": "Keep TV code independent of Bun. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              }
+            ]
+          }
+        ]
+      }
+    },
     {
       "files": ["apps/tv/src/routes/**/*.{ts,tsx}"],
       "rules": {
