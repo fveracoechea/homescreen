@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
+import { Result } from "effect";
 import { Button } from "../../../components/button/button";
 import { catalogByTarget } from "../catalog";
 import { checkOptions, installationLabel } from "../checks";
 import { favoritesFor } from "../store";
+import { editFailureMessage } from "./edit-feedback";
 import type { TvAdapter } from "../adapter";
 import type { Favorite } from "../policy";
 
@@ -31,7 +33,10 @@ export function Targets(props: TargetsProps) {
             aria-pressed={target.appId === app.appId}
             data-nav-id={JSON.stringify([catalog.appId, target.appId, "target"])}
             data-nav-row={`targets-${catalog.appId}`}
-            onClick={() => setError(favoritesFor(window).selectTarget(app.appId, target.appId))}
+            onClick={() => {
+              const result = favoritesFor(window).selectTarget(app.appId, target.appId);
+              setError(Result.isFailure(result) ? editFailureMessage(result.failure) : "");
+            }}
           >
             {target.appId}
           </Button>

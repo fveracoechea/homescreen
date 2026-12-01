@@ -1,6 +1,6 @@
 import { Schema, SchemaGetter } from "effect";
 import { catalogByTarget } from "./catalog";
-import { FavoriteSchema, type Favorite } from "./policy";
+import { FavoriteSchema, customAppLimit, pinLimit, type Favorite } from "./policy";
 
 const key = "homescreen.launcher.favorites";
 const maxLength = 65536;
@@ -8,9 +8,9 @@ const maxLength = 65536;
 const uniqueAppIds = Schema.makeFilter(
   (apps: readonly Favorite[]) => new Set(apps.map((app) => app.appId)).size === apps.length,
 );
-const Favorites = Schema.Array(FavoriteSchema).check(Schema.isMaxLength(32), uniqueAppIds);
+const Favorites = Schema.Array(FavoriteSchema).check(Schema.isMaxLength(pinLimit), uniqueAppIds);
 const CustomApps = Schema.Array(FavoriteSchema).check(
-  Schema.isMaxLength(128),
+  Schema.isMaxLength(customAppLimit),
   uniqueAppIds,
   Schema.makeFilter((apps) => apps.every((app) => !catalogByTarget.has(app.appId))),
 );
