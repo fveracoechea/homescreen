@@ -53,7 +53,15 @@ async function setup(raw = '{"version":1,"favorites":[]}', adapter?: TvAdapter) 
     await browser.happyDOM.close();
   }
 
-  return { browser, root, click, fill, close };
+  function updateSavedApps(raw: string) {
+    const key = "homescreen.launcher.favorites";
+    browser.localStorage.setItem(key, raw);
+    const event = new browser.StorageEvent("storage", { storageArea: browser.localStorage });
+    Object.defineProperty(event, "key", { value: key });
+    browser.dispatchEvent(event);
+  }
+
+  return { browser, root, click, fill, close, updateSavedApps };
 }
 
 test("OK leaves native text editing and D-pad navigation reaches custom form actions", async () => {
@@ -273,6 +281,51 @@ test("editing retains favorite position and deletion is confirmed with useful fo
   }
 });
 
+test("confirming a stale custom deletion reports the failure and leaves the pin available to unpin", async () => {
+  const ui = await setup(
+    '{"version":2,"favorites":[{"name":"Player","appId":"owner.player"}],"customApps":[{"name":"Player","appId":"owner.player"}]}',
+  );
+  const external = '{"version":1,"favorites":[{"name":"Player","appId":"owner.player"}]}';
+  try {
+    await ui.click("Delete Player");
+    await act(async () => ui.updateSavedApps(external));
+    await ui.click("Confirm delete");
+    expect(ui.root.querySelector('[aria-label="Delete Player?"]') === null).toBe(true);
+    expect(ui.root.textContent).not.toContain("Custom app and its favorite deleted.");
+    expect(ui.root.querySelector('[role="alert"]')?.textContent).toBe(
+      "This custom app was already removed. No pins were changed.",
+    );
+    expect(ui.browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(external);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Unpin Player");
+    await ui.click("Unpin Player");
+    expect(ui.root.textContent).toContain("Player unpinned.");
+  } finally {
+    await ui.close();
+  }
+});
+
+test("an unpin from a stale view does not claim to remove an externally unpinned app", async () => {
+  const ui = await setup('{"version":1,"favorites":[{"name":"Player","appId":"owner.player"}]}');
+  const external = '{"version":1,"favorites":[]}';
+  try {
+    const unpin = ui.root.querySelector<HTMLButtonElement>('[aria-label="Unpin Player"]');
+    if (!unpin) throw new Error("Missing Unpin Player button");
+    await act(async () => {
+      unpin.focus();
+      ui.updateSavedApps(external);
+      unpin.click();
+    });
+    expect(ui.root.textContent).not.toContain("Player unpinned.");
+    expect(ui.root.querySelector('[role="alert"]')?.textContent).toBe(
+      "That app is no longer pinned.",
+    );
+    expect(document.activeElement?.id).toBe("add-apps");
+    expect(ui.browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(external);
+  } finally {
+    await ui.close();
+  }
+});
+
 test("failed custom writes stay usable and retry on an explicit edit without overwriting corrupt reads", async () => {
   const ui = await setup("{corrupt");
   const storage = ui.browser.localStorage;
@@ -344,6 +397,7 @@ test("custom errors identify invalid fields and duplicate targets without changi
     await ui.click("Add custom app");
     await ui.click("Save custom app");
     expect(ui.root.querySelector("#custom-name")?.getAttribute("aria-invalid")).toBe("true");
+    expect(ui.root.querySelector("#custom-app-id")?.getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement?.id).toBe("custom-name");
     expect(ui.root.textContent).toContain("Display name must be 1-80 characters.");
     await ui.fill("custom-name", "A".repeat(81));
@@ -357,6 +411,7 @@ test("custom errors identify invalid fields and duplicate targets without changi
         ui.root.querySelector<HTMLButtonElement>('[data-nav-id="check-custom-app"]')?.disabled,
       ).toBe(true);
       await ui.click("Save custom app");
+      expect(document.activeElement?.id).toBe("custom-app-id");
       expect(ui.root.textContent).toContain(
         "App ID must be 1-256 characters without whitespace or controls.",
       );
