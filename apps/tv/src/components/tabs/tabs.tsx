@@ -17,7 +17,7 @@ export function Tabs(props: TabsProps) {
       role="tablist"
       tabIndex={-1}
       aria-label={label}
-      class={classes.group()}
+      className={classes.group()}
       onKeyDown={(event) => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
         const tabs = Array.from(
@@ -43,7 +43,7 @@ export function Tabs(props: TabsProps) {
           aria-selected={value === option.value}
           aria-controls={`${id}-panel`}
           tabIndex={value === option.value ? 0 : -1}
-          class={classes.item({ selected: value === option.value })}
+          className={classes.item({ selected: value === option.value })}
           data-nav-id={`${id}-tab-${option.value}`}
           data-nav-row={`${id}-tabs`}
           onFocus={() => {

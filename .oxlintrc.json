@@ -13,6 +13,10 @@
       "specifier": "./packages/tooling/src/lint/query-plugin.ts"
     },
     {
+      "name": "router",
+      "specifier": "./packages/tooling/src/lint/router-plugin.ts"
+    },
+    {
       "name": "bun-test",
       "specifier": "./packages/tooling/src/lint/test-plugin.ts"
     },
@@ -132,6 +136,7 @@
     "**/node_modules/**",
     "**/dist/**",
     "apps/server/.types/**",
+    "apps/tv/src/routeTree.gen.ts",
     "coverage",
     "packages/tooling/src/**/fixtures/**/*",
     "!packages/tooling/src/testing/fixtures/*.ts",
@@ -141,6 +146,12 @@
     ".quality-probes"
   ],
   "overrides": [
+    {
+      "files": ["apps/tv/src/routes/**/*.{ts,tsx}"],
+      "rules": {
+        "router/create-route-property-order": "error"
+      }
+    },
     {
       "files": [
         "apps/{server,tv}/src/modules/*/**/*.ts",

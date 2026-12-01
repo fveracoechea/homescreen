@@ -7,8 +7,8 @@ const logo = tv({ base: "h-auto w-24 shrink-0" });
 
 export function Credits() {
   return (
-    <aside aria-label="Credits" class={credits()}>
-      <img src="./media/9d542417b6d70776.svg" alt="TMDB" class={logo()} loading="lazy" />
+    <aside aria-label="Credits" className={credits()}>
+      <img src="./media/9d542417b6d70776.svg" alt="TMDB" className={logo()} loading="lazy" />
       <Text as="p" size="caption" tone="muted">
         This product uses the TMDB API but is not endorsed or certified by TMDB.
       </Text>
@@ -20,7 +20,7 @@ export function Credits() {
         {nordWallpapers.map(({ source, title, author }, index) => (
           <span key={source}>
             {index > 0 && "; "}
-            <a class="underline" href={source} target="_blank" rel="noreferrer">
+            <a className="underline" href={source} target="_blank" rel="noreferrer">
               {title}
             </a>{" "}
             by {author}
@@ -31,7 +31,7 @@ export function Credits() {
       <Text as="p" size="caption" tone="muted">
         Weather data by{" "}
         <a
-          class="underline"
+          className="underline"
           href="https://open-meteo.com/en/licence"
           target="_blank"
           rel="noreferrer"

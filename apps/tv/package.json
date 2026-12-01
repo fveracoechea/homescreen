@@ -12,20 +12,23 @@
   "dependencies": {
     "@homescreen/server": "workspace:*",
     "@tanstack/charts": "1.5.0",
-    "@tanstack/preact-form": "1.30.5",
-    "@tanstack/preact-query": "catalog:",
-    "@tanstack/preact-store": "0.13.6",
+    "@tanstack/history": "1.162.5",
+    "@tanstack/react-form": "catalog:",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
+    "@tanstack/react-store": "catalog:",
     "effect": "catalog:",
     "hono": "catalog:",
-    "lucide-preact": "1.75.0",
-    "preact": "catalog:",
-    "preact-iso": "2.12.2",
+    "lucide-react": "1.75.0",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "tailwind-variants": "catalog:"
   },
   "devDependencies": {
     "@homescreen/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
-    "happy-dom": "20.8.4",
-    "preact-render-to-string": "6.8.3"
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "happy-dom": "20.8.4"
   }
 }

@@ -1,5 +1,7 @@
+import "../../testing/dom";
+import { act, createRef } from "react";
 import { expect, test } from "bun:test";
-import { createRef, render } from "preact";
+import { createRoot } from "react-dom/client";
 import { Window } from "happy-dom";
 import { Carousel, CarouselItem } from "./carousel";
 
@@ -7,18 +9,20 @@ test("a carousel forwards its ref and keeps labelled list semantics and caller c
   const browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   const ref = createRef<HTMLOListElement>();
   try {
-    render(
-      <Carousel ref={ref} aria-label="Cast" class="custom-track" id="cast">
-        <CarouselItem class="w-48">
-          <button type="button">A person</button>
-        </CarouselItem>
-        <CarouselItem>
-          <a href="#film">A film</a>
-        </CarouselItem>
-      </Carousel>,
-      root,
+    act(() =>
+      rootView.render(
+        <Carousel ref={ref} aria-label="Cast" className="custom-track" id="cast">
+          <CarouselItem className="w-48">
+            <button type="button">A person</button>
+          </CarouselItem>
+          <CarouselItem>
+            <a href="#film">A film</a>
+          </CarouselItem>
+        </Carousel>,
+      ),
     );
     const list = root.querySelector("ol");
     if (!list) throw new Error("Missing carousel list");
@@ -31,7 +35,7 @@ test("a carousel forwards its ref and keeps labelled list semantics and caller c
     expect(root.querySelector("button")?.textContent).toBe("A person");
     expect(root.querySelector("a")?.getAttribute("href")).toBe("#film");
   } finally {
-    render(null, root);
+    act(() => rootView.unmount());
     expect(ref.current).toBeNull();
   }
 });

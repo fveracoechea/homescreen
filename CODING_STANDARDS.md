@@ -2,18 +2,18 @@
 
 Check the owning workspace's `package.json` and resolve any `catalog:` versions from the root `package.json` before applying upstream examples.
 
-- Use native Preact 11 and `preact/hooks`, not React APIs or renderer aliases.
-  Before changing components, hooks, state, or routing, read [Preact guidance](docs/agents/preact.md).
-  See the [Preact docs](https://preactjs.com/llms.txt).
-- Import `lucide-preact` icons as named values whose local binding ends with `Icon`, such as `HomeIcon` and `ClockIcon`; type-only imports are exempt. Catalog imports and re-exports are not allowed.
+- Use React 19 and React DOM without renderer aliases.
+  Before changing components, hooks, state, or routing, read [React guidance](docs/agents/react.md).
+  See the [React docs](https://react.dev/reference/react).
+- Import `lucide-react` icons as named values whose local binding ends with `Icon`, such as `HomeIcon` and `ClockIcon`; type-only imports are exempt. Catalog imports and re-exports are not allowed.
 - Use Tailwind CSS utilities and module-level `tv()` recipes for long or conditional styles.
-  See [component style](docs/agents/preact.md#component-style) and [Tailwind CSS v3](https://v3.tailwindcss.com/docs/utility-first).
+  See [component style](docs/agents/react.md#component-style) and [Tailwind CSS v3](https://v3.tailwindcss.com/docs/utility-first).
   This project pins Tailwind Variants 0.3.1 with Tailwind CSS 3; the current [Variants docs](https://www.tailwind-variants.org/llms.txt) describe v4.
-- Keep remote data, loading states, and errors in `@tanstack/preact-query`, not mirrored local state or fetching effects.
+- Keep remote data, loading states, and errors in `@tanstack/react-query`, not mirrored local state or fetching effects.
   Load package-shipped guidance through [Intent](AGENTS.md#intent-skills) when available.
-  See the [Preact Query docs](https://tanstack.com/query/latest/docs/framework/preact/overview) and [project state guidance](docs/agents/preact.md#choose-the-state-owner).
+  See the [React Query docs](https://tanstack.com/query/latest/docs/framework/react/overview) and [project state guidance](docs/agents/react.md#choose-the-state-owner).
 - Validate server boundary data with Zod schemas and use schema-backed Better Fetch for upstream HTTP.
-  The TV app uses Hono RPC inferred from chained server routes, not Better Fetch, Zod, or generated TMDB schemas.
+  TV data reads use Hono RPC inferred from chained server routes, not Better Fetch, Zod, or generated TMDB schemas.
   Keep TV-only feature previews hardcoded in UI code, without mocked HTTP requests.
   Infer request and response types from schemas instead of asserting unvalidated data.
   Use Better Fetch's native fetch support and timeouts, not a custom transport.

@@ -1,4 +1,4 @@
-import { MonitorPlayIcon } from "lucide-preact";
+import { MonitorPlayIcon } from "lucide-react";
 import { tv } from "tailwind-variants";
 import { EmptyState } from "../../components/empty-state/empty-state";
 import { Stack } from "../../components/layout/layout";
@@ -40,18 +40,18 @@ export function Options(props: WatchOptionsProps) {
           description="Streaming, rental, and purchase listings aren't available for this region."
         />
       ) : (
-        <div class={classes.groups()}>
+        <div className={classes.groups()}>
           {listed.map(({ key, label }) => (
             <Stack space="tight" key={key}>
               <Text as="h3" size="body" tone="muted" id={`watch-${key}`}>
                 {label}
               </Text>
-              <ul class={classes.providers()} aria-labelledby={`watch-${key}`}>
+              <ul className={classes.providers()} aria-labelledby={`watch-${key}`}>
                 {availability?.[key]?.map((provider) => (
-                  <li class={classes.provider()} key={provider.id}>
+                  <li className={classes.provider()} key={provider.id}>
                     {provider.logo && logo(provider.logo) && (
                       <img
-                        class={classes.logo()}
+                        className={classes.logo()}
                         src={logo(provider.logo)}
                         alt=""
                         loading="lazy"

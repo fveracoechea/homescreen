@@ -1,10 +1,12 @@
+import "../../../testing/dom";
 import { expect, spyOn, test, vi } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
-import { act } from "preact/test-utils";
-import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
-import { FileLocationProvider } from "../../../lib/file-location";
-import { App } from "../../../App";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "@tanstack/react-router";
+import { createFileHistory } from "../../../lib/file-history";
+import { createTvRouter } from "../../../router";
 
 async function settle() {
   await act(async () => {
@@ -13,7 +15,7 @@ async function settle() {
 }
 
 function advanceClock(milliseconds: number) {
-  return act(() => {
+  return act(async () => {
     vi.advanceTimersByTime(milliseconds);
   });
 }
@@ -32,21 +34,22 @@ async function mount(respond: (url: URL) => Response) {
   );
   const client = new QueryClient();
   const root = document.createElement("div");
+  const rootView = createRoot(root);
+  const history = createFileHistory();
+  const router = createTvRouter(client, history);
   document.body.append(root);
-  await act(() =>
-    render(
+  await act(async () =>
+    rootView.render(
       <QueryClientProvider client={client}>
-        <FileLocationProvider>
-          <App />
-        </FileLocationProvider>
+        <RouterProvider router={router} />
       </QueryClientProvider>,
-      root,
     ),
   );
   return {
     root,
     async dispose() {
-      await act(() => render(null, root));
+      await act(async () => rootView.unmount());
+      history.destroy();
       client.clear();
       wire.mockRestore();
       await browser.happyDOM.close();
@@ -154,7 +157,7 @@ test("Home shows the rolling forecast below the clock and date", async () => {
     expect(readings[4]?.textContent).toContain("current hour: 47°F, 75% humidity, Partly cloudy");
     expect(welcome.querySelector("[data-nav-id]")).toBeNull();
     clock.mockReturnValue(now + hour);
-    await act(() => {
+    await act(async () => {
       document.dispatchEvent(new window.Event("visibilitychange"));
     });
     expect(hours().at(0)).toBe("3am");
