@@ -6,7 +6,7 @@ import { favoritesFor } from "../store";
 import { favoriteFieldErrors, type Favorite } from "../policy";
 import type { TvAdapter } from "../adapter";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { checkOptions, scopeFor } from "../checks";
+import { checkErrorMessage, checkOptions, scopeFor } from "../checks";
 
 interface CustomEditorProps {
   app: Favorite | null;
@@ -195,7 +195,7 @@ function InstallationCheck(props: InstallationCheckProps) {
         {check.isFetching
           ? "Checking installation"
           : check.isError
-            ? `Installation unknown. ${check.error.message} You can still save.`
+            ? `Installation unknown. ${checkErrorMessage(check.error)} You can still save.`
             : check.isSuccess
               ? check.data === "missing"
                 ? "Not installed. You can still save."

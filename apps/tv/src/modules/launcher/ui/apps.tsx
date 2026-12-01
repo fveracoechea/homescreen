@@ -7,9 +7,8 @@ import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
 import { Section } from "../../../components/section/section";
 import { favoritesFor } from "../store";
 import { catalogByTarget } from "../catalog";
-import { Checks, useAppCheck, scopeFor } from "../checks";
-import { adapterFor, type TvAdapter } from "../adapter";
-import type { LauncherRuntime } from "../inventory";
+import { Checks, useAppCheck, scopeFor, checkErrorMessage } from "../checks";
+import { launcherAdapter, type TvAdapter } from "../adapter";
 import type { Favorite } from "../policy";
 import { AppLogo } from "./app-logo";
 
@@ -39,12 +38,12 @@ const styles = tv({
 const classes = styles();
 export const appTileRow = "app-tiles";
 
-interface AppsProps extends Partial<LauncherRuntime> {
+interface AppsProps {
   adapter?: TvAdapter;
 }
 
 export function Apps(props: AppsProps) {
-  const { mode = "auto", adapter = adapterFor({ host: window, mode }) } = props;
+  const { adapter = launcherAdapter } = props;
   return (
     <Checks key={scopeFor(adapter)} adapter={adapter}>
       <AppTiles adapter={adapter} />
@@ -136,7 +135,7 @@ function AppTile(props: AppTileProps) {
       {missing && <p className={classes.notice()}>Not installed</p>}
       {check.isError && (
         <p className={classes.notice()} role="alert">
-          {check.error.message}
+          {checkErrorMessage(check.error)}
         </p>
       )}
       {check.isError && !simulated && (

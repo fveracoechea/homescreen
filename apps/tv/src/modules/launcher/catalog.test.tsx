@@ -4,6 +4,9 @@ import { Window } from "happy-dom";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { Launcher, type TvAdapter } from "./main";
+import { Effect } from "effect";
+import { TvHost } from "../tv-host/main";
+import { adapterFor } from "./adapter";
 
 async function settle() {
   await act(async () => {
@@ -293,12 +296,29 @@ test("late results and disappearing selected variants never substitute another t
 test("mixed browser preview demonstrates absent, unknown, alternate and failed launch outcomes without native requests", async () => {
   const browser = new Window({ url: "file:///apps/index.html?launcherScenario=mixed" });
   let nativeRequests = 0;
-  Object.assign(browser, {
+  const host = Object.assign(browser, {
     PalmSystem: {},
-    PalmServiceBridge: function Bridge() {
-      nativeRequests += 1;
+    PalmServiceBridge: class {
+      onservicecallback = (_message: string) => {};
+      call() {
+        nativeRequests += 1;
+      }
+      cancel() {}
     },
   });
+  const layer = TvHost.layerFor(TvHost.select(host, "demo"));
+  const adapter: TvAdapter = {
+    ...adapterFor({ host, mode: "demo" }),
+    check: ({ appId, signal }) =>
+      // oxlint-disable-next-line tv-effect/boundary -- Exercise the forced demo layer in this fixture.
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const tv = yield* TvHost;
+          return yield* tv.check(appId);
+        }).pipe(Effect.provide(layer)),
+        { signal },
+      ),
+  };
   Object.assign(globalThis, { document: browser.document, window: browser });
   const root = document.createElement("div");
   const rootView = createRoot(root);
@@ -307,8 +327,8 @@ test("mixed browser preview demonstrates absent, unknown, alternate and failed l
     await act(async () =>
       rootView.render(
         <>
-          <Launcher.UI.Apps mode="demo" />
-          <Launcher.UI.Favorites mode="demo" />
+          <Launcher.UI.Apps adapter={adapter} />
+          <Launcher.UI.Favorites adapter={adapter} />
         </>,
       ),
     );
@@ -320,6 +340,15 @@ test("mixed browser preview demonstrates absent, unknown, alternate and failed l
       false,
     );
     expect(root.textContent).toContain("Simulated check failure");
+    const preview = root.querySelector<HTMLButtonElement>('[aria-label="Preview YouTube"]');
+    await act(async () => {
+      preview?.focus();
+      preview?.click();
+    });
+    await settle();
+    expect(root.textContent).toContain("YouTube preview only");
+    expect(document.activeElement).toBe(preview);
+    expect(browser.localStorage.length).toBe(0);
     await openLaunchOptions(root, "HBO Max");
     await settle();
     expect(root.textContent).toContain("Simulated installation");
