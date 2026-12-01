@@ -1,9 +1,11 @@
 import { Context, Effect, Layer } from "effect";
 import { Env } from "../../env";
 import { TvHostError } from "./errors";
-import { nativeCheck, type BridgeConstructor } from "./native";
+import { nativeOperations, type BridgeConstructor, type LaunchTarget } from "./native";
 
 export { TvHostError } from "./errors";
+
+export type { LaunchTarget } from "./native";
 
 interface BrowserHost {
   location?: { search: string };
@@ -17,10 +19,13 @@ export type HostSelection = ReturnType<typeof TvHost.select>;
 
 export class TvHost extends Context.Service<
   TvHost,
-  { check(appId: string): Effect.Effect<"installed" | "missing", TvHostError> }
+  {
+    check(appId: string): Effect.Effect<"installed" | "missing", TvHostError>;
+    launch(target: LaunchTarget): Effect.Effect<void, TvHostError>;
+  }
 >()("@homescreen/tv/tv-host/main/TvHost") {
   static layerNative(Bridge: BridgeConstructor) {
-    return Layer.succeed(TvHost, { check: nativeCheck(Bridge) });
+    return Layer.succeed(TvHost, nativeOperations(Bridge));
   }
 
   static layerDemo(mixed: boolean) {
@@ -32,11 +37,17 @@ export class TvHost extends Context.Service<
         ? "missing"
         : "installed";
     });
-    return Layer.succeed(TvHost, { check });
+    const launch = Effect.fn("TvHost.launch")(function* ({ appId }: LaunchTarget) {
+      if (mixed && appId === "com.peacock.tv") {
+        return yield* new TvHostError({ reason: "DemoLaunchFailed" });
+      }
+    });
+    return Layer.succeed(TvHost, { check, launch });
   }
 
   static readonly layerUnsupported = Layer.succeed(TvHost, {
     check: () => Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
+    launch: () => Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
   });
 
   static select(host: BrowserHost | undefined, mode: "auto" | "demo" | "runtime" = "auto") {

@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useRef, useSyncExternalStore } from "react";
 import { tv } from "tailwind-variants";
 import { CardButton } from "../../../components/card/card";
 import { Button } from "../../../components/button/button";
@@ -7,11 +6,14 @@ import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
 import { Section } from "../../../components/section/section";
 import { favoritesFor } from "../store";
 import { catalogByTarget } from "../catalog";
-import { Checks, useAppCheck, scopeFor, checkErrorMessage } from "../checks";
-import { launcherAdapter, type TvAdapter } from "../adapter";
+import { tvHost } from "../../../runtime";
+import { Checks, useAppCheck, scopeFor } from "../checks";
+import type { TvAdapter } from "../host";
+import { useLaunch } from "../launch-mutation";
 import type { Favorite } from "../policy";
 import { AppLogo } from "./app-logo";
 import { preferenceWarnings } from "./edit-feedback";
+import { hostErrorMessage } from "./host-feedback";
 
 const styles = tv({
   slots: {
@@ -44,7 +46,7 @@ interface AppsProps {
 }
 
 export function Apps(props: AppsProps) {
-  const { adapter = launcherAdapter } = props;
+  const { adapter = tvHost } = props;
   return (
     <Checks key={scopeFor(adapter)} adapter={adapter}>
       <AppTiles adapter={adapter} />
@@ -91,25 +93,13 @@ interface AppTileProps {
 
 function AppTile(props: AppTileProps) {
   const { app, adapter } = props;
-  const [controller] = useState(() => new AbortController());
   const tile = useRef<HTMLButtonElement>(null);
   const simulated = adapter.kind === "demo";
   const supported = adapter.kind !== "unsupported";
   const catalog = catalogByTarget.get(app.appId);
   // One failed check must not suspend other tiles or prevent an unknown-status launch.
   const check = useAppCheck(adapter, app);
-  const launch = useMutation({
-    mutationKey: ["launcher-launch", adapter.scope, scopeFor(adapter), app.appId],
-    mutationFn: () => adapter.launch({ appId: app.appId, signal: controller.signal }),
-    networkMode: "always",
-    retry: false,
-  });
-  useEffect(
-    function cancelLaunchOnExit() {
-      return () => controller.abort();
-    },
-    [controller],
-  );
+  const { mutation: launch, start } = useLaunch(adapter, app.appId);
   const missing = check.isSuccess && check.data === "missing";
   return (
     <CarouselItem>
@@ -124,9 +114,7 @@ function AppTile(props: AppTileProps) {
         data-nav-item={app.appId}
         data-nav-action="preview"
         data-nav-fallback="content"
-        onClick={() => {
-          if (!launch.isPending) launch.mutate();
-        }}
+        onClick={() => start()}
       >
         <span className={classes.logo()}>
           <AppLogo appId={app.appId} />
@@ -136,7 +124,7 @@ function AppTile(props: AppTileProps) {
       {missing && <p className={classes.notice()}>Not installed</p>}
       {check.isError && (
         <p className={classes.notice()} role="alert">
-          {checkErrorMessage(check.error)}
+          {hostErrorMessage(check.error)}
         </p>
       )}
       {check.isError && !simulated && (
@@ -155,7 +143,7 @@ function AppTile(props: AppTileProps) {
           Retry {app.name} check
         </Button>
       )}
-      {launch.isError && <p role="alert">{launch.error.message}</p>}
+      {launch.isError && <p role="alert">{hostErrorMessage(launch.error)}</p>}
       {launch.isPending && <output>Opening {app.name}</output>}
       {launch.isSuccess && (
         <output className={classes.notice()}>

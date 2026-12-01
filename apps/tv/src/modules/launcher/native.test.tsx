@@ -3,6 +3,8 @@ import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
+import { onlineManager } from "@tanstack/react-query";
+import { TvHostError } from "../tv-host/main";
 import { Launcher, type TvAdapter } from "./main";
 
 async function mount(adapter: TvAdapter) {
@@ -40,6 +42,40 @@ async function settle() {
   });
 }
 
+test("an offline app launch keeps focus and ignores a second activation before pending renders", async () => {
+  const completion = Promise.withResolvers<void>();
+  let launches = 0;
+  const app = await mount({
+    scope: "offline",
+    kind: "native",
+    check: async () => "installed",
+    launch() {
+      launches += 1;
+      return completion.promise;
+    },
+  });
+  const online = onlineManager.isOnline();
+  try {
+    onlineManager.setOnline(false);
+    const button = app.root.querySelector<HTMLButtonElement>('[aria-label="Open YouTube"]');
+    await act(async () => {
+      button?.focus();
+      button?.click();
+      button?.click();
+    });
+    await settle();
+    expect(launches).toBe(1);
+    expect(app.root.textContent).toContain("Opening YouTube");
+    completion.resolve();
+    await settle();
+    expect(app.root.textContent).toContain("YouTube launch requested.");
+    expect(document.activeElement === button).toBe(true);
+  } finally {
+    onlineManager.setOnline(online);
+    await app.close();
+  }
+});
+
 test("missing stays visible and disabled while an unknown app can launch and recover without losing focus", async () => {
   let attempts = 0;
   const app = await mount({
@@ -51,7 +87,7 @@ test("missing stays visible and disabled while an unknown app can launch and rec
     },
     async launch() {
       attempts += 1;
-      if (attempts === 1) throw new Error("The app is locked.");
+      if (attempts === 1) throw new TvHostError({ reason: "AppLocked" });
     },
   });
   try {
@@ -67,7 +103,9 @@ test("missing stays visible and disabled while an unknown app can launch and rec
       youtube?.click();
     });
     await settle();
-    expect(app.root.textContent).toContain("The app is locked.");
+    expect(app.root.textContent).toContain(
+      "The app is locked. Unlock it in TV settings, then try again.",
+    );
     expect(document.activeElement).toBe(youtube);
     await act(async () => youtube?.click());
     await settle();

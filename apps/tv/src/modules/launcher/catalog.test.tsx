@@ -6,7 +6,6 @@ import { act } from "react";
 import { Launcher, type TvAdapter } from "./main";
 import { Effect } from "effect";
 import { TvHost } from "../tv-host/main";
-import { adapterFor } from "./adapter";
 
 async function settle() {
   await act(async () => {
@@ -306,15 +305,25 @@ test("mixed browser preview demonstrates absent, unknown, alternate and failed l
       cancel() {}
     },
   });
-  const layer = TvHost.layerFor(TvHost.select(host, "demo"));
+  const selection = TvHost.select(host, "demo");
+  const layer = TvHost.layerFor(selection);
   const adapter: TvAdapter = {
-    ...adapterFor({ host, mode: "demo" }),
+    ...selection,
     check: ({ appId, signal }) =>
       // oxlint-disable-next-line tv-effect/boundary -- Exercise the forced demo layer in this fixture.
       Effect.runPromise(
         Effect.gen(function* () {
           const tv = yield* TvHost;
           return yield* tv.check(appId);
+        }).pipe(Effect.provide(layer)),
+        { signal },
+      ),
+    launch: ({ appId, signal }) =>
+      // oxlint-disable-next-line tv-effect/boundary -- Exercise the forced demo layer in this fixture.
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const tv = yield* TvHost;
+          yield* tv.launch({ appId });
         }).pipe(Effect.provide(layer)),
         { signal },
       ),

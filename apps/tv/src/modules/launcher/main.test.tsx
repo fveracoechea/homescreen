@@ -4,7 +4,7 @@ import { Window } from "happy-dom";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { Launcher } from "./main";
-import { adapterFor } from "./adapter";
+import { TvHost } from "../tv-host/main";
 
 test("fresh launcher shows the owner's ordered favorites without writing preferences", async () => {
   const browser = new Window({ url: "https://desktop.invalid" });
@@ -105,7 +105,7 @@ test("an unsupported runtime never substitutes simulation in the UI", async () =
   const rootView = createRoot(root);
   document.body.append(root);
   try {
-    const adapter = adapterFor({ host: browser, mode: "runtime" });
+    const adapter = TvHost.select(browser, "runtime");
     await act(async () => rootView.render(<Launcher.UI.Apps adapter={adapter} />));
     expect(root.textContent).toContain("App launching is unavailable on this device");
     const button = root.querySelector<HTMLButtonElement>('[aria-label="Open YouTube"]');

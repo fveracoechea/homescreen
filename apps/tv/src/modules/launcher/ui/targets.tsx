@@ -6,7 +6,7 @@ import { catalogByTarget } from "../catalog";
 import { checkOptions, installationLabel } from "../checks";
 import { favoritesFor } from "../store";
 import { editFailureMessage } from "./edit-feedback";
-import type { TvAdapter } from "../adapter";
+import type { TvAdapter } from "../host";
 import type { Favorite } from "../policy";
 
 interface TargetsProps {

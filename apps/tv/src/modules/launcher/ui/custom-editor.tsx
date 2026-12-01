@@ -6,9 +6,10 @@ import { Field, Form, Input } from "../../../components/form/form";
 import { favoritesFor } from "../store";
 import { favoriteFormSchema, isFavoriteAppId, type Favorite } from "../policy";
 import { editFailureMessage } from "./edit-feedback";
-import type { TvAdapter } from "../adapter";
+import type { TvAdapter } from "../host";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { checkErrorMessage, checkOptions, scopeFor } from "../checks";
+import { checkOptions, scopeFor } from "../checks";
+import { hostErrorMessage } from "./host-feedback";
 
 interface CustomEditorProps {
   app: Favorite | null;
@@ -195,7 +196,7 @@ function InstallationCheck(props: InstallationCheckProps) {
         {check.isFetching
           ? "Checking installation"
           : check.isError
-            ? `Installation unknown. ${checkErrorMessage(check.error)} You can still save.`
+            ? `Installation unknown. ${hostErrorMessage(check.error)} You can still save.`
             : check.isSuccess
               ? check.data === "missing"
                 ? "Not installed. You can still save."

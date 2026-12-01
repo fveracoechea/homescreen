@@ -255,7 +255,7 @@ test.each([
     source: `import { runPromiseExit as execute } from "effect/Effect"; export const options = { queryFn() { return execute(task); } };`,
   },
   {
-    path: "modules/launcher/checks.tsx",
+    path: "modules/launcher/launch-mutation.ts",
     source: `import { runtime } from "../../runtime"; export const options = { mutationFn: () => runtime.runPromise(task) };`,
   },
   {

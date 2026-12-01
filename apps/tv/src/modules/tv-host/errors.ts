@@ -15,6 +15,7 @@ export class TvHostError extends Schema.TaggedError<
     "BridgeFailed",
     "TimedOut",
     "DemoCheckFailed",
+    "DemoLaunchFailed",
     "UnsupportedHost",
   ]),
 }) {}

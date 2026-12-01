@@ -9,6 +9,11 @@ interface ServiceBridge {
 
 export type BridgeConstructor = new () => ServiceBridge;
 
+export interface LaunchTarget {
+  appId: string;
+  params?: Record<string, string>;
+}
+
 const decodeReply = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
     Schema.Struct({
@@ -36,9 +41,9 @@ function serviceFailure(code: unknown): TvHostError {
   }
 }
 
-export function nativeCheck(Bridge: BridgeConstructor) {
-  return Effect.fn("TvHost.check")(
-    function* (appId: string) {
+function nativeRequest(Bridge: BridgeConstructor) {
+  return Effect.fnUntraced(
+    function* (method: "getAppLoadStatus" | "launch", parameters: object) {
       const message = yield* Effect.acquireUseRelease(
         Effect.try({
           try: () => new Bridge(),
@@ -49,8 +54,8 @@ export function nativeCheck(Bridge: BridgeConstructor) {
             try {
               bridge.onservicecallback = (reply) => resume(Effect.succeed(reply));
               bridge.call(
-                "luna://com.webos.applicationManager/getAppLoadStatus",
-                JSON.stringify({ appId }),
+                `luna://com.webos.applicationManager/${method}`,
+                JSON.stringify(parameters),
               );
             } catch {
               resume(Effect.fail(new TvHostError({ reason: "BridgeFailed" })));
@@ -74,14 +79,26 @@ export function nativeCheck(Bridge: BridgeConstructor) {
       if (reply.returnValue !== true || (reply.errorCode !== undefined && reply.errorCode !== 0)) {
         return yield* serviceFailure(reply.errorCode);
       }
-      const installed = yield* decodeInstallation(reply.exist).pipe(
-        Effect.mapError(() => new TvHostError({ reason: "InvalidInstallationStatus" })),
-      );
-      return installed ? "installed" : "missing";
+      return reply;
     },
     Effect.timeoutOrElse({
       duration: "5 seconds",
       orElse: () => Effect.fail(new TvHostError({ reason: "TimedOut" })),
     }),
   );
+}
+
+export function nativeOperations(Bridge: BridgeConstructor) {
+  const request = nativeRequest(Bridge);
+  const check = Effect.fn("TvHost.check")(function* (appId: string) {
+    const reply = yield* request("getAppLoadStatus", { appId });
+    const installed = yield* decodeInstallation(reply.exist).pipe(
+      Effect.mapError(() => new TvHostError({ reason: "InvalidInstallationStatus" })),
+    );
+    return installed ? "installed" : "missing";
+  });
+  const launch = Effect.fn("TvHost.launch")(function* ({ appId, params }: LaunchTarget) {
+    yield* request("launch", { id: appId, params });
+  });
+  return { check, launch };
 }

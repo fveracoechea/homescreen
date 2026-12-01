@@ -10,7 +10,8 @@ import { Text } from "../../../components/typography/typography";
 import { favoritesFor } from "../store";
 import { Inventory, type InventoryState } from "../inventory";
 import type { Favorite } from "../policy";
-import { launcherAdapter, type TvAdapter } from "../adapter";
+import { tvHost } from "../../../runtime";
+import type { TvAdapter } from "../host";
 import { catalogByTarget } from "../catalog";
 import { Checks, scopeFor } from "../checks";
 import { Targets } from "./targets";
@@ -271,7 +272,7 @@ function CustomManagement(props: CustomManagementProps) {
 }
 
 export function Favorites(props: FavoritesProps) {
-  const { adapter = launcherAdapter } = props;
+  const { adapter = tvHost } = props;
   return (
     <Checks key={scopeFor(adapter)} adapter={adapter}>
       <Picker
@@ -564,7 +565,7 @@ export function Picker(props: PickerProps) {
       <CustomManagement
         editor={editor}
         customApps={customApps}
-        adapter={adapter ?? launcherAdapter}
+        adapter={adapter ?? tvHost}
         open={setEditor}
         completeEdit={completeEdit}
         completeDelete={completeDelete}

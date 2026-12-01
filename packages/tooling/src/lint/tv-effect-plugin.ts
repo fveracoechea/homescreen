@@ -15,6 +15,7 @@ const singletonMessage = `Create the TV managed runtime once at module scope. ${
 const runnerMessage = `Run Effects only in the TV runtime entry or an approved queryFn or mutationFn. ${guide}`;
 const queryOptionFiles = new Set([
   "modules/launcher/checks.tsx",
+  "modules/launcher/launch-mutation.ts",
   "modules/media-catalog/main.ts",
   "modules/weather/weather-query.ts",
 ]);

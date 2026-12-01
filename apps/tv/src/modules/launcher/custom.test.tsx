@@ -4,7 +4,7 @@ import { Window } from "happy-dom";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { Launcher } from "./main";
-import type { TvAdapter } from "./adapter";
+import type { TvAdapter } from "./host";
 import { Navigation } from "../navigation/main";
 
 async function setup(raw = '{"version":1,"favorites":[]}', adapter?: TvAdapter) {
