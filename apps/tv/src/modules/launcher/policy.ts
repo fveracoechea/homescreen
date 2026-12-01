@@ -5,6 +5,10 @@ export interface Favorite {
   appId: string;
 }
 
+export const pinLimit = 32;
+
+export const customAppLimit = 128;
+
 const FavoriteName = Schema.Trim.check(
   Schema.isNonEmpty(),
   Schema.isMaxLength(80),
@@ -18,19 +22,11 @@ const FavoriteAppId = Schema.Trim.check(
 
 export const FavoriteSchema = Schema.Struct({ name: FavoriteName, appId: FavoriteAppId });
 
-const isFavoriteName = Schema.is(FavoriteName);
-const isFavoriteAppId = Schema.is(FavoriteAppId);
+export const favoriteFormSchema = Schema.toStandardSchemaV1(FavoriteSchema, {
+  parseOptions: { errors: "all" },
+});
 
-export function favoriteFieldErrors(input: Favorite) {
-  const name = input.name.trim();
-  const appId = input.appId.trim();
-  return {
-    name: isFavoriteName(name) ? undefined : "Display name must be 1-80 characters.",
-    appId: isFavoriteAppId(appId)
-      ? undefined
-      : "App ID must be 1-256 characters without whitespace or controls.",
-  };
-}
+export const isFavoriteAppId = Schema.is(FavoriteAppId);
 
 export const parseFavorite: (input: unknown) => Favorite = Schema.decodeUnknownSync(
   FavoriteSchema,
