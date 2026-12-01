@@ -1,5 +1,7 @@
+import "../../testing/dom";
+import { act } from "react";
 import { expect, test } from "bun:test";
-import { render } from "preact";
+import { createRoot } from "react-dom/client";
 import { Window } from "happy-dom";
 import { PortraitCard } from "./portrait-card";
 
@@ -7,17 +9,19 @@ test("a static portrait is a readable remote focus target with initials when an 
   const browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   try {
-    render(
-      <PortraitCard
-        name="Amy Adams"
-        description="Louise Banks"
-        image="./missing.jpg"
-        data-nav-id="cast-1"
-        data-nav-row="cast"
-      />,
-      root,
+    act(() =>
+      rootView.render(
+        <PortraitCard
+          name="Amy Adams"
+          description="Louise Banks"
+          image="./missing.jpg"
+          data-nav-id="cast-1"
+          data-nav-row="cast"
+        />,
+      ),
     );
     const card = root.querySelector("article");
     card?.focus();
@@ -33,10 +37,12 @@ test("a static portrait is a readable remote focus target with initials when an 
     expect(root.querySelectorAll("button, a")).toHaveLength(0);
     expect(root.textContent).toContain("AA");
     const image = root.querySelector("img");
-    image?.dispatchEvent(new window.Event("error"));
+    act(() => {
+      image?.dispatchEvent(new window.Event("error"));
+    });
     expect(image?.hidden).toBe(true);
     expect(root.textContent).toContain("Louise Banks");
   } finally {
-    render(null, root);
+    act(() => rootView.unmount());
   }
 });

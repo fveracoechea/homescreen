@@ -1,5 +1,5 @@
 {
   "extends": ["@homescreen/tsconfig/browser.json", "@homescreen/tsconfig/effect.json"],
-  "compilerOptions": { "types": ["bun"], "jsx": "react-jsx", "jsxImportSource": "preact" },
+  "compilerOptions": { "types": ["bun"] },
   "include": ["src/**/*.test.ts", "src/**/*.test.tsx"]
 }

@@ -1,6 +1,6 @@
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- Informational season cards need TV remote focus, not button semantics. */
 import { tv } from "tailwind-variants";
-import { HashIcon } from "lucide-preact";
+import { HashIcon } from "lucide-react";
 import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
 import { MediaImage } from "../../../components/media-image/media-image";
 import { Section } from "../../../components/section/section";
@@ -64,7 +64,7 @@ export function Seasons(props: SeasonsProps) {
     <Section
       title={
         <>
-          Seasons <span class={classes.badge()}>{seasonCount}</span>
+          Seasons <span className={classes.badge()}>{seasonCount}</span>
         </>
       }
       headingId="seasons-heading"
@@ -76,19 +76,19 @@ export function Seasons(props: SeasonsProps) {
           return (
             <CarouselItem key={season.id}>
               <article
-                class={classes.card()}
+                className={classes.card()}
                 tabIndex={0}
                 aria-labelledby={`season-title-${season.id}`}
                 data-nav-id={`season-${season.id}`}
                 data-nav-row="seasons"
               >
-                <div class={classes.poster()}>
+                <div className={classes.poster()}>
                   <Text as="span" size="caption" tone="muted">
                     No poster
                   </Text>
                   {season.poster && (
                     <MediaImage
-                      class={classes.image()}
+                      className={classes.image()}
                       src={season.poster}
                       kind="poster"
                       sizes="(min-width: 1024px) 10vw, 30vw"
@@ -99,18 +99,18 @@ export function Seasons(props: SeasonsProps) {
                     />
                   )}
                 </div>
-                <div class={classes.copy()}>
-                  <div class={classes.heading()}>
+                <div className={classes.copy()}>
+                  <div className={classes.heading()}>
                     <Text as="h3" size="cardTitle" id={`season-title-${season.id}`}>
                       {season.number > 0 ? (
-                        <span class={classes.number()}>
+                        <span className={classes.number()}>
                           <HashIcon
-                            class="size-4 shrink-0"
+                            className="size-4 shrink-0"
                             strokeWidth={1.7}
                             aria-hidden="true"
                             focusable="false"
                           />
-                          <span class="sr-only">Season </span>
+                          <span className="sr-only">Season </span>
                           {season.number}
                         </span>
                       ) : (
@@ -139,7 +139,7 @@ export function Seasons(props: SeasonsProps) {
                     as="p"
                     size="caption"
                     tone={season.overview ? "default" : "muted"}
-                    class={classes.description()}
+                    className={classes.description()}
                   >
                     {season.overview || "No description available."}
                   </Text>

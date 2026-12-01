@@ -1,4 +1,4 @@
-import type { ComponentProps } from "preact";
+import type { ComponentProps } from "react";
 import { tv, type VariantProps } from "tailwind-variants";
 import { focusRing } from "../focus";
 
@@ -32,25 +32,23 @@ const button = tv({
 
 export interface ButtonProps
   extends
-    Omit<ComponentProps<"button">, "class" | "className" | "disabled" | "aria-busy">,
+    Omit<ComponentProps<"button">, "className" | "disabled" | "aria-busy">,
     VariantProps<typeof button> {
-  class?: string;
+  className?: string;
   disabled?: boolean;
   "aria-busy"?: boolean | "true" | "false";
 }
 
 interface ButtonLinkProps
-  extends
-    Omit<ComponentProps<"a">, "class" | "className" | "href" | "role">,
-    VariantProps<typeof button> {
-  class?: string;
+  extends Omit<ComponentProps<"a">, "className" | "href" | "role">, VariantProps<typeof button> {
+  className?: string;
   href: string;
 }
 
 export function ButtonLink(props: ButtonLinkProps) {
-  const { variant, size, class: className, children, ...rest } = props;
+  const { variant, size, className, children, ...rest } = props;
   return (
-    <a {...rest} class={button({ variant, size, class: className })}>
+    <a {...rest} className={button({ variant, size, class: className })}>
       {children}
     </a>
   );
@@ -62,7 +60,7 @@ export function Button(props: ButtonProps) {
     variant,
     size,
     ref,
-    class: className,
+    className,
     type = "button",
     disabled,
     "aria-busy": busy,
@@ -75,7 +73,7 @@ export function Button(props: ButtonProps) {
       type={type}
       aria-busy={busy}
       disabled={disabled || busy === true || busy === "true"}
-      class={button({ variant, size, class: className })}
+      className={button({ variant, size, class: className })}
     />
   );
 }

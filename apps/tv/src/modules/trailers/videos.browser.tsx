@@ -1,4 +1,4 @@
-import { render } from "preact";
+import { createRoot } from "react-dom/client";
 import { Page } from "../../components/layout/layout";
 import { Navigation } from "../navigation/main";
 import { Trailers } from "./main";
@@ -6,10 +6,10 @@ import { Trailers } from "./main";
 const root = document.getElementById("app");
 if (!root) throw new Error("Missing trailer scenario root");
 
-render(
+createRoot(root).render(
   <Navigation.UI.Scope path="/videos" entryFocus="video-X1aFkAkFASk">
     <main>
-      <Page class="py-12">
+      <Page className="py-12">
         <Trailers.UI.Videos
           title="Trailer carousel preview"
           artwork="/media/dune-backdrop.jpg"
@@ -24,5 +24,4 @@ render(
       </Page>
     </main>
   </Navigation.UI.Scope>,
-  root,
 );

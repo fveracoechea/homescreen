@@ -1,3 +1,5 @@
+import { createBrowserHistory, parseHref, type ParsedHistoryState } from "@tanstack/history";
+
 const legacyHistoryTitle = "";
 const logicalOrigin = "https://homescreen.invalid";
 
@@ -40,22 +42,33 @@ export function canonicalizeEntry() {
   );
 }
 
-export function navigate(next: string, replace = false) {
-  const destination = routeHref(next);
-  if (!replace && destination === window.location.href) return;
-  const method = replace ? "replaceState" : "pushState";
-  window.history[method](window.history.state, legacyHistoryTitle, destination);
-  window.dispatchEvent(new window.Event("homescreen:route"));
+function routerState(value: unknown): ParsedHistoryState | undefined {
+  if (
+    value &&
+    typeof value === "object" &&
+    "__TSR_index" in value &&
+    typeof value.__TSR_index === "number"
+  ) {
+    return { ...value, __TSR_index: value.__TSR_index };
+  }
 }
 
-export function subscribeToHistory(notify: () => void) {
-  const browser = window;
-  browser.addEventListener("popstate", notify);
-  browser.addEventListener("homescreen:route", notify);
-  return () => {
-    browser.removeEventListener("popstate", notify);
-    browser.removeEventListener("homescreen:route", notify);
+export function createFileHistory() {
+  canonicalizeEntry();
+  const history = createBrowserHistory({
+    window,
+    parseLocation: () => parseHref(readLocation(), routerState(window.history.state)),
+    createHref: routeHref,
+  });
+  const stopIntercepting = interceptFileLinks((next) => {
+    if (next !== history.location.href) history.push(next);
+  });
+  const destroy = history.destroy;
+  history.destroy = () => {
+    stopIntercepting();
+    destroy();
   };
+  return history;
 }
 
 function browserOwnsClick(event: MouseEvent): boolean {
@@ -88,12 +101,12 @@ function clickedRoute(event: MouseEvent): string | undefined {
   return routeParameter(destination);
 }
 
-export function interceptFileLinks() {
+function interceptFileLinks(navigate: (path: string) => void) {
   function click(event: MouseEvent) {
     const next = clickedRoute(event);
     if (next === undefined) return;
     event.preventDefault();
-    navigate(next);
+    navigate(logicalUrl(next));
   }
 
   const browser = window;

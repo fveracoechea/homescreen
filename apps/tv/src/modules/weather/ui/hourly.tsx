@@ -1,12 +1,12 @@
 import type { ChartGuideLineStyle, ChartScene } from "@tanstack/charts";
 import { lineY } from "@tanstack/charts/line";
-import { Chart } from "@tanstack/charts/preact";
+import { Chart } from "@tanstack/charts/react";
 import { ruleX } from "@tanstack/charts/rule";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { defineChart } from "@tanstack/charts/scene";
 import { text } from "@tanstack/charts/text";
-import { SunIcon } from "lucide-preact";
-import { useCallback, useMemo, useState } from "preact/hooks";
+import { SunIcon } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import { tv } from "tailwind-variants";
 import { chartPaint } from "../../../design-tokens/chart-paint";
 import { describeCondition } from "../conditions";
@@ -62,10 +62,10 @@ function CurrentConditions(
   const { temperatureF, conditionCode, isDay } = props;
   const { icon: Icon, label } = describeCondition(conditionCode, isDay);
   return (
-    <h2 data-slot="weather-current" class={classes.current()}>
-      {Icon && <Icon aria-hidden="true" class={classes.currentIcon()} />}
-      <span class={classes.temperature()}>{Math.round(temperatureF)}°F</span>{" "}
-      <span class={classes.currentCondition()}>{label}</span>
+    <h2 data-slot="weather-current" className={classes.current()}>
+      {Icon && <Icon aria-hidden="true" className={classes.currentIcon()} />}
+      <span className={classes.temperature()}>{Math.round(temperatureF)}°F</span>{" "}
+      <span className={classes.currentCondition()}>{label}</span>
     </h2>
   );
 }
@@ -222,7 +222,7 @@ export function HourlyForecast(props: HourlyForecastProps) {
   return (
     <section data-slot="weather-hourly" aria-label={label}>
       {currentConditions}
-      <div data-slot="weather-chart" class={classes.plot()}>
+      <div data-slot="weather-chart" className={classes.plot()}>
         <Chart
           definition={definition}
           height={chartHeight}
@@ -233,7 +233,11 @@ export function HourlyForecast(props: HourlyForecastProps) {
         />
       </div>
       {hasConditions && (
-        <div data-slot="weather-hourly-conditions" class={classes.conditions()} aria-hidden="true">
+        <div
+          data-slot="weather-hourly-conditions"
+          className={classes.conditions()}
+          aria-hidden="true"
+        >
           {tickRows.map(({ offset, condition }, index) => {
             const Icon = condition?.icon;
             const left = tickPositions[index];
@@ -242,31 +246,31 @@ export function HourlyForecast(props: HourlyForecastProps) {
               <span
                 key={offset}
                 title={condition.label}
-                class={classes.condition({ sunny: Icon === SunIcon })}
+                className={classes.condition({ sunny: Icon === SunIcon })}
                 style={{ left }}
               >
-                <Icon class="size-full" />
+                <Icon className="size-full" />
               </span>
             );
           })}
         </div>
       )}
-      <div data-slot="weather-chart-legend" class={classes.legend()}>
-        <span class={classes.series()}>
-          <span class={classes.key()} style={{ borderColor: chartPaint.temperature }} />
+      <div data-slot="weather-chart-legend" className={classes.legend()}>
+        <span className={classes.series()}>
+          <span className={classes.key()} style={{ borderColor: chartPaint.temperature }} />
           Temperature °F
         </span>
         {hasHumidity && (
-          <span class={classes.series()}>
+          <span className={classes.series()}>
             <span
-              class={classes.key({ class: "border-dashed" })}
+              className={classes.key({ class: "border-dashed" })}
               style={{ borderColor: chartPaint.humidity }}
             />
             Humidity %
           </span>
         )}
       </div>
-      <ul class="sr-only" aria-label="Hourly forecast values">
+      <ul className="sr-only" aria-label="Hourly forecast values">
         {rows.map(({ offset, time, temperatureF, humidityPercent, condition }) => (
           <li key={offset}>
             {time}

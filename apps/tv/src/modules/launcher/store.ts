@@ -1,4 +1,4 @@
-import { createStore as createPreferenceStore } from "@tanstack/preact-store";
+import { createStore as createPreferenceStore } from "@tanstack/react-store";
 import { parseFavorite, type Favorite } from "./policy";
 import { catalogApps, catalogByTarget } from "./catalog";
 import { Preferences } from "./preferences";

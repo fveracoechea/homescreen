@@ -1,5 +1,4 @@
-import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   QueryClient,
   QueryClientProvider,
@@ -7,7 +6,7 @@ import {
   useQuery,
   useQueries,
   type UseQueryResult,
-} from "@tanstack/preact-query";
+} from "@tanstack/react-query";
 import type { TvAdapter } from "./adapter";
 import { catalogByTarget } from "./catalog";
 import type { Favorite } from "./policy";
@@ -52,7 +51,7 @@ export function useAppCheck(adapter: TvAdapter, app: Favorite) {
 
 interface ChecksProps {
   adapter: TvAdapter;
-  children: ComponentChildren;
+  children: ReactNode;
 }
 
 export function Checks(props: ChecksProps) {

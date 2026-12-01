@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { render } from "preact-render-to-string";
+import { renderToStaticMarkup as render } from "react-dom/server";
 import { Trailers } from "./main";
 
 test("detail trailers use artwork cards in the official trailer carousel", () => {

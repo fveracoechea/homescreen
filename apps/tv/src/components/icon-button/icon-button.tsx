@@ -1,4 +1,4 @@
-import type { JSX } from "preact";
+import type { JSX } from "react";
 import { Button, type ButtonProps } from "../button/button";
 import { tv } from "tailwind-variants";
 
@@ -16,18 +16,18 @@ export interface IconButtonProps extends Omit<
 
 /** A compact action with a required accessible name and decorative artwork. */
 export function IconButton(props: IconButtonProps) {
-  const { label, icon, class: className, ...otherProps } = props;
+  const { label, icon, className, ...otherProps } = props;
   return (
     <Button
       {...otherProps}
-      class={iconButton({ class: className })}
+      className={iconButton({ class: className })}
       aria-label={label}
       title={label}
     >
-      <span aria-hidden="true" class="inline-flex">
+      <span aria-hidden="true" className="inline-flex">
         {icon}
       </span>
-      <span class="sr-only">{label}</span>
+      <span className="sr-only">{label}</span>
     </Button>
   );
 }
