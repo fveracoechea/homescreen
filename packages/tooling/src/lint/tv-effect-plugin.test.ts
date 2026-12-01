@@ -124,6 +124,69 @@ test("the runtime entry can construct the managed runtime", async () => {
   expect(result.status, result.output).toBe(0);
 });
 
+test("TV code rejects a runner reached through a later alias", async () => {
+  const result = await lintFixture(
+    "apps/tv/src/modules/example/main.ts",
+    `
+      import { Effect } from "effect";
+
+      export function read() { return api.runPromise(task); }
+
+      const api = Effect;
+    `,
+  );
+  expect(result.output).toContain("Run Effects only in the TV runtime entry or");
+  expect(result.status).toBe(1);
+});
+
+test("runner aliases resolve in the scope where they are declared", async () => {
+  const result = await lintFixture(
+    "apps/tv/src/modules/example/main.ts",
+    `
+      import * as Fx from "effect";
+
+      export function read(Fx: { task: unknown }) { return api.runPromise(Fx.task); }
+
+      const { Effect: runner } = Fx;
+      const api = runner;
+    `,
+  );
+  expect(result.output).toContain("Run Effects only in the TV runtime entry or");
+  expect(result.status).toBe(1);
+});
+
+test("a later local alias shadows an Effect alias in an outer scope", async () => {
+  const result = await lintFixture(
+    "apps/tv/src/modules/example/main.ts",
+    `
+      import { Effect } from "effect";
+
+      export const api = Effect;
+
+      export function render() {
+        function read() { return api.runPromise(); }
+
+        const api = { runPromise: () => Promise.resolve(1) };
+        return read();
+      }
+    `,
+  );
+  expect(result.status, result.output).toBe(0);
+});
+
+test("alias cycles do not stop the lint run", async () => {
+  const result = await lintFixture(
+    "apps/tv/src/modules/example/main.ts",
+    `
+      export function read() { return api.runPromise(task); }
+
+      const api = alias;
+      const alias = api;
+    `,
+  );
+  expect(result.status, result.output).toBe(0);
+});
+
 test.each([
   `import { ManagedRuntime } from "effect"; export const make = () => ManagedRuntime.make(layer);`,
   `import { make } from "effect/ManagedRuntime"; export const runtime = make(layer), another = make(layer);`,

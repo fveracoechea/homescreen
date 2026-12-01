@@ -4,6 +4,7 @@ import type { RuleTester } from "oxlint/plugins-dev";
 type CreateRule = NonNullable<Parameters<RuleTester["run"]>[1]["create"]>;
 type Context = Parameters<CreateRule>[0];
 type Node = Parameters<Context["sourceCode"]["getScope"]>[0];
+type Variable = NonNullable<ReturnType<typeof variableFor>>;
 type Visitors = ReturnType<CreateRule>;
 
 const pureHelpers = new Set(["Data", "Equal", "Match", "Result"]);
@@ -177,29 +178,36 @@ function runtimeVisitors(context: Context, tvPath: string): Visitors {
     }
   }
 
-  function identifierNamespace(node: Extract<Node, { type: "Identifier" }>) {
-    const binding = variableFor(context, node)?.defs[0]?.node;
-    if (!binding) return;
-    if (binding.type === "VariableDeclarator" && binding.parent.type === "VariableDeclaration") {
-      if (binding.parent.kind !== "const" || !binding.init || binding.end > node.start) return;
-      if (binding.id.type === "Identifier") return namespace(binding.init);
-      if (binding.id.type === "ObjectPattern") {
-        const key = destructuredKey(binding.id, node.name);
-        const base = namespace(binding.init);
-        return base && key ? `${base}/${key}` : undefined;
-      }
+  function identifierNamespace(node: Extract<Node, { type: "Identifier" }>, seen: Set<Variable>) {
+    const variable = variableFor(context, node);
+    const binding = variable?.defs[0]?.node;
+    if (!variable || !binding) return;
+    if (binding.type !== "VariableDeclarator") return importedNamespace(binding);
+    if (
+      binding.parent.type !== "VariableDeclaration" ||
+      binding.parent.kind !== "const" ||
+      !binding.init ||
+      seen.has(variable)
+    ) {
+      return;
     }
-    return importedNamespace(binding);
+    seen.add(variable);
+    const base = namespace(binding.init, seen);
+    if (!base || binding.id.type === "Identifier") return base;
+    if (binding.id.type === "ObjectPattern") {
+      const key = destructuredKey(binding.id, node.name);
+      if (key) return `${base}/${key}`;
+    }
   }
 
-  function namespace(node: Node): string | undefined {
-    if (node.type === "Identifier") return identifierNamespace(node);
+  function namespace(node: Node, seen = new Set<Variable>()): string | undefined {
+    if (node.type === "Identifier") return identifierNamespace(node, seen);
     if (node.type === "MemberExpression") {
-      const base = namespace(node.object);
+      const base = namespace(node.object, seen);
       const name = memberName(node);
       return base && name ? `${base}/${name}` : undefined;
     }
-    if (node.type === "AwaitExpression") return namespace(node.argument);
+    if (node.type === "AwaitExpression") return namespace(node.argument, seen);
     if (node.type === "ImportExpression") {
       const source = literalString(node.source);
       return source ? sourceName(source) : undefined;
