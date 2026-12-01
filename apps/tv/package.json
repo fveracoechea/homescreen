@@ -10,6 +10,7 @@
     "dev": "bun --no-env-file --cwd ../.. packages/tooling/src/build/dev.ts"
   },
   "dependencies": {
+    "@homescreen/contracts": "workspace:*",
     "@homescreen/server": "workspace:*",
     "@tanstack/charts": "1.5.0",
     "@tanstack/preact-form": "1.30.5",

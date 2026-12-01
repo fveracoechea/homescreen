@@ -3,6 +3,10 @@ import type { MediaAppType } from "@homescreen/server/rpc";
 import { useQuery, queryOptions, useQueryClient, type QueryState } from "@tanstack/preact-query";
 import { useCallback } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
+import { Effect } from "effect";
+import { MediaUnavailable } from "@homescreen/contracts/media/main";
+import { MediaApi } from "../media-api/main";
+import { runtime } from "../../runtime";
 import { Env } from "../../env";
 
 function client() {
@@ -94,6 +98,18 @@ function discovery(input: DiscoveryQuery) {
   return queryOptions({
     queryKey: [...discoveryKey, query],
     queryFn: async ({ signal }) => {
+      if (query.section === "trending" && query.category === "today") {
+        return runtime.runPromise(
+          Effect.gen(function* () {
+            const api = yield* MediaApi;
+            return yield* api.TrendingToday({ region: query.region });
+          }).pipe(
+            Effect.catchTag("RpcClientError", () => new MediaUnavailable()),
+            Effect.catchDefect(() => new MediaUnavailable()),
+          ),
+          { signal },
+        );
+      }
       const response = await client().media.discovery.$get({ query }, { init: { signal } });
       if (!response.ok) throw new Error("Movie data is unavailable");
       return response.json();

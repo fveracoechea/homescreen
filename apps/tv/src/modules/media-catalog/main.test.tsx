@@ -2,9 +2,10 @@ import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
+import { isCancelledError, QueryClient, QueryClientProvider } from "@tanstack/preact-query";
 import { App } from "../../App";
 import { FileLocationProvider } from "../../lib/file-location";
+import { discoveryRpcResponse } from "../../testing/media-fixtures";
 import { MediaCatalog as LiveMedia, type LiveFilmDetails } from "./main";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -44,6 +45,74 @@ const detail: LiveFilmDetails = {
     trailers: [{ key: "AbCdEfGhI_1", name: "Live trailer" }],
   },
 };
+
+function recommendationsResponse(request: Request) {
+  const { pathname } = new URL(request.url);
+  const rail = { source: "live", items: [discoveryMovie] };
+  if (pathname === "/media/rpc") return discoveryRpcResponse(request, rail);
+  if (pathname === "/media/weather") return Response.json({ weather: null });
+  return Response.json(pathname === "/media/movies/11" ? detail : rail);
+}
+
+test("the Today Query rejects unsafe wire images without retrying", async () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
+  const browser = new Window({ url: "http://127.0.0.1:3012/" });
+  Object.assign(globalThis, { location: browser.location });
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) =>
+        discoveryRpcResponse(new Request(input, init), {
+          source: "live",
+          items: [{ ...discoveryMovie, poster: "https://untrusted.example/poster.jpg" }],
+        }),
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  try {
+    const today = LiveMedia.discovery({ section: "trending", category: "today" });
+    const result = await queryClient.fetchQuery(today).catch((error: unknown) => error);
+    expect(result).toHaveProperty("_tag", "MediaUnavailable");
+    expect(queryClient.getQueryData(today.queryKey)).toBeUndefined();
+    expect(wire).toHaveBeenCalledTimes(1);
+  } finally {
+    queryClient.clear();
+    wire.mockRestore();
+    await browser.happyDOM.close();
+  }
+});
+
+test("cancelling the Today Query aborts its HTTP request", async () => {
+  const browser = new Window({ url: "http://127.0.0.1:3012/" });
+  Object.assign(globalThis, { location: browser.location });
+  const started = Promise.withResolvers<void>();
+  const cancelled = Promise.withResolvers<void>();
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        request.signal.addEventListener("abort", () => cancelled.resolve(), { once: true });
+        started.resolve();
+        await cancelled.promise;
+        return discoveryRpcResponse(request, { source: "live", items: [] });
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  try {
+    const today = LiveMedia.discovery({ section: "trending", category: "today" });
+    const fetched = client.fetchQuery(today).catch((error: unknown) => error);
+    await started.promise;
+    await client.cancelQueries({ queryKey: today.queryKey });
+    expect(isCancelledError(await fetched)).toBe(true);
+    await cancelled.promise;
+    expect(client.getQueryData(today.queryKey)).toBeUndefined();
+  } finally {
+    cancelled.resolve();
+    client.clear();
+    wire.mockRestore();
+    await browser.happyDOM.close();
+  }
+}, 2000);
 
 function expectAdditionalMovieDetails(root: Element) {
   const additional = root.querySelector('[data-slot="movie-additional-details"]');
@@ -196,12 +265,8 @@ test.each([
 test("failed live refresh hides retained recommendations and remote navigation reaches retry", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
-      async (input: RequestInfo | URL) =>
-        Response.json(
-          new URL(new Request(input).url).pathname === "/media/movies/11"
-            ? detail
-            : { source: "live", items: [discoveryMovie] },
-        ),
+      async (input: RequestInfo | URL, init?: RequestInit) =>
+        recommendationsResponse(new Request(input, init)),
       {
         preconnect: globalThis.fetch.preconnect,
       },
@@ -235,12 +300,8 @@ test("failed live refresh hides retained recommendations and remote navigation r
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-home");
     wire.mockImplementation(
       Object.assign(
-        async (input: RequestInfo | URL) =>
-          Response.json(
-            new URL(new Request(input).url).pathname === "/media/movies/11"
-              ? detail
-              : { source: "live", items: [discoveryMovie] },
-          ),
+        async (input: RequestInfo | URL, init?: RequestInit) =>
+          recommendationsResponse(new Request(input, init)),
         {
           preconnect: globalThis.fetch.preconnect,
         },
@@ -328,7 +389,7 @@ test("movie details request only US availability even when a deep link specifies
   }
 });
 
-test("live Home and film routes use inferred RPC reads without browser credentials", async () => {
+test("live Home renders Trending Today through RPC while other reads stay on GET", async () => {
   const browser = new Window({ url: "http://127.0.0.1:3012/" });
   Object.assign(globalThis, {
     window: browser,
@@ -342,11 +403,7 @@ test("live Home and film routes use inferred RPC reads without browser credentia
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
         requests.push(request);
-        const { pathname } = new URL(request.url);
-        if (pathname === "/media/weather") return Response.json({ weather: null });
-        return Response.json(
-          pathname.endsWith("/11") ? detail : { source: "live", items: [discoveryMovie] },
-        );
+        return recommendationsResponse(request.clone());
       },
       { preconnect: globalThis.fetch.preconnect },
     ),
@@ -391,11 +448,17 @@ test("live Home and film routes use inferred RPC reads without browser credentia
     );
     expect(root.textContent).not.toContain("Check options on TMDB");
     expect(requests.length).toBe(5);
+    const rpc = requests.find((request) => request.method === "POST");
+    if (!rpc) throw new Error("Missing Trending Today RPC");
+    expect(rpc.url).toBe("http://127.0.0.1:3012/media/rpc");
+    expect(rpc.headers.has("traceparent")).toBe(false);
+    expect(rpc.headers.has("b3")).toBe(false);
+    expect(await rpc.json()).toMatchObject({ tag: "TrendingToday", payload: { region: "US" } });
     expect(
       requests.every(
         (request) =>
           new URL(request.url).origin === "http://127.0.0.1:3012" &&
-          request.method === "GET" &&
+          (request.method === "GET" || new URL(request.url).pathname === "/media/rpc") &&
           !request.headers.has("authorization"),
       ),
     ).toBe(true);

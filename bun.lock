@@ -31,6 +31,7 @@
       "name": "@homescreen/tv",
       "version": "0.0.0",
       "dependencies": {
+        "@homescreen/contracts": "workspace:*",
         "@homescreen/server": "workspace:*",
         "@tanstack/charts": "1.5.0",
         "@tanstack/preact-form": "1.30.5",

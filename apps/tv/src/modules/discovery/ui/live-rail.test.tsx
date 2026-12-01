@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
 import { Window } from "happy-dom";
 import { App } from "../../../App";
 import { FileLocationProvider } from "../../../lib/file-location";
+import { discoveryRpcResponse } from "../../../testing/media-fixtures";
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 function expectNaturalTitleHeight(root: Element) {
@@ -56,8 +57,9 @@ test("home loads rows on visibility, fetches only the changed category, and reus
           });
           return pending.promise;
         }
-        const title = url.searchParams.get("category") ?? "Movie";
-        return Response.json({
+        const rpc = url.pathname === "/media/rpc";
+        const title = rpc ? "today" : (url.searchParams.get("category") ?? "Movie");
+        const result = {
           source: "live",
           items: [
             {
@@ -71,7 +73,8 @@ test("home loads rows on visibility, fetches only the changed category, and reus
               trailer: { key: "AbCdEfGhI_1", name: "Official trailer" },
             },
           ],
-        });
+        };
+        return rpc ? discoveryRpcResponse(request, result) : Response.json(result);
       },
       { preconnect: globalThis.fetch.preconnect },
     ),
@@ -103,7 +106,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     expect(root.querySelector("#popular-panel output [data-nav-id]")).toBeNull();
     await flush();
     await flush();
-    expect(requests.map((url) => url.searchParams.get("section"))).toEqual(["trending"]);
+    expect(requests.map((url) => url.pathname)).toEqual(["/media/rpc"]);
     expect(root.querySelector("#trending-panel")?.textContent).toContain("today");
     await act(() => observers.find((entry) => entry.element?.closest("#trailers-panel"))?.enter());
     await flush();

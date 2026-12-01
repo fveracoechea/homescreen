@@ -21,9 +21,12 @@ test("home categories load titles and trailers, preserve their URL, and route TV
     location: browser.location,
   });
   const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(async (input: RequestInfo | URL) => mediaResponse(input), {
-      preconnect: globalThis.fetch.preconnect,
-    }),
+    Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => mediaResponse(input, init),
+      {
+        preconnect: globalThis.fetch.preconnect,
+      },
+    ),
   );
   const client = new QueryClient();
   const root = document.createElement("div");
