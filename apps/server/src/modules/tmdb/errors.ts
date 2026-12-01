@@ -3,6 +3,11 @@ import { Schema } from "effect";
 export class TmdbError extends Schema.TaggedError<TmdbError, { readonly brand: unique symbol }>()(
   "TmdbError",
   {
-    reason: Schema.Literals(["invalid-response", "HttpClientError", "TimeoutError", "not-found"]),
+    reason: Schema.Literals(["invalid-response", "HttpClientError", "TimeoutError"]),
   },
 ) {}
+
+export class TmdbFilmNotFound extends Schema.TaggedError<
+  TmdbFilmNotFound,
+  { readonly brand: unique symbol }
+>()("TmdbFilmNotFound", {}) {}

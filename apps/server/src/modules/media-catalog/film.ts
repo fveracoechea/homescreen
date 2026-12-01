@@ -1,5 +1,5 @@
 import { Effect, Fiber, Option, Schema } from "effect";
-import { FilmInput, FilmOutput } from "@homescreen/contracts/media/main";
+import { type FilmInput, FilmOutput } from "@homescreen/contracts/media/main";
 import type { Tmdb } from "../tmdb/main";
 import { FilmError } from "./errors";
 import { detailFields } from "./normalize";
@@ -41,7 +41,11 @@ export function readFilm(tmdb: Tmdb["Service"]) {
       error instanceof FilmError
         ? error
         : new FilmError({
-            reason: Schema.isSchemaError(error) ? "invalid-details" : error.reason,
+            reason: Schema.isSchemaError(error)
+              ? "invalid-details"
+              : error._tag === "TmdbFilmNotFound"
+                ? "not-found"
+                : error.reason,
           }),
     ),
   );

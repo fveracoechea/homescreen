@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { Context, Effect, Layer, Schema } from "effect";
-import { DiscoveryItem, DiscoveryOutput } from "@homescreen/contracts/media/main";
-import type { FilmInput as FilmRequest, FilmOutput } from "@homescreen/contracts/media/main";
+import {
+  type CatalogInput as CatalogRpcInput,
+  CatalogOutput as CatalogRpcOutput,
+  DiscoveryItem,
+  DiscoveryOutput,
+  type FilmInput as FilmRequest,
+  type FilmOutput,
+} from "@homescreen/contracts/media/main";
 import {
   CatalogOutput,
   CatalogQuery,
@@ -12,10 +18,10 @@ import {
   ShowQuery,
 } from "@homescreen/contracts/media-catalog/schemas";
 import { Tmdb } from "../tmdb/main";
-import { card, detail } from "./normalize";
+import { card, cardFields, detail, type CardInput } from "./normalize";
 import { discovery, trendingCards } from "./discovery";
 import { showDetail } from "./show";
-import { DiscoveryError, type FilmError } from "./errors";
+import { CatalogError, DiscoveryError, type FilmError } from "./errors";
 import { readFilm } from "./film";
 
 export { DiscoveryError, FilmError } from "./errors";
@@ -81,10 +87,7 @@ const legacy = {
     if (!data.results) throw new Error("Missing catalog results");
     return CatalogOutput.parse({
       source: "live",
-      items: data.results
-        .filter((item) => item.adult !== true)
-        .slice(0, 20)
-        .map(card),
+      items: visibleCatalogMovies(data.results).map(card),
     });
   },
   async film(input: FilmInput) {
@@ -115,11 +118,18 @@ const legacy = {
   },
 };
 
+function visibleCatalogMovies(results: ReadonlyArray<CardInput & { adult?: boolean | undefined }>) {
+  return results.filter((item) => item.adult !== true).slice(0, 20);
+}
+
 export class MediaCatalog extends Context.Service<
   MediaCatalog,
   {
     readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError>;
     film(input: typeof FilmRequest.Type): Effect.Effect<typeof FilmOutput.Type, FilmError>;
+    catalog(
+      input: typeof CatalogRpcInput.Type,
+    ): Effect.Effect<typeof CatalogRpcOutput.Type, CatalogError>;
   }
 >()("@homescreen/server/media-catalog/main/MediaCatalog") {
   static readonly legacy = legacy;
@@ -145,16 +155,27 @@ export class MediaCatalog extends Context.Service<
                 cause instanceof DiscoveryError
                   ? cause.reason
                   : cause._tag === "TmdbError"
-                    ? cause.reason === "not-found"
-                      ? "HttpClientError"
-                      : cause.reason
+                    ? cause.reason
                     : cause._tag === "TimeoutError"
                       ? "TimeoutError"
                       : "invalid-card",
             }),
         ),
       );
-      return MediaCatalog.of({ trendingToday, film: readFilm(tmdb) });
+      const decodeCatalog = Schema.decodeUnknownEffect(CatalogRpcOutput);
+      const catalog = Effect.fn("MediaCatalog.catalog")(function* ({
+        category = "trending",
+      }: typeof CatalogRpcInput.Type) {
+        const { results } = yield* tmdb
+          .catalog(category)
+          .pipe(Effect.mapError(({ reason }) => new CatalogError({ reason })));
+        if (!results) return yield* new CatalogError({ reason: "missing-results" });
+        return yield* decodeCatalog({
+          source: "live",
+          items: visibleCatalogMovies(results).map(cardFields),
+        }).pipe(Effect.mapError(() => new CatalogError({ reason: "invalid-card" })));
+      });
+      return MediaCatalog.of({ trendingToday, catalog, film: readFilm(tmdb) });
     }),
   ).pipe(Layer.provide(Tmdb.layer));
 }

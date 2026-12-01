@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
-import { TmdbError } from "./errors";
+import { TmdbError, TmdbFilmNotFound } from "./errors";
 import {
   MovieCreditsResponse,
   MovieDetailsResponse,
@@ -27,7 +27,7 @@ export function filmRequests(client: HttpClient.HttpClient) {
           cause.reason._tag === "StatusCodeError" &&
           cause.reason.response.status === 404
         )
-          return new TmdbError({ reason: "not-found" });
+          return new TmdbFilmNotFound();
         return new TmdbError({ reason: cause._tag });
       }),
     );

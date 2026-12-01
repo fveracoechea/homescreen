@@ -41,6 +41,17 @@ const mediaHandlers = MediaRpcs.toLayer(
             }),
           ),
         ),
+      Catalog: (input) =>
+        catalog.catalog(input).pipe(
+          Effect.tapError((error) => Effect.logWarning("Catalog unavailable", error.reason)),
+          Effect.mapError(() => new MediaUnavailable()),
+          Effect.catchDefect(
+            Effect.fnUntraced(function* () {
+              yield* Effect.logError("Catalog unavailable: defect");
+              return yield* new MediaUnavailable();
+            }),
+          ),
+        ),
       TrendingToday: () =>
         catalog.trendingToday.pipe(
           Effect.tapError((error) => Effect.logWarning("TrendingToday unavailable", error.reason)),
