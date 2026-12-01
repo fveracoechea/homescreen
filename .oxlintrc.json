@@ -5,6 +5,10 @@
   },
   "jsPlugins": [
     {
+      "name": "effect-module",
+      "specifier": "./packages/tooling/src/lint/effect-module-plugin.ts"
+    },
+    {
       "name": "query",
       "specifier": "./packages/tooling/src/lint/query-plugin.ts"
     },
@@ -146,6 +150,15 @@
       "files": ["apps/tv/src/routes/**/*.{ts,tsx}"],
       "rules": {
         "router/create-route-property-order": "error"
+      }
+    },
+    {
+      "files": [
+        "apps/{server,tv}/src/modules/*/**/*.ts",
+        "apps/{server,tv}/src/modules/*/**/*.tsx"
+      ],
+      "rules": {
+        "effect-module/public-service-entry": "error"
       }
     },
     {
