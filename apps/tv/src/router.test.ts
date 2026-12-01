@@ -6,13 +6,13 @@ import { createTvRouter } from "./router";
 import { mediaResponse } from "./testing/media-fixtures";
 
 test.each([
-  ["/movies/$id", "693134", "film", "/media/movies/693134"],
-  ["/tv/$id", "84773", "show", "/media/tv/84773"],
-] as const)("%s preloads the same read used by the detail screen", async (to, id, kind, path) => {
+  ["/movies/$id", "693134", "film"],
+  ["/tv/$id", "84773", "show"],
+] as const)("%s preloads the same read used by the detail screen", async (to, id, kind) => {
   const history = createMemoryHistory();
   const client = new QueryClient();
   const router = createTvRouter(client, history);
-  const received: string[] = [];
+  const received: Request[] = [];
   const originalLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
   Object.defineProperty(globalThis, "location", {
     configurable: true,
@@ -20,10 +20,10 @@ test.each([
   });
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
-      async (input: RequestInfo | URL) => {
-        const url = new URL(new Request(input).url);
-        received.push(url.pathname + url.search);
-        return mediaResponse(input);
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        received.push(request.clone());
+        return mediaResponse(request);
       },
       { preconnect: globalThis.fetch.preconnect },
     ),
@@ -33,12 +33,20 @@ test.each([
     expect(received).toEqual([]);
 
     await router.preloadRoute({ to, params: { id } });
-    expect(received).toEqual([`${path}?region=US`]);
     const key = ["live-media", kind, id, "US"] as const;
     await client.getQueryCache().find({ queryKey: key, exact: true })?.promise;
     expect(client.getQueryData(key)).toHaveProperty(`${kind}.id`, Number(id));
+    expect(received).toHaveLength(1);
+    const [request] = received;
+    if (!request) throw new Error("Missing prefetch request");
+    expect(request.method).toBe("POST");
+    expect(new URL(request.url).pathname).toBe("/media/rpc");
+    expect(await request.json()).toMatchObject({
+      tag: kind === "film" ? "Film" : "Show",
+      payload: { id: kind === "film" ? id : Number(id), region: "US" },
+    });
     await router.preloadRoute({ to, params: { id } });
-    expect(received).toEqual([`${path}?region=US`]);
+    expect(received).toHaveLength(1);
     expect(history.location.pathname).toBe("/");
   } finally {
     if (originalLocation) Object.defineProperty(globalThis, "location", originalLocation);

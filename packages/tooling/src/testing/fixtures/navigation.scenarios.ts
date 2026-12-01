@@ -43,14 +43,19 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
     const retry = new Promise(resolve => { window.releaseFilm = resolve; });
     window.detailRequests = { films: 0, shows: 0 };
     window.fetch = async (input, init) => {
-      const path = new URL(new Request(input).url).pathname;
-      if (path === '/media/movies/693134') {
-        window.detailRequests.films++;
-        if (window.detailRequests.films === 1) return new Response(null, { status: 503 });
-        await retry;
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      if (path === '/media/rpc' && request.method === 'POST') {
+        const { tag, payload } = await request.clone().json();
+        if (tag === 'Film' && payload.id === '693134' && payload.region === 'US') {
+          window.detailRequests.films++;
+          if (window.detailRequests.films === 1) return new Response(null, { status: 503 });
+          await retry;
+        }
+        if (tag === 'Show' && payload.id === 291507 && payload.region === 'US')
+          window.detailRequests.shows++;
       }
-      if (path === '/media/tv/291507') window.detailRequests.shows++;
-      return fetchMedia(input, init);
+      return fetchMedia(request);
     };
   })()`);
 

@@ -199,6 +199,24 @@ Deploy only behind the homelab's trusted-LAN network policy, never publicly.
 The UI still needs outbound access to TMDB artwork, and the server needs the TMDB API.
 Physical-C3 HTTPS and CORS behavior require device verification.
 
+### Catalog during the Effect migration
+
+Keep `GET /media/catalog` during the migration. The shared `MediaRpcs` contract also exposes
+`Catalog` at `POST /media/rpc`. The payload accepts `category: "trending"` or
+`category: "popular"`. An empty payload selects weekly trending movies, as the GET route does.
+
+The TV defines a legacy Catalog query, but no screen or route calls it.
+The dev proxy forwards Catalog requests, and server tests exercise the GET route.
+The browser fixture server does not use it. This repository packages the API without
+Catalog-specific deployment rules. The owner's
+[homelab configuration](https://github.com/fveracoechea/dotfiles/blob/c93bf26d199cf853f6eeaf84271809b538fe5c22/hosts/homelab/services/homescreen.nix)
+forwards LAN traffic to the server without filtering by path.
+
+The documented GET route and proxy configuration show where a client can call it, not who does.
+The issue discussion and GitHub searches did not identify an external caller.
+Deployed configuration, access logs, and private clients were not verified.
+Before retiring GET, confirm that external callers can move or get owner approval.
+
 ## TMDB schemas
 
 ```sh

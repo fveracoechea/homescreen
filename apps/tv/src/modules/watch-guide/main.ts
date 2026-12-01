@@ -8,11 +8,11 @@ interface Provider {
 }
 export interface WatchAvailability {
   link: string;
-  flatrate: Provider[];
-  rent: Provider[];
-  buy: Provider[];
-  free: Provider[];
-  ads: Provider[];
+  flatrate: readonly Provider[];
+  rent: readonly Provider[];
+  buy: readonly Provider[];
+  free: readonly Provider[];
+  ads: readonly Provider[];
 }
 
 /** Provider listings shared by movies and television. */

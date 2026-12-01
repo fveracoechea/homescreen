@@ -1,19 +1,54 @@
+import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
-import { MediaUnavailable } from "./errors";
-import { DiscoveryOutput, TrendingTodayInput } from "./schemas";
+import { MediaNotFound, MediaUnavailable } from "./errors";
+import { FilmInput, FilmOutput } from "./film";
+import {
+  CatalogInput,
+  CatalogOutput,
+  DiscoveryInput,
+  DiscoveryOutput,
+  TrendingTodayInput,
+} from "./schemas";
+import { ShowInput, ShowOutput } from "./show";
 import { WeatherRpc } from "./weather";
+
+export { MediaNotFound, MediaUnavailable } from "./errors";
+
+export { FilmInput, FilmOutput } from "./film";
+
+export { DiscoveryInput, DiscoveryItem, DiscoveryOutput, TrendingTodayInput } from "./schemas";
+
+export { CatalogInput, CatalogOutput } from "./schemas";
+
+export { ShowInput, ShowOutput } from "./show";
 
 export { WeatherOutput, WeatherUnavailable } from "./weather";
 
-export { MediaUnavailable } from "./errors";
-
-export { DiscoveryItem, DiscoveryOutput, TrendingTodayInput } from "./schemas";
-
 export class MediaRpcs extends RpcGroup.make(
+  Rpc.make("Catalog", {
+    payload: CatalogInput,
+    success: CatalogOutput,
+    error: MediaUnavailable,
+  }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),
   Rpc.make("TrendingToday", {
     payload: TrendingTodayInput,
     success: DiscoveryOutput,
     error: MediaUnavailable,
+  }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),
+  Rpc.make("Discovery", {
+    payload: DiscoveryInput,
+    success: DiscoveryOutput,
+    error: MediaUnavailable,
+  }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),
+  Rpc.make("Film", {
+    payload: FilmInput,
+    success: FilmOutput,
+    error: Schema.Union([MediaNotFound, MediaUnavailable]),
+  }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),
+  Rpc.make("Show", {
+    payload: ShowInput,
+    success: ShowOutput,
+    error: Schema.Union([MediaNotFound, MediaUnavailable]),
   }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),
   WeatherRpc,
 ) {

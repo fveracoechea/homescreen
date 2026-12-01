@@ -1,5 +1,22 @@
 import { mediaResponse } from "@homescreen/tv/testing/media-fixtures";
 
+export function withLocalFilmFixtureImages(html: string) {
+  return html.replace(
+    "<head>",
+    String.raw`<head><script>(() => {
+      const local = value => typeof value === "string"
+        ? value.replace(/https:\/\/image\.tmdb\.org\/t\/p\/[^/]+\/([a-f0-9]{16}\.(?:jpg|png|webp))\b/g, (_, name) => "/media/" + name)
+        : value;
+      const setAttribute = Element.prototype.setAttribute;
+      Element.prototype.setAttribute = function (name, value) {
+        if ((this instanceof HTMLImageElement || this instanceof HTMLSourceElement)
+            && /^src(set)?$/i.test(name)) value = local(value);
+        return setAttribute.call(this, name, value);
+      };
+    })()</script>`,
+  );
+}
+
 export async function fixtureMedia(path: string, fileUrl: string) {
   if (!/^\/media\/[a-f0-9]+\.(jpg|png|webp|svg)$/.test(path)) return;
   const fixture = Bun.file(new URL(`./data${path}`, import.meta.url));
@@ -19,7 +36,11 @@ export function serveMediaFixture(fileUrl: string) {
       const path = url.pathname === "/" ? "/index.html" : url.pathname;
       const media = await fixtureMedia(path, fileUrl);
       if (media) return media;
-      if (["/index.html", "/main.js", "/styles.css"].includes(path))
+      if (path === "/index.html")
+        return new Response(withLocalFilmFixtureImages(await Bun.file(new URL(fileUrl)).text()), {
+          headers: { "content-type": "text/html" },
+        });
+      if (path === "/main.js" || path === "/styles.css")
         return new Response(Bun.file(new URL(`.${path}`, fileUrl)));
       return new Response("Not found", { status: 404 });
     },

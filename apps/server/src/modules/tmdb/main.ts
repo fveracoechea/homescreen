@@ -3,15 +3,40 @@ import { mediaRoutes } from "@homescreen/contracts/tmdb/schemas";
 import { Config, Context, Effect, flow, Layer, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Env } from "../../env";
-import { TrendingAllResponse } from "./v3.generated";
+import { filmRequests } from "./film";
+import { showReads, type ShowReads } from "./show";
+import {
+  MoviePopularListResponse,
+  TrendingAllResponse,
+  TrendingMoviesResponse,
+} from "./v3.generated";
+import { discoveryReads } from "./discovery-reads";
 
 import { TmdbError } from "./errors";
 
 export { TmdbError } from "./errors";
 
+export type {
+  MovieCreditsResponse,
+  MovieDetailsResponse,
+  MovieReleaseDatesResponse,
+  MovieVideosResponse,
+  MovieWatchProvidersResponse,
+} from "./v3.generated";
+
 export class Tmdb extends Context.Service<
   Tmdb,
-  { readonly trendingToday: Effect.Effect<typeof TrendingAllResponse.Type, TmdbError> }
+  {
+    readonly trendingToday: Effect.Effect<typeof TrendingAllResponse.Type, TmdbError>;
+    readonly discovery: ReturnType<typeof discoveryReads>;
+    catalog(
+      category: "trending" | "popular",
+    ): Effect.Effect<
+      typeof TrendingMoviesResponse.Type | typeof MoviePopularListResponse.Type,
+      TmdbError
+    >;
+  } & ReturnType<typeof filmRequests> &
+    ShowReads
 >()("@homescreen/server/tmdb/main/Tmdb") {
   static readonly fetch = createFetch({
     baseURL: "https://api.themoviedb.org",
@@ -50,7 +75,34 @@ export class Tmdb extends Context.Service<
             }),
         ),
       );
-      return Tmdb.of({ trendingToday });
+      const catalog = Effect.fn("Tmdb.catalog")(
+        function* (category: "trending" | "popular") {
+          if (category === "popular") {
+            const response = yield* client.get("/3/movie/popular", {
+              urlParams: { language: "en-US", page: 1 },
+            });
+            return yield* HttpClientResponse.schemaBodyJson(MoviePopularListResponse)(response);
+          }
+          const response = yield* client.get("/3/trending/movie/week", {
+            urlParams: { language: "en-US" },
+          });
+          return yield* HttpClientResponse.schemaBodyJson(TrendingMoviesResponse)(response);
+        },
+        Effect.timeout("5 seconds"),
+        Effect.mapError(
+          (cause) =>
+            new TmdbError({
+              reason: Schema.isSchemaError(cause) ? "invalid-response" : cause._tag,
+            }),
+        ),
+      );
+      return Tmdb.of({
+        trendingToday,
+        catalog,
+        discovery: discoveryReads(client),
+        ...filmRequests(client),
+        ...showReads(client),
+      });
     }),
   ).pipe(Layer.provide(FetchHttpClient.layer));
 }

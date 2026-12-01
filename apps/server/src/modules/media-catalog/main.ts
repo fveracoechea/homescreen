@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { Context, Effect, Layer, Schema } from "effect";
-import { DiscoveryItem, DiscoveryOutput } from "@homescreen/contracts/media/main";
+import {
+  type CatalogInput as CatalogRpcInput,
+  CatalogOutput as CatalogRpcOutput,
+  DiscoveryItem,
+  DiscoveryOutput,
+  type FilmInput as FilmRequest,
+  type FilmOutput,
+  type ShowInput,
+  type ShowOutput,
+} from "@homescreen/contracts/media/main";
 import {
   CatalogOutput,
   CatalogQuery,
@@ -9,14 +18,18 @@ import {
   DiscoveryQuery,
   ShowParams,
   ShowQuery,
+  ShowOutput as LegacyShowOutput,
 } from "@homescreen/contracts/media-catalog/schemas";
 import { Tmdb } from "../tmdb/main";
-import { card, detail } from "./normalize";
+import { card, cardFields, detail, type CardInput } from "./normalize";
 import { discovery, trendingCards } from "./discovery";
+import { discoveryRead } from "./discovery-read";
 import { showDetail } from "./show";
-import { DiscoveryError } from "./errors";
+import { CatalogError, DiscoveryError, type FilmError } from "./errors";
+import { readFilm } from "./film";
+import { readShow, type ShowError } from "./show-read";
 
-export { DiscoveryError } from "./errors";
+export { DiscoveryError, FilmError } from "./errors";
 
 interface CatalogInput {
   category: z.input<typeof CatalogQuery>["category"];
@@ -53,7 +66,9 @@ const legacy = {
     if (show.id !== Number(id) || show.adult === true) throw new Error("Invalid TV show");
     if (!credits.cast || !videos.results || !providers.results)
       throw new Error("Incomplete TV details");
-    return showDetail({ show, credits, videos, providers, certifications, region });
+    return LegacyShowOutput.parse(
+      showDetail({ show, credits, videos, providers, certifications, region }),
+    );
   },
   discovery(input: z.input<typeof DiscoveryQuery> & { signal: AbortSignal }) {
     const { signal, ...filters } = input;
@@ -79,10 +94,7 @@ const legacy = {
     if (!data.results) throw new Error("Missing catalog results");
     return CatalogOutput.parse({
       source: "live",
-      items: data.results
-        .filter((item) => item.adult !== true)
-        .slice(0, 20)
-        .map(card),
+      items: visibleCatalogMovies(data.results).map(card),
     });
   },
   async film(input: FilmInput) {
@@ -113,9 +125,21 @@ const legacy = {
   },
 };
 
+function visibleCatalogMovies(results: ReadonlyArray<CardInput & { adult?: boolean | undefined }>) {
+  return results.filter((item) => item.adult !== true).slice(0, 20);
+}
+
 export class MediaCatalog extends Context.Service<
   MediaCatalog,
-  { readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError> }
+  {
+    readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError>;
+    readonly discovery: ReturnType<typeof discoveryRead>;
+    film(input: typeof FilmRequest.Type): Effect.Effect<typeof FilmOutput.Type, FilmError>;
+    show(input: typeof ShowInput.Type): Effect.Effect<typeof ShowOutput.Type, ShowError>;
+    catalog(
+      input: typeof CatalogRpcInput.Type,
+    ): Effect.Effect<typeof CatalogRpcOutput.Type, CatalogError>;
+  }
 >()("@homescreen/server/media-catalog/main/MediaCatalog") {
   static readonly legacy = legacy;
 
@@ -147,7 +171,26 @@ export class MediaCatalog extends Context.Service<
             }),
         ),
       );
-      return MediaCatalog.of({ trendingToday });
+      const decodeCatalog = Schema.decodeUnknownEffect(CatalogRpcOutput);
+      const catalog = Effect.fn("MediaCatalog.catalog")(function* ({
+        category = "trending",
+      }: typeof CatalogRpcInput.Type) {
+        const { results } = yield* tmdb
+          .catalog(category)
+          .pipe(Effect.mapError(({ reason }) => new CatalogError({ reason })));
+        if (!results) return yield* new CatalogError({ reason: "missing-results" });
+        return yield* decodeCatalog({
+          source: "live",
+          items: visibleCatalogMovies(results).map(cardFields),
+        }).pipe(Effect.mapError(() => new CatalogError({ reason: "invalid-card" })));
+      });
+      return MediaCatalog.of({
+        trendingToday,
+        catalog,
+        discovery: discoveryRead(tmdb.discovery),
+        film: readFilm(tmdb),
+        show: readShow(tmdb),
+      });
     }),
   ).pipe(Layer.provide(Tmdb.layer));
 }

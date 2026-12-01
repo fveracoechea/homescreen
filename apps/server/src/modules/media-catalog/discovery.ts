@@ -96,6 +96,30 @@ async function movies(input: DiscoveryInput) {
   return entries.slice(0, 20);
 }
 
+interface Video {
+  key?: string | undefined;
+  name?: string | undefined;
+  official?: boolean | undefined;
+  published_at?: string | undefined;
+  site?: string | undefined;
+  type?: string | undefined;
+}
+
+export function latestTrailer(results: readonly Video[]) {
+  const video = [...results]
+    .sort((left, right) => (right.published_at ?? "").localeCompare(left.published_at ?? ""))
+    .find(
+      (video) =>
+        video.site === "YouTube" &&
+        video.type === "Trailer" &&
+        video.official === true &&
+        video.key &&
+        /^[A-Za-z0-9_-]{11}$/.test(video.key) &&
+        video.name,
+    );
+  return video?.key && video.name ? { key: video.key, name: video.name } : null;
+}
+
 export async function discovery(input: DiscoveryInput) {
   const { section, category, signal } = input;
   const items =
@@ -123,18 +147,7 @@ export async function discovery(input: DiscoveryInput) {
                 signal,
               });
         if (!data.results) throw new Error("Missing trailer results");
-        const video = [...data.results]
-          .sort((left, right) => (right.published_at ?? "").localeCompare(left.published_at ?? ""))
-          .find(
-            (video) =>
-              video.site === "YouTube" &&
-              video.type === "Trailer" &&
-              video.official === true &&
-              video.key &&
-              /^[A-Za-z0-9_-]{11}$/.test(video.key) &&
-              video.name,
-          );
-        if (video?.key && video.name) item.trailer = { key: video.key, name: video.name };
+        item.trailer = latestTrailer(data.results);
       }),
     );
   }

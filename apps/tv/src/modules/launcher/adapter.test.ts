@@ -2,7 +2,7 @@ import { expect, jest, test } from "bun:test";
 import { Window } from "happy-dom";
 import { adapterFor } from "./adapter";
 
-test("native checks and launches work without post-webOS-23 cancellation APIs and use documented arguments", async () => {
+test("legacy native launches use documented arguments without post-webOS-23 cancellation APIs", async () => {
   const host = new Window();
   const calls: { uri: string; parameters: unknown }[] = [];
   let cancelled = 0;
@@ -25,23 +25,18 @@ test("native checks and launches work without post-webOS-23 cancellation APIs an
   const input = { appId: "youtube.leanback.v4", signal: new AbortController().signal };
   Object.defineProperty(input.signal, "throwIfAborted", { value: undefined });
   expect(adapter.kind).toBe("native");
-  expect(await adapter.check(input)).toBe("installed");
   await adapter.launch(input);
   expect(calls).toEqual([
-    {
-      uri: "luna://com.webos.applicationManager/getAppLoadStatus",
-      parameters: { appId: "youtube.leanback.v4" },
-    },
     {
       uri: "luna://com.webos.applicationManager/launch",
       parameters: { id: "youtube.leanback.v4" },
     },
   ]);
-  expect(cancelled).toBe(2);
+  expect(cancelled).toBe(1);
   await host.happyDOM.close();
 });
 
-test("only a successful boolean negative establishes absence; malformed and denied checks reject", async () => {
+test("legacy Luna launch failures keep their messages", async () => {
   const host = new Window();
   let response = '{"returnValue":true,"exist":false}';
   Object.assign(host, {
@@ -59,20 +54,6 @@ test("only a successful boolean negative establishes absence; malformed and deni
   const adapter = adapterFor({ host, mode: "auto" });
   const input = { appId: "youtube.leanback.v4", signal: new AbortController().signal };
   try {
-    expect(await adapter.check(input)).toBe("missing");
-    for (const invalid of [
-      "not json",
-      "null",
-      "{}",
-      '{"returnValue":true}',
-      '{"returnValue":true,"exist":"false"}',
-      '{"returnValue":false,"exist":false,"errorCode":-1}',
-      '{"returnValue":true,"exist":false,"errorCode":-103}',
-    ]) {
-      response = invalid;
-      const failure = await adapter.check(input).catch((error: unknown) => error);
-      expect(failure).toBeInstanceOf(Error);
-    }
     for (const [code, message] of [
       [-101, "not found"],
       [-102, "locked"],
@@ -90,7 +71,7 @@ test("only a successful boolean negative establishes absence; malformed and deni
   }
 });
 
-test("native checks cancel on abort and timeout, ignoring callbacks after cancellation", async () => {
+test("legacy native launches cancel on abort and timeout, ignoring late callbacks", async () => {
   const host = { document: {} };
   let callback: (message: string) => void = () => {};
   let cancelled = 0;
@@ -112,7 +93,7 @@ test("native checks cancel on abort and timeout, ignoring callbacks after cancel
   const controller = new AbortController();
   try {
     const pending = adapter
-      .check({ appId: "youtube.leanback.v4", signal: controller.signal })
+      .launch({ appId: "youtube.leanback.v4", signal: controller.signal })
       .catch((error: unknown) => error);
     controller.abort(new Error("cancelled"));
     callback('{"returnValue":true,"exist":true}');

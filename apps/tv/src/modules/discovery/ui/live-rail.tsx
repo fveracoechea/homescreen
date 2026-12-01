@@ -33,23 +33,23 @@ const styles = tv({
 });
 const classes = styles();
 
-interface LiveRailProps {
-  section: "trending" | "popular" | "trailers";
-  category: DiscoveryQuery["category"];
+interface RailLabel {
   label: string;
 }
 
-function RailSkeleton(props: Pick<LiveRailProps, "section" | "label">) {
+type LiveRailProps = DiscoveryQuery & RailLabel;
+
+function RailSkeleton(props: Pick<LiveRailProps, "section"> & RailLabel) {
   const { section, label } = props;
   return <CarouselSkeleton label={label} size={section === "trailers" ? "wide" : "compact"} />;
 }
 
 export function DeferredRail(props: LiveRailProps) {
-  const { section, category, label } = props;
+  const { label: _label, ...query } = props;
   const root = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const result = useQuery({
-    ...MediaCatalog.discovery({ section, category }),
+    ...MediaCatalog.discovery(query),
     enabled: visible,
   });
   useLayoutEffect(
@@ -72,22 +72,22 @@ export function DeferredRail(props: LiveRailProps) {
   );
   return (
     <div ref={root} onFocusCapture={() => setVisible(true)}>
-      <Rail section={section} category={category} label={label} result={result} />
+      <Rail {...props} result={result} />
     </div>
   );
 }
 
 export function LiveRail(props: LiveRailProps) {
-  const { section, category, label } = props;
-  const result = MediaCatalog.useDiscovery({ section, category });
-  return <Rail section={section} category={category} label={label} result={result} />;
+  const { label: _label, ...query } = props;
+  const result = MediaCatalog.useDiscovery(query);
+  return <Rail {...props} result={result} />;
 }
 
-interface RailProps extends LiveRailProps {
+interface RailQueryResult {
   result: ReturnType<typeof MediaCatalog.useDiscovery>;
 }
 
-function Rail(props: RailProps) {
+function Rail(props: LiveRailProps & RailQueryResult) {
   const { section, category, label, result } = props;
   const url = useLocation({ select: (location) => location.href });
   const router = useRouter();
