@@ -10,7 +10,7 @@ import { Movie } from "./modules/movie/main";
 import { Tv } from "./modules/tv/main";
 import { Launcher } from "./modules/launcher/main";
 import { Navigation } from "./modules/navigation/main";
-import { routeHref } from "./lib/file-location";
+import { routeHref } from "./lib/file-history";
 
 const shell = tv({
   slots: {
