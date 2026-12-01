@@ -281,12 +281,33 @@ test("rejected inputs, duplicates, full lists and impossible moves leave storage
   }
 });
 
-test("corrupt, oversized and unknown-version storage recovers without rewriting or reading unrelated keys", async () => {
+test("invalid preferences recover without rewriting storage or reading unrelated keys", async () => {
   for (const raw of [
     "{",
     "null",
+    "{}",
+    "[]",
+    '{"version":"1","favorites":[]}',
+    '{"version":3,"favorites":[]}',
     '{"version":2,"favorites":[]}',
-    '{"version":1,"favorites":[{"name":"A","appId":"id"},{"name":"B","appId":"id"}]}',
+    '{"version":1,"favorites":[],"extra":true}',
+    '{"version":1,"favorites":[{"name":"A","appId":""}]}',
+    '{"version":1,"favorites":[{"name":"A","appId":"id"},{"name":"B","appId":" id "}]}',
+    '{"version":2,"favorites":[],"customApps":[{"name":"Max","appId":"com.hbo.hbomax"}]}',
+    '{"version":2,"favorites":[],"customApps":[{"name":"A","appId":"id"},{"name":"B","appId":" id "}]}',
+    '{"version":2,"favorites":[],"customApps":[{"name":"A","appId":"id","extra":true}]}',
+    JSON.stringify({
+      version: 1,
+      favorites: Array.from({ length: 33 }, (_, index) => ({ name: "App", appId: `id.${index}` })),
+    }),
+    JSON.stringify({
+      version: 2,
+      favorites: [],
+      customApps: Array.from({ length: 129 }, (_, index) => ({
+        name: "App",
+        appId: `id.${index}`,
+      })),
+    }),
     " ".repeat(65537),
   ]) {
     const browser = new Window({ url: "https://desktop.invalid" });
@@ -298,6 +319,7 @@ test("corrupt, oversized and unknown-version storage recovers without rewriting 
     try {
       const store = favoritesFor(window);
       expect(store.getSnapshot().favorites).toEqual([]);
+      expect(store.getSnapshot().customApps).toEqual([]);
       expect(store.getSnapshot().preview).toBe(false);
       expect(store.getSnapshot().warning).toContain("could not be read");
       expect(read.mock.calls).toEqual([["homescreen.launcher.favorites"]]);

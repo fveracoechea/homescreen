@@ -4,7 +4,8 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { Favorites, Picker } from "./favorites";
 import type { InventoryState } from "../inventory";
-import { parseFavorites, type Favorite } from "../policy";
+import type { Favorite } from "../policy";
+import { Preferences } from "../preferences";
 
 const key = "homescreen.launcher.favorites";
 
@@ -144,9 +145,9 @@ test("reordering does not wrap, disables edges, preserves identity and focuses e
       await click(root, "Move Beta later");
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Move Beta earlier");
       expect(names(root, "Pinned apps")).toEqual(["Alpha", "Gamma", "Beta"]);
-      expect(
-        parseFavorites(JSON.parse(browser.localStorage.getItem(key) ?? "{}")).favorites,
-      ).toEqual(["Alpha", "Gamma", "Beta"].map((name) => ({ name, appId: name })));
+      expect(Preferences.read(browser.localStorage)?.favorites).toEqual(
+        ["Alpha", "Gamma", "Beta"].map((name) => ({ name, appId: name })),
+      );
       await act(() => render(null, root));
       await act(() => render(<Favorites />, root));
       expect(names(root, "Pinned apps")).toEqual(["Alpha", "Gamma", "Beta"]);
@@ -210,9 +211,7 @@ test("legacy pins preserve configured names/IDs/order and render text safely", a
         ["earlier", "later", "remove"].map((action) => JSON.stringify([appId, action])),
       );
       await click(root, "Pin YouTube");
-      expect(
-        parseFavorites(JSON.parse(browser.localStorage.getItem(key) ?? "{}")).favorites.slice(0, 2),
-      ).toEqual(favorites);
+      expect(Preferences.read(browser.localStorage)?.favorites.slice(0, 2)).toEqual(favorites);
     },
   });
 });
