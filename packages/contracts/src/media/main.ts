@@ -2,13 +2,19 @@ import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import { MediaNotFound, MediaUnavailable } from "./errors";
 import { FilmInput, FilmOutput } from "./film";
-import { CatalogInput, CatalogOutput, DiscoveryOutput, TrendingTodayInput } from "./schemas";
+import {
+  CatalogInput,
+  CatalogOutput,
+  DiscoveryInput,
+  DiscoveryOutput,
+  TrendingTodayInput,
+} from "./schemas";
 
 export { MediaNotFound, MediaUnavailable } from "./errors";
 
 export { FilmInput, FilmOutput } from "./film";
 
-export { DiscoveryItem, DiscoveryOutput, TrendingTodayInput } from "./schemas";
+export { DiscoveryInput, DiscoveryItem, DiscoveryOutput, TrendingTodayInput } from "./schemas";
 
 export { CatalogInput, CatalogOutput } from "./schemas";
 
@@ -20,6 +26,11 @@ export class MediaRpcs extends RpcGroup.make(
   }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),
   Rpc.make("TrendingToday", {
     payload: TrendingTodayInput,
+    success: DiscoveryOutput,
+    error: MediaUnavailable,
+  }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),
+  Rpc.make("Discovery", {
+    payload: DiscoveryInput,
     success: DiscoveryOutput,
     error: MediaUnavailable,
   }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),

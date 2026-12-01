@@ -16,41 +16,26 @@ export default defineConfig({
       override: { transformer: transformEffectDocument },
       filters: {
         mode: "include",
-        operationIds: ["trending-all", "trending-movies", "movie-popular-list"],
-      },
-    },
-    output: {
-      client: "effect",
-      mode: "single",
-      target: "apps/server/src/modules/tmdb/v3.generated.ts",
-      override: {
-        header: false,
-        effect: {
-          version: 4,
-          generate: { param: false, query: false, header: false, body: false, response: true },
-        },
-      },
-    },
-  },
-  v3FilmEffect: {
-    input: {
-      target: "packages/tooling/src/media-api/pinned/v3.openapi",
-      override: { transformer: transformEffectDocument },
-      filters: {
-        mode: "include",
         operationIds: [
+          "trending-all",
+          "trending-movies",
+          "discover-movie",
+          "movie-now-playing-list",
+          "movie-popular-list",
           "movie-details",
           "movie-credits",
           "movie-videos",
           "movie-watch-providers",
           "movie-release-dates",
+          "tv-series-on-the-air-list",
+          "tv-series-videos",
         ],
       },
     },
     output: {
       client: "effect",
       mode: "single",
-      target: "apps/server/src/modules/tmdb/film.generated.ts",
+      target: "apps/server/src/modules/tmdb/v3.generated.ts",
       override: {
         header: false,
         effect: {

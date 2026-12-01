@@ -7,7 +7,7 @@ import {
   MovieReleaseDatesResponse,
   MovieVideosResponse,
   MovieWatchProvidersResponse,
-} from "./film.generated";
+} from "./v3.generated";
 
 export function filmRequests(client: HttpClient.HttpClient) {
   const read = <S extends Schema.ConstraintDecoder<unknown, never>>(

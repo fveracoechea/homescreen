@@ -9,6 +9,7 @@ import {
   TrendingAllResponse,
   TrendingMoviesResponse,
 } from "./v3.generated";
+import { discoveryReads } from "./discovery-reads";
 
 import { TmdbError } from "./errors";
 
@@ -20,12 +21,13 @@ export type {
   MovieReleaseDatesResponse,
   MovieVideosResponse,
   MovieWatchProvidersResponse,
-} from "./film.generated";
+} from "./v3.generated";
 
 export class Tmdb extends Context.Service<
   Tmdb,
   {
     readonly trendingToday: Effect.Effect<typeof TrendingAllResponse.Type, TmdbError>;
+    readonly discovery: ReturnType<typeof discoveryReads>;
     catalog(
       category: "trending" | "popular",
     ): Effect.Effect<
@@ -92,7 +94,12 @@ export class Tmdb extends Context.Service<
             }),
         ),
       );
-      return Tmdb.of({ trendingToday, catalog, ...filmRequests(client) });
+      return Tmdb.of({
+        trendingToday,
+        catalog,
+        discovery: discoveryReads(client),
+        ...filmRequests(client),
+      });
     }),
   ).pipe(Layer.provide(FetchHttpClient.layer));
 }

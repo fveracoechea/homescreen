@@ -20,6 +20,7 @@ import {
 import { Tmdb } from "../tmdb/main";
 import { card, cardFields, detail, type CardInput } from "./normalize";
 import { discovery, trendingCards } from "./discovery";
+import { discoveryRead } from "./discovery-read";
 import { showDetail } from "./show";
 import { CatalogError, DiscoveryError, type FilmError } from "./errors";
 import { readFilm } from "./film";
@@ -126,6 +127,7 @@ export class MediaCatalog extends Context.Service<
   MediaCatalog,
   {
     readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError>;
+    readonly discovery: ReturnType<typeof discoveryRead>;
     film(input: typeof FilmRequest.Type): Effect.Effect<typeof FilmOutput.Type, FilmError>;
     catalog(
       input: typeof CatalogRpcInput.Type,
@@ -175,7 +177,12 @@ export class MediaCatalog extends Context.Service<
           items: visibleCatalogMovies(results).map(cardFields),
         }).pipe(Effect.mapError(() => new CatalogError({ reason: "invalid-card" })));
       });
-      return MediaCatalog.of({ trendingToday, catalog, film: readFilm(tmdb) });
+      return MediaCatalog.of({
+        trendingToday,
+        catalog,
+        discovery: discoveryRead(tmdb.discovery),
+        film: readFilm(tmdb),
+      });
     }),
   ).pipe(Layer.provide(Tmdb.layer));
 }
