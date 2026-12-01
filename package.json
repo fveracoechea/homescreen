@@ -23,6 +23,7 @@
     "format:check": "bun --no-install packages/tooling/src/command.ts format:check",
     "lint": "bun --no-install packages/tooling/src/command.ts lint",
     "typecheck": "bun packages/tooling/src/typecheck.ts",
+    "typecheck:project": "bun --no-install ./node_modules/.bin/effect-tsgo tsc@7.0.2",
     "server:types": "bun --no-env-file --no-install packages/tooling/src/server-types.ts",
     "test": "bun test --isolate",
     "coverage": "bun run test --coverage --coverage-reporter=text --coverage-reporter=lcov",
