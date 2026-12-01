@@ -12,6 +12,7 @@ import { adapterFor, type TvAdapter } from "../adapter";
 import type { LauncherRuntime } from "../inventory";
 import type { Favorite } from "../policy";
 import { AppLogo } from "./app-logo";
+import { preferenceWarnings } from "./edit-feedback";
 
 const styles = tv({
   slots: {
@@ -79,7 +80,7 @@ function AppTiles(props: AppTilesProps) {
       {favorites.length > 0 && adapter.kind === "unsupported" && (
         <p>App launching is unavailable on this device.</p>
       )}
-      {warning && <output className={classes.notice()}>{warning}</output>}
+      {warning && <output className={classes.notice()}>{preferenceWarnings[warning]}</output>}
     </Section>
   );
 }

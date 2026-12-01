@@ -6,12 +6,20 @@ import {
   assertCarouselSnapping,
   assertCarouselEdges,
   assertCarouselReturn,
+  assertDetailPrefetch,
   assertWallpaperRotation,
 } from "./navigation.scenarios";
 import type { BrowserScenario } from "../scenario";
 import { serveMediaFixture } from "../media-server";
 
 export const scenarios = [
+  {
+    name: "detail-prefetch",
+    source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+    async setup({ fileUrl }) {
+      return { ...serveMediaFixture(fileUrl), run: assertDetailPrefetch };
+    },
+  },
   {
     name: "home-wallpaper-rotation",
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "@tanstack/react-router";
+import { useLocation, useRouter } from "@tanstack/react-router";
 import { tv } from "tailwind-variants";
 import { ClapperboardIcon, TvIcon } from "lucide-react";
 import { CardLink } from "../../../components/card/card";
@@ -90,6 +90,7 @@ interface RailProps extends LiveRailProps {
 function Rail(props: RailProps) {
   const { section, category, label, result } = props;
   const url = useLocation({ select: (location) => location.href });
+  const router = useRouter();
   if (result.isPending) return <RailSkeleton section={section} label={label} />;
   if (result.isError) return null;
   if (result.data.items.length === 0) return <span data-empty-rail hidden />;
@@ -119,6 +120,14 @@ function Rail(props: RailProps) {
                     returnTo: url,
                   }),
                 )}
+                onFocus={() => {
+                  void router
+                    .preloadRoute({
+                      to: item.kind === "tv" ? "/tv/$id" : "/movies/$id",
+                      params: { id: String(item.id) },
+                    })
+                    .catch(() => {});
+                }}
                 aria-label={`Explore ${item.title}`}
                 data-nav-id={`${section}-${item.kind}-${item.id}`}
                 data-nav-row={section}
