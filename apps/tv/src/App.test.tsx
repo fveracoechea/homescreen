@@ -1,10 +1,12 @@
+import "./testing/dom";
 import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
-import { act } from "preact/test-utils";
-import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
-import { App } from "./App";
-import { FileLocationProvider } from "./lib/file-location";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "@tanstack/react-router";
+import { createFileHistory } from "./lib/file-history";
+import { createTvRouter } from "./router";
 import { MediaCatalog } from "./modules/media-catalog/main";
 import { mediaResponse } from "./testing/media-fixtures";
 
@@ -33,15 +35,15 @@ async function mount(path = "/") {
     client.fetchQuery(MediaCatalog.film({ id: "693134" })),
   ]);
   const root = document.createElement("div");
+  const rootView = createRoot(root);
+  const history = createFileHistory();
+  const router = createTvRouter(client, history);
   document.body.append(root);
-  await act(() =>
-    render(
+  await act(async () =>
+    rootView.render(
       <QueryClientProvider client={client}>
-        <FileLocationProvider>
-          <App />
-        </FileLocationProvider>
+        <RouterProvider router={router} />
       </QueryClientProvider>,
-      root,
     ),
   );
   return {
@@ -49,7 +51,8 @@ async function mount(path = "/") {
     root,
     client,
     async close() {
-      await act(() => render(null, root));
+      await act(async () => rootView.unmount());
+      history.destroy();
       client.clear();
       wire.mockRestore();
       await browser.happyDOM.close();
@@ -69,7 +72,7 @@ test.each(["/", "/settings", "/favorites", "/movies/693134", "/tv/213375", "/mis
       );
       expect(button?.textContent).toContain("Go back to the top");
       button?.focus();
-      await act(() => button?.click());
+      await act(async () => button?.click());
       expect(document.activeElement?.getAttribute("data-nav-id")).toBe(
         path === "/settings" ? "settings" : "overview",
       );
@@ -104,7 +107,9 @@ test("settings edits pinned apps and shows credits without a companion connectio
   const page = await mount();
   try {
     expect(page.root.querySelector("h1")?.id).toBe("home-heading");
-    await act(() => page.root.querySelector<HTMLAnchorElement>("nav a:nth-child(2)")?.click());
+    await act(async () =>
+      page.root.querySelector<HTMLAnchorElement>("nav a:nth-child(2)")?.click(),
+    );
     expect(page.root.querySelector("h1")?.textContent).toBe("Settings");
     expect(page.root.textContent).not.toContain("Not configured");
     expect(page.root.querySelector('[aria-labelledby="credits-heading"]')?.textContent).toContain(
@@ -112,13 +117,13 @@ test("settings edits pinned apps and shows credits without a companion connectio
     );
     expect(page.root.querySelector("#add-apps")?.getAttribute("aria-expanded")).toBe("false");
     expect(page.root.querySelector("#app-search") === null).toBe(true);
-    await act(() =>
+    await act(async () =>
       page.root.querySelector<HTMLButtonElement>('[aria-label="Move Netflix earlier"]')?.click(),
     );
     expect(page.root.querySelector('[aria-label="Pinned apps"] li h3')?.textContent).toBe(
       "Netflix",
     );
-    await act(() => page.root.querySelector<HTMLAnchorElement>("nav a")?.click());
+    await act(async () => page.root.querySelector<HTMLAnchorElement>("nav a")?.click());
     expect(
       page.root.querySelector('[aria-label="Your Apps"] button')?.getAttribute("aria-label"),
     ).toBe("Preview Netflix");
@@ -150,7 +155,7 @@ test("shell navigation and search-only history preserve content focus memory", a
     const second = page.root.querySelector<HTMLButtonElement>('[aria-label="Preview Netflix"]');
     second?.focus();
     const id = second?.dataset.navId;
-    await act(() => {
+    await act(async () => {
       const settings = page.root.querySelector<HTMLAnchorElement>("nav a:nth-child(2)");
       settings?.focus();
       settings?.click();
@@ -166,8 +171,8 @@ test("shell navigation and search-only history preserve content focus memory", a
     expect(page.root.querySelector("h1")?.id).toBe("home-heading");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe(id);
     const remembered = document.activeElement;
-    page.browser.history.pushState(null, "", "?route=%2F%3Fsearch%3Donly");
-    await act(() => {
+    await act(async () => {
+      page.browser.history.pushState(null, "", "?route=%2F%3Fsearch%3Donly");
       page.browser.dispatchEvent(new page.browser.PopStateEvent("popstate"));
     });
     expect(document.activeElement === remembered).toBe(true);

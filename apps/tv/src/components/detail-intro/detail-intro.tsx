@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import type { ReactNode } from "react";
 import { tv } from "tailwind-variants";
 import { Backdrop } from "../backdrop/backdrop";
 import { Page, Stack } from "../layout/layout";
@@ -23,20 +23,20 @@ interface DetailIntroProps {
   title: string;
   titleId: string;
   label: string;
-  subtitle?: ComponentChildren;
+  subtitle?: ReactNode;
   image: string | null;
   poster: string | null;
-  actions?: ComponentChildren;
-  children: ComponentChildren;
+  actions?: ReactNode;
+  children: ReactNode;
 }
 
 export function DetailIntro(props: DetailIntroProps) {
   const { title, titleId, label, subtitle, image, poster, actions, children } = props;
   return (
     <Backdrop image={image} labelledBy={titleId}>
-      <Page data-slot="detail-intro" class={classes.page()}>
+      <Page data-slot="detail-intro" className={classes.page()}>
         {actions}
-        <div data-slot="detail-layout" class={classes.layout()}>
+        <div data-slot="detail-layout" className={classes.layout()}>
           {poster ? (
             <MediaImage
               src={poster}
@@ -46,25 +46,25 @@ export function DetailIntro(props: DetailIntroProps) {
               )}
               alt={`${title} poster`}
               data-slot="detail-poster"
-              class={classes.poster()}
+              className={classes.poster()}
               width={360}
               height={540}
             />
           ) : (
             <div
               data-slot="detail-poster-placeholder"
-              class={classes.poster({ class: "invisible" })}
+              className={classes.poster({ class: "invisible" })}
               aria-hidden="true"
             />
           )}
-          <Stack data-slot="detail-content" class={classes.copy()}>
+          <Stack data-slot="detail-content" className={classes.copy()}>
             <header data-slot="detail-header">
               <Stack space="tight">
                 <Text
                   as="p"
                   size="caption"
                   tone="muted"
-                  class="font-semibold"
+                  className="font-semibold"
                   data-slot="detail-kind"
                 >
                   {label}
@@ -86,10 +86,10 @@ export function DetailIntro(props: DetailIntroProps) {
 export function DetailIntroLoading() {
   return (
     <Backdrop image={null} labelledBy="detail-loading">
-      <Page data-slot="detail-loading" class={classes.page()}>
-        <div data-slot="detail-layout" class={classes.layout()}>
-          <div class={classes.copy({ class: classes.loading() })}>
-            <span id="detail-loading" class="sr-only">
+      <Page data-slot="detail-loading" className={classes.page()}>
+        <div data-slot="detail-layout" className={classes.layout()}>
+          <div className={classes.copy({ class: classes.loading() })}>
+            <span id="detail-loading" className="sr-only">
               Loading movie details
             </span>
           </div>

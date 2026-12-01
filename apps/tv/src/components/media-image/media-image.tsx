@@ -1,5 +1,4 @@
-import type { ComponentProps } from "preact";
-import { useState } from "preact/hooks";
+import { type ComponentProps, useState } from "react";
 
 interface MediaImageProps extends Omit<
   ComponentProps<"img">,

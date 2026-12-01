@@ -1,4 +1,4 @@
-import { useQuery, type UseQueryResult } from "@tanstack/preact-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
 function useFilmResult(): UseQueryResult<number> {
   return useQuery({ queryKey: ["film"], queryFn: () => Promise.resolve(1) });

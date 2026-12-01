@@ -1,8 +1,7 @@
 import { hc, type InferRequestType, type InferResponseType } from "hono/client";
 import type { MediaAppType } from "@homescreen/server/rpc";
-import { useQuery, queryOptions, useQueryClient, type QueryState } from "@tanstack/preact-query";
-import { useCallback } from "preact/hooks";
-import { useSyncExternalStore } from "preact/compat";
+import { useQuery, queryOptions, useQueryClient, type QueryState } from "@tanstack/react-query";
+import { useCallback, useSyncExternalStore } from "react";
 import { Effect } from "effect";
 import { MediaUnavailable } from "@homescreen/contracts/media/main";
 import { MediaApi } from "../media-api/main";

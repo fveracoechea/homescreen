@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import type { ReactNode } from "react";
 import { tv } from "tailwind-variants";
 
 const corner = tv({
@@ -11,13 +11,13 @@ const corner = tv({
 });
 
 interface CardCornerProps {
-  children: ComponentChildren;
+  children: ReactNode;
 }
 
 export function CardCorner(props: CardCornerProps) {
   const { children } = props;
   return (
-    <span class={corner()} aria-hidden="true">
+    <span className={corner()} aria-hidden="true">
       {children}
     </span>
   );

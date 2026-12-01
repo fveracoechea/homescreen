@@ -1,4 +1,4 @@
-import type { ComponentProps, ComponentChildren } from "preact";
+import type { ComponentProps, ReactNode } from "react";
 import { tv } from "tailwind-variants";
 import { focusRing } from "../focus";
 
@@ -23,39 +23,36 @@ const input = tv({
 });
 const styles = field();
 
-interface FormProps extends Omit<ComponentProps<"form">, "class" | "className"> {
-  class?: string;
+interface FormProps extends Omit<ComponentProps<"form">, "className"> {
+  className?: string;
 }
-interface InputProps extends Omit<
-  ComponentProps<"input">,
-  "class" | "className" | "role" | "type"
-> {
-  class?: string;
+interface InputProps extends Omit<ComponentProps<"input">, "className" | "role" | "type"> {
+  className?: string;
 }
 
 export function Form(props: FormProps) {
-  const { class: className, ...rest } = props;
-  return <form {...rest} class={form({ class: className })} />;
+  const { className, ...rest } = props;
+  return <form {...rest} className={form({ class: className })} />;
 }
 
 interface FieldProps {
   htmlFor: string;
   label: string;
   hint?: string;
-  children: ComponentChildren;
+  children: ReactNode;
 }
 
 /** Hint IDs are stable so native controls can reference them explicitly. */
 export function Field(props: FieldProps) {
   const { htmlFor, label, hint, children } = props;
   return (
-    <div class={styles.root()}>
-      <label class={styles.label()} htmlFor={htmlFor}>
+    <div className={styles.root()}>
+      <label className={styles.label()} htmlFor={htmlFor}>
         {label}
       </label>
       {children}
       {hint && (
-        <p id={`${htmlFor}-hint`} class={styles.hint()}>
+        <p id={`${htmlFor}-hint`} className={styles.hint()}>
           {hint}
         </p>
       )}
@@ -65,6 +62,6 @@ export function Field(props: FieldProps) {
 
 /** Text entry preserves native editing keys instead of remote focus movement. */
 export function Input(props: InputProps) {
-  const { class: className, ...rest } = props;
-  return <input {...rest} type="text" class={input({ class: className })} />;
+  const { className, ...rest } = props;
+  return <input {...rest} type="text" className={input({ class: className })} />;
 }

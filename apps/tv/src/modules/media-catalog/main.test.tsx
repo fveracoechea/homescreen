@@ -1,10 +1,12 @@
+import "../../testing/dom";
 import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
-import { act } from "preact/test-utils";
-import { isCancelledError, QueryClient, QueryClientProvider } from "@tanstack/preact-query";
-import { App } from "../../App";
-import { FileLocationProvider } from "../../lib/file-location";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
+import { isCancelledError, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "@tanstack/react-router";
+import { createFileHistory } from "../../lib/file-history";
+import { createTvRouter } from "../../router";
 import { discoveryRpcResponse } from "../../testing/media-fixtures";
 import { MediaCatalog as LiveMedia, type LiveFilmDetails } from "./main";
 
@@ -139,22 +141,23 @@ async function mount(route = "/") {
   });
   document.head.innerHTML = '<meta name="homescreen-media" content="live">';
   const root = document.createElement("div");
+  const rootView = createRoot(root);
+  const history = createFileHistory();
+  const router = createTvRouter(client, history);
   document.body.append(root);
-  await act(() =>
-    render(
+  await act(async () =>
+    rootView.render(
       <QueryClientProvider client={client}>
-        <FileLocationProvider>
-          <App />
-        </FileLocationProvider>
+        <RouterProvider router={router} />
       </QueryClientProvider>,
-      root,
     ),
   );
   return {
     root,
     browser,
     async dispose() {
-      await act(() => render(null, root));
+      await act(async () => rootView.unmount());
+      history.destroy();
       client.clear();
       await browser.happyDOM.close();
     },
@@ -278,8 +281,10 @@ test("failed live refresh hides retained recommendations and remote navigation r
     await flush();
     expect(fixture.root.querySelector("#trending-panel")?.textContent).toContain(movie.title);
     wire.mockRejectedValue(new Error("upstream unavailable"));
-    await client.refetchQueries({
-      queryKey: LiveMedia.discovery({ section: "trending", category: "today" }).queryKey,
+    await act(async () => {
+      await client.refetchQueries({
+        queryKey: LiveMedia.discovery({ section: "trending", category: "today" }).queryKey,
+      });
     });
     await flush();
     expect(
@@ -307,7 +312,7 @@ test("failed live refresh hides retained recommendations and remote navigation r
         },
       ),
     );
-    await act(() =>
+    await act(async () =>
       fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-home"]')?.click(),
     );
     await flush();
@@ -349,7 +354,7 @@ test("live detail pending and error recovery remains remote reachable and retrie
     wire.mockImplementation(
       Object.assign(async () => Response.json(detail), { preconnect: globalThis.fetch.preconnect }),
     );
-    await act(() =>
+    await act(async () =>
       fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-movie-details"]')?.click(),
     );
     await flush();
@@ -409,20 +414,20 @@ test("live Home renders Trending Today through RPC while other reads stay on GET
     ),
   );
   const root = document.createElement("div");
+  const rootView = createRoot(root);
+  const history = createFileHistory();
+  const router = createTvRouter(client, history);
   document.body.append(root);
   try {
     await client.fetchQuery(LiveMedia.discovery({ section: "trending", category: "today" }));
     await client.fetchQuery(LiveMedia.discovery({ section: "trailers", category: "popular" }));
     await client.fetchQuery(LiveMedia.discovery({ section: "popular", category: "streaming" }));
     await client.fetchQuery(LiveMedia.film({ id: "11" }));
-    await act(() =>
-      render(
+    await act(async () =>
+      rootView.render(
         <QueryClientProvider client={client}>
-          <FileLocationProvider>
-            <App />
-          </FileLocationProvider>
+          <RouterProvider router={router} />
         </QueryClientProvider>,
-        root,
       ),
     );
     expect(root.querySelector("h1")?.id).toBe("home-heading");
@@ -463,7 +468,8 @@ test("live Home renders Trending Today through RPC while other reads stay on GET
       ),
     ).toBe(true);
   } finally {
-    await act(() => render(null, root));
+    await act(async () => rootView.unmount());
+    history.destroy();
     client.clear();
     wire.mockRestore();
     await browser.happyDOM.close();

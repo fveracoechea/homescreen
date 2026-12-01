@@ -30,11 +30,15 @@ export function DetailFacts(props: DetailFactsProps) {
   const { label, certification, genres, runtime = 0 } = props;
   if (!certification && !genres.length && runtime <= 0) return null;
   return (
-    <ul data-slot="detail-facts" class={classes.list()} aria-label={label}>
+    <ul data-slot="detail-facts" className={classes.list()} aria-label={label}>
       {(certification || genres.length > 0) && (
-        <li data-slot="classification-group" class={classes.group()}>
+        <li data-slot="classification-group" className={classes.group()}>
           {certification && (
-            <span data-slot="certification" class={classes.badge()} aria-label="US certification">
+            <span
+              data-slot="certification"
+              className={classes.badge()}
+              aria-label="US certification"
+            >
               {certification}
             </span>
           )}
@@ -42,8 +46,8 @@ export function DetailFacts(props: DetailFactsProps) {
         </li>
       )}
       {runtime > 0 && (
-        <li data-slot="runtime" class={classes.runtime()}>
-          <Icon name="clock" class="size-5" />
+        <li data-slot="runtime" className={classes.runtime()}>
+          <Icon name="clock" className="size-5" />
           {runtime >= 60 ? `${Math.floor(runtime / 60)}h ${runtime % 60}m` : `${runtime}m`}
         </li>
       )}

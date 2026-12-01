@@ -1,5 +1,5 @@
-import { useState } from "preact/hooks";
-import { AppWindowIcon } from "lucide-preact";
+import { useState } from "react";
+import { AppWindowIcon } from "lucide-react";
 import { catalogByTarget } from "../catalog";
 
 interface AppLogoProps {
@@ -14,11 +14,11 @@ export function AppLogo(props: AppLogoProps) {
     <img
       src={`./media/${logo}`}
       alt=""
-      class="h-full w-full object-contain"
+      className="h-full w-full object-contain"
       decoding="async"
       onError={() => setFailedLogo(logo)}
     />
   ) : (
-    <AppWindowIcon aria-hidden="true" class="h-full max-h-14 w-full max-w-14" />
+    <AppWindowIcon aria-hidden="true" className="h-full max-h-14 w-full max-w-14" />
   );
 }

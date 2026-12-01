@@ -1,4 +1,4 @@
-import { ClapperboardIcon } from "lucide-preact";
+import { ClapperboardIcon } from "lucide-react";
 import { Carousel, CarouselItem } from "../../components/carousel/carousel";
 import { EmptyState } from "../../components/empty-state/empty-state";
 import { Section } from "../../components/section/section";
@@ -15,7 +15,7 @@ export function Videos(props: VideosProps) {
   const { title, artwork, videos } = props;
   return (
     <Section title="Videos" headingId="videos-heading">
-      <Stack class="lg:[--rail-inset:var(--space-stack)]">
+      <Stack className="lg:[--rail-inset:var(--space-stack)]">
         {videos.length === 0 ? (
           <EmptyState
             icon={<ClapperboardIcon strokeWidth={1.5} />}

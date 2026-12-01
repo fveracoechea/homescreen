@@ -1,10 +1,12 @@
+import "../../../testing/dom";
 import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
-import { act } from "preact/test-utils";
-import { App } from "../../../App";
-import { FileLocationProvider } from "../../../lib/file-location";
-import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
+import { RouterProvider } from "@tanstack/react-router";
+import { createFileHistory } from "../../../lib/file-history";
+import { createTvRouter } from "../../../router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { mediaResponse } from "../../../testing/media-fixtures";
 
 async function mount(route: string, live = false) {
@@ -28,15 +30,15 @@ async function mount(route: string, live = false) {
     : undefined;
   const client = new QueryClient();
   const root = document.createElement("div");
+  const rootView = createRoot(root);
+  const history = createFileHistory();
+  const router = createTvRouter(client, history);
   document.body.append(root);
-  await act(() =>
-    render(
+  await act(async () =>
+    rootView.render(
       <QueryClientProvider client={client}>
-        <FileLocationProvider>
-          <App />
-        </FileLocationProvider>
+        <RouterProvider router={router} />
       </QueryClientProvider>,
-      root,
     ),
   );
   if (!live)
@@ -47,7 +49,8 @@ async function mount(route: string, live = false) {
     root,
     browser,
     async dispose() {
-      await act(() => render(null, root));
+      await act(async () => rootView.unmount());
+      history.destroy();
       client.clear();
       wire?.mockRestore();
       await browser.happyDOM.close();
@@ -312,9 +315,9 @@ test("live TV cards open internal details and Back restores the selected categor
     const link = page.root.querySelector<HTMLAnchorElement>('[data-nav-id="popular-tv-22"]');
     expect(link?.getAttribute("target")).toBeNull();
     expect(link?.href).toContain("%2Ftv%2F22");
-    await act(() => link?.focus());
+    await act(async () => link?.focus());
     await flush();
-    await act(() => link?.click());
+    await act(async () => link?.click());
     await flush();
     expect(page.root.querySelector("#show-title")?.textContent).toBe("Live series");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
@@ -333,11 +336,11 @@ test("live TV cards open internal details and Back restores the selected categor
       await flush();
     }
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("popular-tv-22");
-    await act(() =>
+    await act(async () =>
       page.root.querySelector<HTMLAnchorElement>('[data-nav-id="popular-tv-22"]')?.click(),
     );
     await flush();
-    await act(() =>
+    await act(async () =>
       page.root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]')?.click(),
     );
     await flush();
@@ -424,7 +427,7 @@ test("TV loading and failure retain shell navigation and expose a working retry"
         preconnect: globalThis.fetch.preconnect,
       }),
     );
-    await act(() =>
+    await act(async () =>
       page.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-tv-details"]')?.click(),
     );
     await flush();
@@ -441,7 +444,9 @@ test("unknown TV deep links retain an actionable home recovery", async () => {
   const { root } = fixture;
   try {
     expect(root.querySelector("h1")?.textContent).toBe("Unable to load TV details");
-    await act(() => root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]')?.click());
+    await act(async () =>
+      root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]')?.click(),
+    );
     await flush();
     await flush();
     expect(root.querySelector("h1")?.id).toBe("home-heading");

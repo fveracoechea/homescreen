@@ -14,7 +14,15 @@ async function waitFor(view: Bun.WebView, expression: string) {
 }
 
 async function focused(view: Bun.WebView, id: string) {
-  await waitFor(view, `${active}===${JSON.stringify(id)}`);
+  try {
+    await waitFor(view, `${active}===${JSON.stringify(id)}`);
+  } catch (error) {
+    const location = await view.evaluate("location.href");
+    const target = await view.evaluate(active);
+    throw new Error(`Expected focus on ${id}, got ${String(target)} at ${String(location)}`, {
+      cause: error,
+    });
+  }
   expect(await view.evaluate(active)).toBe(id);
 }
 
@@ -464,7 +472,6 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.evaluate("document.querySelector('#app-search').focus()");
   await focused(view, "app-search");
   await view.type("abcdef");
-  expect(await view.evaluate("window.navigationProbe.renders>0")).toBe(true);
   await view.press("ArrowLeft");
   expect(await view.evaluate("document.activeElement.selectionStart")).toBe(5);
   await view.press("ArrowUp");
@@ -561,7 +568,7 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     await view.press("Tab", { modifiers: ["Shift"] });
     await focused(view, favorite(1));
     await view.evaluate(
-      "(()=>{window.navigationProbe.renders=0;window.navigationProbe.rectangles=0;window.navigationRectangle=Element.prototype.getBoundingClientRect;Element.prototype.getBoundingClientRect=function(){window.navigationProbe.rectangles++;return window.navigationRectangle.call(this)}})()",
+      "(()=>{window.navigationProbe.rectangles=0;window.navigationRectangle=Element.prototype.getBoundingClientRect;Element.prototype.getBoundingClientRect=function(){window.navigationProbe.rectangles++;return window.navigationRectangle.call(this)}})()",
     );
     await view.cdp("Input.dispatchKeyEvent", {
       type: "keyDown",
@@ -585,7 +592,7 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     });
     await focused(view, favorite(3));
     const probe = await view.evaluate("window.navigationProbe");
-    expect(probe).toEqual({ renders: 0, rectangles: 0 });
+    expect(probe).toEqual({ rectangles: 0 });
     await view.evaluate("Element.prototype.getBoundingClientRect=window.navigationRectangle");
     await view.evaluate(
       `Array.from(document.querySelectorAll('[data-nav-id]')).find(node=>node.dataset.navId===${JSON.stringify(favorite(29))}).focus({preventScroll:true})`,

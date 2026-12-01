@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "preact/hooks";
-import { useSyncExternalStore } from "preact/compat";
-import { useMutation } from "@tanstack/preact-query";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { tv } from "tailwind-variants";
 import { CardButton } from "../../../components/card/card";
 import { Button } from "../../../components/button/button";
@@ -66,7 +65,7 @@ function AppTiles(props: AppTilesProps) {
       {favorites.length ? (
         <Carousel
           size="compact"
-          class={classes.rail()}
+          className={classes.rail()}
           aria-label="Your Apps"
           navigationRow={adapter.kind === "unsupported" ? undefined : appTileRow}
         >
@@ -80,7 +79,7 @@ function AppTiles(props: AppTilesProps) {
       {favorites.length > 0 && adapter.kind === "unsupported" && (
         <p>App launching is unavailable on this device.</p>
       )}
-      {warning && <output class={classes.notice()}>{warning}</output>}
+      {warning && <output className={classes.notice()}>{warning}</output>}
     </Section>
   );
 }
@@ -116,7 +115,7 @@ function AppTile(props: AppTileProps) {
     <CarouselItem>
       <CardButton
         ref={tile}
-        class={styles({ brand: catalog?.brand }).tile()}
+        className={styles({ brand: catalog?.brand }).tile()}
         aria-label={`${simulated ? "Preview" : "Open"} ${app.name}`}
         disabled={!supported || missing}
         aria-busy={launch.isPending}
@@ -129,14 +128,14 @@ function AppTile(props: AppTileProps) {
           if (!launch.isPending) launch.mutate();
         }}
       >
-        <span class={classes.logo()}>
+        <span className={classes.logo()}>
           <AppLogo appId={app.appId} />
         </span>
       </CardButton>
-      <span class={classes.name()}>{app.name}</span>
-      {missing && <p class={classes.notice()}>Not installed</p>}
+      <span className={classes.name()}>{app.name}</span>
+      {missing && <p className={classes.notice()}>Not installed</p>}
       {check.isError && (
-        <p class={classes.notice()} role="alert">
+        <p className={classes.notice()} role="alert">
           {check.error.message}
         </p>
       )}
@@ -159,7 +158,7 @@ function AppTile(props: AppTileProps) {
       {launch.isError && <p role="alert">{launch.error.message}</p>}
       {launch.isPending && <output>Opening {app.name}</output>}
       {launch.isSuccess && (
-        <output class={classes.notice()}>
+        <output className={classes.notice()}>
           {simulated
             ? `${app.name} preview only. Simulated launch; no app was launched.`
             : `${app.name} launch requested.`}

@@ -1,7 +1,7 @@
-import { useLocation } from "preact-iso";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 
 interface CategoryInput<Value extends string> {
-  name: string;
+  name: "trending" | "trailers" | "popular";
   fallback: Value;
   options: readonly { value: Value }[];
 }
@@ -9,15 +9,17 @@ interface CategoryInput<Value extends string> {
 /** The URL retains each category so Back can restore its originating card. */
 export function useCategory<Value extends string>(input: CategoryInput<Value>) {
   const { name, fallback, options } = input;
-  const { query, route } = useLocation();
-  const requested = query[name];
+  const requested = useSearch({ from: "/", select: (search) => search[name] });
+  const navigate = useNavigate({ from: "/" });
   const value = options.find((option) => option.value === requested)?.value ?? fallback;
   return {
     value,
     select(this: void, value: string) {
-      const next = new URLSearchParams(query);
-      next.set(name, value);
-      route(`/?${next}`, true);
+      navigate({
+        to: "/",
+        replace: true,
+        search: (previous) => ({ ...previous, [name]: value }),
+      }).catch(() => {});
     },
   };
 }
