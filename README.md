@@ -33,6 +33,23 @@ The five workspaces are `apps/tv`, `apps/server`, `packages/contracts`, `package
 Each owns its dependencies and TypeScript configuration.
 Shared dependency versions live in the root catalog; internal dependencies use `workspace:*`.
 
+### TypeScript editor diagnostics
+
+After the frozen install, open the repository in Neovim 0.11 or later with Bun on `PATH`.
+Run this command from the repository root:
+
+```sh
+nvim --clean --cmd 'luafile .nvim/effect.lua'
+```
+
+This starts only the workspace-pinned Effect TSGo for TypeScript and TSX.
+For another editor that accepts a custom stdio server, set its working directory to the repository root.
+Use `bun --no-env-file run --silent typecheck:project --lsp --stdio` and disable its other TypeScript servers.
+
+The editor is optional. The same compiler runs in `bun run typecheck`, with no language server connection.
+To check one project, run `bun --no-env-file run typecheck:project -p apps/server/tsconfig.json` or substitute another project config.
+If Hono RPC declarations are missing or stale, run `bun run server:types` or the full typecheck.
+
 ## Nix packages
 
 The flake supports `x86_64-linux`.

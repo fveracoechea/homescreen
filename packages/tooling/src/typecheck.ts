@@ -4,10 +4,6 @@ if (await Bun.file("apps/server/src/rpc.ts").exists()) {
   await buildServerTypes();
 }
 
-const compiler = Bun.fileURLToPath(
-  new URL("./bin/tsc", import.meta.resolve("typescript7/package.json")),
-);
-
 for (const [pattern, config] of [
   ["packages/tooling/src/**/*.{ts,tsx}", "packages/tooling/tsconfig.json"],
   [
@@ -22,9 +18,9 @@ for (const [pattern, config] of [
 ] as const) {
   if (!Array.from(new Bun.Glob(pattern).scanSync()).some((file) => !/\.data\.tsx?$/.test(file)))
     continue;
-  const child = Bun.spawn([process.execPath, compiler, "-p", config], {
-    stdout: "inherit",
-    stderr: "inherit",
-  });
+  const child = Bun.spawn(
+    [process.execPath, "--no-env-file", "run", "--silent", "typecheck:project", "-p", config],
+    { stdout: "inherit", stderr: "inherit" },
+  );
   if ((await child.exited) !== 0) process.exit(1);
 }
