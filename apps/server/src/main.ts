@@ -2,60 +2,23 @@ import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
 import { Config, Effect, Layer, Schema, SchemaTransformation } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
-import { MediaNotFound, MediaRpcs, MediaUnavailable } from "@homescreen/contracts/media/main";
+import { MediaRpcs, WeatherUnavailable } from "@homescreen/contracts/media/main";
 import { MediaCatalog } from "./modules/media-catalog/main";
 import { Weather } from "./modules/weather/main";
 import { admitRpc } from "./rpc-http";
-import { discoveryHandler } from "./discovery-rails-rpc";
-import { handleShow } from "./show-rpc";
-import { readWeatherRpc } from "./weather-rpc";
+import { redactDetail, redactMedia, redactRpc } from "./rpc-errors";
 
 const mediaHandlers = MediaRpcs.toLayer(
   Effect.gen(function* () {
     const catalog = yield* MediaCatalog;
     const weather = yield* Weather;
     return MediaRpcs.of({
-      Discovery: discoveryHandler(catalog.discovery),
-      Film: (input) =>
-        catalog.film(input).pipe(
-          Effect.catch(
-            Effect.fnUntraced(function* (error) {
-              if (error.reason === "not-found") return yield* new MediaNotFound({ id: input.id });
-              yield* Effect.logWarning("Film unavailable", error.reason);
-              return yield* new MediaUnavailable();
-            }),
-          ),
-          Effect.catchDefect(
-            Effect.fnUntraced(function* () {
-              yield* Effect.logError("Film unavailable: defect");
-              return yield* new MediaUnavailable();
-            }),
-          ),
-        ),
-      Catalog: (input) =>
-        catalog.catalog(input).pipe(
-          Effect.tapError((error) => Effect.logWarning("Catalog unavailable", error.reason)),
-          Effect.mapError(() => new MediaUnavailable()),
-          Effect.catchDefect(
-            Effect.fnUntraced(function* () {
-              yield* Effect.logError("Catalog unavailable: defect");
-              return yield* new MediaUnavailable();
-            }),
-          ),
-        ),
-      TrendingToday: () =>
-        catalog.trendingToday.pipe(
-          Effect.tapError((error) => Effect.logWarning("TrendingToday unavailable", error.reason)),
-          Effect.mapError(() => new MediaUnavailable()),
-          Effect.catchDefect(
-            Effect.fnUntraced(function* () {
-              yield* Effect.logError("TrendingToday unavailable: defect");
-              return yield* new MediaUnavailable();
-            }),
-          ),
-        ),
-      Show: (input) => handleShow(catalog, input),
-      Weather: () => readWeatherRpc(weather),
+      Discovery: (input) => redactMedia(catalog.discovery(input), "Discovery"),
+      Film: (input) => redactDetail(catalog.film(input), "Film", input.id),
+      Catalog: (input) => redactMedia(catalog.catalog(input), "Catalog"),
+      TrendingToday: () => redactMedia(catalog.trendingToday, "TrendingToday"),
+      Show: (input) => redactDetail(catalog.show(input), "Show", input.id),
+      Weather: () => redactRpc(weather.read, "Weather", () => new WeatherUnavailable()),
     });
   }),
 );
