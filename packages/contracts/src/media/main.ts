@@ -1,22 +1,46 @@
-import { Rpc, RpcGroup } from "effect/rpc";
 import { Schema } from "effect";
+import { Rpc, RpcGroup } from "effect/rpc";
 import { MediaNotFound, MediaUnavailable } from "./errors";
-import { DiscoveryOutput, TrendingTodayInput } from "./schemas";
+import { FilmInput, FilmOutput } from "./film";
+import {
+  CatalogInput,
+  CatalogOutput,
+  DiscoveryInput,
+  DiscoveryOutput,
+  TrendingTodayInput,
+} from "./schemas";
 import { ShowInput, ShowOutput } from "./show";
 
-export { MediaUnavailable } from "./errors";
+export { MediaNotFound, MediaUnavailable } from "./errors";
 
-export { MediaNotFound } from "./errors";
+export { FilmInput, FilmOutput } from "./film";
 
-export { DiscoveryItem, DiscoveryOutput, TrendingTodayInput } from "./schemas";
+export { DiscoveryInput, DiscoveryItem, DiscoveryOutput, TrendingTodayInput } from "./schemas";
+
+export { CatalogInput, CatalogOutput } from "./schemas";
 
 export { ShowInput, ShowOutput } from "./show";
 
 export class MediaRpcs extends RpcGroup.make(
+  Rpc.make("Catalog", {
+    payload: CatalogInput,
+    success: CatalogOutput,
+    error: MediaUnavailable,
+  }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),
   Rpc.make("TrendingToday", {
     payload: TrendingTodayInput,
     success: DiscoveryOutput,
     error: MediaUnavailable,
+  }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),
+  Rpc.make("Discovery", {
+    payload: DiscoveryInput,
+    success: DiscoveryOutput,
+    error: MediaUnavailable,
+  }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),
+  Rpc.make("Film", {
+    payload: FilmInput,
+    success: FilmOutput,
+    error: Schema.Union([MediaNotFound, MediaUnavailable]),
   }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),
   Rpc.make("Show", {
     payload: ShowInput,

@@ -7,7 +7,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { createFileHistory } from "../../../lib/file-history";
 import { createTvRouter } from "../../../router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { mediaResponse } from "../../../testing/media-fixtures";
+import { discoveryRpcResponse, mediaResponse } from "../../../testing/media-fixtures";
 import { showRpcResponse } from "../../../testing/show-rpc-fixture";
 
 async function mount(route: string, live = false) {
@@ -306,13 +306,15 @@ test("live TV cards open internal details and Back restores the selected categor
     Object.assign(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
-        return (
-          (await showRpcResponse(request, () => liveDetails)) ??
-          Response.json({
-            source: "live",
-            items: [{ ...liveDetails.show, kind: "tv", trailer: null }],
-          })
-        );
+        const path = new URL(request.url).pathname;
+        if (path !== "/media/rpc") return mediaResponse(request);
+        const show = await showRpcResponse(request, () => liveDetails);
+        if (show) return show;
+        const { id, title, overview, year, artwork, poster } = liveDetails.show;
+        return discoveryRpcResponse(request, {
+          source: "live",
+          items: [{ id, title, overview, year, artwork, poster, kind: "tv", trailer: null }],
+        });
       },
       { preconnect: globalThis.fetch.preconnect },
     ),

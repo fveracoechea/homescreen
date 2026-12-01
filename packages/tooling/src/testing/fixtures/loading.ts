@@ -1,7 +1,11 @@
 import { expect } from "bun:test";
-import { discoveryRpcResponse, filmFixture } from "@homescreen/tv/testing/media-fixtures";
+import {
+  discoveryRpcResponse,
+  filmFixture,
+  filmRpcResponse,
+} from "@homescreen/tv/testing/media-fixtures";
 import type { BrowserScenario } from "../scenario";
-import { fixtureMedia } from "../media-server";
+import { fixtureMedia, withLocalFilmFixtureImages } from "../media-server";
 
 async function waitFor(view: Bun.WebView, expression: string) {
   await view.evaluate(
@@ -17,14 +21,17 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
     const details = Promise.withResolvers<void>();
     const images = Promise.withResolvers<void>();
     const selected = filmFixture();
+    const imagePath = selected.film.poster?.slice(1);
+    if (!imagePath) throw new Error("Missing loading fixture image");
     const film = {
       ...selected.film,
       title: "A long movie title that spans two lines",
-      artwork: "/art.jpg",
-      poster: "/art.jpg",
+      artwork: `https://image.tmdb.org/t/p/w780${imagePath.replace("/media", "")}`,
+      poster: `https://image.tmdb.org/t/p/w500${imagePath.replace("/media", "")}`,
+      cast: [],
       trailers: [],
     };
-    const index = await Bun.file(new URL(fileUrl)).text();
+    const index = withLocalFilmFixtureImages(await Bun.file(new URL(fileUrl)).text());
     const server = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
@@ -32,6 +39,13 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
         const url = new URL(request.url);
         if (url.pathname === "/media/weather") return Response.json({ weather: null });
         if (url.pathname === "/media/discovery" || url.pathname === "/media/rpc") {
+          if (url.pathname === "/media/rpc") {
+            const response = await filmRpcResponse(request.clone(), async (id) => {
+              if (id !== "693134") await details.promise;
+              return { ...selected, film: { ...film, id: Number(id) } };
+            });
+            if (response) return response;
+          }
           await home.promise;
           if (url.pathname === "/media/rpc")
             return discoveryRpcResponse(request, {
@@ -57,15 +71,9 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
             })),
           });
         }
-        if (url.pathname.startsWith("/media/movies/")) {
-          if (!url.pathname.endsWith("/693134")) await details.promise;
-          return Response.json({ ...selected, film, source: "live", region: "US" });
-        }
-        if (url.pathname === "/art.jpg") {
+        if (url.pathname === imagePath) {
           await images.promise;
-          return new Response(
-            Bun.file(new URL(`../data${selected.film.poster?.slice(1)}`, import.meta.url)),
-          );
+          return new Response(Bun.file(new URL(`../data${imagePath}`, import.meta.url)));
         }
         if (url.pathname === "/main.js" || url.pathname === "/styles.css")
           return new Response(Bun.file(new URL(`.${url.pathname}`, fileUrl)));

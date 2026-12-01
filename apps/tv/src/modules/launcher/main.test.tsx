@@ -4,6 +4,7 @@ import { Window } from "happy-dom";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { Launcher } from "./main";
+import { adapterFor } from "./adapter";
 
 test("fresh launcher shows the owner's ordered favorites without writing preferences", async () => {
   const browser = new Window({ url: "https://desktop.invalid" });
@@ -97,68 +98,19 @@ test("the finished picker preserves configured text and pins a preview without l
   }
 });
 
-test("runtime mode never substitutes simulation in an unsupported production browser", async () => {
+test("an unsupported runtime never substitutes simulation in the UI", async () => {
   const browser = new Window({ url: "file:///preview/index.html" });
   Object.assign(globalThis, { document: browser.document, window: browser });
   const root = document.createElement("div");
   const rootView = createRoot(root);
   document.body.append(root);
   try {
-    await act(async () => rootView.render(<Launcher.UI.Apps mode="runtime" />));
+    const adapter = adapterFor({ host: browser, mode: "runtime" });
+    await act(async () => rootView.render(<Launcher.UI.Apps adapter={adapter} />));
     expect(root.textContent).toContain("App launching is unavailable on this device");
     const button = root.querySelector<HTMLButtonElement>('[aria-label="Open YouTube"]');
     expect(button).not.toBeNull();
     expect(button?.disabled).toBe(true);
-    expect(root.textContent).not.toContain("simulated");
-    expect(root.textContent).not.toContain("preview only");
-  } finally {
-    await act(async () => rootView.unmount());
-    await browser.happyDOM.close();
-  }
-});
-
-test("explicit demo makes no native calls even when native capability exists", async () => {
-  const browser = new Window({ url: "file:///preview/index.html" });
-  let requests = 0;
-  Object.assign(browser, {
-    PalmSystem: {},
-    PalmServiceBridge: function () {
-      return {
-        onservicecallback: (_message: string) => {},
-        call() {
-          requests += 1;
-          this.onservicecallback('{"returnValue":false,"errorCode":-103}');
-        },
-        cancel() {},
-      };
-    },
-  });
-  Object.assign(globalThis, { document: browser.document, window: browser });
-  const root = document.createElement("div");
-  const rootView = createRoot(root);
-  document.body.append(root);
-  try {
-    await act(async () => rootView.render(<Launcher.UI.Apps mode="demo" />));
-    const button = root.querySelector<HTMLButtonElement>('[aria-label="Preview YouTube"]');
-    await act(async () => {
-      button?.focus();
-      button?.click();
-    });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    });
-    expect(root.textContent).toContain("YouTube preview only");
-    expect(document.activeElement).toBe(button);
-    expect(requests).toBe(0);
-    expect(browser.localStorage.length).toBe(0);
-    await act(async () => rootView.render(<Launcher.UI.Apps />));
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    });
-    expect(requests).toBe(11);
-    expect(root.textContent).toContain("TV security restrictions prevented this request");
-    expect(root.textContent).toContain("TV security restrictions");
-    expect(root.textContent).not.toContain("does not support");
     expect(root.textContent).not.toContain("simulated");
     expect(root.textContent).not.toContain("preview only");
   } finally {

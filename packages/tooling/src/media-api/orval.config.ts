@@ -14,7 +14,27 @@ export default defineConfig({
     input: {
       target: "packages/tooling/src/media-api/pinned/v3.openapi",
       override: { transformer: transformEffectDocument },
-      filters: { mode: "include", operationIds: ["trending-all"] },
+      filters: {
+        mode: "include",
+        operationIds: [
+          "trending-all",
+          "trending-movies",
+          "discover-movie",
+          "movie-now-playing-list",
+          "movie-popular-list",
+          "movie-details",
+          "movie-credits",
+          "movie-videos",
+          "movie-watch-providers",
+          "movie-release-dates",
+          "tv-series-on-the-air-list",
+          "tv-series-videos",
+          "tv-series-details",
+          "tv-series-aggregate-credits",
+          "tv-series-watch-providers",
+          "tv-series-content-ratings",
+        ],
+      },
     },
     output: {
       client: "effect",
@@ -35,33 +55,5 @@ export default defineConfig({
       override: { transformer: transformDocument },
     },
     output: zodSchemas("packages/contracts/src/tmdb/v4.generated.ts"),
-  },
-  v3ShowEffect: {
-    input: {
-      target: "packages/tooling/src/media-api/pinned/v3.openapi",
-      override: { transformer: transformEffectDocument },
-      filters: {
-        mode: "include",
-        operationIds: [
-          "tv-series-details",
-          "tv-series-aggregate-credits",
-          "tv-series-videos",
-          "tv-series-watch-providers",
-          "tv-series-content-ratings",
-        ],
-      },
-    },
-    output: {
-      client: "effect",
-      mode: "single",
-      target: "apps/server/src/modules/tmdb/show.generated.ts",
-      override: {
-        header: false,
-        effect: {
-          version: 4,
-          generate: { param: false, query: false, header: false, body: false, response: true },
-        },
-      },
-    },
   },
 });

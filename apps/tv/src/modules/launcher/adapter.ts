@@ -1,4 +1,5 @@
-import { Env } from "../../env";
+import { TvHost, type HostSelection } from "../tv-host/main";
+import { tvHost } from "../../runtime";
 
 export interface TargetRequest {
   appId: string;
@@ -12,7 +13,7 @@ interface LaunchRequest extends TargetRequest {
 export interface TvAdapter {
   scope: string;
   kind: "native" | "demo" | "unsupported";
-  check(this: void, input: TargetRequest): Promise<"installed" | "missing">;
+  check?(this: void, input: TargetRequest): Promise<"installed" | "missing">;
   launch(this: void, input: LaunchRequest): Promise<void>;
 }
 
@@ -53,10 +54,9 @@ function serviceFailure(code: unknown): Error {
 
 function nativeRequest(input: {
   Bridge: new () => ServiceBridge;
-  method: "getAppLoadStatus" | "launch";
   target: LaunchRequest;
 }): Promise<unknown> {
-  const { Bridge, method, target } = input;
+  const { Bridge, target } = input;
   const { appId, signal, params } = target;
   throwIfAborted(signal);
   return new Promise((resolve, reject) => {
@@ -98,8 +98,8 @@ function nativeRequest(input: {
     };
     try {
       bridge.call(
-        `luna://com.webos.applicationManager/${method}`,
-        JSON.stringify(method === "launch" ? { id: appId, params } : { appId }),
+        "luna://com.webos.applicationManager/launch",
+        JSON.stringify({ id: appId, params }),
       );
     } catch {
       finish(new Error("TV integration failed. Try again."));
@@ -107,58 +107,38 @@ function nativeRequest(input: {
   });
 }
 
-function selectAdapter(host: NativeHost, mode: string): TvAdapter {
-  const Bridge = host.PalmServiceBridge;
-  const supported =
-    host.PalmSystem !== null && typeof host.PalmSystem === "object" && typeof Bridge === "function";
-  if (Env.mode === "development" && (mode === "demo" || (mode === "auto" && !supported))) {
-    const mixed = new URLSearchParams(host.location?.search).get("launcherScenario") === "mixed";
+function launchAdapter(selection: HostSelection): TvAdapter {
+  const { scope, kind } = selection;
+  if (kind === "demo") {
     return {
-      scope: mixed ? "browser-demo-mixed" : "browser-demo",
-      kind: "demo",
-      async check({ appId, signal }) {
-        throwIfAborted(signal);
-        if (mixed && appId === "spotify-beehive")
-          throw new Error("Simulated check failure. Installation is unknown.");
-        if (mixed && (appId === "netflix" || appId === "com.tbsniller.smarttwitchwebostv"))
-          return "missing";
-        return "installed";
-      },
+      scope,
+      kind,
       async launch({ appId, signal }) {
         throwIfAborted(signal);
-        if (mixed && appId === "com.peacock.tv")
+        if (selection.mixed && appId === "com.peacock.tv")
           throw new Error("Simulated launch failure. No app was launched.");
       },
     };
   }
-  if (!supported || !Bridge || mode === "demo") {
+  if (kind === "unsupported") {
     return {
-      scope: "unsupported",
-      kind: "unsupported",
-      async check() {
-        throw new Error("This runtime does not support webOS app launches.");
-      },
+      scope,
+      kind,
       async launch() {
         throw new Error("This runtime does not support webOS app launches.");
       },
     };
   }
   return {
-    scope: "webos-application-manager",
-    kind: "native",
-    async check(target) {
-      const result = await nativeRequest({ Bridge, method: "getAppLoadStatus", target });
-      if (!result || typeof result !== "object" || !("exist" in result))
-        throw new Error("Invalid installation response. Try again.");
-      if (typeof result.exist !== "boolean")
-        throw new Error("Invalid installation response. Try again.");
-      return result.exist ? "installed" : "missing";
-    },
+    scope,
+    kind,
     async launch(target) {
-      await nativeRequest({ Bridge, method: "launch", target });
+      await nativeRequest({ Bridge: selection.Bridge, target });
     },
   };
 }
+
+export const launcherAdapter = launchAdapter(tvHost);
 
 export function adapterFor(input: {
   host: NativeHost;
@@ -172,7 +152,7 @@ export function adapterFor(input: {
   }
   let adapter = selections.get(mode);
   if (!adapter) {
-    adapter = selectAdapter(host, mode);
+    adapter = launchAdapter(TvHost.select(host, mode));
     selections.set(mode, adapter);
   }
   return adapter;

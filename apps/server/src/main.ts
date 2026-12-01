@@ -6,7 +6,7 @@ import { bodyLimit } from "hono/body-limit";
 import { Effect, Layer } from "effect";
 import { HttpRouter } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
-import { MediaRpcs, MediaUnavailable } from "@homescreen/contracts/media/main";
+import { MediaNotFound, MediaRpcs, MediaUnavailable } from "@homescreen/contracts/media/main";
 import {
   CatalogQuery,
   FilmParams,
@@ -20,12 +20,41 @@ import { MediaCatalog } from "./modules/media-catalog/main";
 import { Weather } from "./modules/weather/main";
 import { Env } from "./env";
 import { admitRpc } from "./rpc-http";
+import { discoveryHandler } from "./discovery-rails-rpc";
 import { handleShow } from "./show-rpc";
 
 const mediaHandlers = MediaRpcs.toLayer(
   Effect.gen(function* () {
     const catalog = yield* MediaCatalog;
     return MediaRpcs.of({
+      Discovery: discoveryHandler(catalog.discovery),
+      Film: (input) =>
+        catalog.film(input).pipe(
+          Effect.catch(
+            Effect.fnUntraced(function* (error) {
+              if (error.reason === "not-found") return yield* new MediaNotFound({ id: input.id });
+              yield* Effect.logWarning("Film unavailable", error.reason);
+              return yield* new MediaUnavailable();
+            }),
+          ),
+          Effect.catchDefect(
+            Effect.fnUntraced(function* () {
+              yield* Effect.logError("Film unavailable: defect");
+              return yield* new MediaUnavailable();
+            }),
+          ),
+        ),
+      Catalog: (input) =>
+        catalog.catalog(input).pipe(
+          Effect.tapError((error) => Effect.logWarning("Catalog unavailable", error.reason)),
+          Effect.mapError(() => new MediaUnavailable()),
+          Effect.catchDefect(
+            Effect.fnUntraced(function* () {
+              yield* Effect.logError("Catalog unavailable: defect");
+              return yield* new MediaUnavailable();
+            }),
+          ),
+        ),
       TrendingToday: () =>
         catalog.trendingToday.pipe(
           Effect.tapError((error) => Effect.logWarning("TrendingToday unavailable", error.reason)),

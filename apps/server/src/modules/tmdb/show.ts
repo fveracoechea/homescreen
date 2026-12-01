@@ -7,7 +7,7 @@ import {
   TvSeriesDetailsResponse,
   TvSeriesVideosResponse,
   TvSeriesWatchProvidersResponse,
-} from "./show.generated";
+} from "./v3.generated";
 
 class TmdbShowNotFound extends Schema.TaggedError<
   TmdbShowNotFound,

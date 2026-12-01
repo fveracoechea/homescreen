@@ -1,19 +1,14 @@
-import { z } from "zod";
-import {
-  CatalogItem,
-  FilmOutput,
-  LiveAvailability,
-} from "@homescreen/contracts/media-catalog/schemas";
+import { CatalogItem, FilmOutput } from "@homescreen/contracts/media-catalog/schemas";
 import type {
-  MovieDetailsResponse as FilmResponse,
-  MovieCreditsResponse as CreditsResponse,
-  MovieVideosResponse as VideosResponse,
-  MovieWatchProvidersResponse as ProvidersResponse,
+  MovieDetailsResponse,
+  MovieCreditsResponse,
+  MovieVideosResponse,
+  MovieWatchProvidersResponse,
   MovieReleaseDatesResponse,
-} from "@homescreen/contracts/tmdb/v3.generated";
+} from "../tmdb/main";
 
 export type CardInput = Pick<
-  z.output<typeof FilmResponse>,
+  typeof MovieDetailsResponse.Type,
   "id" | "title" | "overview" | "release_date" | "backdrop_path" | "poster_path"
 >;
 
@@ -39,15 +34,15 @@ export function cardFields(input: CardInput) {
 }
 
 interface DetailInput {
-  film: z.output<typeof FilmResponse>;
-  credits: z.output<typeof CreditsResponse>;
-  videos: z.output<typeof VideosResponse>;
-  providers: z.output<typeof ProvidersResponse>;
-  releases?: z.output<typeof MovieReleaseDatesResponse> | null;
+  film: typeof MovieDetailsResponse.Type;
+  credits: typeof MovieCreditsResponse.Type;
+  videos: typeof MovieVideosResponse.Type;
+  providers: typeof MovieWatchProvidersResponse.Type;
+  releases?: typeof MovieReleaseDatesResponse.Type | null;
   region: "US" | "GB" | "CA";
 }
 
-function production(film: z.output<typeof FilmResponse>) {
+function production(film: typeof MovieDetailsResponse.Type) {
   return {
     originalTitle: film.original_title ?? "",
     productionCompanies: (film.production_companies ?? []).flatMap((company) =>
@@ -60,7 +55,7 @@ function production(film: z.output<typeof FilmResponse>) {
   };
 }
 
-function metadata(film: z.output<typeof FilmResponse>) {
+function metadata(film: typeof MovieDetailsResponse.Type) {
   return {
     ...production(film),
     runtime: film.runtime ?? 0,
@@ -79,24 +74,28 @@ function metadata(film: z.output<typeof FilmResponse>) {
 }
 
 export function detail(input: DetailInput) {
+  return FilmOutput.parse(detailFields(input));
+}
+
+export function detailFields(input: DetailInput) {
   const { film, credits, videos, providers, releases, region } = input;
   const listings = providers.results?.[region];
   const availability = listings
-    ? LiveAvailability.parse({
+    ? {
         link: listings.link,
         flatrate: providersFor(listings.flatrate),
         rent: providersFor(listings.rent),
         buy: providersFor(listings.buy),
         free: providersFor(listings.free),
         ads: providersFor(listings.ads),
-      })
+      }
     : null;
-  return FilmOutput.parse({
-    source: "live",
+  return {
+    source: "live" as const,
     region,
     availability,
     film: {
-      ...card(film),
+      ...cardFields(film),
       ...metadata(film),
       certification:
         releases?.results
@@ -117,12 +116,18 @@ export function detail(input: DetailInput) {
         })),
       trailers: trailersFor(videos.results),
     },
-  });
+  };
 }
 
-export function trailersFor(
-  videos: Readonly<NonNullable<z.output<typeof VideosResponse>["results"]>> | undefined,
-) {
+interface VideoInput {
+  site?: string | undefined;
+  type?: string | undefined;
+  official?: boolean | undefined;
+  key?: string | undefined;
+  name?: string | undefined;
+}
+
+export function trailersFor(videos: readonly VideoInput[] | undefined) {
   return (videos ?? [])
     .filter(
       (video) =>
