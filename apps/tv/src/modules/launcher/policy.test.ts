@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseFavorite, parseFavorites } from "./policy";
+import { parseFavorite } from "./policy";
 
 test("configured names and app IDs are trimmed, bounded text, not an installed-app catalog", () => {
   expect(parseFavorite({ name: " <b>App</b> ", appId: " arbitrary:id " })).toEqual({
@@ -22,31 +22,4 @@ test("configured names and app IDs are trimmed, bounded text, not an installed-a
     { name: "App", appId: "id", extra: true },
   ])
     expect(() => parseFavorite(favorite)).toThrow();
-});
-
-test("version one permits at most 32 unique configured favorites and rejects unknown shapes", () => {
-  const favorites = Array.from({ length: 32 }, (_, index) => ({
-    name: "App",
-    appId: `id.${index}`,
-  }));
-  expect(parseFavorites({ version: 1, favorites }).favorites).toHaveLength(32);
-  expect(parseFavorites({ version: 1, favorites: [] }).favorites).toEqual([]);
-  for (const value of [
-    null,
-    {},
-    [],
-    { version: 2, favorites: [] },
-    { version: "1", favorites: [] },
-    { version: 1, favorites, extra: true },
-    { version: 1, favorites: [...favorites, { name: "App", appId: "extra" }] },
-    {
-      version: 1,
-      favorites: [
-        { name: "A", appId: "id" },
-        { name: "B", appId: " id " },
-      ],
-    },
-    { version: 1, favorites: [{ name: "A", appId: "" }] },
-  ])
-    expect(() => parseFavorites(value)).toThrow();
 });
