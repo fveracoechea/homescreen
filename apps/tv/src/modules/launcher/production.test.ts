@@ -1,17 +1,25 @@
 import { expect, mock, test } from "bun:test";
+import { Effect } from "effect";
 
 await mock.module("../../env", () => ({ Env: { mode: "production" } }));
 const { adapterFor } = await import("./adapter");
+const { TvHost } = await import("../tv-host/main");
 
 test.each(["auto", "demo", "runtime"] as const)(
   "production %s cannot report simulated installation or launch success",
   async (mode) => {
-    const adapter = adapterFor({ host: { document: {} }, mode });
+    const host = { document: {}, location: { search: "" } };
+    const adapter = adapterFor({ host, mode });
     expect(adapter.kind).toBe("unsupported");
     const target = { appId: "netflix", signal: new AbortController().signal };
-    expect(await adapter.check(target).catch((error: unknown) => error)).toEqual(
-      new Error("This runtime does not support webOS app launches."),
+    // oxlint-disable-next-line tv-effect/boundary -- Exercise this production layer in isolation.
+    const failure = await Effect.runPromise(
+      Effect.gen(function* () {
+        const tv = yield* TvHost;
+        return yield* tv.check(target.appId).pipe(Effect.flip);
+      }).pipe(Effect.provide(TvHost.layerFor(TvHost.select(host, mode)))),
     );
+    expect(failure.reason).toBe("UnsupportedHost");
     expect(await adapter.launch(target).catch((error: unknown) => error)).toEqual(
       new Error("This runtime does not support webOS app launches."),
     );
@@ -36,10 +44,8 @@ test("production uses the real webOS bridge when available", async () => {
     },
   });
   expect(adapter.kind).toBe("native");
-  expect(await adapter.check({ appId: "netflix", signal: new AbortController().signal })).toBe(
-    "missing",
-  );
-  expect(calls).toEqual(["luna://com.webos.applicationManager/getAppLoadStatus"]);
+  await adapter.launch({ appId: "netflix", signal: new AbortController().signal });
+  expect(calls).toEqual(["luna://com.webos.applicationManager/launch"]);
 });
 
 test("an explicit demo request cannot send native TV operations in production", () => {

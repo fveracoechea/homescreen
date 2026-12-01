@@ -16,10 +16,6 @@ export interface InventoryReader {
   read(input: { signal: AbortSignal }): Promise<unknown>;
 }
 
-export interface LauncherRuntime {
-  mode: "auto" | "demo" | "runtime";
-}
-
 export const Inventory = {
   preview: {
     availability: "preview",

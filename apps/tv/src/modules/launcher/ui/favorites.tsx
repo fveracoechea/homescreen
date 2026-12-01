@@ -8,9 +8,9 @@ import { Field, Input } from "../../../components/form/form";
 import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
 import { favoritesFor } from "../store";
-import { Inventory, type InventoryState, type LauncherRuntime } from "../inventory";
+import { Inventory, type InventoryState } from "../inventory";
 import type { Favorite } from "../policy";
-import { adapterFor, type TvAdapter } from "../adapter";
+import { launcherAdapter, type TvAdapter } from "../adapter";
 import { catalogByTarget } from "../catalog";
 import { Checks, scopeFor } from "../checks";
 import { Targets } from "./targets";
@@ -184,7 +184,7 @@ function PinnedApp(props: PinnedAppProps) {
   );
 }
 
-interface FavoritesProps extends Partial<LauncherRuntime> {
+interface FavoritesProps {
   adapter?: TvAdapter;
 }
 
@@ -271,7 +271,7 @@ function CustomManagement(props: CustomManagementProps) {
 }
 
 export function Favorites(props: FavoritesProps) {
-  const { mode = "auto", adapter = adapterFor({ host: window, mode }) } = props;
+  const { adapter = launcherAdapter } = props;
   return (
     <Checks key={scopeFor(adapter)} adapter={adapter}>
       <Picker
@@ -564,7 +564,7 @@ export function Picker(props: PickerProps) {
       <CustomManagement
         editor={editor}
         customApps={customApps}
-        adapter={adapter ?? adapterFor({ host: window, mode: "auto" })}
+        adapter={adapter ?? launcherAdapter}
         open={setEditor}
         completeEdit={completeEdit}
         completeDelete={completeDelete}

@@ -11,22 +11,22 @@ export class MediaApi extends Context.Service<
 >()("@homescreen/tv/media-api/main/MediaApi") {
   static readonly layer = Layer.effect(MediaApi, RpcClient.make(MediaRpcs)).pipe(
     Layer.provide(
-      Layer.unwrap(
-        Effect.sync(() => {
-          const url = new URL(MediaRpcs.path, Env.apiUrl || location.origin).href;
-          return RpcClient.layerProtocolHttp({
-            url,
-            transformClient: (client) =>
-              client.pipe(
-                // The HTTP protocol appends a slash to the base URL for its empty request path.
-                HttpClient.mapRequest(HttpClientRequest.setUrl(url)),
-                HttpClient.transformResponse(
-                  Effect.provideService(HttpClient.TracerPropagationEnabled, false),
-                ),
+      RpcClient.layerProtocolHttp({
+        url: "",
+        transformClient: (client) =>
+          client.pipe(
+            // Resolve the exact RPC path on media requests, not when the shared TV runtime starts.
+            HttpClient.mapRequest((request) =>
+              HttpClientRequest.setUrl(
+                request,
+                new URL(MediaRpcs.path, Env.apiUrl || location.origin).href,
               ),
-          });
-        }),
-      ),
+            ),
+            HttpClient.transformResponse(
+              Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+            ),
+          ),
+      }),
     ),
     Layer.provide([
       Layer.effect(
