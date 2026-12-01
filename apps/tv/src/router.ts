@@ -15,6 +15,7 @@ export function createTvRouter(queryClient: QueryClient, history: RouterHistory)
   return createRouter({
     routeTree,
     history,
+    defaultPreloadStaleTime: 0,
     context: {
       queryClient,
       isHistoryTraversal(state: ParsedHistoryState) {
