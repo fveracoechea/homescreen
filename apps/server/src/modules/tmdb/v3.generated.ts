@@ -2,6 +2,110 @@
 import { Schema as S } from "effect";
 
 /**
+ * Get a list of movies ordered by popularity.
+ * @summary Popular
+ */
+export const moviePopularListResponsePageMin = -9007199254740991;
+
+export const moviePopularListResponsePageMax = 9007199254740991;
+
+export const moviePopularListResponsePageMultipleOf = 1;
+
+export const moviePopularListResponseResultsItemGenreIdsItemMin = -9007199254740991;
+
+export const moviePopularListResponseResultsItemGenreIdsItemMax = 9007199254740991;
+
+export const moviePopularListResponseResultsItemGenreIdsItemMultipleOf = 1;
+
+export const moviePopularListResponseResultsItemIdMin = -9007199254740991;
+
+export const moviePopularListResponseResultsItemIdMax = 9007199254740991;
+
+export const moviePopularListResponseResultsItemIdMultipleOf = 1;
+
+export const moviePopularListResponseResultsItemVoteCountMin = -9007199254740991;
+
+export const moviePopularListResponseResultsItemVoteCountMax = 9007199254740991;
+
+export const moviePopularListResponseResultsItemVoteCountMultipleOf = 1;
+
+export const moviePopularListResponseTotalPagesMin = -9007199254740991;
+
+export const moviePopularListResponseTotalPagesMax = 9007199254740991;
+
+export const moviePopularListResponseTotalPagesMultipleOf = 1;
+
+export const moviePopularListResponseTotalResultsMin = -9007199254740991;
+
+export const moviePopularListResponseTotalResultsMax = 9007199254740991;
+
+export const moviePopularListResponseTotalResultsMultipleOf = 1;
+
+export const MoviePopularListResponse = S.Struct({
+  page: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(moviePopularListResponsePageMin),
+      S.isLessThanOrEqualTo(moviePopularListResponsePageMax),
+      S.isMultipleOf(moviePopularListResponsePageMultipleOf),
+    ),
+  ),
+  results: S.optional(
+    S.Array(
+      S.Struct({
+        adult: S.optional(S.Boolean),
+        backdrop_path: S.optional(S.Union([S.String, S.Null])),
+        genre_ids: S.optional(
+          S.Array(
+            S.Finite.check(
+              S.isGreaterThanOrEqualTo(moviePopularListResponseResultsItemGenreIdsItemMin),
+              S.isLessThanOrEqualTo(moviePopularListResponseResultsItemGenreIdsItemMax),
+              S.isMultipleOf(moviePopularListResponseResultsItemGenreIdsItemMultipleOf),
+            ),
+          ),
+        ),
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(moviePopularListResponseResultsItemIdMin),
+            S.isLessThanOrEqualTo(moviePopularListResponseResultsItemIdMax),
+            S.isMultipleOf(moviePopularListResponseResultsItemIdMultipleOf),
+          ),
+        ),
+        original_language: S.optional(S.String),
+        original_title: S.optional(S.String),
+        overview: S.optional(S.String),
+        popularity: S.optional(S.Finite),
+        poster_path: S.optional(S.Union([S.String, S.Null])),
+        release_date: S.optional(S.String),
+        title: S.optional(S.String),
+        video: S.optional(S.Boolean),
+        vote_average: S.optional(S.Finite),
+        vote_count: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(moviePopularListResponseResultsItemVoteCountMin),
+            S.isLessThanOrEqualTo(moviePopularListResponseResultsItemVoteCountMax),
+            S.isMultipleOf(moviePopularListResponseResultsItemVoteCountMultipleOf),
+          ),
+        ),
+      }),
+    ),
+  ),
+  total_pages: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(moviePopularListResponseTotalPagesMin),
+      S.isLessThanOrEqualTo(moviePopularListResponseTotalPagesMax),
+      S.isMultipleOf(moviePopularListResponseTotalPagesMultipleOf),
+    ),
+  ),
+  total_results: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(moviePopularListResponseTotalResultsMin),
+      S.isLessThanOrEqualTo(moviePopularListResponseTotalResultsMax),
+      S.isMultipleOf(moviePopularListResponseTotalResultsMultipleOf),
+    ),
+  ),
+});
+
+/**
  * Get the trending movies, TV shows and people.
  * @summary All
  */
@@ -104,6 +208,113 @@ export const TrendingAllResponse = S.Struct({
       S.isGreaterThanOrEqualTo(trendingAllResponseTotalResultsMin),
       S.isLessThanOrEqualTo(trendingAllResponseTotalResultsMax),
       S.isMultipleOf(trendingAllResponseTotalResultsMultipleOf),
+    ),
+  ),
+});
+
+/**
+ * Get the trending movies on TMDB.
+ * @summary Movies
+ */
+export const trendingMoviesResponsePageMin = -9007199254740991;
+
+export const trendingMoviesResponsePageMax = 9007199254740991;
+
+export const trendingMoviesResponsePageMultipleOf = 1;
+
+export const trendingMoviesResponseResultsItemIdMin = -9007199254740991;
+
+export const trendingMoviesResponseResultsItemIdMax = 9007199254740991;
+
+export const trendingMoviesResponseResultsItemIdMultipleOf = 1;
+
+export const trendingMoviesResponseResultsItemGenreIdsItemMin = -9007199254740991;
+
+export const trendingMoviesResponseResultsItemGenreIdsItemMax = 9007199254740991;
+
+export const trendingMoviesResponseResultsItemGenreIdsItemMultipleOf = 1;
+
+export const trendingMoviesResponseResultsItemVoteCountMin = -9007199254740991;
+
+export const trendingMoviesResponseResultsItemVoteCountMax = 9007199254740991;
+
+export const trendingMoviesResponseResultsItemVoteCountMultipleOf = 1;
+
+export const trendingMoviesResponseTotalPagesMin = -9007199254740991;
+
+export const trendingMoviesResponseTotalPagesMax = 9007199254740991;
+
+export const trendingMoviesResponseTotalPagesMultipleOf = 1;
+
+export const trendingMoviesResponseTotalResultsMin = -9007199254740991;
+
+export const trendingMoviesResponseTotalResultsMax = 9007199254740991;
+
+export const trendingMoviesResponseTotalResultsMultipleOf = 1;
+
+export const TrendingMoviesResponse = S.Struct({
+  page: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(trendingMoviesResponsePageMin),
+      S.isLessThanOrEqualTo(trendingMoviesResponsePageMax),
+      S.isMultipleOf(trendingMoviesResponsePageMultipleOf),
+    ),
+  ),
+  results: S.optional(
+    S.Array(
+      S.Struct({
+        adult: S.optional(S.Boolean),
+        backdrop_path: S.optional(S.Union([S.String, S.Null])),
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(trendingMoviesResponseResultsItemIdMin),
+            S.isLessThanOrEqualTo(trendingMoviesResponseResultsItemIdMax),
+            S.isMultipleOf(trendingMoviesResponseResultsItemIdMultipleOf),
+          ),
+        ),
+        title: S.optional(S.String),
+        original_language: S.optional(S.String),
+        original_title: S.optional(S.String),
+        overview: S.optional(S.String),
+        poster_path: S.optional(S.Union([S.String, S.Null])),
+        media_type: S.optional(S.String),
+        genre_ids: S.optional(
+          S.Array(
+            S.Finite.check(
+              S.isGreaterThanOrEqualTo(trendingMoviesResponseResultsItemGenreIdsItemMin),
+              S.isLessThanOrEqualTo(trendingMoviesResponseResultsItemGenreIdsItemMax),
+              S.isMultipleOf(trendingMoviesResponseResultsItemGenreIdsItemMultipleOf),
+            ),
+          ),
+        ),
+        popularity: S.optional(S.Finite),
+        release_date: S.optional(S.String),
+        video: S.optional(S.Boolean),
+        vote_average: S.optional(S.Finite),
+        vote_count: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(trendingMoviesResponseResultsItemVoteCountMin),
+            S.isLessThanOrEqualTo(trendingMoviesResponseResultsItemVoteCountMax),
+            S.isMultipleOf(trendingMoviesResponseResultsItemVoteCountMultipleOf),
+          ),
+        ),
+        name: S.optional(S.String),
+        first_air_date: S.optional(S.String),
+      }),
+    ),
+  ),
+  total_pages: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(trendingMoviesResponseTotalPagesMin),
+      S.isLessThanOrEqualTo(trendingMoviesResponseTotalPagesMax),
+      S.isMultipleOf(trendingMoviesResponseTotalPagesMultipleOf),
+    ),
+  ),
+  total_results: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(trendingMoviesResponseTotalResultsMin),
+      S.isLessThanOrEqualTo(trendingMoviesResponseTotalResultsMax),
+      S.isMultipleOf(trendingMoviesResponseTotalResultsMultipleOf),
     ),
   ),
 });

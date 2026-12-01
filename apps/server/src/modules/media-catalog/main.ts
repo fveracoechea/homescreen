@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { Context, Effect, Layer, Schema } from "effect";
-import { DiscoveryItem, DiscoveryOutput } from "@homescreen/contracts/media/main";
+import {
+  type CatalogInput as CatalogRpcInput,
+  CatalogOutput as CatalogRpcOutput,
+  DiscoveryItem,
+  DiscoveryOutput,
+} from "@homescreen/contracts/media/main";
 import {
   CatalogOutput,
   CatalogQuery,
@@ -11,10 +16,10 @@ import {
   ShowQuery,
 } from "@homescreen/contracts/media-catalog/schemas";
 import { Tmdb } from "../tmdb/main";
-import { card, detail } from "./normalize";
+import { card, cardFields, detail, type CardInput } from "./normalize";
 import { discovery, trendingCards } from "./discovery";
 import { showDetail } from "./show";
-import { DiscoveryError } from "./errors";
+import { CatalogError, DiscoveryError } from "./errors";
 
 export { DiscoveryError } from "./errors";
 
@@ -79,10 +84,7 @@ const legacy = {
     if (!data.results) throw new Error("Missing catalog results");
     return CatalogOutput.parse({
       source: "live",
-      items: data.results
-        .filter((item) => item.adult !== true)
-        .slice(0, 20)
-        .map(card),
+      items: visibleCatalogMovies(data.results).map(card),
     });
   },
   async film(input: FilmInput) {
@@ -113,9 +115,18 @@ const legacy = {
   },
 };
 
+function visibleCatalogMovies(results: ReadonlyArray<CardInput & { adult?: boolean | undefined }>) {
+  return results.filter((item) => item.adult !== true).slice(0, 20);
+}
+
 export class MediaCatalog extends Context.Service<
   MediaCatalog,
-  { readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError> }
+  {
+    readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError>;
+    catalog(
+      input: typeof CatalogRpcInput.Type,
+    ): Effect.Effect<typeof CatalogRpcOutput.Type, CatalogError>;
+  }
 >()("@homescreen/server/media-catalog/main/MediaCatalog") {
   static readonly legacy = legacy;
 
@@ -147,7 +158,20 @@ export class MediaCatalog extends Context.Service<
             }),
         ),
       );
-      return MediaCatalog.of({ trendingToday });
+      const decodeCatalog = Schema.decodeUnknownEffect(CatalogRpcOutput);
+      const catalog = Effect.fn("MediaCatalog.catalog")(function* ({
+        category = "trending",
+      }: typeof CatalogRpcInput.Type) {
+        const { results } = yield* tmdb
+          .catalog(category)
+          .pipe(Effect.mapError(({ reason }) => new CatalogError({ reason })));
+        if (!results) return yield* new CatalogError({ reason: "missing-results" });
+        return yield* decodeCatalog({
+          source: "live",
+          items: visibleCatalogMovies(results).map(cardFields),
+        }).pipe(Effect.mapError(() => new CatalogError({ reason: "invalid-card" })));
+      });
+      return MediaCatalog.of({ trendingToday, catalog });
     }),
   ).pipe(Layer.provide(Tmdb.layer));
 }

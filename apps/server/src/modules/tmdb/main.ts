@@ -3,7 +3,11 @@ import { mediaRoutes } from "@homescreen/contracts/tmdb/schemas";
 import { Config, Context, Effect, flow, Layer, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Env } from "../../env";
-import { TrendingAllResponse } from "./v3.generated";
+import {
+  MoviePopularListResponse,
+  TrendingAllResponse,
+  TrendingMoviesResponse,
+} from "./v3.generated";
 
 import { TmdbError } from "./errors";
 
@@ -11,7 +15,15 @@ export { TmdbError } from "./errors";
 
 export class Tmdb extends Context.Service<
   Tmdb,
-  { readonly trendingToday: Effect.Effect<typeof TrendingAllResponse.Type, TmdbError> }
+  {
+    readonly trendingToday: Effect.Effect<typeof TrendingAllResponse.Type, TmdbError>;
+    catalog(
+      category: "trending" | "popular",
+    ): Effect.Effect<
+      typeof TrendingMoviesResponse.Type | typeof MoviePopularListResponse.Type,
+      TmdbError
+    >;
+  }
 >()("@homescreen/server/tmdb/main/Tmdb") {
   static readonly fetch = createFetch({
     baseURL: "https://api.themoviedb.org",
@@ -50,7 +62,28 @@ export class Tmdb extends Context.Service<
             }),
         ),
       );
-      return Tmdb.of({ trendingToday });
+      const catalog = Effect.fn("Tmdb.catalog")(
+        function* (category: "trending" | "popular") {
+          if (category === "popular") {
+            const response = yield* client.get("/3/movie/popular", {
+              urlParams: { language: "en-US", page: 1 },
+            });
+            return yield* HttpClientResponse.schemaBodyJson(MoviePopularListResponse)(response);
+          }
+          const response = yield* client.get("/3/trending/movie/week", {
+            urlParams: { language: "en-US" },
+          });
+          return yield* HttpClientResponse.schemaBodyJson(TrendingMoviesResponse)(response);
+        },
+        Effect.timeout("5 seconds"),
+        Effect.mapError(
+          (cause) =>
+            new TmdbError({
+              reason: Schema.isSchemaError(cause) ? "invalid-response" : cause._tag,
+            }),
+        ),
+      );
+      return Tmdb.of({ trendingToday, catalog });
     }),
   ).pipe(Layer.provide(FetchHttpClient.layer));
 }
