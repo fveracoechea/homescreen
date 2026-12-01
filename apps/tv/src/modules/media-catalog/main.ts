@@ -3,7 +3,14 @@ import type { MediaAppType } from "@homescreen/server/rpc";
 import { useQuery, queryOptions, useQueryClient, type QueryState } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 import { Effect } from "effect";
-import { MediaUnavailable } from "@homescreen/contracts/media/main";
+import {
+  MediaUnavailable,
+  type DiscoveryInput,
+  type DiscoveryItem as DiscoveryItemSchema,
+  type FilmInput as FilmRequest,
+  type FilmOutput,
+  type TrendingTodayInput,
+} from "@homescreen/contracts/media/main";
 import { MediaApi } from "../media-api/main";
 import { runtime } from "../../runtime";
 import { Env } from "../../env";
@@ -14,21 +21,21 @@ function client() {
 
 type Client = ReturnType<typeof client>;
 type CatalogData = InferResponseType<Client["media"]["catalog"]["$get"], 200>;
-export type LiveFilmDetails = InferResponseType<Client["media"]["movies"][":id"]["$get"], 200>;
+export type LiveFilmDetails = typeof FilmOutput.Type;
 
 export type LiveShowDetails = InferResponseType<Client["media"]["tv"][":id"]["$get"], 200>;
 
 export type LiveMovieCard = CatalogData["items"][number];
 
-export type DiscoveryItem = InferResponseType<
-  Client["media"]["discovery"]["$get"],
-  200
->["items"][number];
+export type DiscoveryItem = typeof DiscoveryItemSchema.Type;
 
-type DiscoveryRequest = InferRequestType<Client["media"]["discovery"]["$get"]>["query"];
-export type DiscoveryQuery = Omit<DiscoveryRequest, "region"> & {
-  region?: DiscoveryRequest["region"];
-};
+type TodayRegion = typeof TrendingTodayInput.Type;
+interface TodayDiscoveryQuery extends TodayRegion {
+  section: "trending";
+  category: "today";
+}
+
+export type DiscoveryQuery = typeof DiscoveryInput.Type | TodayDiscoveryQuery;
 
 interface CatalogInput<Selected = CatalogData> {
   category: InferRequestType<Client["media"]["catalog"]["$get"]>["query"]["category"];
@@ -36,7 +43,7 @@ interface CatalogInput<Selected = CatalogData> {
 }
 interface FilmInput<Selected = LiveFilmDetails> {
   id?: string | undefined;
-  region?: InferRequestType<Client["media"]["movies"][":id"]["$get"]>["query"]["region"];
+  region?: (typeof FilmRequest.Type)["region"];
   select?: (data: LiveFilmDetails) => Selected;
 }
 interface ShowInput {
@@ -80,12 +87,16 @@ function film<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
     queryKey: ["live-media", "film", id, region],
     queryFn: async ({ signal }) => {
       if (!id) throw new Error("Choose a film");
-      const response = await client().media.movies[":id"].$get(
-        { param: { id }, query: { region } },
-        { init: { signal } },
+      return runtime.runPromise(
+        Effect.gen(function* () {
+          const api = yield* MediaApi;
+          return yield* api.Film({ id, region });
+        }).pipe(
+          Effect.catchTag("RpcClientError", () => new MediaUnavailable()),
+          Effect.catchDefect(() => new MediaUnavailable()),
+        ),
+        { signal },
       );
-      if (!response.ok) throw new Error("Movie data is unavailable");
-      return response.json();
     },
     ...liveReadOptions,
     ...(select ? { select } : {}),
@@ -96,23 +107,19 @@ function discovery(input: DiscoveryQuery) {
   const query = { ...input, region: input.region ?? "US" };
   return queryOptions({
     queryKey: [...discoveryKey, query],
-    queryFn: async ({ signal }) => {
-      if (query.section === "trending" && query.category === "today") {
-        return runtime.runPromise(
-          Effect.gen(function* () {
-            const api = yield* MediaApi;
-            return yield* api.TrendingToday({ region: query.region });
-          }).pipe(
-            Effect.catchTag("RpcClientError", () => new MediaUnavailable()),
-            Effect.catchDefect(() => new MediaUnavailable()),
-          ),
-          { signal },
-        );
-      }
-      const response = await client().media.discovery.$get({ query }, { init: { signal } });
-      if (!response.ok) throw new Error("Movie data is unavailable");
-      return response.json();
-    },
+    queryFn: ({ signal }) =>
+      runtime.runPromise(
+        Effect.gen(function* () {
+          const api = yield* MediaApi;
+          return yield* query.section === "trending" && query.category === "today"
+            ? api.TrendingToday({ region: query.region })
+            : api.Discovery(query);
+        }).pipe(
+          Effect.catchTag("RpcClientError", () => new MediaUnavailable()),
+          Effect.catchDefect(() => new MediaUnavailable()),
+        ),
+        { signal },
+      ),
     ...liveReadOptions,
   });
 }

@@ -7,7 +7,7 @@ import { isCancelledError, QueryClient, QueryClientProvider } from "@tanstack/re
 import { RouterProvider } from "@tanstack/react-router";
 import { createFileHistory } from "../../lib/file-history";
 import { createTvRouter } from "../../router";
-import { discoveryRpcResponse } from "../../testing/media-fixtures";
+import { discoveryRpcResponse, filmRpcResponse } from "../../testing/media-fixtures";
 import { MediaCatalog as LiveMedia, type LiveFilmDetails } from "./main";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -48,12 +48,15 @@ const detail: LiveFilmDetails = {
   },
 };
 
-function recommendationsResponse(request: Request) {
+async function recommendationsResponse(request: Request) {
   const { pathname } = new URL(request.url);
   const rail = { source: "live", items: [discoveryMovie] };
-  if (pathname === "/media/rpc") return discoveryRpcResponse(request, rail);
+  if (pathname === "/media/rpc")
+    return (
+      (await filmRpcResponse(request.clone(), () => detail)) ?? discoveryRpcResponse(request, rail)
+    );
   if (pathname === "/media/weather") return Response.json({ weather: null });
-  return Response.json(pathname === "/media/movies/11" ? detail : rail);
+  return Response.json(rail);
 }
 
 test("the Today Query rejects unsafe wire images without retrying", async () => {
@@ -79,6 +82,52 @@ test("the Today Query rejects unsafe wire images without retrying", async () => 
   } finally {
     queryClient.clear();
     wire.mockRestore();
+    await browser.happyDOM.close();
+  }
+});
+
+test("the rentals Query sends its region over RPC and recovers using the same key", async () => {
+  const queryClient = new QueryClient();
+  const browser = new Window({ url: "http://127.0.0.1:3012/" });
+  Object.assign(globalThis, { location: browser.location });
+  const requests: Request[] = [];
+  const fetchFixture = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        requests.push(request.clone());
+        if (requests.length === 1) return new Response("private upstream details", { status: 503 });
+        return discoveryRpcResponse(request, { source: "live", items: [discoveryMovie] });
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  try {
+    const query = LiveMedia.discovery({ section: "popular", category: "rent", region: "CA" });
+    expect([...query.queryKey]).toEqual([
+      "live-media",
+      "discovery",
+      { section: "popular", category: "rent", region: "CA" },
+    ]);
+    const failed = await queryClient.fetchQuery(query).catch((error: unknown) => error);
+    expect(failed).toHaveProperty("_tag", "MediaUnavailable");
+    expect(requests).toHaveLength(1);
+    const request = requests[0];
+    if (!request) throw new Error("Missing rentals request");
+    expect(new URL(request.url).pathname).toBe("/media/rpc");
+    expect(request.method).toBe("POST");
+    expect(await request.json()).toMatchObject({
+      tag: "Discovery",
+      payload: { section: "popular", category: "rent", region: "CA" },
+    });
+    expect(await queryClient.fetchQuery(query)).toEqual({
+      source: "live",
+      items: [discoveryMovie],
+    });
+    expect(queryClient.getQueryState(query.queryKey)?.status).toBe("success");
+  } finally {
+    queryClient.clear();
+    fetchFixture.mockRestore();
     await browser.happyDOM.close();
   }
 });
@@ -124,6 +173,17 @@ function expectAdditionalMovieDetails(root: Element) {
   expect(additional?.textContent).not.toContain("Budget");
 }
 
+function stubFilm(value: LiveFilmDetails = detail, onRegion?: (region: string) => void) {
+  return Object.assign(
+    async (input: RequestInfo | URL, init?: RequestInit) =>
+      (await filmRpcResponse(new Request(input, init), (_id, region) => {
+        onRegion?.(region);
+        return value;
+      })) ?? new Response("Unexpected RPC", { status: 400 }),
+    { preconnect: globalThis.fetch.preconnect },
+  );
+}
+
 async function flush() {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -165,11 +225,7 @@ async function mount(route = "/") {
 }
 
 test("movie header groups certification, genres and runtime beneath the title", async () => {
-  const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(async () => Response.json(detail), {
-      preconnect: globalThis.fetch.preconnect,
-    }),
-  );
+  const wire = spyOn(globalThis, "fetch").mockImplementation(stubFilm());
   const page = await mount("/movies/11");
   try {
     await flush();
@@ -215,9 +271,7 @@ test.each([
   { certification: null, genres: [], runtime: 0, text: undefined },
 ])("movie header omits missing facts without empty separators: %j", async (facts) => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(async () => Response.json({ ...detail, film: { ...detail.film, ...facts } }), {
-      preconnect: globalThis.fetch.preconnect,
-    }),
+    stubFilm({ ...detail, film: { ...detail.film, ...facts } }),
   );
   const page = await mount("/movies/11");
   try {
@@ -242,14 +296,10 @@ test.each([
   },
 ])("release date includes month, year and status: %j", async (release) => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(
-      async () =>
-        Response.json({
-          ...detail,
-          film: { ...detail.film, releaseDate: release.releaseDate, status: release.status },
-        }),
-      { preconnect: globalThis.fetch.preconnect },
-    ),
+    stubFilm({
+      ...detail,
+      film: { ...detail.film, releaseDate: release.releaseDate, status: release.status },
+    }),
   );
   const page = await mount("/movies/11");
   try {
@@ -351,9 +401,7 @@ test("live detail pending and error recovery remains remote reachable and retrie
     );
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-movie-details");
     expect(fixture.root.querySelector('[data-nav-id="back-to-films"]') === null).toBe(true);
-    wire.mockImplementation(
-      Object.assign(async () => Response.json(detail), { preconnect: globalThis.fetch.preconnect }),
-    );
+    wire.mockImplementation(stubFilm());
     await act(async () =>
       fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-movie-details"]')?.click(),
     );
@@ -367,15 +415,10 @@ test("live detail pending and error recovery remains remote reachable and retrie
 });
 
 test("movie details request only US availability even when a deep link specifies another region", async () => {
-  const regions: (string | null)[] = [];
+  const regions: string[] = [];
   const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(
-      async (input: RequestInfo | URL) => {
-        const request = new Request(input);
-        regions.push(new URL(request.url).searchParams.get("region"));
-        return Response.json({ ...detail, film: { ...detail.film, rating: null } });
-      },
-      { preconnect: globalThis.fetch.preconnect },
+    stubFilm({ ...detail, film: { ...detail.film, rating: null } }, (region) =>
+      regions.push(region),
     ),
   );
   const fixture = await mount("/movies/11?region=GB");
@@ -394,7 +437,7 @@ test("movie details request only US availability even when a deep link specifies
   }
 });
 
-test("live Home renders Trending Today through RPC while other reads stay on GET", async () => {
+test("live Home opens film details through RPC", async () => {
   const browser = new Window({ url: "http://127.0.0.1:3012/" });
   Object.assign(globalThis, {
     window: browser,
@@ -453,12 +496,16 @@ test("live Home renders Trending Today through RPC while other reads stay on GET
     );
     expect(root.textContent).not.toContain("Check options on TMDB");
     expect(requests.length).toBe(5);
-    const rpc = requests.find((request) => request.method === "POST");
-    if (!rpc) throw new Error("Missing Trending Today RPC");
-    expect(rpc.url).toBe("http://127.0.0.1:3012/media/rpc");
-    expect(rpc.headers.has("traceparent")).toBe(false);
-    expect(rpc.headers.has("b3")).toBe(false);
-    expect(await rpc.json()).toMatchObject({ tag: "TrendingToday", payload: { region: "US" } });
+    const rpc = requests.filter((request) => request.method === "POST");
+    expect(await Promise.all(rpc.map((request) => request.json()))).toMatchObject([
+      { tag: "TrendingToday", payload: { region: "US" } },
+      { tag: "Discovery", payload: { section: "trailers", category: "popular", region: "US" } },
+      { tag: "Discovery", payload: { section: "popular", category: "streaming", region: "US" } },
+      { tag: "Film", payload: { id: "11", region: "US" } },
+    ]);
+    expect(
+      rpc.every((request) => !request.headers.has("traceparent") && !request.headers.has("b3")),
+    ).toBe(true);
     expect(
       requests.every(
         (request) =>

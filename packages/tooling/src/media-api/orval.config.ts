@@ -16,7 +16,20 @@ export default defineConfig({
       override: { transformer: transformEffectDocument },
       filters: {
         mode: "include",
-        operationIds: ["trending-all", "trending-movies", "movie-popular-list"],
+        operationIds: [
+          "trending-all",
+          "trending-movies",
+          "discover-movie",
+          "movie-now-playing-list",
+          "movie-popular-list",
+          "movie-details",
+          "movie-credits",
+          "movie-videos",
+          "movie-watch-providers",
+          "movie-release-dates",
+          "tv-series-on-the-air-list",
+          "tv-series-videos",
+        ],
       },
     },
     output: {

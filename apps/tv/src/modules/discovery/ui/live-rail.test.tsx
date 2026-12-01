@@ -7,7 +7,8 @@ import { Window } from "happy-dom";
 import { RouterProvider } from "@tanstack/react-router";
 import { createFileHistory } from "../../../lib/file-history";
 import { createTvRouter } from "../../../router";
-import { discoveryRpcResponse } from "../../../testing/media-fixtures";
+import { discoveryRpcFixture } from "../../../testing/media-fixtures";
+import type { DiscoveryQuery } from "../../media-catalog/main";
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 function expectNaturalTitleHeight(root: Element) {
@@ -43,7 +44,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     location: browser.location,
     IntersectionObserver: observeVisibility,
   });
-  const requests: URL[] = [];
+  const requests: DiscoveryQuery[] = [];
   const trending = Promise.withResolvers<void>();
   const pending = Promise.withResolvers<Response>();
   let cancelled = false;
@@ -53,32 +54,32 @@ test("home loads rows on visibility, fetches only the changed category, and reus
         const request = new Request(input, init);
         const url = new URL(request.url);
         if (url.pathname === "/media/weather") return Response.json({ weather: null });
-        requests.push(url);
-        const rpc = url.pathname === "/media/rpc";
-        if (rpc || url.searchParams.get("section") === "trending") await trending.promise;
-        if (url.searchParams.get("category") === "tv") {
-          request.signal.addEventListener("abort", () => {
-            cancelled = true;
-          });
-          return pending.promise;
-        }
-        const title = rpc ? "today" : (url.searchParams.get("category") ?? "Movie");
-        const result = {
-          source: "live",
-          items: [
-            {
-              id: 11,
-              kind: "movie",
-              title,
-              year: "2026",
-              overview: "Live metadata",
-              artwork: null,
-              poster: null,
-              trailer: { key: "AbCdEfGhI_1", name: "Official trailer" },
-            },
-          ],
-        };
-        return rpc ? discoveryRpcResponse(request, result) : Response.json(result);
+        expect(url.pathname).toBe("/media/rpc");
+        return discoveryRpcFixture(request, async (query) => {
+          requests.push(query);
+          if (query.section === "trending") await trending.promise;
+          if (query.category === "tv") {
+            request.signal.addEventListener("abort", () => {
+              cancelled = true;
+            });
+            return pending.promise;
+          }
+          return {
+            source: "live",
+            items: [
+              {
+                id: 11,
+                kind: "movie",
+                title: query.category,
+                year: "2026",
+                overview: "Live metadata",
+                artwork: null,
+                poster: null,
+                trailer: { key: "AbCdEfGhI_1", name: "Official trailer" },
+              },
+            ],
+          };
+        });
       },
       { preconnect: globalThis.fetch.preconnect },
     ),
@@ -111,13 +112,13 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     trending.resolve();
     await flush();
     await flush();
-    expect(requests.map((url) => url.pathname)).toEqual(["/media/rpc"]);
+    expect(requests).toEqual([{ section: "trending", category: "today", region: "US" }]);
     expect(root.querySelector("#trending-panel")?.textContent).toContain("today");
     await act(async () =>
       observers.find((entry) => entry.element?.closest("#trailers-panel"))?.enter(),
     );
     await flush();
-    expect(requests.at(-1)?.searchParams.get("section")).toBe("trailers");
+    expect(requests.at(-1)).toEqual({ section: "trailers", category: "popular", region: "US" });
     expect(root.querySelector("#trailers-panel a")?.getAttribute("href")).toBe(
       "https://www.youtube.com/watch?v=AbCdEfGhI_1",
     );
@@ -129,7 +130,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     await act(async () => root.querySelector<HTMLButtonElement>("#popular-tab-rent")?.click());
     await flush();
     expect(requests).toHaveLength(4);
-    expect(requests.at(-1)?.searchParams.get("category")).toBe("rent");
+    expect(requests.at(-1)).toEqual({ section: "popular", category: "rent", region: "US" });
     expect(root.querySelector("#popular-panel")?.textContent).toContain("rent");
     expectNaturalTitleHeight(root);
     expect(root.querySelector("#trending-panel")?.textContent).toContain("today");
@@ -151,8 +152,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     await flush();
     expect(root.querySelector("h1")?.id).toBe("home-heading");
     expect(root.querySelector("#trending-panel")?.textContent).toContain("week");
-    expect(requests.at(-1)?.searchParams.get("section")).toBe("trending");
-    expect(requests.at(-1)?.searchParams.get("category")).toBe("week");
+    expect(requests.at(-1)).toEqual({ section: "trending", category: "week", region: "US" });
     expect(browser.location.search).toContain("trending%3Dweek");
   } finally {
     trending.resolve();

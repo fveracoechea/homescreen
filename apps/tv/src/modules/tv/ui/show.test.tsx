@@ -7,7 +7,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { createFileHistory } from "../../../lib/file-history";
 import { createTvRouter } from "../../../router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { mediaResponse } from "../../../testing/media-fixtures";
+import { discoveryRpcResponse, mediaResponse } from "../../../testing/media-fixtures";
 
 async function mount(route: string, live = false) {
   const browser = new Window({
@@ -295,16 +295,16 @@ test("TV header places its kind above the title and certification and genres bel
 test("live TV cards open internal details and Back restores the selected category and card focus", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
-      async (input: RequestInfo | URL) => {
-        const path = new URL(new Request(input).url).pathname;
-        return Response.json(
-          path === "/media/tv/22"
-            ? liveDetails
-            : {
-                source: "live",
-                items: [{ ...liveDetails.show, kind: "tv", trailer: null }],
-              },
-        );
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        const path = new URL(request.url).pathname;
+        if (path === "/media/tv/22") return Response.json(liveDetails);
+        if (path !== "/media/rpc") return mediaResponse(request);
+        const { id, title, overview, year, artwork, poster } = liveDetails.show;
+        return discoveryRpcResponse(request, {
+          source: "live",
+          items: [{ id, title, overview, year, artwork, poster, kind: "tv", trailer: null }],
+        });
       },
       { preconnect: globalThis.fetch.preconnect },
     ),

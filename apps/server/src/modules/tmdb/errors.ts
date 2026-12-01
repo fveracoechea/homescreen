@@ -6,3 +6,8 @@ export class TmdbError extends Schema.TaggedError<TmdbError, { readonly brand: u
     reason: Schema.Literals(["invalid-response", "HttpClientError", "TimeoutError"]),
   },
 ) {}
+
+export class TmdbFilmNotFound extends Schema.TaggedError<
+  TmdbFilmNotFound,
+  { readonly brand: unique symbol }
+>()("TmdbFilmNotFound", {}) {}
