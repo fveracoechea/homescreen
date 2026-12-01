@@ -1,4 +1,5 @@
-import { Schema } from "effect";
+import { ByteSize, Effect, Result, Schema } from "effect";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { MediaRpcs } from "@homescreen/contracts/media/main";
 
 const RequestBody = Schema.fromJsonString(
@@ -24,16 +25,35 @@ const decodePayload = new Map(
   ]),
 );
 
-export async function admitRpc(request: Request, handler: (request: Request) => Promise<Response>) {
-  const type = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
-  if (type !== "application/json")
-    return Response.json({ error: "Expected JSON" }, { status: 415 });
-  const body = await request.text();
-  const message = decodeRequest(body);
-  if (
-    message._tag === "None" ||
-    decodePayload.get(message.value.tag)?.(message.value.payload)._tag !== "Some"
-  )
-    return Response.json({ error: "Invalid RPC request" }, { status: 400 });
-  return handler(new Request(request, { method: "POST", body }));
-}
+const oversized = HttpServerResponse.jsonUnsafe(
+  { error: "RPC body is too large" },
+  { status: 413 },
+);
+const invalid = HttpServerResponse.jsonUnsafe({ error: "Invalid RPC request" }, { status: 400 });
+const unsupported = HttpServerResponse.jsonUnsafe({ error: "Expected JSON" }, { status: 415 });
+
+export const admitRpc = Effect.fnUntraced(
+  function* <R>(handle: Effect.Effect<HttpServerResponse.HttpServerResponse, never, R>) {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    if (Number(request.headers["content-length"]) > MediaRpcs.maxBodySize) return oversized;
+    const type = request.headers["content-type"]?.split(";", 1)[0]?.trim().toLowerCase();
+    if (type !== "application/json") return unsupported;
+
+    const body = yield* Effect.result(request.text);
+    if (Result.isFailure(body)) {
+      const { reason } = body.failure;
+      return reason._tag === "RequestParseError" && reason.reason === "BodyTooLarge"
+        ? oversized
+        : invalid;
+    }
+    const message = decodeRequest(body.success);
+    if (
+      message._tag === "None" ||
+      decodePayload.get(message.value.tag)?.(message.value.payload)._tag !== "Some"
+    )
+      return invalid;
+    return yield* handle;
+  },
+  // @effect-diagnostics-next-line unstableApiUsage:off
+  Effect.provideService(HttpServerRequest.MaxBodySize, ByteSize.bytes(MediaRpcs.maxBodySize)),
+);

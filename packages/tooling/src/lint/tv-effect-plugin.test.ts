@@ -36,6 +36,26 @@ test("TV UI cannot import Effect as a value, even under an alias", async () => {
   expect(result.status).toBe(1);
 });
 
+test.each([
+  `import { Schema as S } from "effect"; export const Parse = S.URLFromString;`,
+  `import { URLFromString as Parse } from "effect/Schema"; export { Parse };`,
+  `export const valid = URL.canParse(input);`,
+  `export const signal = AbortSignal["any"](signals);`,
+])("TV code rejects Chromium 94 incompatibility: %s", async (source) => {
+  const result = await lintFixture("apps/tv/src/modules/example/main.ts", source);
+  expect(result.output).toContain("Use APIs available in Chromium 94.");
+  expect(result.status).toBe(1);
+});
+
+test("TV reducers cannot call tagged enum $match", async () => {
+  const result = await lintFixture(
+    "apps/tv/src/modules/example/ui/panel.tsx",
+    `export const next = Steps.$match(state, handlers);`,
+  );
+  expect(result.output).toContain("Use exhaustive Match instead of $match.");
+  expect(result.status).toBe(1);
+});
+
 test("TV UI can import the pure Effect helpers and use type-only imports", async () => {
   const result = await lintFixture(
     "apps/tv/src/modules/example/ui/card.tsx",

@@ -1,9 +1,10 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
+import { mediaHttp } from "./media-http.test-helper";
 
 Bun.env.TMDB_API_ACCESS_TOKEN = "discovery-rails-test-token";
-const { mediaApp } = await import("./main");
+const request = mediaHttp();
 const tmdb = "https://api.themoviedb.org/3";
 
 afterEach(() => mock.restore());
@@ -24,14 +25,14 @@ function fixture(...handlers: HttpHandler[]) {
 }
 
 function post(payload: unknown) {
-  return mediaApp.request("/media/rpc", {
+  return request("/media/rpc", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ _tag: "Request", id: 0, tag: "Discovery", payload, headers: [] }),
   });
 }
 
-test("the streaming rail defaults to US and preserves regional results and the legacy GET", async () => {
+test("the streaming rail defaults to US and preserves regional results", async () => {
   const regions: (string | null)[] = [];
   fixture(
     http.get(`${tmdb}/discover/movie`, ({ request }) => {
@@ -45,8 +46,6 @@ test("the streaming rail defaults to US and preserves regional results and the l
   expect(implicit.status).toBe(200);
   const explicit = await post({ section: "popular", category: "streaming", region: "GB" });
   expect(explicit.status).toBe(200);
-  const legacy = await mediaApp.request("/media/discovery?section=popular&category=streaming");
-  expect(legacy.status).toBe(200);
   const expected = {
     source: "live",
     items: [
@@ -65,8 +64,7 @@ test("the streaming rail defaults to US and preserves regional results and the l
   const wire = [{ _tag: "Exit", requestId: 0, exit: { _tag: "Success", value: expected } }];
   expect(await implicit.json()).toEqual(wire);
   expect(await explicit.json()).toEqual(wire);
-  expect(await legacy.json()).toEqual(expected);
-  expect(regions).toEqual(["US", "GB", "US"]);
+  expect(regions).toEqual(["US", "GB"]);
 });
 
 test.each([

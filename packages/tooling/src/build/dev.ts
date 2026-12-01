@@ -4,7 +4,7 @@ import { arrayBuffer } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
 import { createServer, type Plugin } from "vite";
 import { MediaRpcs } from "@homescreen/contracts/media/main";
-import { createMediaProxy, isMediaProxyPath } from "./media-proxy";
+import { createMediaProxy } from "./media-proxy";
 import { tvConfig, tvEntry } from "./vite-config";
 import { z } from "zod";
 
@@ -30,14 +30,13 @@ function sameOrigin(host: string | undefined, origin: string | undefined, port: 
 
 async function sendMedia(
   read: ReturnType<typeof createMediaProxy>,
-  path: string,
   request: IncomingMessage,
   response: ServerResponse,
 ) {
   const abort = new AbortController();
   response.once("close", () => abort.abort());
-  const bodyToForward = request.method === "POST" ? await arrayBuffer(request) : undefined;
-  const { status, headers, body } = await read(path, abort.signal, bodyToForward);
+  const bodyToForward = await arrayBuffer(request);
+  const { status, headers, body } = await read(bodyToForward, abort.signal);
   if (abort.signal.aborted) {
     await body?.cancel();
     return;
@@ -47,19 +46,13 @@ async function sendMedia(
   else response.end();
 }
 
-function rejectMediaRequest(request: IncomingMessage, path: string) {
-  const rpc = path === MediaRpcs.path;
+function rejectMediaRequest(request: IncomingMessage) {
   const length = Number(request.headers["content-length"] ?? 0);
-  if (
-    request.method !== (rpc ? "POST" : "GET") ||
-    request.headers["transfer-encoding"] ||
-    (!rpc && length !== 0)
-  )
+  if (request.method !== "POST" || request.headers["transfer-encoding"])
     return { status: 405, message: "Method not allowed" };
-  if (rpc && length > MediaRpcs.maxBodySize)
-    return { status: 413, message: "RPC body is too large" };
+  if (length > MediaRpcs.maxBodySize) return { status: 413, message: "RPC body is too large" };
   const contentType = request.headers["content-type"]?.split(";", 1)[0]?.trim().toLowerCase();
-  if (rpc && contentType !== "application/json") return { status: 415, message: "Expected JSON" };
+  if (contentType !== "application/json") return { status: 415, message: "Expected JSON" };
 }
 
 function mediaProxy(mediaPort: number): Plugin {
@@ -70,7 +63,7 @@ function mediaProxy(mediaPort: number): Plugin {
       server.middlewares.use((request, response, next) => {
         const base = "http://127.0.0.1";
         const url = URL.parse(request.url ?? "/", base);
-        if (!url || !isMediaProxyPath(url.pathname)) return next();
+        if (!url || url.pathname !== MediaRpcs.path) return next();
 
         const address = server.httpServer?.address();
         if (
@@ -82,13 +75,13 @@ function mediaProxy(mediaPort: number): Plugin {
           response.writeHead(403).end("Request denied");
           return;
         }
-        const rejection = rejectMediaRequest(request, url.pathname);
+        const rejection = rejectMediaRequest(request);
         if (rejection) {
           response.writeHead(rejection.status).end(rejection.message);
           return;
         }
 
-        sendMedia(read, url.pathname + url.search, request, response).catch((error: unknown) => {
+        sendMedia(read, request, response).catch((error: unknown) => {
           response.destroy(error instanceof Error ? error : undefined);
         });
       });

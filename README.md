@@ -2,7 +2,7 @@
 
 A personal dashboard for an LG webOS TV, initially targeting an LG C3.
 React, TypeScript, TanStack Router, and TanStack Query power the UI.
-Bun runs development tools and the Hono media server, not the TV.
+Bun runs development tools and the Effect media server, not the TV.
 
 ## Development
 
@@ -16,11 +16,11 @@ bun run quality
 ```
 
 For live media, put `TMDB_API_ACCESS_TOKEN` in the ignored root `.env` file.
-`bun dev` starts the UI at `http://127.0.0.1:3001/` and the media API on loopback port 3002.
+`bun dev` starts the UI at `http://127.0.0.1:3001/` and the media API on loopback port 3004.
 Use `PORT` and `MEDIA_PORT` to change those ports.
 `MEDIA_HOST` changes the API bind address.
 Reload the browser to rebuild UI changes. The server watches its source.
-`bun run app-server:start` starts only the media server.
+`bun run app-server:start` starts only the media server, on loopback port 3002 by default.
 
 Open `apps/tv/dist/index.html` after building to preview the fixed-file shell and launcher.
 Development builds use the same-origin media API through the development UI.
@@ -48,7 +48,6 @@ Use `bun --no-env-file run --silent typecheck:project --lsp --stdio` and disable
 
 The editor is optional. The same compiler runs in `bun run typecheck`, with no language server connection.
 To check one project, run `bun --no-env-file run typecheck:project -p apps/server/tsconfig.json` or substitute another project config.
-If Hono RPC declarations are missing or stale, run `bun run server:types` or the full typecheck.
 
 ## Nix packages
 
@@ -155,18 +154,19 @@ Home-button interception and cross-app Back behavior are not implemented or prom
 
 ## Media server
 
-`apps/server/src/main.ts` owns the chained Hono routes and is the only server runtime entry point.
+`apps/server/src/main.ts` composes and launches the Effect server.
 It serves media discovery, title details, and current weather.
-The browser uses inferred Hono RPC types without a second schema or validation layer.
+The TV and server share the `MediaRpcs` contract. All operations use JSON at `POST /media/rpc`.
 TMDB credentials, endpoint selection, aggregation, and normalization stay on the server.
 
-| Request                 | Purpose                                                               |
-| ----------------------- | --------------------------------------------------------------------- |
-| `GET /media/catalog`    | Trending or popular movie cards                                       |
-| `GET /media/discovery`  | Categorized media and official trailers                               |
-| `GET /media/movies/:id` | Film metadata, cast, trailers, and regional watch listings            |
-| `GET /media/tv/:id`     | Series metadata, cast, seasons, trailers, and regional watch listings |
-| `GET /media/weather`    | Current conditions in Fahrenheit, when configured                     |
+| Procedure       | Purpose                                                               |
+| --------------- | --------------------------------------------------------------------- |
+| `Catalog`       | Weekly trending or popular movie cards                                |
+| `TrendingToday` | Today's trending film and series cards                                |
+| `Discovery`     | Categorized media and official trailers                               |
+| `Film`          | Film metadata, cast, trailers, and regional watch listings            |
+| `Show`          | Series metadata, cast, seasons, trailers, and regional watch listings |
+| `Weather`       | Current conditions in Fahrenheit, when configured                     |
 
 The development UI proxies these reads so browser requests stay same-origin.
 Film watch listings support US, GB, and CA.
@@ -174,7 +174,8 @@ Media failures show a retry panel. Home keeps the Welcome and Your Apps availabl
 There is no offline media mode or bundled catalog.
 Home picks a bundled wallpaper from the active theme at launch.
 The server caches weather for ten minutes and does not cache TMDB results.
-Better Fetch uses native fetch with a timeout and generated Zod validation.
+Effect's HTTP client bounds upstream reads and validates responses with generated schemas.
+The Bun listener uses a 10-second idle timeout.
 The packaged server accepts runtime environment variables only and does not load `.env` files:
 
 | Variable                | Default     | Purpose                                   |
@@ -199,23 +200,9 @@ Deploy only behind the homelab's trusted-LAN network policy, never publicly.
 The UI still needs outbound access to TMDB artwork, and the server needs the TMDB API.
 Physical-C3 HTTPS and CORS behavior require device verification.
 
-### Catalog during the Effect migration
-
-Keep `GET /media/catalog` during the migration. The shared `MediaRpcs` contract also exposes
-`Catalog` at `POST /media/rpc`. The payload accepts `category: "trending"` or
-`category: "popular"`. An empty payload selects weekly trending movies, as the GET route does.
-
-The TV defines a legacy Catalog query, but no screen or route calls it.
-The dev proxy forwards Catalog requests, and server tests exercise the GET route.
-The browser fixture server does not use it. This repository packages the API without
-Catalog-specific deployment rules. The owner's
-[homelab configuration](https://github.com/fveracoechea/dotfiles/blob/c93bf26d199cf853f6eeaf84271809b538fe5c22/hosts/homelab/services/homescreen.nix)
-forwards LAN traffic to the server without filtering by path.
-
-The documented GET route and proxy configuration show where a client can call it, not who does.
-The issue discussion and GitHub searches did not identify an external caller.
-Deployed configuration, access logs, and private clients were not verified.
-Before retiring GET, confirm that external callers can move or get owner approval.
+`Catalog` accepts `category: "trending"` or `category: "popular"`. An empty payload selects weekly trending movies.
+No TV screen calls it. It remains available to first-party clients through the shared RPC contract.
+The legacy GET endpoints are no longer served. Before deployment, confirm that any private callers can switch to RPC.
 
 ## TMDB schemas
 
@@ -223,11 +210,10 @@ Before retiring GET, confirm that external callers can move or get owner approva
 bun run media-api:generate
 ```
 
-`packages/tooling/src/media-api/orval.config.ts` configures Orval's Zod 4 output.
-The pinned v3 and v4 OpenAPI documents produce one schema file per version under `packages/contracts/src/tmdb/`.
-`operation-model.ts` corrects known upstream schema inaccuracies, including nullable artwork, fractional ratings, and malformed JSON bodies.
+Orval generates Effect response schemas for consumed operations from the pinned v3 OpenAPI document.
+The output lives in `apps/server/src/modules/tmdb/`.
+`operation-model.ts` corrects known upstream schema inaccuracies, including nullable artwork and fractional ratings.
 Response defaults never invent missing upstream values.
-`generate.ts` adds Better Fetch registrations for consumed operations and formats the output.
 Generated schemas do not expose additional app-server routes.
 
 Run `bun run weather-api:generate` to regenerate the server-only Open-Meteo Effect response schemas.
@@ -250,7 +236,7 @@ Feature modules own Query policy for live server data; generated code contains n
 Use `bun run test <test-path>` for a targeted test.
 Tests cover application rules and user behavior, including production launcher policy and API CORS.
 They do not test frameworks, generated schemas, or tooling internals.
-Installation and type checking emit the server's type-only RPC declarations.
+The build caps the classic `main.js` script at 256 KiB using Bun gzip level 9.
 
 Browser checks need Chromium, D-Bus session tools, and `ps`.
 The Nix development shell supplies the system tools, pinned Bun, and the official webOS CLI.

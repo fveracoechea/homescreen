@@ -1,31 +1,14 @@
-import { Hono } from "hono";
-import { logger } from "hono/logger";
-import { cors } from "hono/cors";
-import { validator } from "hono/validator";
-import { bodyLimit } from "hono/body-limit";
-import { Effect, Layer, ManagedRuntime } from "effect";
-import { HttpRouter } from "effect/http";
+import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
+import { Config, Effect, Layer, Schema, SchemaTransformation } from "effect";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import { MediaNotFound, MediaRpcs, MediaUnavailable } from "@homescreen/contracts/media/main";
-import {
-  CatalogQuery,
-  FilmParams,
-  FilmQuery,
-  DiscoveryQuery,
-  ShowParams,
-  ShowQuery,
-} from "@homescreen/contracts/media-catalog/schemas";
 import { MediaCatalog } from "./modules/media-catalog/main";
 import { Weather } from "./modules/weather/main";
-import { Env } from "./env";
 import { admitRpc } from "./rpc-http";
 import { discoveryHandler } from "./discovery-rails-rpc";
 import { handleShow } from "./show-rpc";
 import { readWeatherRpc } from "./weather-rpc";
-
-// The retained GET and RPC use the same weather cache.
-const memoMap = Layer.makeMemoMapUnsafe();
-const weatherRuntime = ManagedRuntime.make(Weather.layer, { memoMap });
 
 const mediaHandlers = MediaRpcs.toLayer(
   Effect.gen(function* () {
@@ -77,130 +60,59 @@ const mediaHandlers = MediaRpcs.toLayer(
   }),
 );
 
-const rpc = HttpRouter.toWebHandler(
-  RpcServer.layerHttp({ group: MediaRpcs, path: MediaRpcs.path, protocol: "http" }).pipe(
-    Layer.provide([mediaHandlers, RpcSerialization.layerJson]),
-    Layer.provide(MediaCatalog.layer),
-    Layer.provide(Weather.layer),
-  ),
-  { disableLogger: true, memoMap },
+const rpcRoute = HttpRouter.use(
+  Effect.fnUntraced(function* (router) {
+    const handle = yield* RpcServer.toHttpEffect(MediaRpcs);
+    yield* router.add("POST", MediaRpcs.path, admitRpc(handle));
+  }),
 );
-const getCors = cors({ origin: "*", allowMethods: ["GET", "OPTIONS"], credentials: false });
-const rpcCors = cors({
-  origin: "*",
-  allowMethods: ["POST", "OPTIONS"],
-  allowHeaders: ["content-type"],
-  credentials: false,
-});
 
-export const mediaApp = new Hono()
-  .basePath("/media")
-  .use(async (context, next) => {
-    await next();
-    context.header("cache-control", "no-store");
-    context.header("x-content-type-options", "nosniff");
-  })
-  .use((context, next) => (context.req.path === MediaRpcs.path ? rpcCors : getCors)(context, next))
-  .use(logger((message) => console.log(message.replace(/[?#]\S*/g, ""))))
-  .onError((_error, context) => context.json({ error: "Movie data is unavailable" }, 503))
-  .post(
-    "/rpc",
-    bodyLimit({
-      maxSize: MediaRpcs.maxBodySize,
-      onError: (context) => context.json({ error: "RPC body is too large" }, 413),
+const responsePolicy = HttpRouter.middleware(
+  (respond) =>
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const response = yield* respond;
+      const path = request.url.split(/[?#]/, 1)[0];
+      yield* Effect.logInfo(`${request.method} ${path} ${response.status}`);
+      return HttpServerResponse.setHeaders(response, {
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+      });
     }),
-    (context) => admitRpc(context.req.raw, rpc.handler),
-  )
-  .get("/weather", async (context) => {
-    try {
-      return context.json(
-        await weatherRuntime.runPromise(
-          Effect.gen(function* () {
-            const weather = yield* Weather;
-            return yield* weather.read;
-          }),
-        ),
-      );
-    } catch {
-      return context.json({ error: "Weather is unavailable" }, 503);
-    }
-  })
-  .get(
-    "/discovery",
-    validator("query", (value, context) => {
-      const parsed = DiscoveryQuery.safeParse(value);
-      return parsed.success ? parsed.data : context.json({ error: "Invalid discovery query" }, 400);
-    }),
-    async (context) =>
-      context.json(
-        await MediaCatalog.legacy.discovery({
-          ...context.req.valid("query"),
-          signal: context.req.raw.signal,
-        }),
-      ),
-  )
-  .get(
-    "/catalog",
-    validator("query", (value, context) => {
-      const parsed = CatalogQuery.safeParse(value);
-      return parsed.success ? parsed.data : context.json({ error: "Invalid catalog query" }, 400);
-    }),
-    async (context) =>
-      context.json(
-        await MediaCatalog.legacy.catalog({
-          ...context.req.valid("query"),
-          signal: context.req.raw.signal,
-        }),
-      ),
-  )
-  .get(
-    "/tv/:id",
-    validator("param", (value, context) => {
-      const parsed = ShowParams.safeParse(value);
-      return parsed.success ? parsed.data : context.json({ error: "Invalid TV show" }, 400);
-    }),
-    validator("query", (value, context) => {
-      const parsed = ShowQuery.safeParse(value);
-      return parsed.success ? parsed.data : context.json({ error: "Invalid region" }, 400);
-    }),
-    async (context) =>
-      context.json(
-        await MediaCatalog.legacy.show({
-          ...context.req.valid("param"),
-          ...context.req.valid("query"),
-          signal: context.req.raw.signal,
-        }),
-      ),
-  )
-  .get(
-    "/movies/:id",
-    validator("param", (value, context) => {
-      const parsed = FilmParams.safeParse(value);
-      return parsed.success ? parsed.data : context.json({ error: "Invalid film" }, 400);
-    }),
-    validator("query", (value, context) => {
-      const parsed = FilmQuery.safeParse(value);
-      return parsed.success ? parsed.data : context.json({ error: "Invalid region" }, 400);
-    }),
-    async (context) =>
-      context.json(
-        await MediaCatalog.legacy.film({
-          ...context.req.valid("param"),
-          ...context.req.valid("query"),
-          signal: context.req.raw.signal,
-        }),
-      ),
-  );
+  { global: true },
+);
 
-export type MediaAppType = typeof mediaApp;
+export const MediaRoutes = rpcRoute.pipe(
+  Layer.provide([mediaHandlers, RpcSerialization.layerJson]),
+  Layer.provide([MediaCatalog.layer, Weather.layer]),
+  Layer.provide(
+    HttpRouter.cors({ allowedMethods: ["POST", "OPTIONS"], allowedHeaders: ["content-type"] }),
+  ),
+  Layer.provide(responsePolicy),
+);
 
-if (import.meta.main) {
-  await weatherRuntime.context();
-  const server = Bun.serve({
-    hostname: Env.MEDIA_HOST,
-    port: Env.MEDIA_PORT,
-    idleTimeout: 10,
-    fetch: mediaApp.fetch,
-  });
-  console.log(`Movie API: ${server.url.href}`);
-}
+const Main = HttpRouter.serve(MediaRoutes, { disableLogger: true }).pipe(
+  Layer.provide(
+    BunHttpServer.layerConfig({
+      hostname: Config.String("MEDIA_HOST").pipe(
+        Config.withDefault(""),
+        Config.map((host) => host || "127.0.0.1"),
+      ),
+      port: Config.schema(
+        Schema.Union([
+          Schema.Literal("").pipe(
+            Schema.decodeTo(
+              Schema.Finite,
+              SchemaTransformation.transform({ decode: () => 3002, encode: () => "" }),
+            ),
+          ),
+          Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 })),
+        ]),
+        "MEDIA_PORT",
+      ).pipe(Config.withDefault(3002)),
+      idleTimeout: Config.succeed(10),
+    }),
+  ),
+);
+
+if (import.meta.main) BunRuntime.runMain(Layer.launch(Main));

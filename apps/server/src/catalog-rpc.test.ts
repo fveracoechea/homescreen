@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
+import { mediaHttp, readRpcSuccess } from "./media-http.test-helper";
 
 Bun.env.TMDB_API_ACCESS_TOKEN = "catalog-test-token";
-const { mediaApp } = await import("./main");
+const request = mediaHttp();
 const upstream: HttpHandler[] = [];
 const trendingUrl = "https://api.themoviedb.org/3/trending/movie/week";
 const popularUrl = "https://api.themoviedb.org/3/movie/popular";
@@ -29,14 +30,14 @@ afterEach(() => {
 });
 
 function catalog(payload: unknown) {
-  return mediaApp.request("/media/rpc", {
+  return request("/media/rpc", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "null" },
     body: JSON.stringify({ _tag: "Request", id: 0, tag: "Catalog", payload, headers: [] }),
   });
 }
 
-test("Catalog defaults to weekly trending movies and matches legacy GET cards", async () => {
+test("Catalog defaults to twenty non-adult weekly trending movies", async () => {
   upstream.push(
     http.get(trendingUrl, ({ request }) => {
       expect(new URL(request.url).searchParams.get("language")).toBe("en-US");
@@ -49,9 +50,10 @@ test("Catalog defaults to weekly trending movies and matches legacy GET cards", 
       });
     }),
   );
-  const legacy = await mediaApp.request("/media/catalog");
-  expect(legacy.status).toBe(200);
-  const cards = await legacy.json();
+  const response = await catalog({});
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const cards = await readRpcSuccess(response);
   expect(cards).toHaveProperty("items.length", 20);
   expect(cards).toHaveProperty("items.0", {
     id: 1,
@@ -61,13 +63,6 @@ test("Catalog defaults to weekly trending movies and matches legacy GET cards", 
     artwork: null,
     poster: "https://image.tmdb.org/t/p/w500/cover.jpg",
   });
-
-  const response = await catalog({});
-  expect(response.status).toBe(200);
-  expect(response.headers.get("cache-control")).toBe("no-store");
-  expect(await response.json()).toEqual([
-    { _tag: "Exit", requestId: 0, exit: { _tag: "Success", value: cards } },
-  ]);
 });
 
 test.each([{ category: "today" }, { category: null }, { api_key: "private-key" }])(

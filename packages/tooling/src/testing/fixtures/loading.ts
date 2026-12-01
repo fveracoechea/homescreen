@@ -40,34 +40,22 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
         const url = new URL(request.url);
         const weather = await weatherRpcResponse(request);
         if (weather) return weather;
-        if (url.pathname === "/media/discovery" || url.pathname === "/media/rpc") {
-          if (url.pathname === "/media/rpc") {
-            const response = await filmRpcResponse(request.clone(), async (id) => {
-              if (id !== "693134") await details.promise;
-              return { ...selected, film: { ...film, id: Number(id) } };
-            });
-            if (response) return response;
-          }
+        if (url.pathname === "/media/rpc") {
+          const response = await filmRpcResponse(request.clone(), async (id) => {
+            if (id !== "693134") await details.promise;
+            return { ...selected, film: { ...film, id: Number(id) } };
+          });
+          if (response) return response;
           await home.promise;
-          if (url.pathname === "/media/rpc")
-            return discoveryRpcResponse(request, {
-              source: "live",
-              items: Array.from({ length: 8 }, (_, index) => ({
-                id: film.id + index,
-                title: film.title,
-                overview: film.overview,
-                year: film.year,
-                artwork: null,
-                poster: null,
-                kind: "movie",
-                trailer: null,
-              })),
-            });
-          return Response.json({
+          return discoveryRpcResponse(request, {
             source: "live",
             items: Array.from({ length: 8 }, (_, index) => ({
-              ...film,
               id: film.id + index,
+              title: film.title,
+              overview: film.overview,
+              year: film.year,
+              artwork: null,
+              poster: null,
               kind: "movie",
               trailer: null,
             })),

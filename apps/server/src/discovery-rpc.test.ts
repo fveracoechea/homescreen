@@ -1,11 +1,11 @@
-import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
+import { mediaHttp } from "./media-http.test-helper";
 
 Bun.env.TMDB_API_ACCESS_TOKEN = "rpc-test-token";
-const { mediaApp } = await import("./main");
 const fetchHttp = globalThis.fetch;
-const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: mediaApp.fetch });
+const sendHttp = mediaHttp();
 const upstream: HttpHandler[] = [];
 const trendingUrl = "https://api.themoviedb.org/3/trending/all/day";
 
@@ -29,13 +29,6 @@ afterEach(() => {
   mock.restore();
 });
 
-afterAll(() => server.stop(true));
-
-function sendHttp(path: string, init?: RequestInit) {
-  // @effect-diagnostics-next-line globalFetch:off
-  return fetchHttp(new URL(path, server.url), init);
-}
-
 function post(payload: unknown = {}, signal?: AbortSignal) {
   return sendHttp("/media/rpc", {
     method: "POST",
@@ -45,7 +38,7 @@ function post(payload: unknown = {}, signal?: AbortSignal) {
   });
 }
 
-test("Trending Today returns the same mixed-media rail over RPC and legacy GET", async () => {
+test("Trending Today returns a mixed-media rail over RPC", async () => {
   const expected = {
     source: "live",
     items: [
@@ -97,9 +90,6 @@ test("Trending Today returns the same mixed-media rail over RPC and legacy GET",
   expect(await response.json()).toEqual([
     { _tag: "Exit", requestId: 0, exit: { _tag: "Success", value: expected } },
   ]);
-  const legacy = await sendHttp("/media/discovery?section=trending&category=today");
-  expect(legacy.status).toBe(200);
-  expect(await legacy.json()).toEqual(expected);
 });
 
 test.each([
@@ -179,6 +169,17 @@ test("fixed-file preflight allows JSON posts but not credentials or arbitrary he
   expect(response.headers.has("access-control-allow-credentials")).toBe(false);
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+});
+
+test.each([
+  "/media/catalog",
+  "/media/discovery?section=trending&category=today",
+  "/media/movies/11",
+  "/media/tv/22",
+  "/media/weather",
+])("does not serve the retired GET %s", async (path) => {
+  const response = await sendHttp(path);
+  expect(response.status).toBe(404);
 });
 
 test.each(["length", "stream"])(

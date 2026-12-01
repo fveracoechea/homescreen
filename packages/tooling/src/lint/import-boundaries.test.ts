@@ -169,23 +169,27 @@ test("rejects unresolved server subpaths from the TV", async () => {
   expect(result.exitCode).toBe(1);
 });
 
-test("rejects a runtime re-export of the TV's legacy RPC types", async () => {
+test("rejects a type import from the retired server RPC entry", async () => {
   const result = await lint(
     "apps/tv/src/rpc.ts",
-    'export { MediaAppType } from "@homescreen/server/rpc";\n\nexport const boundary = "rpc";',
+    'export type { MediaAppType } from "@homescreen/server/rpc";',
   );
 
-  expect(result.output).toContain("Use only types from the legacy RPC entry");
+  expect(result.output).toContain("Use shared wire contracts, not the server runtime.");
   expect(result.exitCode).toBe(1);
 });
 
-test("rejects the TV's direct import of a legacy upstream package entry", async () => {
-  const result = await lint(
-    "apps/tv/src/entry.ts",
-    'import type { Film } from "@homescreen/contracts/tmdb/v3.generated";\nexport type Leak = Film;',
-  );
-
-  expect(result.output).toContain("Use shared wire contracts, not upstream-only schemas.");
+test.each([
+  ["apps/tv/src/entry.ts", "hono/client"],
+  ["apps/tv/src/entry.ts", "@tanstack/preact-query"],
+  ["apps/server/src/main.ts", "@better-fetch/fetch"],
+  ["apps/server/src/main.ts", "@t3-oss/env-core"],
+  ["apps/server/src/main.ts", "effect/reactivity"],
+  ["packages/contracts/src/media/main.ts", "zod"],
+  ["packages/contracts/src/media/main.test.ts", "zod"],
+])("rejects retired imports in %s: %s", async (file, source) => {
+  const result = await lint(file, `export { value } from "${source}";`);
+  expect(result.output).toContain(`'${source}' import is restricted`);
   expect(result.exitCode).toBe(1);
 });
 
@@ -241,16 +245,10 @@ test("allows a module's own private files and both legacy sibling entry files", 
   expect(result).toEqual({ exitCode: 0, output: "" });
 });
 
-test("allows the TV to import a published wire contract and the legacy RPC type", async () => {
+test("allows the TV to import a published wire contract", async () => {
   const result = await lint(
     "apps/tv/src/entry.ts",
-    [
-      'import type { MediaAppType } from "@homescreen/server/rpc";',
-      'import { MediaRpcs } from "@homescreen/contracts/media";',
-      "export const Contract = MediaRpcs;",
-      "",
-      "export type Legacy = MediaAppType;",
-    ].join("\n"),
+    'import { MediaRpcs } from "@homescreen/contracts/media";\n\nexport const Contract = MediaRpcs;',
     {
       "package.json": JSON.stringify({
         name: "@homescreen/contracts",

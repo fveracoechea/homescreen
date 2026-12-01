@@ -1,11 +1,11 @@
-import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
+import { mediaHttp, readRpcSuccess } from "./media-http.test-helper";
 
 Bun.env.TMDB_API_ACCESS_TOKEN = "show-rpc-test-token";
-const { mediaApp } = await import("./main");
 const fetchHttp = globalThis.fetch;
-const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: mediaApp.fetch });
+const sendHttp = mediaHttp();
 const upstream: HttpHandler[] = [];
 const showUrl = "https://api.themoviedb.org/3/tv/22";
 
@@ -28,13 +28,6 @@ afterEach(() => {
   upstream.length = 0;
   mock.restore();
 });
-
-afterAll(() => server.stop(true));
-
-function sendHttp(path: string, init?: RequestInit) {
-  // @effect-diagnostics-next-line globalFetch:off
-  return fetchHttp(new URL(path, server.url), init);
-}
 
 function post(payload: unknown, signal?: AbortSignal) {
   return sendHttp("/media/rpc", {
@@ -90,11 +83,11 @@ function mockShow() {
   );
 }
 
-test("Show RPC preserves the legacy regional details, aggregate credits and US certification", async () => {
+test("Show RPC combines regional details, aggregate credits and US certification", async () => {
   mockShow();
-  const legacy = await sendHttp("/media/tv/22?region=GB");
-  expect(legacy.status).toBe(200);
-  const value: unknown = await legacy.json();
+  const response = await post({ id: 22, region: "GB" });
+  expect(response.status).toBe(200);
+  const value = await readRpcSuccess(response);
   expect(value).toMatchObject({
     region: "GB",
     availability: { flatrate: [{ id: 8, name: "Stream", logo: null }] },
@@ -108,11 +101,6 @@ test("Show RPC preserves the legacy regional details, aggregate credits and US c
       seasonSummaries: [{ id: 101, airDate: null }],
     },
   });
-  const response = await post({ id: 22, region: "GB" });
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual([
-    { _tag: "Exit", requestId: 0, exit: { _tag: "Success", value } },
-  ]);
 });
 
 test("Show RPC maps a missing series to MediaNotFound even when its related resources are gone", async () => {

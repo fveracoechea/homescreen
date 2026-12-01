@@ -1,13 +1,14 @@
 import { expect, spyOn, test } from "bun:test";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
+import { mediaHttp, readRpcSuccess } from "./media-http.test-helper";
 
 Bun.env.TMDB_API_ACCESS_TOKEN = "synthetic-test-token";
 Bun.env.ZIP_CODE = "02139";
-const { mediaApp } = await import("./main");
+const request = mediaHttp();
 
 function readWeatherRpc(payload: unknown = {}) {
-  return mediaApp.request("/media/rpc", {
+  return request("/media/rpc", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "null" },
     body: JSON.stringify({ _tag: "Request", id: 0, tag: "Weather", payload, headers: [] }),
@@ -36,18 +37,18 @@ test("provider failures do not expose the upstream error or ZIP and do not cache
     ),
   ]);
   try {
-    const response = await mediaApp.request("/media/weather");
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ error: "Weather is unavailable" });
-    const rpc = await readWeatherRpc();
-    expect(rpc.status).toBe(200);
-    expect(await rpc.json()).toEqual([
+    const expected = [
       {
         _tag: "Exit",
         requestId: 0,
         exit: { _tag: "Failure", cause: [{ _tag: "Fail", error: { _tag: "WeatherUnavailable" } }] },
       },
-    ]);
+    ];
+    for (let read = 0; read < 2; read++) {
+      const response = await readWeatherRpc();
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(expected);
+    }
     expect(upstream).toHaveBeenCalledTimes(2);
   } finally {
     upstream.mockRestore();
@@ -167,7 +168,7 @@ test("weather exposes hourly readings across midnight and seven days after today
   ];
   const upstream = mockUpstream(handlers);
   try {
-    const response = await mediaApp.request("/media/weather", { headers: { origin: "null" } });
+    const response = await readWeatherRpc();
     expect(response.status).toBe(200);
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
     const expected = {
@@ -204,7 +205,7 @@ test("weather exposes hourly readings across midnight and seven days after today
         ],
       },
     };
-    expect(await response.json()).toEqual(expected);
+    expect(await readRpcSuccess(response)).toEqual(expected);
     const next = await readWeatherRpc();
     expect(next.status).toBe(200);
     expect(next.headers.get("access-control-allow-origin")).toBe("*");

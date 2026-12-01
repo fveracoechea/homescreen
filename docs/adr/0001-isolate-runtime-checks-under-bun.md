@@ -16,7 +16,6 @@ Use Bun for dependencies, tooling, and isolated TypeScript tests, with exact pin
 Check each populated runtime separately under strict TypeScript settings.
 Share pure public Effect Schema and RPC definitions across browser and server runtimes.
 Neither app imports the other's runtime, host capabilities, or generated upstream schemas.
-During migration, retained GET routes can still share type-only Hono declarations.
 CI runs the same quality command as local development, with missing tools and empty tests treated as failures.
 
 ## Consequences

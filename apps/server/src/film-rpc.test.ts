@@ -1,11 +1,11 @@
-import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
+import { mediaHttp, readRpcSuccess } from "./media-http.test-helper";
 
 Bun.env.TMDB_API_ACCESS_TOKEN = "film-rpc-test-token";
-const { mediaApp } = await import("./main");
 const fetchHttp = globalThis.fetch;
-const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: mediaApp.fetch });
+const sendHttp = mediaHttp();
 const movieUrl = "https://api.themoviedb.org/3/movie/11";
 const upstream: HttpHandler[] = [];
 
@@ -137,11 +137,8 @@ test("disconnecting Film RPC aborts parallel upstream reads", async () => {
   }
 }, 2000);
 
-afterAll(() => server.stop(true));
-
 function post(payload: unknown, signal?: AbortSignal) {
-  // @effect-diagnostics-next-line globalFetch:off
-  return fetchHttp(new URL("/media/rpc", server.url), {
+  return sendHttp("/media/rpc", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "null" },
     body: JSON.stringify({ _tag: "Request", id: 0, tag: "Film", payload, headers: [] }),
@@ -149,7 +146,7 @@ function post(payload: unknown, signal?: AbortSignal) {
   });
 }
 
-test("Film RPC preserves legacy credits, trailers, regional providers and certification", async () => {
+test("Film RPC combines credits, trailers, regional providers and certification", async () => {
   upstream.push(
     http.get(movieUrl, () => HttpResponse.json(sample)),
     http.get(`${movieUrl}/credits`, () =>
@@ -197,10 +194,7 @@ test("Film RPC preserves legacy credits, trailers, regional providers and certif
 
   const gb = await post({ id: "11", region: "GB" });
   expect(gb.status).toBe(200);
-  // @effect-diagnostics-next-line globalFetch:off
-  const legacy = await fetchHttp(new URL("/media/movies/11?region=GB", server.url));
-  expect(legacy.status).toBe(200);
-  const gbValue: unknown = await legacy.json();
+  const gbValue = await readRpcSuccess(gb);
   expect(gbValue).toMatchObject({
     region: "GB",
     availability: { rent: [{ id: 2, name: "GB provider", logo: null }], flatrate: [] },
@@ -221,9 +215,6 @@ test("Film RPC preserves legacy credits, trailers, regional providers and certif
       trailers: [{ key: "AbCdEfGhI_1", name: "Trailer" }],
     },
   });
-  expect(await gb.json()).toEqual([
-    { _tag: "Exit", requestId: 0, exit: { _tag: "Success", value: gbValue } },
-  ]);
 
   upstream.unshift(
     http.get(`${movieUrl}/release_dates`, () => new HttpResponse(null, { status: 503 })),

@@ -9,6 +9,8 @@ interface BuildOptions {
   apiUrl?: string;
 }
 
+const gzipBudget = 256 * 1024;
+
 function apiOrigin(value: string): string {
   if (!value) return "";
   const url = new URL(value);
@@ -48,6 +50,10 @@ export async function buildDesktop(
       rolldownOptions: { output: { codeSplitting: false } },
     },
   });
+  const bundle = await Bun.file(`${directory}/main.js`).bytes();
+  const gzipBytes = Bun.gzipSync(bundle, { level: 9 }).byteLength;
+  if (gzipBytes > gzipBudget)
+    throw new Error(`TV main.js is ${gzipBytes} bytes gzipped; budget is ${gzipBudget} bytes`);
   await Bun.write(`${directory}/index.html`, Bun.file(`${tvRoot}/index.html`));
   await Bun.write(`${directory}/appinfo.json`, Bun.file(`${tvRoot}/webos/appinfo.json`));
   await Bun.write(`${directory}/icon.png`, Bun.file(`${tvRoot}/webos/icon.png`));

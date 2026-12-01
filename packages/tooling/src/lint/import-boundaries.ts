@@ -13,8 +13,6 @@ interface ImportSource {
 
 const modulePath = /^(apps\/(?:server|tv)\/src\/modules\/([^/]+))(?:\/(.*))?$/;
 const contractsPath = "packages/contracts/";
-const legacyProviderPath = /^packages\/contracts\/src\/(?:tmdb|open-meteo)\//;
-const legacyProviderExport = /^@homescreen\/contracts\/(?:tmdb|open-meteo)(?:\/|$)/;
 const generated = /\.generated(?:\.[cm]?[jt]sx?)?$/;
 const hostPath = /^(?:apps\/server|packages\/tooling|native)\//;
 const doc = "See CODING_STANDARDS.md#module-and-runtime-boundaries.";
@@ -32,19 +30,8 @@ function siblingViolation(importer: string, target: string): string | undefined 
   return `Use the ${name} module's main.ts or schemas.ts entry. ${doc}`;
 }
 
-function isUpstreamSchema(target: string): boolean {
-  return (
-    legacyProviderPath.test(target) || (target.startsWith(contractsPath) && generated.test(target))
-  );
-}
-
-function contractsViolation(importer: string, target: string): string | undefined {
-  const legacyProviderRegistration =
-    legacyProviderPath.test(importer) &&
-    importer === `${dirname(target)}/schemas.ts` &&
-    generated.test(target);
-  if (legacyProviderRegistration) return;
-  if (target.startsWith("apps/") || hostPath.test(target) || isUpstreamSchema(target)) {
+function contractsViolation(target: string): string | undefined {
+  if (target.startsWith("apps/") || hostPath.test(target) || generated.test(target)) {
     return `Wire contracts cannot depend on ${target}. ${doc}`;
   }
 }
@@ -55,10 +42,10 @@ function tvViolation(
   filename: string,
   resolved: string,
 ): string | undefined {
-  if (hostPath.test(target) && source !== "@homescreen/server/rpc") {
+  if (hostPath.test(target)) {
     return `The TV cannot depend on ${target}. Use shared wire contracts. ${doc}`;
   }
-  if (isUpstreamSchema(target)) {
+  if (target.startsWith(contractsPath) && generated.test(target)) {
     return `The TV cannot depend on upstream-only schemas. Use shared wire contracts. ${doc}`;
   }
   if (target.startsWith(contractsPath) && !isContractExport(source, filename, resolved)) {
@@ -77,11 +64,8 @@ function isContractExport(source: string, filename: string, resolved: string): b
 function isHostTypeSource(source: string, contracts: boolean, testFile: boolean): boolean {
   if (source.startsWith("bun:")) return source !== "bun:test" || !testFile;
   if (isBuiltin(source) || /^@effect\/platform-(?:bun|node)(?:\/|$)/.test(source)) return true;
-  if (/^hono(?:\/|$)/.test(source)) return contracts || source !== "hono/client";
-  if (/^@homescreen\/server(?:\/|$)/.test(source))
-    return contracts || source !== "@homescreen/server/rpc";
   return (
-    /^@homescreen\/tooling(?:\/|$)/.test(source) ||
+    /^@homescreen\/(?:tooling|server)(?:\/|$)/.test(source) ||
     (contracts && /^@homescreen\/tv(?:\/|$)/.test(source))
   );
 }
@@ -135,7 +119,7 @@ const publicImport: Rule = {
       if (!resolved) return;
       const target = repoPath(root, resolved);
       const runtimeViolation = contracts
-        ? contractsViolation(importer, target)
+        ? contractsViolation(target)
         : tv
           ? tvViolation(node.value, target, filename, resolved)
           : undefined;
@@ -146,13 +130,6 @@ const publicImport: Rule = {
     function checkImportType(node: ImportSource): void {
       // Oxlint's stock import restrictions do not visit inline TypeScript import types.
       if ((contracts || tv) && typeof node.value === "string") {
-        if (legacyProviderExport.test(node.value)) {
-          context.report({
-            node,
-            message: `Use shared wire contracts, not upstream-only schemas. ${doc}`,
-          });
-          return;
-        }
         if (isHostTypeSource(node.value, contracts, testFile)) {
           context.report({ node, message: `Do not import host types from ${node.value}. ${doc}` });
           return;

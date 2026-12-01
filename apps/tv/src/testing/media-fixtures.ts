@@ -131,18 +131,7 @@ export async function mediaResponse(input: RequestInfo | URL, init?: RequestInit
       };
     });
   }
-  const id = Number(url.pathname.split("/").at(-1));
-  if (url.pathname.startsWith("/media/movies/"))
-    return films.has(id)
-      ? Response.json(filmFixture(id))
-      : new Response("Not found", { status: 404 });
-  if (url.pathname.startsWith("/media/tv/"))
-    return series.has(id)
-      ? Response.json(showFixture(id))
-      : new Response("Not found", { status: 404 });
-  return Response.json(
-    discoveryData(url.searchParams.get("section"), url.searchParams.get("category") ?? "trending"),
-  );
+  return new Response("Not found", { status: 404 });
 }
 
 const encodeFilm = Schema.encodeSync(FilmOutput);

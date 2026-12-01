@@ -1,5 +1,3 @@
-import { hc, type InferRequestType, type InferResponseType } from "hono/client";
-import type { MediaAppType } from "@homescreen/server/rpc";
 import { useQuery, queryOptions, useQueryClient, type QueryState } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 import { Effect } from "effect";
@@ -14,19 +12,9 @@ import {
 } from "@homescreen/contracts/media/main";
 import { MediaApi } from "../media-api/main";
 import { runtime } from "../../runtime";
-import { Env } from "../../env";
-
-function client() {
-  return hc<MediaAppType>(Env.apiUrl || location.origin);
-}
-
-type Client = ReturnType<typeof client>;
-type CatalogData = InferResponseType<Client["media"]["catalog"]["$get"], 200>;
 export type LiveFilmDetails = typeof FilmOutput.Type;
 
 export type LiveShowDetails = typeof ShowOutput.Type;
-
-export type LiveMovieCard = CatalogData["items"][number];
 
 export type DiscoveryItem = typeof DiscoveryItemSchema.Type;
 
@@ -38,10 +26,6 @@ interface TodayDiscoveryQuery extends TodayRegion {
 
 export type DiscoveryQuery = typeof DiscoveryInput.Type | TodayDiscoveryQuery;
 
-interface CatalogInput<Selected = CatalogData> {
-  category: InferRequestType<Client["media"]["catalog"]["$get"]>["query"]["category"];
-  select?: (data: CatalogData) => Selected;
-}
 interface FilmInput<Selected = LiveFilmDetails> {
   id?: string | undefined;
   region?: (typeof FilmRequest.Type)["region"];
@@ -66,21 +50,6 @@ const liveReadOptions = {
 } as const;
 
 const discoveryKey = ["live-media", "discovery"] as const;
-
-function catalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
-  const { select, category } = input;
-  const query = { category };
-  return queryOptions({
-    queryKey: ["live-media", "catalog", query],
-    queryFn: async ({ signal }) => {
-      const response = await client().media.catalog.$get({ query }, { init: { signal } });
-      if (!response.ok) throw new Error("Movie data is unavailable");
-      return response.json();
-    },
-    ...liveReadOptions,
-    ...(select ? { select } : {}),
-  });
-}
 
 function film<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
   const { id, region = "US", select } = input;
@@ -148,7 +117,6 @@ function show(input: ShowInput) {
 }
 
 export const MediaCatalog = {
-  catalog,
   film,
   discovery,
   show,
@@ -178,9 +146,6 @@ export const MediaCatalog = {
   },
   useShow(input: ShowInput) {
     return useQuery(show(input));
-  },
-  useCatalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
-    return useQuery(catalog(input));
   },
   useFilm<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
     return useQuery(film(input));

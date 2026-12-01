@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { card, detail, image } from "./normalize";
+import { cardFields as card, detailFields as detail, image } from "./normalize";
 import { showDetail } from "./show";
 
 test("movie and series details expose secondary production facts from upstream", () => {
@@ -70,7 +70,7 @@ test("partial upstream scores remain absent rather than becoming zero", () => {
   ).toMatchObject({ rating: 0, votes: 40 });
 });
 
-test("movie artwork stays on TMDB's fixed image origin and incomplete identities fail closed", () => {
+test("movie artwork stays on TMDB's fixed image origin", () => {
   expect(image("/poster.jpg", "w500")).toBe("https://image.tmdb.org/t/p/w500/poster.jpg");
   for (const path of [
     null,
@@ -90,5 +90,4 @@ test("movie artwork stays on TMDB's fixed image origin and incomplete identities
     artwork: null,
     poster: null,
   });
-  expect(() => card({ title: "Missing identity" })).toThrow();
 });

@@ -1,4 +1,3 @@
-import { CatalogItem, FilmOutput } from "@homescreen/contracts/media-catalog/schemas";
 import type {
   MovieDetailsResponse,
   MovieCreditsResponse,
@@ -16,10 +15,6 @@ export function image(path: string | null | undefined, size: "w780" | "w500" | "
   return path && /^\/[A-Za-z0-9]+\.(jpg|png|webp)$/.test(path)
     ? `https://image.tmdb.org/t/p/${size}${path}`
     : null;
-}
-
-export function card(input: CardInput) {
-  return CatalogItem.parse(cardFields(input));
 }
 
 export function cardFields(input: CardInput) {
@@ -71,10 +66,6 @@ function metadata(film: typeof MovieDetailsResponse.Type) {
       language.english_name ? [language.english_name] : [],
     ),
   };
-}
-
-export function detail(input: DetailInput) {
-  return FilmOutput.parse(detailFields(input));
 }
 
 export function detailFields(input: DetailInput) {

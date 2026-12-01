@@ -39,7 +39,7 @@ let
     '';
     outputHashMode = "recursive";
     outputHashAlgo = "sha256";
-    outputHash = "sha256-j9d3z+c2ZWRkg0qo7MU10vYaf6rtH3ShJcZifbUZsgk=";
+    outputHash = "sha256-pWNRfz89FZl8NGg7yWfwt0mPeKS+cbajtnb50Pe6Log=";
   };
   src = lib.fileset.toSource {
     inherit root;
@@ -55,6 +55,7 @@ let
       ../packages/tooling/src/build
       ../packages/tsconfig/base.json
       ../packages/tsconfig/browser.json
+      ../packages/tsconfig/effect.json
     ];
   };
   common = {

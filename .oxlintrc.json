@@ -145,7 +145,6 @@
   "ignorePatterns": [
     "**/node_modules/**",
     "**/dist/**",
-    "apps/server/.types/**",
     "apps/tv/src/routeTree.gen.ts",
     "coverage",
     "packages/tooling/src/**/fixtures/**/*",
@@ -170,12 +169,12 @@
           {
             "patterns": [
               {
-                "regex": "^(?:@homescreen/(?:server|tv|tooling)|@effect/platform-(?:bun|node)|hono)(?:/|$)",
+                "regex": "^(?:@homescreen/(?:server|tv|tooling)|@effect/platform-(?:bun|node))(?:/|$)",
                 "message": "Keep wire contracts independent of apps and host runtimes. See CODING_STANDARDS.md#module-and-runtime-boundaries."
               },
               {
-                "regex": "^@homescreen/contracts/(?:tmdb|open-meteo)(?:/|$)",
-                "message": "Use shared wire contracts, not upstream-only schemas. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+                "regex": "^(?:hono|zod|@better-fetch/fetch|@t3-oss/env-core|effect/reactivity|@effect/atom-react)(?:/|$)",
+                "message": "Use Effect services and shared RPC contracts. See CODING_STANDARDS.md#module-and-runtime-boundaries."
               },
               {
                 "regex": "^bun:",
@@ -194,12 +193,12 @@
           {
             "patterns": [
               {
-                "regex": "^(?:@homescreen/(?:server|tv|tooling)|@effect/platform-(?:bun|node)|hono)(?:/|$)",
+                "regex": "^(?:@homescreen/(?:server|tv|tooling)|@effect/platform-(?:bun|node))(?:/|$)",
                 "message": "Keep wire contracts independent of apps and host runtimes. See CODING_STANDARDS.md#module-and-runtime-boundaries."
               },
               {
-                "regex": "^@homescreen/contracts/(?:tmdb|open-meteo)(?:/|$)",
-                "message": "Use shared wire contracts, not upstream-only schemas. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+                "regex": "^(?:hono|zod|@better-fetch/fetch|@t3-oss/env-core|effect/reactivity|@effect/atom-react)(?:/|$)",
+                "message": "Use Effect services and shared RPC contracts. See CODING_STANDARDS.md#module-and-runtime-boundaries."
               },
               {
                 "group": ["bun:*", "!bun:test"],
@@ -216,33 +215,22 @@
         "no-restricted-imports": [
           "error",
           {
-            "paths": [
-              {
-                "name": "@homescreen/server/rpc",
-                "allowTypeImports": true,
-                "message": "Use only types from the legacy RPC entry. See CODING_STANDARDS.md#module-and-runtime-boundaries."
-              },
-              {
-                "name": "hono",
-                "message": "Use hono/client for legacy RPC. See CODING_STANDARDS.md#module-and-runtime-boundaries."
-              }
-            ],
             "patterns": [
               {
-                "group": ["@homescreen/server", "@homescreen/server/**", "!@homescreen/server/rpc"],
+                "regex": "^@homescreen/server(?:/|$)",
                 "message": "Use shared wire contracts, not the server runtime. See CODING_STANDARDS.md#module-and-runtime-boundaries."
               },
               {
-                "group": ["hono/**", "!hono/client"],
-                "message": "Use hono/client for legacy RPC. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+                "regex": "^(?:preact|preact-iso|preact-render-to-string|lucide-preact|@tanstack/preact-[^/]+)(?:/|$)",
+                "message": "Use React and the React adapters. See CODING_STANDARDS.md."
               },
               {
                 "regex": "^(?:@homescreen/tooling|@effect/platform-(?:bun|node))(?:/|$)",
                 "message": "Keep TV code independent of host runtimes. See CODING_STANDARDS.md#module-and-runtime-boundaries."
               },
               {
-                "regex": "^@homescreen/contracts/(?:tmdb|open-meteo)(?:/|$)",
-                "message": "Use shared wire contracts, not upstream-only schemas. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+                "regex": "^(?:hono|zod|@better-fetch/fetch|@t3-oss/env-core|effect/reactivity|@effect/atom-react)(?:/|$)",
+                "message": "Use Effect services and shared RPC contracts. See CODING_STANDARDS.md#module-and-runtime-boundaries."
               },
               {
                 "group": ["bun:*", "!bun:test"],
@@ -269,12 +257,19 @@
       }
     },
     {
-      "files": [
-        "packages/contracts/src/tmdb/*.generated.ts",
-        "packages/contracts/src/open-meteo/*.generated.ts"
-      ],
+      "files": ["apps/server/src/**"],
       "rules": {
-        "stylistic/padding-line-between-statements": "off"
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(?:hono|zod|@better-fetch/fetch|@t3-oss/env-core|effect/reactivity|@effect/atom-react)(?:/|$)",
+                "message": "Use Effect services and shared RPC contracts. See CODING_STANDARDS.md#module-and-runtime-boundaries."
+              }
+            ]
+          }
+        ]
       }
     },
     {

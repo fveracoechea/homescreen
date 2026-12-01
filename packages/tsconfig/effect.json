@@ -137,10 +137,6 @@
             }
           },
           {
-            "include": ["../../apps/server/src/env.ts", "../../apps/server/src/main.ts"],
-            "options": { "diagnosticSeverity": { "globalConsole": "off" } }
-          },
-          {
             "include": ["../../apps/tv/src/lib/format.test.ts"],
             "options": { "diagnosticSeverity": { "processEnv": "off" } }
           }

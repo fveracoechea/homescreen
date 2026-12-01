@@ -13,6 +13,8 @@ const uiMessage = `Import only Data, Equal, Match, Result, or Effect types in TV
 const runtimeMessage = `Construct the TV managed runtime only in apps/tv/src/runtime.ts. ${guide}`;
 const singletonMessage = `Create the TV managed runtime once at module scope. ${guide}`;
 const runnerMessage = `Run Effects only in the TV runtime entry or an approved queryFn or mutationFn. ${guide}`;
+const chromeMessage = `Use APIs available in Chromium 94. ${guide}`;
+const matchMessage = `Use exhaustive Match instead of $match. ${guide}`;
 const queryOptionFiles = new Set([
   "modules/launcher/checks.tsx",
   "modules/launcher/launch-mutation.ts",
@@ -221,21 +223,28 @@ function runtimeVisitors(context: Context, tvPath: string): Visitors {
 
   function checkAccess(node: Node, source: string | undefined, name: string | undefined) {
     if (!name) return;
-    if (source === "effect/ManagedRuntime" && name === "make") {
+    if (source === "effect/Schema" && name === "URLFromString") {
+      context.report({ node, message: chromeMessage });
+      return;
+    }
+    if (tvPath !== "runtime.ts" && source === "effect/ManagedRuntime" && name === "make") {
       context.report({ node, message: runtimeMessage });
       return;
     }
+    if (tvPath === "runtime.ts") return;
     if (source !== "effect/Effect" && source !== "tv-runtime-entry/runtime") return;
     if (runners.has(name) && !(isQueryOptionFile && isQueryCallback(node))) {
       context.report({ node, message: runnerMessage });
     }
   }
 
-  if (tvPath === "runtime.ts") {
-    let madeRuntime = false;
-    return {
-      CallExpression(node) {
-        if (namespace(node.callee) !== "effect/ManagedRuntime/make") return;
+  let madeRuntime = false;
+  return {
+    CallExpression(node) {
+      const callee = node.callee;
+      if (callee.type === "MemberExpression" && memberName(callee) === "$match")
+        context.report({ node, message: matchMessage });
+      if (tvPath === "runtime.ts" && namespace(callee) === "effect/ManagedRuntime/make") {
         const binding = node.parent;
         const declaration = binding.type === "VariableDeclarator" ? binding.parent : undefined;
         const owner = declaration?.parent;
@@ -246,14 +255,20 @@ function runtimeVisitors(context: Context, tvPath: string): Visitors {
           context.report({ node, message: singletonMessage });
         }
         madeRuntime = true;
-      },
-    };
-  }
-
-  return {
+      }
+    },
     MemberExpression(node) {
       const name = memberName(node);
-      if (name && (name === "make" || runners.has(name))) {
+      const object = node.object;
+      if (
+        object.type === "Identifier" &&
+        ((object.name === "URL" && name === "canParse") ||
+          (object.name === "AbortSignal" && name === "any")) &&
+        !variableFor(context, object)?.defs.length
+      ) {
+        context.report({ node, message: chromeMessage });
+      }
+      if (name && (name === "make" || name === "URLFromString" || runners.has(name))) {
         checkAccess(node, namespace(node.object), name);
       }
     },
@@ -286,7 +301,11 @@ function runtimeVisitors(context: Context, tvPath: string): Visitors {
       const pattern = node.parent;
       if (pattern.type !== "ObjectPattern" || pattern.parent.type !== "VariableDeclarator") return;
       const name = propertyName(node.key, node.computed);
-      if (name && (name === "make" || runners.has(name)) && pattern.parent.init) {
+      if (
+        name &&
+        (name === "make" || name === "URLFromString" || runners.has(name)) &&
+        pattern.parent.init
+      ) {
         checkAccess(node, namespace(pattern.parent.init), name);
       }
     },
@@ -300,7 +319,15 @@ const create: CreateRule = (context) => {
     return runtimeVisitors(context, tvPath);
   }
   const ui = uiVisitors(context);
-  return { ...ui, ...runtimeVisitors(context, tvPath) };
+  const runtime = runtimeVisitors(context, tvPath);
+  return {
+    ...ui,
+    ...runtime,
+    CallExpression(node) {
+      ui.CallExpression?.(node);
+      runtime.CallExpression?.(node);
+    },
+  };
 };
 
 export default {

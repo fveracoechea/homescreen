@@ -1,9 +1,3 @@
-import { buildServerTypes } from "./server-types";
-
-if (await Bun.file("apps/server/src/rpc.ts").exists()) {
-  await buildServerTypes();
-}
-
 for (const [pattern, config] of [
   ["packages/tooling/src/**/*.{ts,tsx}", "packages/tooling/tsconfig.json"],
   [

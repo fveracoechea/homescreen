@@ -21,7 +21,6 @@ Keep data fetching and recovery policy in Query.
 
 ## Consequences
 
-During migration, retain legacy GET routes and their validation until their callers move.
 The TV shares wire validation with the server but does not bundle the upstream schemas.
 
 ## Alternatives considered

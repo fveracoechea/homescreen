@@ -9,6 +9,9 @@ Outside the runtime entry, run effects inside an inline `queryFn` or `mutationFn
 The allowlist in `packages/tooling/src/lint/tv-effect-plugin.ts` names the launcher checks, media catalog, and weather option files.
 Add a path to that list when a new Query option file needs to run an effect.
 
+Use exhaustive `Match` instead of `$match`. Use JSON RPC bodies, not streaming uploads.
+Chromium 94 lacks `AbortSignal.any` and `URL.canParse`. Do not use `Schema.URLFromString`, which calls `URL.canParse`.
+
 Oxlint checks syntax and local bindings.
 It recognizes named and namespace import aliases, simple `const` aliases, and literal member names and module sources.
 It does not follow values through function calls or across modules, resolve computed paths, or prove that Query invokes a callback.

@@ -4,14 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./json/schemas": "./src/json/schemas.ts",
-    "./media/main": "./src/media/main.ts",
-    "./media-catalog/schemas": "./src/media-catalog/schemas.ts",
-    "./tmdb/*": "./src/tmdb/*.ts"
+    "./media/main": "./src/media/main.ts"
   },
   "dependencies": {
-    "effect": "catalog:",
-    "zod": "catalog:"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@homescreen/tsconfig": "workspace:*",

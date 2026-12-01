@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { Schema } from "effect";
-import { DiscoveryOutput as LegacyDiscoveryOutput } from "../media-catalog/schemas";
 import { DiscoveryOutput } from "./main";
 
 const card = {
@@ -47,17 +46,15 @@ test.each([
     false,
   ],
   ["unexpected field", { ...card, unexpected: true }, false],
-])("legacy and RPC Discovery agree on %s", (_scenario, candidate, accepted) => {
+])("RPC Discovery validates %s", (_scenario, candidate, accepted) => {
   const value = { source: "live", items: [candidate] };
-  expect(LegacyDiscoveryOutput.safeParse(value).success).toBe(accepted);
   expect(decode(value)._tag === "Some").toBe(accepted);
 });
 
 test.each([
   [20, true],
   [21, false],
-])("legacy and RPC Discovery admit %i cards: %s", (length, accepted) => {
+])("RPC Discovery admits %i cards: %s", (length, accepted) => {
   const value = { source: "live", items: Array.from({ length }, () => card) };
-  expect(LegacyDiscoveryOutput.safeParse(value).success).toBe(accepted);
   expect(decode(value)._tag === "Some").toBe(accepted);
 });
