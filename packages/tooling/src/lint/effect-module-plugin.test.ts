@@ -128,3 +128,65 @@ export class Alerts extends Context.Service<Alerts, { readonly current: () => Ef
   expect(result.status).toBe(1);
   expect(result.output).toContain("Export one named service class from main.ts.");
 });
+
+test("lint rejects an exported service class expression alongside a plain interface", async () => {
+  const result = await lintModule(
+    {
+      "main.ts": `${weatherService.replace("export class Weather", "export const Weather = class Weather").trim()};
+
+export const WeatherFeature = { format: String };`,
+    },
+    "main.ts",
+  );
+  expect(result.status).toBe(1);
+  expect(result.output).toContain("effect-module(public-service-entry)");
+});
+
+test("lint rejects a function-style service key exported by name alongside a plain interface", async () => {
+  const result = await lintModule(
+    {
+      "main.ts": `
+import { Service as Key } from "effect/Context";
+
+const Weather = Key<{ readonly hourly: () => number }>("homescreen/server/effect-shape/Weather");
+export { Weather as WeatherKey };
+
+export const WeatherFeature = { format: String };`,
+    },
+    "main.ts",
+  );
+  expect(result.status).toBe(1);
+  expect(result.output).toContain("effect-module(public-service-entry)");
+});
+
+test("lint rejects a service key exported as the default value", async () => {
+  const result = await lintModule(
+    {
+      "main.ts": `
+import * as Context from "effect/Context";
+
+export default Context.Service<{ readonly hourly: () => number }>("homescreen/server/effect-shape/Weather");`,
+    },
+    "main.ts",
+  );
+  expect(result.status).toBe(1);
+  expect(result.output).toContain("effect-module(public-service-entry)");
+});
+
+test("lint accepts a plain feature with a private key and an unrelated Service factory", async () => {
+  const result = await lintModule(
+    {
+      "main.ts": `
+import { Context as EffectContext } from "effect";
+
+const Local = EffectContext.Service<{ readonly hourly: () => number }>("homescreen/server/effect-shape/Local");
+const Context = { Service: (key: string) => ({ key }) };
+
+export type { Local };
+
+export const Weather = Context.Service(Local.key);`,
+    },
+    "main.ts",
+  );
+  expect(result).toMatchObject({ status: 0 });
+});

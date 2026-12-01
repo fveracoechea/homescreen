@@ -57,8 +57,9 @@ Do not use either file as a separate public entry.
 
 Effect TSGo checks service IDs with `deterministicKeys` and method requirements with `leakingRequirements`.
 Oxlint checks the entry shape under `apps/server/src/modules/` and `apps/tv/src/modules/`.
-It recognizes top-level classes that extend a direct Effect `Context.Service` call, including import aliases.
-It does not infer service types from wrapper functions or check the types of re-exports.
+It recognizes top-level class declarations that extend a direct Effect `Context.Service` call, including import aliases.
+It also rejects direct exports of `Context.Service` keys and service class expressions, including exports through a named local binding.
+It does not follow assignments or infer service types from wrapper functions or re-exports.
 Type-only exports are allowed, and plain features and unmigrated modules keep their existing entry shape.
 Test and browser probe files are outside this check.
 Generated `*.generated.ts` files are exempt because generators own their exports.

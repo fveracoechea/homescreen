@@ -47,16 +47,81 @@ function memberPath(node: Expression): string | undefined {
   if (object && typeof name === "string") return `${object}.${name}`;
 }
 
+function callsServiceFactory(node: Expression | null, factories: ReadonlySet<string>): boolean {
+  if (node?.type !== "CallExpression") return false;
+  const callee = node.callee.type === "CallExpression" ? node.callee.callee : node.callee;
+  const factory = memberPath(callee);
+  return factory !== undefined && factories.has(factory);
+}
+
 function declaredService(statement: Statement, factories: ReadonlySet<string>) {
   const node =
     statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
       ? statement.declaration
       : statement;
-  if (node?.type !== "ClassDeclaration" || node.superClass?.type !== "CallExpression") return;
-  const { callee } = node.superClass;
-  if (callee.type !== "CallExpression") return;
-  const factory = memberPath(callee.callee);
-  if (factory && factories.has(factory)) return node;
+  if (node?.type === "ClassDeclaration" && callsServiceFactory(node.superClass, factories)) {
+    return node;
+  }
+}
+
+function exportedLocalNames(body: Program["body"]): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const statement of body) {
+    const defaultValue =
+      statement.type === "ExportDefaultDeclaration"
+        ? statement.declaration
+        : statement.type === "TSExportAssignment"
+          ? statement.expression
+          : undefined;
+    if (defaultValue?.type === "Identifier") names.add(defaultValue.name);
+    if (
+      statement.type !== "ExportNamedDeclaration" ||
+      statement.source ||
+      statement.exportKind === "type"
+    ) {
+      continue;
+    }
+    for (const { local, exportKind } of statement.specifiers) {
+      if (local.type === "Identifier" && exportKind !== "type") names.add(local.name);
+    }
+  }
+  return names;
+}
+
+function alternativeService(node: Expression | Statement, factories: ReadonlySet<string>): boolean {
+  if (node.type === "ClassExpression") return callsServiceFactory(node.superClass, factories);
+  if (
+    node.type === "ParenthesizedExpression" ||
+    node.type === "TSAsExpression" ||
+    node.type === "TSSatisfiesExpression" ||
+    node.type === "TSTypeAssertion" ||
+    node.type === "TSNonNullExpression"
+  ) {
+    return alternativeService(node.expression, factories);
+  }
+  return node.type === "CallExpression" && callsServiceFactory(node, factories);
+}
+
+function exportsAlternativeService(
+  statement: Statement,
+  factories: ReadonlySet<string>,
+  exportedNames: ReadonlySet<string>,
+): boolean {
+  if (statement.type === "ExportDefaultDeclaration") {
+    return alternativeService(statement.declaration, factories);
+  }
+  if (statement.type === "TSExportAssignment")
+    return alternativeService(statement.expression, factories);
+  const inlineExport = statement.type === "ExportNamedDeclaration";
+  const declaration = inlineExport ? statement.declaration : statement;
+  if (declaration?.type !== "VariableDeclaration") return false;
+  return declaration.declarations.some(
+    ({ id, init }) =>
+      id.type === "Identifier" &&
+      (inlineExport || exportedNames.has(id.name)) &&
+      init !== null &&
+      alternativeService(init, factories),
+  );
 }
 
 function serviceExports(statement: Statement, serviceName: string): number {
@@ -101,7 +166,17 @@ const publicServiceEntry: CreateRule = {
         if (factories.size === 0) return;
         const services = body.flatMap((statement) => declaredService(statement, factories) ?? []);
         const [service] = services;
-        if (!service) return;
+        if (!service) {
+          const exportedNames = exportedLocalNames(body);
+          for (const statement of body) {
+            if (!exportsAlternativeService(statement, factories, exportedNames)) continue;
+            context.report({
+              node: statement,
+              message: `Declare and export the service as a named class in main.ts.${topic}`,
+            });
+          }
+          return;
+        }
 
         if (!/\/src\/modules\/[^/]+\/main\.ts$/.test(filename)) {
           context.report({
