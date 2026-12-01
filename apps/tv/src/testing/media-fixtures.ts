@@ -55,8 +55,18 @@ export function showFixture(id = 84773): LiveShowDetails {
   };
 }
 
-export function mediaResponse(input: RequestInfo | URL) {
-  const url = new URL(new Request(input).url);
+export function mediaResponse(input: RequestInfo | URL, init?: RequestInit) {
+  const request = new Request(input, init);
+  const url = new URL(request.url);
+  if (url.pathname === "/media/rpc") {
+    url.searchParams.set("section", "trending");
+    url.searchParams.set("category", "today");
+    const data = discoveryData(url);
+    return discoveryRpcResponse(request, {
+      ...data,
+      items: data.items.map((item) => ({ ...item, artwork: null, poster: null, trailer: null })),
+    });
+  }
   if (url.pathname === "/media/weather") return Response.json({ weather: null });
   const id = Number(url.pathname.split("/").at(-1));
   if (url.pathname.startsWith("/media/movies/"))
@@ -67,10 +77,26 @@ export function mediaResponse(input: RequestInfo | URL) {
     return series.has(id)
       ? Response.json(showFixture(id))
       : new Response("Not found", { status: 404 });
-  return discoveryResponse(url);
+  return Response.json(discoveryData(url));
 }
 
-function discoveryResponse(url: URL) {
+export async function discoveryRpcResponse(request: Request, value: unknown) {
+  const message: unknown = await request.json();
+  if (
+    !message ||
+    typeof message !== "object" ||
+    !("id" in message) ||
+    (typeof message.id !== "number" && typeof message.id !== "string") ||
+    !("tag" in message) ||
+    message.tag !== "TrendingToday" ||
+    request.method !== "POST"
+  ) {
+    return Response.json({ error: "Unexpected fixture request" }, { status: 400 });
+  }
+  return Response.json([{ _tag: "Exit", requestId: message.id, exit: { _tag: "Success", value } }]);
+}
+
+function discoveryData(url: URL) {
   const section = url.searchParams.get("section");
   const category = url.searchParams.get("category") ?? "trending";
   const entries =
@@ -97,5 +123,5 @@ function discoveryResponse(url: URL) {
       trailer,
     });
   }
-  return Response.json({ source: "live", items });
+  return { source: "live", items };
 }

@@ -19,6 +19,26 @@ export const transformDocument = defineTransformer((spec) => {
   return Object.assign(spec, document);
 });
 
+export const transformEffectDocument = defineTransformer((spec) => {
+  const corrected = transformDocument(spec);
+  return Object.assign(corrected, numericBounds(corrected));
+});
+
+function numericBounds(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(numericBounds);
+  if (value === null || typeof value !== "object") return value;
+  const result = Object.fromEntries(
+    Object.entries(zObjectRecord.parse(value)).map(([key, child]) => [key, numericBounds(child)]),
+  );
+  // Orval's Effect output emits Schema.Number for both OpenAPI numeric types.
+  if (result.type === "integer") {
+    result.multipleOf ??= 1;
+    result.minimum ??= Number.MIN_SAFE_INTEGER;
+    result.maximum ??= Number.MAX_SAFE_INTEGER;
+  }
+  return result;
+}
+
 const catalogReads = new Set([
   "movie-details",
   "trending-movies",

@@ -7,6 +7,7 @@ import { Window } from "happy-dom";
 import { RouterProvider } from "@tanstack/react-router";
 import { createFileHistory } from "../../../lib/file-history";
 import { createTvRouter } from "../../../router";
+import { discoveryRpcResponse } from "../../../testing/media-fixtures";
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 function expectNaturalTitleHeight(root: Element) {
@@ -53,15 +54,16 @@ test("home loads rows on visibility, fetches only the changed category, and reus
         const url = new URL(request.url);
         if (url.pathname === "/media/weather") return Response.json({ weather: null });
         requests.push(url);
-        if (url.searchParams.get("section") === "trending") await trending.promise;
+        const rpc = url.pathname === "/media/rpc";
+        if (rpc || url.searchParams.get("section") === "trending") await trending.promise;
         if (url.searchParams.get("category") === "tv") {
           request.signal.addEventListener("abort", () => {
             cancelled = true;
           });
           return pending.promise;
         }
-        const title = url.searchParams.get("category") ?? "Movie";
-        return Response.json({
+        const title = rpc ? "today" : (url.searchParams.get("category") ?? "Movie");
+        const result = {
           source: "live",
           items: [
             {
@@ -75,7 +77,8 @@ test("home loads rows on visibility, fetches only the changed category, and reus
               trailer: { key: "AbCdEfGhI_1", name: "Official trailer" },
             },
           ],
-        });
+        };
+        return rpc ? discoveryRpcResponse(request, result) : Response.json(result);
       },
       { preconnect: globalThis.fetch.preconnect },
     ),
@@ -108,7 +111,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     trending.resolve();
     await flush();
     await flush();
-    expect(requests.map((url) => url.searchParams.get("section"))).toEqual(["trending"]);
+    expect(requests.map((url) => url.pathname)).toEqual(["/media/rpc"]);
     expect(root.querySelector("#trending-panel")?.textContent).toContain("today");
     await act(async () =>
       observers.find((entry) => entry.element?.closest("#trailers-panel"))?.enter(),

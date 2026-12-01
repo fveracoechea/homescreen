@@ -14,7 +14,7 @@ export function serveMediaFixture(fileUrl: string) {
     port: 0,
     async fetch(request) {
       const url = new URL(request.url);
-      if (/^\/media\/(discovery$|weather$|movies\/|tv\/)/.test(url.pathname))
+      if (/^\/media\/(discovery$|rpc$|weather$|movies\/|tv\/)/.test(url.pathname))
         return mediaResponse(request);
       const path = url.pathname === "/" ? "/index.html" : url.pathname;
       const media = await fixtureMedia(path, fileUrl);

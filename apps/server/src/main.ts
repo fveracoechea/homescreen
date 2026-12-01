@@ -2,6 +2,11 @@ import { Hono } from "hono";
 import { logger } from "hono/logger";
 import { cors } from "hono/cors";
 import { validator } from "hono/validator";
+import { bodyLimit } from "hono/body-limit";
+import { Effect, Layer } from "effect";
+import { HttpRouter } from "effect/http";
+import { RpcSerialization, RpcServer } from "effect/rpc";
+import { MediaRpcs, MediaUnavailable } from "@homescreen/contracts/media/main";
 import {
   CatalogQuery,
   FilmParams,
@@ -14,17 +19,60 @@ import { WeatherOutput } from "@homescreen/contracts/weather/schemas";
 import { MediaCatalog } from "./modules/media-catalog/main";
 import { Weather } from "./modules/weather/main";
 import { Env } from "./env";
+import { admitRpc } from "./rpc-http";
+
+const mediaHandlers = MediaRpcs.toLayer(
+  Effect.gen(function* () {
+    const catalog = yield* MediaCatalog;
+    return MediaRpcs.of({
+      TrendingToday: () =>
+        catalog.trendingToday.pipe(
+          Effect.tapError((error) => Effect.logWarning("TrendingToday unavailable", error.reason)),
+          Effect.mapError(() => new MediaUnavailable()),
+          Effect.catchDefect(
+            Effect.fnUntraced(function* () {
+              yield* Effect.logError("TrendingToday unavailable: defect");
+              return yield* new MediaUnavailable();
+            }),
+          ),
+        ),
+    });
+  }),
+);
+
+const rpc = HttpRouter.toWebHandler(
+  RpcServer.layerHttp({ group: MediaRpcs, path: MediaRpcs.path, protocol: "http" }).pipe(
+    Layer.provide([mediaHandlers, RpcSerialization.layerJson]),
+    Layer.provide(MediaCatalog.layer),
+  ),
+  { disableLogger: true },
+);
+const getCors = cors({ origin: "*", allowMethods: ["GET", "OPTIONS"], credentials: false });
+const rpcCors = cors({
+  origin: "*",
+  allowMethods: ["POST", "OPTIONS"],
+  allowHeaders: ["content-type"],
+  credentials: false,
+});
 
 export const mediaApp = new Hono()
   .basePath("/media")
-  .use(cors({ origin: "*", allowMethods: ["GET", "OPTIONS"], credentials: false }))
-  .use(logger((message) => console.log(message.replace(/[?#]\S*/g, ""))))
   .use(async (context, next) => {
     await next();
     context.header("cache-control", "no-store");
     context.header("x-content-type-options", "nosniff");
   })
+  .use((context, next) => (context.req.path === MediaRpcs.path ? rpcCors : getCors)(context, next))
+  .use(logger((message) => console.log(message.replace(/[?#]\S*/g, ""))))
   .onError((_error, context) => context.json({ error: "Movie data is unavailable" }, 503))
+  .post(
+    "/rpc",
+    bodyLimit({
+      maxSize: MediaRpcs.maxBodySize,
+      onError: (context) => context.json({ error: "RPC body is too large" }, 413),
+    }),
+    (context) => admitRpc(context.req.raw, rpc.handler),
+  )
   .get("/weather", async (context) => {
     try {
       return context.json(WeatherOutput.parse({ weather: await Weather.read() }));
@@ -40,7 +88,7 @@ export const mediaApp = new Hono()
     }),
     async (context) =>
       context.json(
-        await MediaCatalog.discovery({
+        await MediaCatalog.legacy.discovery({
           ...context.req.valid("query"),
           signal: context.req.raw.signal,
         }),
@@ -54,7 +102,7 @@ export const mediaApp = new Hono()
     }),
     async (context) =>
       context.json(
-        await MediaCatalog.catalog({
+        await MediaCatalog.legacy.catalog({
           ...context.req.valid("query"),
           signal: context.req.raw.signal,
         }),
@@ -72,7 +120,7 @@ export const mediaApp = new Hono()
     }),
     async (context) =>
       context.json(
-        await MediaCatalog.show({
+        await MediaCatalog.legacy.show({
           ...context.req.valid("param"),
           ...context.req.valid("query"),
           signal: context.req.raw.signal,
@@ -91,7 +139,7 @@ export const mediaApp = new Hono()
     }),
     async (context) =>
       context.json(
-        await MediaCatalog.film({
+        await MediaCatalog.legacy.film({
           ...context.req.valid("param"),
           ...context.req.valid("query"),
           signal: context.req.raw.signal,
@@ -105,7 +153,7 @@ if (import.meta.main) {
   const server = Bun.serve({
     hostname: Env.MEDIA_HOST,
     port: Env.MEDIA_PORT,
-    maxRequestBodySize: 0,
+    idleTimeout: 10,
     fetch: mediaApp.fetch,
   });
   console.log(`Movie API: ${server.url.href}`);
