@@ -74,9 +74,9 @@ function isContractExport(source: string, filename: string, resolved: string): b
   );
 }
 
-function isHostTypeSource(source: string, contracts: boolean): boolean {
+function isHostTypeSource(source: string, contracts: boolean, testFile: boolean): boolean {
+  if (source.startsWith("bun:")) return source !== "bun:test" || !testFile;
   if (isBuiltin(source) || /^@effect\/platform-(?:bun|node)(?:\/|$)/.test(source)) return true;
-  if (source.startsWith("bun:")) return source !== "bun:test";
   if (/^hono(?:\/|$)/.test(source)) return contracts || source !== "hono/client";
   if (/^@homescreen\/server(?:\/|$)/.test(source))
     return contracts || source !== "@homescreen/server/rpc";
@@ -112,6 +112,7 @@ const publicImport: Rule = {
     const importer = repoPath(root, filename);
     const contracts = importer.startsWith(contractsPath);
     const tv = importer.startsWith("apps/tv/src/");
+    const testFile = /\.test\.tsx?$/.test(importer);
     let options: ts.CompilerOptions | undefined;
 
     function resolveImport(source: string): string | undefined {
@@ -152,7 +153,7 @@ const publicImport: Rule = {
           });
           return;
         }
-        if (isHostTypeSource(node.value, contracts)) {
+        if (isHostTypeSource(node.value, contracts, testFile)) {
           context.report({ node, message: `Do not import host types from ${node.value}. ${doc}` });
           return;
         }

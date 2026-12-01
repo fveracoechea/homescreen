@@ -100,9 +100,9 @@ test("rejects relative host runtime and upstream contract imports on the TV", as
   expect(result.exitCode).toBe(1);
 });
 
-test("rejects host package names from wire contracts, including type-only imports", async () => {
+test.each(["main.ts", "main.test.ts"])("rejects host package names from %s", async (file) => {
   const result = await lint(
-    "packages/contracts/src/media/main.ts",
+    `packages/contracts/src/media/${file}`,
     [
       'import type { MediaApp } from "@homescreen/server/rpc";',
       'import type { ReadStream } from "node:fs";',
@@ -117,6 +117,55 @@ test("rejects host package names from wire contracts, including type-only import
   for (const source of ["@homescreen/server/rpc", "bun:sqlite", "@effect/platform-bun"]) {
     expect(result.output).toContain(`'${source}' import is restricted`);
   }
+  expect(result.exitCode).toBe(1);
+});
+
+test("rejects re-exporting bun:test from production wire contracts", async () => {
+  const result = await lint(
+    "packages/contracts/src/media/main.ts",
+    'export { expect } from "bun:test";\n\nexport const Contract = {};',
+  );
+
+  expect(result.output).toContain("'bun:test' import is restricted");
+  expect(result.exitCode).toBe(1);
+});
+
+test("rejects using bun:test in an inline type from production wire contracts", async () => {
+  const result = await lint(
+    "packages/contracts/src/media/main.ts",
+    'export type Matcher = import("bun:test").Expect;',
+  );
+
+  expect(result.output).toContain("Do not import host types from bun:test.");
+  expect(result.exitCode).toBe(1);
+});
+
+test("allows bun:test imports and inline types in contract tests", async () => {
+  const result = await lint(
+    "packages/contracts/src/media/main.test.ts",
+    [
+      'import { expect } from "bun:test";',
+      'export type Matcher = import("bun:test").Expect;',
+      "",
+      "export const matcher = expect;",
+    ].join("\n"),
+  );
+
+  expect(result).toEqual({ exitCode: 0, output: "" });
+});
+
+test("rejects unresolved server subpaths from the TV", async () => {
+  const result = await lint(
+    "apps/tv/src/entry.ts",
+    [
+      'import type { Server } from "@homescreen/server/main";',
+      'import type { Internal } from "@homescreen/server/rpc/internal";',
+      "export type Leaks = [Server, Internal];",
+    ].join("\n"),
+  );
+
+  expect(result.output).toContain("'@homescreen/server/main' import is restricted");
+  expect(result.output).toContain("'@homescreen/server/rpc/internal' import is restricted");
   expect(result.exitCode).toBe(1);
 });
 
