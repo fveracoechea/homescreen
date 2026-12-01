@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useSyncExternalStore } from "preact/compat";
 import { ArrowDownIcon, ArrowUpIcon, PinIcon, XIcon } from "lucide-preact";
 import { tv } from "tailwind-variants";
-import { Result } from "effect";
+import { Match, Result } from "effect";
 import { Button } from "../../../components/button/button";
 import { Card } from "../../../components/card/card";
 import { Field, Input } from "../../../components/form/form";
@@ -351,7 +351,7 @@ export function Picker(props: PickerProps) {
     const app = favorites[index];
     if (!app) return;
     const next = favorites[index + 1] ?? favorites[index - 1];
-    void store.remove(appId);
+    const result = store.remove(appId);
     const visible = Inventory.available({
       inventory: pickerInventory,
       favorites: store.getSnapshot().favorites,
@@ -362,6 +362,11 @@ export function Picker(props: PickerProps) {
       : adding && visible
         ? { appId, action: "pin" }
         : "add-apps";
+    if (Result.isFailure(result)) {
+      setError(editFailureMessage(result.failure));
+      setNotice("");
+      return;
+    }
     setError("");
     setNotice(`${app.name} unpinned.`);
   }
@@ -411,10 +416,28 @@ export function Picker(props: PickerProps) {
 
   function completeDelete(confirmed: boolean) {
     if (editor?.kind !== "delete") return;
-    if (confirmed) void store.deleteCustom(editor.app.appId);
-    pendingFocus.current = confirmed ? "add-custom" : { appId: editor.app.appId, action: "delete" };
+    const { appId } = editor.app;
     setEditor(null);
-    setNotice(confirmed ? "Custom app and its favorite deleted." : "Custom app kept.");
+    if (!confirmed) {
+      pendingFocus.current = { appId, action: "delete" };
+      setNotice("Custom app kept.");
+      return;
+    }
+    const result = store.deleteCustom(appId);
+    if (Result.isFailure(result)) {
+      const stillPinned = store.getSnapshot().favorites.some((app) => app.appId === appId);
+      pendingFocus.current = stillPinned ? { appId, action: "remove" } : "add-custom";
+      setError(
+        Match.valueTags(result.failure, {
+          CustomAppRemoved: () => "This custom app was already removed. No pins were changed.",
+        }),
+      );
+      setNotice("");
+      return;
+    }
+    pendingFocus.current = "add-custom";
+    setError("");
+    setNotice("Custom app and its favorite deleted.");
   }
 
   return (

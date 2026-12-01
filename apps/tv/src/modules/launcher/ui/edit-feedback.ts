@@ -1,7 +1,7 @@
 import { Match } from "effect";
 import type { EditFailure } from "../edit-failure";
 
-export function editFailureMessage(error: Exclude<EditFailure, EditFailure<"NotPinned">>) {
+export function editFailureMessage(error: EditFailure) {
   return Match.valueTags(error, {
     InvalidFavorite: () =>
       "Display name must be 1-80 characters; App ID must be 1-256 characters without spaces or control characters.",
@@ -12,6 +12,7 @@ export function editFailureMessage(error: Exclude<EditFailure, EditFailure<"NotP
     AppIdInUse: () => "That App ID already belongs to an app. Choose a different ID.",
     CustomAppLimitReached: ({ limit }) =>
       `You can save at most ${limit} custom apps. Delete one first.`,
+    NotPinned: () => "That app is no longer pinned.",
     UnsupportedTarget: () => "Choose a supported launch target.",
   });
 }
