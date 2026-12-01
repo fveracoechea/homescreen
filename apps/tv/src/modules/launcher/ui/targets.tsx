@@ -1,5 +1,5 @@
-import { useState } from "preact/hooks";
-import { useQueries } from "@tanstack/preact-query";
+import { useState } from "react";
+import { useQueries } from "@tanstack/react-query";
 import { Button } from "../../../components/button/button";
 import { catalogByTarget } from "../catalog";
 import { checkOptions, installationLabel } from "../checks";

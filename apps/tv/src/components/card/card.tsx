@@ -1,4 +1,4 @@
-import type { ComponentProps } from "preact";
+import type { ComponentProps } from "react";
 import { tv } from "tailwind-variants";
 import { focusRing } from "../focus";
 
@@ -20,32 +20,32 @@ const cardButton = tv({
   ],
 });
 
-interface CardProps extends Omit<ComponentProps<"div">, "class" | "className"> {
-  class?: string;
+interface CardProps extends Omit<ComponentProps<"div">, "className"> {
+  className?: string;
 }
-interface CardButtonProps extends Omit<ComponentProps<"button">, "class" | "className"> {
-  class?: string;
+interface CardButtonProps extends Omit<ComponentProps<"button">, "className"> {
+  className?: string;
 }
-interface CardLinkProps extends Omit<ComponentProps<"a">, "class" | "className" | "href" | "role"> {
-  class?: string;
+interface CardLinkProps extends Omit<ComponentProps<"a">, "className" | "href" | "role"> {
+  className?: string;
   href: string;
 }
 
 export function Card(props: CardProps) {
-  const { class: className, ...rest } = props;
-  return <div {...rest} class={card({ class: className })} />;
+  const { className, ...rest } = props;
+  return <div {...rest} className={card({ class: className })} />;
 }
 
 /** A single focus target for an artwork or app tile, never nested controls. */
 export function CardButton(props: CardButtonProps) {
-  const { class: className, type = "button", ...rest } = props;
-  return <button {...rest} type={type} class={cardButton({ class: className })} />;
+  const { className, type = "button", ...rest } = props;
+  return <button {...rest} type={type} className={cardButton({ class: className })} />;
 }
 
 export function CardLink(props: CardLinkProps) {
-  const { class: className, children, ...rest } = props;
+  const { className, children, ...rest } = props;
   return (
-    <a {...rest} class={cardButton({ class: className })}>
+    <a {...rest} className={cardButton({ class: className })}>
       {children}
     </a>
   );

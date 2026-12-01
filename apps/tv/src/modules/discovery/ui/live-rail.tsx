@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { useQuery } from "@tanstack/preact-query";
-import { useLocation } from "preact-iso";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "@tanstack/react-router";
 import { tv } from "tailwind-variants";
-import { ClapperboardIcon, TvIcon } from "lucide-preact";
+import { ClapperboardIcon, TvIcon } from "lucide-react";
 import { CardLink } from "../../../components/card/card";
 import { CardCorner } from "../../../components/card/card-corner";
 import {
@@ -89,7 +89,7 @@ interface RailProps extends LiveRailProps {
 
 function Rail(props: RailProps) {
   const { section, category, label, result } = props;
-  const { url } = useLocation();
+  const url = useLocation({ select: (location) => location.href });
   if (result.isPending) return <RailSkeleton section={section} label={label} />;
   if (result.isError) return null;
   if (result.data.items.length === 0) return <span data-empty-rail hidden />;
@@ -101,7 +101,7 @@ function Rail(props: RailProps) {
       navigationRow={section}
     >
       {result.data.items.map((item) => (
-        <CarouselItem key={`${item.kind}-${item.id}`} class={classes.card()}>
+        <CarouselItem key={`${item.kind}-${item.id}`} className={classes.card()}>
           {section === "trailers" && item.trailer ? (
             <Trailers.UI.VideoCard
               title={item.title}
@@ -123,10 +123,10 @@ function Rail(props: RailProps) {
                 data-nav-id={`${section}-${item.kind}-${item.id}`}
                 data-nav-row={section}
               >
-                <span class={classes.poster()}>
+                <span className={classes.poster()}>
                   {item.poster ? (
                     <MediaImage
-                      class={classes.image()}
+                      className={classes.image()}
                       src={item.poster}
                       kind="poster"
                       sizes={carouselImageSizes.compact}
@@ -141,11 +141,11 @@ function Rail(props: RailProps) {
                   </CardCorner>
                 </span>
               </CardLink>
-              <div class={classes.copy()}>
-                <div class={classes.title()}>
+              <div className={classes.copy()}>
+                <div className={classes.title()}>
                   <Text as="h3" size="cardTitle">
                     {item.title}
-                    {item.year && <span class="text-[var(--color-muted)]"> {item.year}</span>}
+                    {item.year && <span className="text-[var(--color-muted)]"> {item.year}</span>}
                   </Text>
                 </div>
               </div>

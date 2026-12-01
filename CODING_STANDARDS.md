@@ -2,18 +2,18 @@
 
 Check the owning workspace's `package.json` and resolve any `catalog:` versions from the root `package.json` before applying upstream examples.
 
-- Use native Preact 11 and `preact/hooks`, not React APIs or renderer aliases.
-  Before changing components, hooks, state, or routing, read [Preact guidance](docs/agents/preact.md).
-  See the [Preact docs](https://preactjs.com/llms.txt).
-- Import `lucide-preact` icons as named values whose local binding ends with `Icon`, such as `HomeIcon` and `ClockIcon`; type-only imports are exempt. Catalog imports and re-exports are not allowed.
+- Use React 19 and React DOM without renderer aliases.
+  Before changing components, hooks, state, or routing, read [React guidance](docs/agents/react.md).
+  See the [React docs](https://react.dev/reference/react).
+- Import `lucide-react` icons as named values whose local binding ends with `Icon`, such as `HomeIcon` and `ClockIcon`; type-only imports are exempt. Catalog imports and re-exports are not allowed.
 - Use Tailwind CSS utilities and module-level `tv()` recipes for long or conditional styles.
-  See [component style](docs/agents/preact.md#component-style) and [Tailwind CSS v3](https://v3.tailwindcss.com/docs/utility-first).
+  See [component style](docs/agents/react.md#component-style) and [Tailwind CSS v3](https://v3.tailwindcss.com/docs/utility-first).
   This project pins Tailwind Variants 0.3.1 with Tailwind CSS 3; the current [Variants docs](https://www.tailwind-variants.org/llms.txt) describe v4.
-- Keep remote data, loading states, and errors in `@tanstack/preact-query`, not mirrored local state or fetching effects.
+- Keep remote data, loading states, and errors in `@tanstack/react-query`, not mirrored local state or fetching effects.
   Load package-shipped guidance through [Intent](AGENTS.md#intent-skills) when available.
-  See the [Preact Query docs](https://tanstack.com/query/latest/docs/framework/preact/overview) and [project state guidance](docs/agents/preact.md#choose-the-state-owner).
+  See the [React Query docs](https://tanstack.com/query/latest/docs/framework/react/overview) and [project state guidance](docs/agents/react.md#choose-the-state-owner).
 - Validate server boundary data with Zod schemas and use schema-backed Better Fetch for upstream HTTP.
-  The TV app uses Hono RPC inferred from chained server routes, not Better Fetch, Zod, or generated TMDB schemas.
+  TV data reads use Hono RPC inferred from chained server routes, not Better Fetch, Zod, or generated TMDB schemas.
   Keep TV-only feature previews hardcoded in UI code, without mocked HTTP requests.
   Infer request and response types from schemas instead of asserting unvalidated data.
   Use Better Fetch's native fetch support and timeouts, not a custom transport.
@@ -47,3 +47,19 @@ Cross-module imports use `main.ts` or `schemas.ts`. Browser components stay inde
 Only `packages/contracts` exports shared pure schemas. Import internal packages through their declared exports and `workspace:*` dependencies.
 Browser code may import only types from `@homescreen/server/rpc`; use `hono/client`, never Hono's server runtime.
 Each workspace keeps its own file selections in local TypeScript configs; shared presets contain compiler options only.
+
+### Effect service entries
+
+Declare and export one `Context.Service` class from the service module's `main.ts`.
+Put Layers and `Context.Reference` settings on the class.
+Re-export only the schemas and tagged errors that callers need, by name from `./schemas.ts` and `./errors.ts`.
+Do not use either file as a separate public entry.
+
+Effect TSGo checks service IDs with `deterministicKeys` and method requirements with `leakingRequirements`.
+Oxlint checks the entry shape under `apps/server/src/modules/` and `apps/tv/src/modules/`.
+It recognizes top-level class declarations that extend a direct Effect `Context.Service` call, including import aliases.
+It also rejects direct exports of `Context.Service` keys and service class expressions, including exports through a named local binding.
+It does not follow assignments or infer service types from wrapper functions or re-exports.
+Type-only exports are allowed, and plain features and unmigrated modules keep their existing entry shape.
+Test and browser probe files are outside this check.
+Generated `*.generated.ts` files are exempt because generators own their exports.

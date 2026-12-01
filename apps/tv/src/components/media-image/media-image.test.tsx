@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { render } from "preact-render-to-string";
+import { renderToStaticMarkup as render } from "react-dom/server";
 import { MediaImage } from "./media-image";
 
 test("posters offer larger sources for TV screens and preserve native image attributes", () => {
@@ -9,7 +9,7 @@ test("posters offer larger sources for TV screens and preserve native image attr
       kind="poster"
       sizes="360px"
       alt="Film poster"
-      class="rounded"
+      className="rounded"
       loading="lazy"
       width={360}
       height={540}
@@ -24,7 +24,7 @@ test("posters offer larger sources for TV screens and preserve native image attr
   expect(markup).toContain('width="360"');
   expect(markup).toContain('height="540"');
   expect(markup).toContain(
-    'srcset="https://image.tmdb.org/t/p/w185/poster.jpg 185w, https://image.tmdb.org/t/p/w342/poster.jpg 342w, https://image.tmdb.org/t/p/w500/poster.jpg 500w, https://image.tmdb.org/t/p/w780/poster.jpg 780w"',
+    'srcSet="https://image.tmdb.org/t/p/w185/poster.jpg 185w, https://image.tmdb.org/t/p/w342/poster.jpg 342w, https://image.tmdb.org/t/p/w500/poster.jpg 500w, https://image.tmdb.org/t/p/w780/poster.jpg 780w"',
   );
 });
 
@@ -37,7 +37,7 @@ test("backdrops use originals above 1280px without discarding smaller screen sou
   expect(markup).toContain('sizes="100vw"');
   expect(markup).toContain('loading="lazy"');
   expect(markup).toContain(
-    'srcset="https://image.tmdb.org/t/p/w780/backdrop.jpg 780w, https://image.tmdb.org/t/p/w1280/backdrop.jpg 1280w"',
+    'srcSet="https://image.tmdb.org/t/p/w780/backdrop.jpg 780w, https://image.tmdb.org/t/p/w1280/backdrop.jpg 1280w"',
   );
 });
 

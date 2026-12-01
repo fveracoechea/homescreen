@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useState } from "react";
 import { nordWallpapers } from "../../../design-tokens/theme";
 
 const wallpaperInterval = 8_000;
@@ -59,7 +59,7 @@ export function HomeWallpaper() {
   );
 
   return (
-    <div class="home-wallpapers pointer-events-none absolute grid" aria-hidden="true">
+    <div className="home-wallpapers pointer-events-none absolute grid" aria-hidden="true">
       {(previous === undefined ? [current] : [previous, current]).map((index) => {
         const { file, width, height } = nordWallpapers[index] ?? nordWallpapers[0];
         const entering = index === current && previous !== undefined;
@@ -67,13 +67,13 @@ export function HomeWallpaper() {
         return (
           <div
             key={file}
-            class="home-wallpaper-frame"
+            className="home-wallpaper-frame"
             data-entering={entering ? "" : undefined}
             onAnimationEnd={entering ? () => setFrame({ current }) : undefined}
           >
             <div
               data-slot={index === current ? "home-wallpaper" : undefined}
-              class="home-wallpaper relative"
+              className="home-wallpaper relative"
               style={{
                 aspectRatio: `${width} / ${height}`,
                 backgroundImage: `url("${wallpaperUrl(file)}")`,

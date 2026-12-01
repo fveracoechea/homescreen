@@ -1,18 +1,17 @@
-import { render } from "preact";
-import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
-import { App } from "./App";
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "@tanstack/react-router";
 import { activateTheme } from "./design-tokens/theme";
-import { FileLocationProvider } from "./lib/file-location";
+import { createFileHistory } from "./lib/file-history";
+import { createTvRouter } from "./router";
 
 const queryClient = new QueryClient();
 const root = document.getElementById("app");
 if (!root) throw new Error("Homescreen requires its app root");
 activateTheme(document.documentElement);
-render(
+const router = createTvRouter(queryClient, createFileHistory());
+createRoot(root).render(
   <QueryClientProvider client={queryClient}>
-    <FileLocationProvider>
-      <App />
-    </FileLocationProvider>
+    <RouterProvider router={router} />
   </QueryClientProvider>,
-  root,
 );

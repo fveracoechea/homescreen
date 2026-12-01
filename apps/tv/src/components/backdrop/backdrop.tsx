@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import type { ReactNode } from "react";
 import { tv } from "tailwind-variants";
 import { MediaImage } from "../media-image/media-image";
 
@@ -19,28 +19,28 @@ const classes = styles();
 interface BackdropProps {
   image: string | null;
   labelledBy: string;
-  children: ComponentChildren;
-  class?: string;
+  children: ReactNode;
+  className?: string;
 }
 
 export function Backdrop(props: BackdropProps) {
-  const { image, labelledBy, children, class: className } = props;
+  const { image, labelledBy, children, className } = props;
   return (
-    <section class={classes.root({ class: className })} aria-labelledby={labelledBy}>
+    <section className={classes.root({ class: className })} aria-labelledby={labelledBy}>
       {image && (
-        <div class={classes.artwork()}>
+        <div className={classes.artwork()}>
           <MediaImage
             src={image}
             kind="backdrop"
             alt=""
-            class={classes.image()}
-            fetchpriority="high"
+            className={classes.image()}
+            fetchPriority="high"
           />
-          <div class={classes.shade()} />
+          <div className={classes.shade()} />
         </div>
       )}
-      <div class={classes.fade()} />
-      <div class={classes.content()}>{children}</div>
+      <div className={classes.fade()} />
+      <div className={classes.content()}>{children}</div>
     </section>
   );
 }

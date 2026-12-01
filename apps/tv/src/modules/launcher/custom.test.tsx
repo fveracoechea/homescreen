@@ -1,7 +1,8 @@
+import "../../testing/dom";
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
-import { act } from "preact/test-utils";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
 import { Launcher } from "./main";
 import type { TvAdapter } from "./adapter";
 import { Navigation } from "../navigation/main";
@@ -16,14 +17,14 @@ async function setup(raw = '{"version":1,"favorites":[]}', adapter?: TvAdapter) 
   });
   browser.localStorage.setItem("homescreen.launcher.favorites", raw);
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
-  await act(() =>
-    render(
+  await act(async () =>
+    rootView.render(
       <Navigation.UI.Scope path="/favorites">
         <Launcher.UI.Apps {...(adapter ? { adapter } : {})} />
         <Launcher.UI.Favorites {...(adapter ? { adapter } : {})} />
       </Navigation.UI.Scope>,
-      root,
     ),
   );
   async function click(label: string) {
@@ -40,7 +41,7 @@ async function setup(raw = '{"version":1,"favorites":[]}', adapter?: TvAdapter) 
   async function fill(id: string, value: string) {
     const input = root.querySelector<HTMLInputElement>(`#${id}`);
     expect(input !== null).toBe(true);
-    await act(() => {
+    await act(async () => {
       if (!input) return;
       input.value = value;
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -48,7 +49,7 @@ async function setup(raw = '{"version":1,"favorites":[]}', adapter?: TvAdapter) 
   }
 
   async function close() {
-    await act(() => render(null, root));
+    await act(async () => rootView.unmount());
     await browser.happyDOM.close();
   }
 
@@ -64,7 +65,9 @@ test("OK leaves native text editing and D-pad navigation reaches custom form act
       cancelable: true,
       ...options,
     });
-    document.activeElement?.dispatchEvent(event);
+    act(() => {
+      document.activeElement?.dispatchEvent(event);
+    });
     return event.defaultPrevented;
   }
 
@@ -122,7 +125,7 @@ test("a custom definition can be saved, pinned, launched and restored without ma
       );
       await restored.click("Unpin <b>My player</b>");
       expect(document.activeElement?.id).toBe("add-apps");
-      await act(() => restored.root.querySelector<HTMLButtonElement>("#add-apps")?.click());
+      await act(async () => restored.root.querySelector<HTMLButtonElement>("#add-apps")?.click());
       expect(restored.root.querySelector('[aria-label="Pin <b>My player</b>"]') !== null).toBe(
         true,
       );
@@ -170,7 +173,7 @@ test("a changed custom target gets a new check and launch failures preserve the 
     });
     const tile = ui.root.querySelector<HTMLButtonElement>('[aria-label="Open Player"]');
     expect(tile?.disabled).toBe(false);
-    await act(() => tile?.focus());
+    await act(async () => tile?.focus());
     await ui.click("Open Player");
     expect(launched).toEqual(["owner.new"]);
     expect(document.activeElement === tile).toBe(true);
@@ -211,7 +214,7 @@ test("custom checks use the adapter without launching and changed IDs cannot inh
     expect(ui.root.textContent).toContain("Checking installation");
     await ui.fill("custom-app-id", "new.target");
     expect(signals[checks.indexOf("old.target")]?.aborted).toBe(true);
-    await act(() => finish("missing"));
+    await act(async () => finish("missing"));
     expect(ui.root.querySelector('[aria-label="Custom installation status"]')?.textContent).toBe(
       "Installation not checked.",
     );
@@ -387,17 +390,21 @@ test("a duplicate target stays correctable and returns to D-pad actions after co
     await ui.fill("custom-app-id", "owner.corrected");
     expect(ui.root.querySelector("#custom-save-error")?.textContent).toBe("");
     expect(document.activeElement?.getAttribute("aria-invalid")).toBe("false");
-    document.activeElement?.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Enter",
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    await act(async () => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("check-custom-app");
-    document.activeElement?.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
-    );
+    await act(async () => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+      );
+    });
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("save-custom-app");
     await ui.click("Save custom app");
     expect(ui.root.querySelector('[aria-label="Pin Player"]') !== null).toBe(true);

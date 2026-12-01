@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import type { ReactNode } from "react";
 import { tv } from "tailwind-variants";
 import { Text } from "../typography/typography";
 
@@ -17,7 +17,7 @@ const styles = tv({
 const classes = styles();
 
 interface EmptyStateProps {
-  icon: ComponentChildren;
+  icon: ReactNode;
   title: string;
   description: string;
 }
@@ -25,12 +25,12 @@ interface EmptyStateProps {
 export function EmptyState(props: EmptyStateProps) {
   const { icon, title, description } = props;
   return (
-    <div class={classes.root()}>
-      <div class={classes.icon()} aria-hidden="true">
+    <div className={classes.root()}>
+      <div className={classes.icon()} aria-hidden="true">
         {icon}
       </div>
-      <div class={classes.copy()}>
-        <Text as="h3" size="body" class="font-semibold">
+      <div className={classes.copy()}>
+        <Text as="h3" size="body" className="font-semibold">
           {title}
         </Text>
         <Text as="p" size="caption" tone="muted">

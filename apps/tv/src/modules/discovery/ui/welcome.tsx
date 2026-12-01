@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "preact/compat";
+import { Suspense, useSyncExternalStore } from "react";
 import { tv } from "tailwind-variants";
 import { Page } from "../../../components/layout/layout";
 import { Text } from "../../../components/typography/typography";
@@ -58,21 +58,27 @@ export function Welcome() {
     .trim();
   const period = parts.find(({ type }) => type === "dayPeriod")?.value;
   return (
-    <Page data-slot="home-welcome-content" class={classes.page()}>
-      <section data-slot="home-welcome" aria-labelledby="home-heading" class={classes.section()}>
-        <h1 id="home-heading" class="sr-only">
+    <Page data-slot="home-welcome-content" className={classes.page()}>
+      <section
+        data-slot="home-welcome"
+        aria-labelledby="home-heading"
+        className={classes.section()}
+      >
+        <h1 id="home-heading" className="sr-only">
           Home
         </h1>
         <div data-slot="home-time-and-date">
-          <time data-slot="home-clock" class={classes.clock()} dateTime={now.toISOString()}>
-            <span class={classes.digits()}>{digits}</span>{" "}
-            <span class={classes.period()}>{period}</span>
+          <time data-slot="home-clock" className={classes.clock()} dateTime={now.toISOString()}>
+            <span className={classes.digits()}>{digits}</span>{" "}
+            <span className={classes.period()}>{period}</span>
           </time>
-          <Text as="p" size="caption" tone="muted" class={classes.date()} data-slot="home-date">
+          <Text as="p" size="caption" tone="muted" className={classes.date()} data-slot="home-date">
             {dateFormat.format(now)}
           </Text>
         </div>
-        <Weather.UI.Forecast now={timestamp} />
+        <Suspense fallback={null}>
+          <Weather.UI.Forecast now={timestamp} />
+        </Suspense>
       </section>
     </Page>
   );

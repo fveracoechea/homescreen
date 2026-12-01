@@ -1,4 +1,4 @@
-import { ArrowUpIcon } from "lucide-preact";
+import { ArrowUpIcon } from "lucide-react";
 import { Button } from "../../../components/button/button";
 
 export function BackToTop() {
@@ -16,7 +16,7 @@ export function BackToTop() {
         doc.defaultView?.scrollTo({ top: 0, left: 0, behavior: "instant" });
       }}
     >
-      <ArrowUpIcon class="h-5 w-5" aria-hidden="true" focusable="false" />
+      <ArrowUpIcon className="h-5 w-5" aria-hidden="true" focusable="false" />
       Go back to the top
     </Button>
   );
