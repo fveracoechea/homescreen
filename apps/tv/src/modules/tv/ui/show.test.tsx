@@ -20,9 +20,12 @@ async function mount(route: string, live = false) {
   });
   const wire = !live
     ? spyOn(globalThis, "fetch").mockImplementation(
-        Object.assign(async (input: RequestInfo | URL) => mediaResponse(input), {
-          preconnect: globalThis.fetch.preconnect,
-        }),
+        Object.assign(
+          async (input: RequestInfo | URL, init?: RequestInit) => mediaResponse(input, init),
+          {
+            preconnect: globalThis.fetch.preconnect,
+          },
+        ),
       )
     : undefined;
   const client = new QueryClient();

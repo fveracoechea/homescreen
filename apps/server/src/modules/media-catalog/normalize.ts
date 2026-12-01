@@ -12,7 +12,7 @@ import type {
   MovieReleaseDatesResponse,
 } from "@homescreen/contracts/tmdb/v3.generated";
 
-type CardInput = Pick<
+export type CardInput = Pick<
   z.output<typeof FilmResponse>,
   "id" | "title" | "overview" | "release_date" | "backdrop_path" | "poster_path"
 >;
@@ -24,14 +24,18 @@ export function image(path: string | null | undefined, size: "w780" | "w500" | "
 }
 
 export function card(input: CardInput) {
-  return CatalogItem.parse({
+  return CatalogItem.parse(cardFields(input));
+}
+
+export function cardFields(input: CardInput) {
+  return {
     id: input.id,
     title: input.title,
     overview: input.overview ?? "",
     year: input.release_date?.slice(0, 4) ?? "",
     artwork: image(input.backdrop_path, "w780"),
     poster: image(input.poster_path, "w500"),
-  });
+  };
 }
 
 interface DetailInput {

@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { filmFixture } from "@homescreen/tv/testing/media-fixtures";
+import { discoveryRpcResponse, filmFixture } from "@homescreen/tv/testing/media-fixtures";
 import type { BrowserScenario } from "../scenario";
 import { fixtureMedia } from "../media-server";
 
@@ -31,8 +31,22 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
       async fetch(request) {
         const url = new URL(request.url);
         if (url.pathname === "/media/weather") return Response.json({ weather: null });
-        if (url.pathname === "/media/discovery") {
+        if (url.pathname === "/media/discovery" || url.pathname === "/media/rpc") {
           await home.promise;
+          if (url.pathname === "/media/rpc")
+            return discoveryRpcResponse(request, {
+              source: "live",
+              items: Array.from({ length: 8 }, (_, index) => ({
+                id: film.id + index,
+                title: film.title,
+                overview: film.overview,
+                year: film.year,
+                artwork: null,
+                poster: null,
+                kind: "movie",
+                trailer: null,
+              })),
+            });
           return Response.json({
             source: "live",
             items: Array.from({ length: 8 }, (_, index) => ({
