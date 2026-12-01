@@ -82,6 +82,9 @@ The build rejects a nixpkgs Bun version that differs from `package.json`.
 
 ## TV build mode
 
+Vite serves the TV app over HTTP during development. The Bun API remains behind the same-origin media proxy.
+The packaged TV still loads one classic `main.js` beside `index.html`; see [ADR-0004](docs/adr/0004-build-the-desktop-preview-for-fixed-file-loading.md).
+
 `apps/tv/src/env.ts` exposes the typed `Env.mode` value, either `development` or `production`.
 It also exposes the public, build-time `Env.apiUrl`.
 These are application settings, separate from the bundler's Preact optimization setting.
