@@ -1,12 +1,19 @@
 import { Rpc, RpcGroup } from "effect/rpc";
 import { MediaUnavailable } from "./errors";
-import { DiscoveryOutput, TrendingTodayInput } from "./schemas";
+import { CatalogInput, CatalogOutput, DiscoveryOutput, TrendingTodayInput } from "./schemas";
 
 export { MediaUnavailable } from "./errors";
 
 export { DiscoveryItem, DiscoveryOutput, TrendingTodayInput } from "./schemas";
 
+export { CatalogInput, CatalogOutput } from "./schemas";
+
 export class MediaRpcs extends RpcGroup.make(
+  Rpc.make("Catalog", {
+    payload: CatalogInput,
+    success: CatalogOutput,
+    error: MediaUnavailable,
+  }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),
   Rpc.make("TrendingToday", {
     payload: TrendingTodayInput,
     success: DiscoveryOutput,

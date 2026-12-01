@@ -16,13 +16,26 @@ export const TrendingTodayInput = Schema.Struct({
   region: Schema.optionalKey(Schema.Literals(["US", "GB", "CA"])),
 });
 
-export const DiscoveryItem = Schema.Struct({
+const CatalogItem = Schema.Struct({
   id: Schema.Int.check(Schema.isGreaterThan(0)),
   title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500)),
   overview: Schema.String.check(Schema.isMaxLength(20000)),
   year: Schema.String.check(Schema.isMaxLength(4)),
   artwork: Image,
   poster: Image,
+});
+
+export const CatalogInput = Schema.Struct({
+  category: Schema.optionalKey(Schema.Literals(["trending", "popular"])),
+});
+
+export const CatalogOutput = Schema.Struct({
+  source: Schema.Literal("live"),
+  items: Schema.Array(CatalogItem).check(Schema.isMaxLength(20)),
+});
+
+export const DiscoveryItem = Schema.Struct({
+  ...CatalogItem.fields,
   kind: Schema.Literals(["movie", "tv"]),
   trailer: Schema.NullOr(Trailer),
 });
