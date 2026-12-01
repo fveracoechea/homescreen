@@ -1,8 +1,7 @@
 import { createStore as createPreferenceStore } from "@tanstack/preact-store";
-import { parseFavorite, parsePreferences, type Favorite } from "./policy";
+import { parseFavorite, type Favorite } from "./policy";
 import { catalogApps, catalogByTarget } from "./catalog";
-
-const key = "homescreen.launcher.favorites";
+import { Preferences } from "./preferences";
 
 interface Snapshot {
   favorites: readonly Favorite[];
@@ -14,19 +13,14 @@ interface Snapshot {
 function createStore(browser: Window) {
   function read(): Snapshot {
     try {
-      const raw = browser.localStorage.getItem(key);
-      if (raw === null)
+      const parsed = Preferences.read(browser.localStorage);
+      if (parsed === null)
         return {
           favorites: catalogApps.map(({ name, appId }) => ({ name, appId })),
           customApps: [],
           warning: "",
           preview: true,
         };
-      if (raw.length > 65536) throw new Error("Pinned apps storage exceeds its limit");
-      const value: unknown = JSON.parse(raw);
-      const parsed = parsePreferences(value);
-      if (parsed.customApps.some((app) => catalogByTarget.has(app.appId)))
-        throw new Error("Built-in apps cannot be custom definitions");
       return { ...parsed, warning: "", preview: false };
     } catch {
       return {
@@ -53,7 +47,7 @@ function createStore(browser: Window) {
   }
 
   function storageChanged(event: StorageEvent) {
-    if (event.key !== null && event.key !== key) return;
+    if (event.key !== null && event.key !== Preferences.key) return;
     try {
       if (event.storageArea !== browser.localStorage) return;
     } catch {
@@ -65,13 +59,7 @@ function createStore(browser: Window) {
   function save(favorites: readonly Favorite[], customApps = preferences.get().customApps) {
     let warning = "";
     try {
-      const value = customApps.length
-        ? { version: 2, favorites, customApps }
-        : { version: 1, favorites };
-      parsePreferences(value);
-      const raw = JSON.stringify(value);
-      if (raw.length > 65536) throw new Error("Preferences exceed their limit");
-      browser.localStorage.setItem(key, raw);
+      Preferences.write(browser.localStorage, { favorites, customApps });
     } catch {
       warning = "Changes are not saved. Editing still works; the next edit will retry saving.";
     }

@@ -1,0 +1,71 @@
+import { expect, test } from "bun:test";
+import { Window } from "happy-dom";
+import { Preferences } from "./preferences";
+
+test("loads v1 favorites in saved order without replacing alternate targets or rewriting storage", async () => {
+  const browser = new Window();
+  const key = "homescreen.launcher.favorites";
+  const raw =
+    '{"version":1,"favorites":[{"name":"  My Max  ","appId":"com.hbo.hbomax"},{"name":"Local","appId":"app.local"}]}';
+  try {
+    browser.localStorage.setItem(key, raw);
+    expect(Preferences.read(browser.localStorage)).toEqual({
+      favorites: [
+        { name: "My Max", appId: "com.hbo.hbomax" },
+        { name: "Local", appId: "app.local" },
+      ],
+      customApps: [],
+    });
+    expect(browser.localStorage.getItem(key)).toBe(raw);
+  } finally {
+    await browser.happyDOM.close();
+  }
+});
+
+test("loads v2 custom apps in order without filling intentionally empty favorites", async () => {
+  const browser = new Window();
+  try {
+    browser.localStorage.setItem(
+      "homescreen.launcher.favorites",
+      '{"version":2,"favorites":[],"customApps":[{"name":"Zeta","appId":"app.z"},{"name":"Alpha","appId":"app.a"}]}',
+    );
+    expect(Preferences.read(browser.localStorage)).toEqual({
+      favorites: [],
+      customApps: [
+        { name: "Zeta", appId: "app.z" },
+        { name: "Alpha", appId: "app.a" },
+      ],
+    });
+  } finally {
+    await browser.happyDOM.close();
+  }
+});
+
+test("writes v2 preferences synchronously for the next launcher session", async () => {
+  const browser = new Window();
+  const reloaded = new Window();
+  const key = "homescreen.launcher.favorites";
+  try {
+    Preferences.write(browser.localStorage, {
+      favorites: [
+        { name: "Local", appId: "app.local" },
+        { name: "My Max", appId: "com.hbo.hbomax" },
+      ],
+      customApps: [{ name: "Local", appId: "app.local" }],
+    });
+    const raw = browser.localStorage.getItem(key);
+    expect(raw).toBe(
+      '{"version":2,"favorites":[{"name":"Local","appId":"app.local"},{"name":"My Max","appId":"com.hbo.hbomax"}],"customApps":[{"name":"Local","appId":"app.local"}]}',
+    );
+    reloaded.localStorage.setItem(key, raw ?? "");
+    expect(Preferences.read(reloaded.localStorage)).toEqual({
+      favorites: [
+        { name: "Local", appId: "app.local" },
+        { name: "My Max", appId: "com.hbo.hbomax" },
+      ],
+      customApps: [{ name: "Local", appId: "app.local" }],
+    });
+  } finally {
+    await Promise.all([browser.happyDOM.close(), reloaded.happyDOM.close()]);
+  }
+});
