@@ -2,7 +2,7 @@ import { expect, mock, test } from "bun:test";
 import { Effect } from "effect";
 
 await mock.module("../../env", () => ({ Env: { mode: "production" } }));
-const { TvHost } = await import("../tv-host/main");
+const { TvHost } = await import("./main");
 
 test.each(["auto", "demo", "runtime"] as const)(
   "production %s cannot report simulated installation or launch success",

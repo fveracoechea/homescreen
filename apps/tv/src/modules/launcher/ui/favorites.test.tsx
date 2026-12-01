@@ -165,6 +165,35 @@ test("reordering does not wrap, disables edges, preserves identity and focuses e
   });
 });
 
+test("a move from a stale row does not announce success after the pin was removed", async () => {
+  await editor({
+    favorites: [
+      { name: "Alpha", appId: "a" },
+      { name: "Beta", appId: "b" },
+    ],
+    async run(root, browser) {
+      const earlier = root.querySelector<HTMLButtonElement>('[aria-label="Move Beta earlier"]');
+      expect(earlier?.disabled).toBe(false);
+      await act(async () => {
+        browser.localStorage.setItem(
+          key,
+          '{"version":1,"favorites":[{"name":"Alpha","appId":"a"}]}',
+        );
+        browser.dispatchEvent(
+          new browser.StorageEvent("storage", {
+            key,
+            storageArea: browser.localStorage,
+          }),
+        );
+        earlier?.click();
+      });
+      expect(names(root, "Pinned apps")).toEqual(["Alpha"]);
+      expect(root.textContent).toContain("That app is no longer pinned.");
+      expect(root.textContent).not.toContain("moved to position");
+    },
+  });
+});
+
 test("unpinning a renamed shortcut focuses its matching inventory result even when saving fails", async () => {
   for (const denied of [false, true]) {
     await editor({

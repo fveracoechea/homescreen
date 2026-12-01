@@ -13,6 +13,7 @@ export function editFailureMessage(error: EditFailure) {
     CustomAppLimitReached: ({ limit }) =>
       `You can save at most ${limit} custom apps. Delete one first.`,
     NotPinned: () => "That app is no longer pinned.",
+    CannotMove: () => "That app cannot move any further.",
     UnsupportedTarget: () => "Choose a supported launch target.",
   });
 }

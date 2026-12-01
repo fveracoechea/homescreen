@@ -14,6 +14,12 @@ interface Snapshot {
   preview: boolean;
 }
 
+interface FavoriteMove {
+  favorite: Favorite;
+  position: number;
+  total: number;
+}
+
 function createStore(browser: Window) {
   function read(): Snapshot {
     try {
@@ -156,16 +162,22 @@ function createStore(browser: Window) {
       save(snapshot.favorites.filter((favorite) => favorite.appId !== appId));
       return Result.void;
     },
-    move(appId: string, direction: -1 | 1) {
-      const snapshot = preferences.get();
-      const index = snapshot.favorites.findIndex((favorite) => favorite.appId === appId);
-      const favorites = [...snapshot.favorites];
+    move(
+      appId: string,
+      direction: -1 | 1,
+    ): Result.Result<FavoriteMove, EditFailure<"NotPinned" | "CannotMove">> {
+      const { favorites } = preferences.get();
+      const index = favorites.findIndex((favorite) => favorite.appId === appId);
       const favorite = favorites[index];
-      const adjacent = favorites[index + direction];
-      if (!favorite || !adjacent) return;
-      favorites[index] = adjacent;
-      favorites[index + direction] = favorite;
-      save(favorites);
+      if (!favorite) return Result.fail(EditFailure.NotPinned());
+      const nextIndex = index + direction;
+      const adjacent = favorites[nextIndex];
+      if (!adjacent) return Result.fail(EditFailure.CannotMove());
+      const reordered = [...favorites];
+      reordered[index] = adjacent;
+      reordered[nextIndex] = favorite;
+      save(reordered);
+      return Result.succeed({ favorite, position: nextIndex + 1, total: favorites.length });
     },
     selectTarget(
       appId: string,

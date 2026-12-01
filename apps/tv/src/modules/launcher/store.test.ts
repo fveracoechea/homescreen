@@ -66,7 +66,10 @@ test("explicit edits append, move and remove stable app IDs and reload their exa
     expect(store.add({ name: " Alpha ", appId: " app.a " })).toMatchObject({ _tag: "Success" });
     expect(store.add({ name: "Beta", appId: "app.b" })).toMatchObject({ _tag: "Success" });
     expect(store.add({ name: "Gamma", appId: "app.c" })).toMatchObject({ _tag: "Success" });
-    store.move("app.c", -1);
+    expect(store.move("app.c", -1)).toMatchObject({
+      _tag: "Success",
+      success: { favorite: { appId: "app.c" }, position: 2, total: 3 },
+    });
     expect(store.getSnapshot().favorites.map((item) => item.appId)).toEqual([
       "app.a",
       "app.c",
@@ -272,9 +275,16 @@ test("rejected inputs, duplicates, full lists and impossible moves leave storage
       _tag: "Failure",
       failure: { _tag: "AlreadyPinned" },
     });
-    store.move("app.a", -1);
-    store.move("app.a", 1);
-    store.move("missing", 1);
+    for (const direction of [-1, 1] as const) {
+      expect(store.move("app.a", direction)).toMatchObject({
+        _tag: "Failure",
+        failure: { _tag: "CannotMove" },
+      });
+    }
+    expect(store.move("missing", 1)).toMatchObject({
+      _tag: "Failure",
+      failure: { _tag: "NotPinned" },
+    });
     expect(store.remove("missing")).toMatchObject({
       _tag: "Failure",
       failure: { _tag: "NotPinned" },

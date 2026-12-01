@@ -373,21 +373,24 @@ export function Picker(props: PickerProps) {
 
   function move(input: { appId: string; direction: -1 | 1 }) {
     const { appId, direction } = input;
-    const index = favorites.findIndex((app) => app.appId === appId);
-    const app = favorites[index];
-    const nextIndex = index + direction;
-    if (!app || nextIndex < 0 || nextIndex >= favorites.length) return;
+    const result = store.move(appId, direction);
+    if (Result.isFailure(result)) {
+      setError(editFailureMessage(result.failure));
+      setNotice("");
+      return;
+    }
+    const { favorite, position, total } = result.success;
     const action =
-      nextIndex === 0
+      position === 1
         ? "later"
-        : nextIndex === favorites.length - 1
+        : position === total
           ? "earlier"
           : direction === -1
             ? "earlier"
             : "later";
     pendingFocus.current = { appId, action };
-    store.move(appId, direction);
-    setNotice(`${app.name} moved to position ${nextIndex + 1}.`);
+    setError("");
+    setNotice(`${favorite.name} moved to position ${position}.`);
   }
 
   function browse() {

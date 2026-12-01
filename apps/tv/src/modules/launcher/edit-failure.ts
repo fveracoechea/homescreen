@@ -9,6 +9,7 @@ type Failures = Data.TaggedEnum<{
   AppIdInUse: {};
   CustomAppLimitReached: { limit: number };
   NotPinned: {};
+  CannotMove: {};
   UnsupportedTarget: {};
 }>;
 
