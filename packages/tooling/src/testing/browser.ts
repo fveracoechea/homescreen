@@ -120,7 +120,7 @@ export async function runBrowserSuite() {
       target: "browser",
       format: "iife",
       splitting: false,
-      jsx: { runtime: "automatic", importSource: "preact" },
+      jsx: { runtime: "automatic", importSource: "react" },
       env: "disable",
       define: { "process.env.NODE_ENV": '"production"' },
       naming: "main.js",

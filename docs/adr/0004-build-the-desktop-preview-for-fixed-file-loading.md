@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted - 2026-11-15. Amended 2026-12-01 in #81: use Vite for the TV build and local development.
+Superseded by ADR-0009.
 
 ## Context
 

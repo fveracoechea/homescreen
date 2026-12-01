@@ -1,32 +1,39 @@
-import { afterEach, expect, test } from "bun:test";
+import "../../testing/dom";
+import { act, createRef } from "react";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { createRef, render } from "preact";
+import { createRoot } from "react-dom/client";
 import { IconButton } from "./icon-button";
 
 const browser = new Window();
 Object.assign(globalThis, { document: browser.document, window: browser });
 const root = document.createElement("div");
+let rootView: ReturnType<typeof createRoot>;
 document.body.append(root);
-afterEach(() => render(null, root));
+beforeEach(() => {
+  rootView = createRoot(root);
+});
+afterEach(() => act(() => rootView.unmount()));
 
 test("IconButton exposes its label and native button while hiding the caller's decorative icon", () => {
   const ref = createRef<HTMLButtonElement>();
   let target: HTMLButtonElement | undefined;
-  render(
-    <IconButton
-      label="Refresh status"
-      icon={
-        <svg>
-          <title>Decorative refresh</title>
-          <path d="M2 2h4" />
-        </svg>
-      }
-      ref={ref}
-      onClick={(event) => {
-        target = event.currentTarget;
-      }}
-    />,
-    root,
+  act(() =>
+    rootView.render(
+      <IconButton
+        label="Refresh status"
+        icon={
+          <svg>
+            <title>Decorative refresh</title>
+            <path d="M2 2h4" />
+          </svg>
+        }
+        ref={ref}
+        onClick={(event) => {
+          target = event.currentTarget;
+        }}
+      />,
+    ),
   );
   const button = root.querySelector("button");
   expect(button?.type).toBe("button");
@@ -48,16 +55,17 @@ test("IconButton retains its label and cannot activate when disabled or busy", (
     { "aria-busy": true },
     { "aria-busy": "true" as const },
   ]) {
-    render(
-      <IconButton
-        {...props}
-        label="Refresh status"
-        icon={<svg />}
-        onClick={() => {
-          clicks += 1;
-        }}
-      />,
-      root,
+    act(() =>
+      rootView.render(
+        <IconButton
+          {...props}
+          label="Refresh status"
+          icon={<svg />}
+          onClick={() => {
+            clicks += 1;
+          }}
+        />,
+      ),
     );
     const button = root.querySelector("button");
     expect(button?.disabled).toBe(true);
@@ -70,16 +78,17 @@ test("IconButton retains its label and cannot activate when disabled or busy", (
 
 test("IconButton composes Button variants and native attributes without owning busy policy", () => {
   for (const busy of [false, "false"] as const) {
-    render(
-      <IconButton
-        label="Read again"
-        icon={<svg />}
-        variant="secondary"
-        type="submit"
-        class="mt-4"
-        aria-busy={busy}
-      />,
-      root,
+    act(() =>
+      rootView.render(
+        <IconButton
+          label="Read again"
+          icon={<svg />}
+          variant="secondary"
+          type="submit"
+          className="mt-4"
+          aria-busy={busy}
+        />,
+      ),
     );
     const button = root.querySelector("button");
     expect(button?.disabled).toBe(false);

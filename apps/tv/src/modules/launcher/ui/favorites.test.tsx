@@ -1,7 +1,8 @@
+import "../../../testing/dom";
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
-import { act } from "preact/test-utils";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
 import { Favorites, Picker } from "./favorites";
 import type { InventoryState } from "../inventory";
 import { parseFavorites, type Favorite } from "../policy";
@@ -11,19 +12,30 @@ const key = "homescreen.launcher.favorites";
 async function editor(input: {
   favorites?: Favorite[];
   inventory?: InventoryState;
-  run(this: void, root: HTMLDivElement, browser: Window): Promise<void>;
+  run(
+    this: void,
+    root: HTMLDivElement,
+    browser: Window,
+    remount: () => Promise<void>,
+  ): Promise<void>;
 }) {
   const { favorites, inventory, run } = input;
   const browser = new Window({ url: "https://desktop.invalid" });
   Object.assign(globalThis, { document: browser.document, window: browser });
   if (favorites) browser.localStorage.setItem(key, JSON.stringify({ version: 1, favorites }));
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   try {
-    await act(() => render(inventory ? <Picker inventory={inventory} /> : <Favorites />, root));
-    await run(root, browser);
+    await act(async () =>
+      rootView.render(inventory ? <Picker inventory={inventory} /> : <Favorites />),
+    );
+    await run(root, browser, async () => {
+      await act(async () => rootView.render(null));
+      await act(async () => rootView.render(<Favorites />));
+    });
   } finally {
-    await act(() => render(null, root));
+    await act(async () => rootView.unmount());
     await browser.happyDOM.close();
   }
 }
@@ -33,7 +45,7 @@ async function click(root: HTMLElement, label: string) {
     (item) => item.getAttribute("aria-label") === label,
   );
   if (!button) throw new Error(`Missing ${label}`);
-  await act(() => {
+  await act(async () => {
     button.focus();
     button.click();
   });
@@ -44,7 +56,7 @@ function names(root: HTMLElement, list: string) {
 }
 
 async function openCatalog(root: HTMLElement) {
-  await act(() => root.querySelector<HTMLButtonElement>("#add-apps")?.click());
+  await act(async () => root.querySelector<HTMLButtonElement>("#add-apps")?.click());
 }
 
 test("empty editor offers searchable A-Z preview apps without name/ID entry or automatic saves", async () => {
@@ -88,7 +100,7 @@ test("search matches display names, no results is distinct, clear restores searc
         ["  p  ", ["Peacock", "Prime Video", "Spotify"]],
         ["demo.apple", []],
       ] as const) {
-        await act(() => {
+        await act(async () => {
           search.value = term;
           search.dispatchEvent(new window.Event("input", { bubbles: true }));
         });
@@ -106,7 +118,7 @@ test("search matches display names, no results is distinct, clear restores searc
 test("pin/unpin moves between disjoint lists, saves exact order and restores focus", async () => {
   await editor({
     favorites: [],
-    async run(root, browser) {
+    async run(root, browser, remount) {
       await openCatalog(root);
       await click(root, "Pin Netflix");
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Pin Peacock");
@@ -119,8 +131,7 @@ test("pin/unpin moves between disjoint lists, saves exact order and restores foc
       await click(root, "Unpin Aurora");
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Pin Aurora");
       expect(browser.localStorage.getItem(key)).toBe('{"version":1,"favorites":[]}');
-      await act(() => render(null, root));
-      await act(() => render(<Favorites />, root));
+      await remount();
       expect(names(root, "Pinned apps")).toEqual([]);
     },
   });
@@ -130,7 +141,7 @@ test("reordering does not wrap, disables edges, preserves identity and focuses e
   const favorites = ["Alpha", "Beta", "Gamma"].map((name) => ({ name, appId: name }));
   await editor({
     favorites,
-    async run(root, browser) {
+    async run(root, browser, remount) {
       expect(
         root.querySelector<HTMLButtonElement>('[aria-label="Move Alpha earlier"]')?.disabled,
       ).toBe(true);
@@ -147,8 +158,7 @@ test("reordering does not wrap, disables edges, preserves identity and focuses e
       expect(
         parseFavorites(JSON.parse(browser.localStorage.getItem(key) ?? "{}")).favorites,
       ).toEqual(["Alpha", "Gamma", "Beta"].map((name) => ({ name, appId: name })));
-      await act(() => render(null, root));
-      await act(() => render(<Favorites />, root));
+      await remount();
       expect(names(root, "Pinned apps")).toEqual(["Alpha", "Gamma", "Beta"]);
     },
   });
@@ -164,7 +174,7 @@ test("unpinning a renamed shortcut focuses its matching inventory result even wh
         if (!search) throw new Error("Missing search");
         const storage = browser.localStorage;
         const saved = storage.getItem(key);
-        await act(() => {
+        await act(async () => {
           search.value = "net";
           search.dispatchEvent(new window.Event("input", { bubbles: true }));
         });
@@ -223,7 +233,7 @@ test("external deletion restores next, nearest previous, then Add apps without s
     favorites,
     async run(root, browser) {
       async function replace(next: Favorite[]) {
-        await act(() => {
+        await act(async () => {
           browser.localStorage.setItem(key, JSON.stringify({ version: 1, favorites: next }));
           browser.dispatchEvent(
             new browser.StorageEvent("storage", { key, storageArea: browser.localStorage }),
@@ -250,7 +260,7 @@ test("external deletion restores next, nearest previous, then Add apps without s
 test("failed saves remain editable across remount and the next edit retries", async () => {
   await editor({
     favorites: [],
-    async run(root, browser) {
+    async run(root, browser, remount) {
       await openCatalog(root);
       const storage = browser.localStorage;
       Object.defineProperty(browser, "localStorage", {
@@ -261,8 +271,7 @@ test("failed saves remain editable across remount and the next edit retries", as
       });
       await click(root, "Pin Netflix");
       expect(root.querySelector("output")?.textContent).toContain("not saved");
-      await act(() => render(null, root));
-      await act(() => render(<Favorites />, root));
+      await remount();
       expect(names(root, "Pinned apps")).toEqual(["Netflix"]);
       expect(root.querySelector("output")?.textContent).toContain("not saved");
       Object.defineProperty(browser, "localStorage", { value: storage });

@@ -29,7 +29,7 @@ export function Trending() {
   });
   return (
     <Section
-      class="has-[[data-empty-rail]]:hidden"
+      className="has-[[data-empty-rail]]:hidden"
       title="Trending"
       headingId="trending-heading"
       actions={
@@ -57,7 +57,7 @@ export function TrailerCollection() {
   });
   return (
     <Section
-      class="has-[[data-empty-rail]]:hidden"
+      className="has-[[data-empty-rail]]:hidden"
       title="Latest trailers"
       headingId="trailers-heading"
       actions={
@@ -89,7 +89,7 @@ export function PopularCollection() {
   });
   return (
     <Section
-      class="has-[[data-empty-rail]]:hidden"
+      className="has-[[data-empty-rail]]:hidden"
       title="What's popular"
       headingId="popular-heading"
       actions={

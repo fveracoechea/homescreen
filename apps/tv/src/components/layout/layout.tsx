@@ -1,4 +1,4 @@
-import type { ComponentProps } from "preact";
+import type { ComponentProps } from "react";
 import { tv, type VariantProps } from "tailwind-variants";
 
 const page = tv({
@@ -25,31 +25,31 @@ const rail = tv({
   ],
 });
 
-interface LayoutProps extends Omit<ComponentProps<"div">, "class" | "className"> {
-  class?: string;
+interface LayoutProps extends Omit<ComponentProps<"div">, "className"> {
+  className?: string;
 }
 interface StackProps extends LayoutProps, VariantProps<typeof stack> {}
-interface RailProps extends Omit<ComponentProps<"ol">, "class" | "className"> {
-  class?: string;
+interface RailProps extends Omit<ComponentProps<"ol">, "className"> {
+  className?: string;
 }
 
 /** Shared TV-safe content alignment; full-bleed artwork stays outside it. */
 export function Page(props: LayoutProps) {
-  const { class: className, ...rest } = props;
-  return <div data-slot="page" {...rest} class={page({ class: className })} />;
+  const { className, ...rest } = props;
+  return <div data-slot="page" {...rest} className={page({ class: className })} />;
 }
 
 export function Stack(props: StackProps) {
-  const { space, class: className, ...rest } = props;
-  return <div data-slot="stack" {...rest} class={stack({ space, class: className })} />;
+  const { space, className, ...rest } = props;
+  return <div data-slot="stack" {...rest} className={stack({ space, class: className })} />;
 }
 
 export function Inline(props: LayoutProps) {
-  const { class: className, ...rest } = props;
-  return <div data-slot="inline" {...rest} class={inline({ class: className })} />;
+  const { className, ...rest } = props;
+  return <div data-slot="inline" {...rest} className={inline({ class: className })} />;
 }
 
 export function Rail(props: RailProps) {
-  const { class: className, ...rest } = props;
-  return <ol data-slot="rail" {...rest} class={rail({ class: className })} />;
+  const { className, ...rest } = props;
+  return <ol data-slot="rail" {...rest} className={rail({ class: className })} />;
 }

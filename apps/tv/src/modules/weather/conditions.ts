@@ -9,7 +9,7 @@ import {
   CloudSunIcon,
   MoonIcon,
   SunIcon,
-} from "lucide-preact";
+} from "lucide-react";
 
 interface NightCondition {
   icon: typeof SunIcon;

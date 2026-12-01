@@ -1,6 +1,7 @@
 docs/research/
 docs/agents/
 AGENTS.md
+apps/tv/src/routeTree.gen.ts
 bun.lock
 .quality-probes/
 packages/tooling/src/**/fixtures/**/*

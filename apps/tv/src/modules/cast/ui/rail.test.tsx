@@ -1,23 +1,27 @@
+import "../../../testing/dom";
+import { act } from "react";
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
+import { createRoot } from "react-dom/client";
 import { Cast } from "../main";
 
 test("the cast rail owns roles, portrait fallback and remote targets", async () => {
   const browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   try {
-    render(
-      <Cast.UI.Rail
-        title="Series cast"
-        members={[
-          { id: 1, name: "Amy Adams", character: "Louise Banks", portrait: "./missing.jpg" },
-          { id: 2, name: "Jeremy Renner", character: "", portrait: null },
-        ]}
-      />,
-      root,
+    act(() =>
+      rootView.render(
+        <Cast.UI.Rail
+          title="Series cast"
+          members={[
+            { id: 1, name: "Amy Adams", character: "Louise Banks", portrait: "./missing.jpg" },
+            { id: 2, name: "Jeremy Renner", character: "", portrait: null },
+          ]}
+        />,
+      ),
     );
     expect(root.querySelector("h2")?.textContent).toBe("Series cast");
     expect(root.querySelectorAll('ol[aria-labelledby="cast-heading"] > li')).toHaveLength(3);
@@ -36,7 +40,7 @@ test("the cast rail owns roles, portrait fallback and remote targets", async () 
     expect(image?.hidden).toBe(true);
     expect(roles[0]?.textContent).toContain("AA");
   } finally {
-    render(null, root);
+    act(() => rootView.unmount());
     await browser.happyDOM.close();
   }
 });
@@ -45,8 +49,9 @@ test("an empty cast keeps its heading and explains the missing snapshot credits"
   const browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   try {
-    render(<Cast.UI.Rail members={[]} />, root);
+    act(() => rootView.render(<Cast.UI.Rail members={[]} />));
     expect(root.querySelector("h2")?.textContent).toBe("Cast");
     expect(root.querySelector("h3")?.textContent).toBe("No cast listed");
     expect(root.querySelector("p")?.textContent).toBe(
@@ -54,7 +59,7 @@ test("an empty cast keeps its heading and explains the missing snapshot credits"
     );
     expect(root.querySelectorAll('ol, [data-nav-row="cast"]')).toHaveLength(0);
   } finally {
-    render(null, root);
+    act(() => rootView.unmount());
     await browser.happyDOM.close();
   }
 });

@@ -1,7 +1,7 @@
 # homescreen
 
 A personal dashboard for an LG webOS TV, initially targeting an LG C3.
-Native Preact, TypeScript, preact-iso, and Preact Query power the UI.
+React, TypeScript, TanStack Router, and TanStack Query power the UI.
 Bun runs development tools and the Hono media server, not the TV.
 
 ## Development
@@ -83,11 +83,11 @@ The build rejects a nixpkgs Bun version that differs from `package.json`.
 ## TV build mode
 
 Vite serves the TV app over HTTP during development. The Bun API remains behind the same-origin media proxy.
-The packaged TV still loads one classic `main.js` beside `index.html`; see [ADR-0004](docs/adr/0004-build-the-desktop-preview-for-fixed-file-loading.md).
+The packaged TV still loads one classic `main.js` beside `index.html`; see [ADR-0009](docs/adr/0009-use-react-and-eager-tanstack-router-on-the-tv.md).
 
 `apps/tv/src/env.ts` exposes the typed `Env.mode` value, either `development` or `production`.
 It also exposes the public, build-time `Env.apiUrl`.
-These are application settings, separate from the bundler's Preact optimization setting.
+These are application settings, separate from the renderer's production build.
 
 - `bun run dev` and `bun run build` select development mode.
 - `bun run build --production` and `nix build .#tv-ipk` select production mode.

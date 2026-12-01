@@ -1,5 +1,5 @@
-import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/preact-query";
-import { useEffect } from "preact/hooks";
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 
 export function useFilm(id: number) {
   const { data: film } = useQuery({ queryKey: ["film", id], queryFn: () => Promise.resolve(id) });

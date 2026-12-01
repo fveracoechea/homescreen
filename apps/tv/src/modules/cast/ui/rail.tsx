@@ -1,4 +1,4 @@
-import { UsersIcon } from "lucide-preact";
+import { UsersIcon } from "lucide-react";
 import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
 import { PortraitCard } from "../../../components/portrait-card/portrait-card";
 import { Section } from "../../../components/section/section";

@@ -1,10 +1,12 @@
+import "../../../testing/dom";
 import { expect, spyOn, test } from "bun:test";
-import { render } from "preact";
-import { act } from "preact/test-utils";
-import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
-import { App } from "../../../App";
-import { FileLocationProvider } from "../../../lib/file-location";
+import { RouterProvider } from "@tanstack/react-router";
+import { createFileHistory } from "../../../lib/file-history";
+import { createTvRouter } from "../../../router";
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 function expectNaturalTitleHeight(root: Element) {
@@ -77,6 +79,9 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     ),
   );
   const root = document.createElement("div");
+  const rootView = createRoot(root);
+  const history = createFileHistory();
+  const router = createTvRouter(client, history);
   document.body.append(root);
   async function flush() {
     await act(async () => {
@@ -85,14 +90,11 @@ test("home loads rows on visibility, fetches only the changed category, and reus
   }
 
   try {
-    await act(() =>
-      render(
+    await act(async () =>
+      rootView.render(
         <QueryClientProvider client={client}>
-          <FileLocationProvider>
-            <App />
-          </FileLocationProvider>
+          <RouterProvider router={router} />
         </QueryClientProvider>,
-        root,
       ),
     );
     expect(root.querySelector("h1#home-heading") !== null).toBe(true);
@@ -105,16 +107,20 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     await flush();
     expect(requests.map((url) => url.searchParams.get("section"))).toEqual(["trending"]);
     expect(root.querySelector("#trending-panel")?.textContent).toContain("today");
-    await act(() => observers.find((entry) => entry.element?.closest("#trailers-panel"))?.enter());
+    await act(async () =>
+      observers.find((entry) => entry.element?.closest("#trailers-panel"))?.enter(),
+    );
     await flush();
     expect(requests.at(-1)?.searchParams.get("section")).toBe("trailers");
     expect(root.querySelector("#trailers-panel a")?.getAttribute("href")).toBe(
       "https://www.youtube.com/watch?v=AbCdEfGhI_1",
     );
-    await act(() => observers.find((entry) => entry.element?.closest("#popular-panel"))?.enter());
+    await act(async () =>
+      observers.find((entry) => entry.element?.closest("#popular-panel"))?.enter(),
+    );
     await flush();
     expect(requests).toHaveLength(3);
-    await act(() => root.querySelector<HTMLButtonElement>("#popular-tab-rent")?.click());
+    await act(async () => root.querySelector<HTMLButtonElement>("#popular-tab-rent")?.click());
     await flush();
     expect(requests).toHaveLength(4);
     expect(requests.at(-1)?.searchParams.get("category")).toBe("rent");
@@ -123,19 +129,19 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     expect(root.querySelector("#trending-panel")?.textContent).toContain("today");
     expect(root.querySelector("#trending-panel output")).toBeNull();
     expect(root.querySelectorAll('#trending-panel li[class*="card-reveal"]')).toHaveLength(1);
-    await act(() => root.querySelector<HTMLButtonElement>("#popular-tab-streaming")?.click());
+    await act(async () => root.querySelector<HTMLButtonElement>("#popular-tab-streaming")?.click());
     await flush();
     expect(requests).toHaveLength(4);
-    await act(() => root.querySelector<HTMLButtonElement>("#popular-tab-tv")?.click());
+    await act(async () => root.querySelector<HTMLButtonElement>("#popular-tab-tv")?.click());
     expect(root.querySelector("#popular-panel")?.textContent).toContain("Loading popular titles");
-    await act(() => root.querySelector<HTMLButtonElement>("#popular-tab-rent")?.click());
+    await act(async () => root.querySelector<HTMLButtonElement>("#popular-tab-rent")?.click());
     await flush();
     expect(cancelled).toBe(true);
     pending.resolve(Response.json({ source: "live", items: [] }));
     await flush();
     expect(root.querySelector("#popular-panel")?.textContent).toContain("rent");
     expect(root.querySelector("#popular-tab-rent")?.getAttribute("aria-selected")).toBe("true");
-    await act(() => root.querySelector<HTMLButtonElement>("#trending-tab-week")?.click());
+    await act(async () => root.querySelector<HTMLButtonElement>("#trending-tab-week")?.click());
     await flush();
     expect(root.querySelector("h1")?.id).toBe("home-heading");
     expect(root.querySelector("#trending-panel")?.textContent).toContain("week");
@@ -143,7 +149,8 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     expect(requests.at(-1)?.searchParams.get("category")).toBe("week");
     expect(browser.location.search).toContain("trending%3Dweek");
   } finally {
-    await act(() => render(null, root));
+    await act(async () => rootView.unmount());
+    history.destroy();
     client.clear();
     wire.mockRestore();
     Object.assign(globalThis, { IntersectionObserver: originalObserver });

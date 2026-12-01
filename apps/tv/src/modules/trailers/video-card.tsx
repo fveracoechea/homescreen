@@ -1,4 +1,4 @@
-import { PlayIcon } from "lucide-preact";
+import { PlayIcon } from "lucide-react";
 import { tv } from "tailwind-variants";
 import { CardButton, CardLink } from "../../components/card/card";
 import { CardCorner } from "../../components/card/card-corner";
@@ -46,10 +46,10 @@ export function VideoCard(props: VideoCardProps) {
   const label = `Watch ${title}: ${video.name} on YouTube`;
   const navigation = { "data-nav-id": navId, "data-nav-row": row };
   const thumbnailContent = (
-    <span class={classes.artwork()}>
+    <span className={classes.artwork()}>
       {image && (
         <MediaImage
-          class={classes.image()}
+          className={classes.image()}
           src={image}
           kind="thumbnail"
           sizes={carouselImageSizes.wide}
@@ -85,14 +85,14 @@ export function VideoCard(props: VideoCardProps) {
           {thumbnailContent}
         </CardLink>
       )}
-      <div class={classes.copy()}>
-        <div class={classes.title()}>
+      <div className={classes.copy()}>
+        <div className={classes.title()}>
           <Text as="h3" size="cardTitle">
             {title}
           </Text>
         </div>
         {failed && <p role="alert">Could not open the YouTube app. Try again.</p>}
-        <div class={classes.subtitle()}>
+        <div className={classes.subtitle()}>
           <Text as="p" size="cardSubtitle" tone="muted">
             {video.name}
           </Text>

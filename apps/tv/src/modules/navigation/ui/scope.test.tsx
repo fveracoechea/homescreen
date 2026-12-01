@@ -1,8 +1,8 @@
+import "../../../testing/dom";
 import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
-import { useState } from "preact/hooks";
-import { act } from "preact/test-utils";
+import { createRoot } from "react-dom/client";
+import { useState, act } from "react";
 import { Tabs } from "../../../components/tabs/tabs";
 import { Navigation } from "../main";
 
@@ -10,6 +10,7 @@ test("vertical navigation returns to the selected tab from above and below", asy
   const browser = new Window();
   Object.assign(globalThis, { document: browser.document, window: browser });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   function Example() {
     const [value, setValue] = useState("a");
@@ -36,7 +37,7 @@ test("vertical navigation returns to the selected tab from above and below", asy
   }
 
   async function press(key: string) {
-    await act(() => {
+    await act(async () => {
       document.activeElement?.dispatchEvent(
         new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
       );
@@ -44,8 +45,8 @@ test("vertical navigation returns to the selected tab from above and below", asy
   }
 
   try {
-    await act(() => render(<Example />, root));
-    await act(() => root.querySelector<HTMLButtonElement>("#films-tab-a")?.focus());
+    await act(async () => rootView.render(<Example />));
+    await act(async () => root.querySelector<HTMLButtonElement>("#films-tab-a")?.focus());
     await press("ArrowRight");
     expect(document.activeElement?.id).toBe("films-tab-b");
     await press("ArrowDown");
@@ -61,7 +62,7 @@ test("vertical navigation returns to the selected tab from above and below", asy
     await press("ArrowLeft");
     expect(document.activeElement?.id).toBe("films-tab-a");
   } finally {
-    await act(() => render(null, root));
+    await act(async () => rootView.unmount());
     await browser.happyDOM.close();
   }
 });
@@ -70,10 +71,11 @@ test("native edits, composition, handled and modified keys remain native inside 
   const browser = new Window();
   Object.assign(globalThis, { document: browser.document, window: browser });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   try {
-    await act(() =>
-      render(
+    await act(async () =>
+      rootView.render(
         <Navigation.UI.Scope path="/">
           <input data-nav-id="input" data-nav-row="input" />
           <textarea data-nav-id="textarea" data-nav-row="textarea" />
@@ -87,7 +89,6 @@ test("native edits, composition, handled and modified keys remain native inside 
             Button
           </button>
         </Navigation.UI.Scope>,
-        root,
       ),
     );
     for (const node of root.querySelectorAll<HTMLElement>("[data-nav-id]")) {
@@ -150,7 +151,7 @@ test("native edits, composition, handled and modified keys remain native inside 
     outside.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
   } finally {
-    render(null, root);
+    act(() => rootView.unmount());
     await browser.happyDOM.close();
   }
 });
@@ -159,10 +160,11 @@ test("route memory survives shell focus and restores missing items by next, prev
   const browser = new Window();
   Object.assign(globalThis, { document: browser.document, window: browser });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   async function show(path: string, items = ["a", "b", "c"]) {
-    await act(() =>
-      render(
+    await act(async () =>
+      rootView.render(
         <Navigation.UI.Scope path={path}>
           <a
             href="/"
@@ -196,7 +198,6 @@ test("route memory survives shell focus and restores missing items by next, prev
             </section>
           )}
         </Navigation.UI.Scope>,
-        root,
       ),
     );
   }
@@ -239,7 +240,7 @@ test("route memory survives shell focus and restores missing items by next, prev
     await show("/settings");
     expect(document.activeElement?.textContent).toBe("Overview");
   } finally {
-    render(null, root);
+    act(() => rootView.unmount());
     await browser.happyDOM.close();
   }
 });
@@ -248,10 +249,11 @@ test("a keyboard shell activation after search-only history keeps intentional sh
   const browser = new Window();
   Object.assign(globalThis, { document: browser.document, window: browser });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   async function show(path: string) {
-    await act(() =>
-      render(
+    await act(async () =>
+      rootView.render(
         <Navigation.UI.Scope path={path}>
           <a href="/settings" data-nav-id="settings" data-nav-row="shell" data-nav-shell="">
             Settings
@@ -271,7 +273,6 @@ test("a keyboard shell activation after search-only history keeps intentional sh
             </button>
           )}
         </Navigation.UI.Scope>,
-        root,
       ),
     );
   }
@@ -289,7 +290,7 @@ test("a keyboard shell activation after search-only history keeps intentional sh
     await show("/settings");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
   } finally {
-    render(null, root);
+    act(() => rootView.unmount());
     await browser.happyDOM.close();
   }
 });
@@ -298,13 +299,13 @@ test("unmount releases the scope's DOM and history subscriptions", async () => {
   const browser = new Window();
   Object.assign(globalThis, { document: browser.document, window: browser });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
-  await act(() =>
-    render(
+  await act(async () =>
+    rootView.render(
       <Navigation.UI.Scope path="/">
         <button>Control</button>
       </Navigation.UI.Scope>,
-      root,
     ),
   );
   const scope = root.firstElementChild;
@@ -313,7 +314,7 @@ test("unmount releases the scope's DOM and history subscriptions", async () => {
   const documentEvents = spyOn(document, "removeEventListener");
   const history = spyOn(browser, "removeEventListener");
   try {
-    await act(() => render(null, root));
+    await act(async () => rootView.unmount());
     expect(scoped.mock.calls.map(([name]) => name)).toEqual(["focusin", "pointerdown", "click"]);
     expect(documentEvents.mock.calls.map(([name]) => name)).toEqual(["keydown", "wheel"]);
     expect(history.mock.calls.map(([name]) => name)).toEqual(["popstate"]);
