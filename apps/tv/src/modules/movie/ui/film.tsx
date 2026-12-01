@@ -22,7 +22,7 @@ const styles = tv({
 });
 const classes = styles();
 interface FilmProps {
-  id?: string;
+  id?: string | undefined;
 }
 
 export function Film(props: FilmProps) {
@@ -42,7 +42,7 @@ export function Film(props: FilmProps) {
       </Page>
     );
   return (
-    <div key={id} class="motion-safe:animate-[content-reveal_160ms_ease-out]">
+    <div key={id} className="motion-safe:animate-[content-reveal_160ms_ease-out]">
       <FilmContent details={result.data} />
     </div>
   );
@@ -50,21 +50,21 @@ export function Film(props: FilmProps) {
 
 function FilmSkeleton() {
   return (
-    <output class="block" aria-label="Loading movie details" aria-busy="true">
+    <output className="block" aria-label="Loading movie details" aria-busy="true">
       <DetailIntroLoading />
-      <Page class={classes.body()}>
+      <Page className={classes.body()}>
         <Stack space="section">
-          <div class={classes.watchRow()} aria-hidden="true">
+          <div className={classes.watchRow()} aria-hidden="true">
             <Stack>
-              <Skeleton class="h-7 w-48" />
-              <Skeleton class="aspect-video w-full" />
+              <Skeleton className="h-7 w-48" />
+              <Skeleton className="aspect-video w-full" />
             </Stack>
             <Stack>
-              <Skeleton class="h-7 w-48" />
-              <Skeleton class="h-72 w-full" />
+              <Skeleton className="h-7 w-48" />
+              <Skeleton className="h-72 w-full" />
             </Stack>
           </div>
-          <Skeleton class="h-7 w-32" />
+          <Skeleton className="h-7 w-32" />
           <CarouselSkeleton label="cast" size="compact" />
         </Stack>
       </Page>
@@ -110,7 +110,7 @@ function FilmContent(props: FilmContentProps) {
             {film.tagline}
           </Text>
         )}
-        <dl data-slot="movie-metadata" class={classes.metadata()}>
+        <dl data-slot="movie-metadata" className={classes.metadata()}>
           <div>
             <Text as="dt" size="caption" tone="muted">
               Director
@@ -139,9 +139,9 @@ function FilmContent(props: FilmContentProps) {
           </div>
         </dl>
       </DetailIntro>
-      <Page class={classes.body()}>
+      <Page className={classes.body()}>
         <Stack space="section">
-          <div class={classes.watchRow()}>
+          <div className={classes.watchRow()}>
             <Trailers.UI.Videos title={film.title} artwork={film.artwork} videos={film.trailers} />
             <Section title="Where to watch" headingId="watch-heading">
               <WatchGuide.UI.Options availability={availability} />
@@ -160,13 +160,13 @@ function FilmAbout(props: Pick<LiveFilmDetails, "film">) {
   return (
     <Section title="About this movie" headingId="about-heading">
       <Stack data-slot="detail-overview">
-        <Text as="h3" size="caption" tone="muted" class="font-semibold">
+        <Text as="h3" size="caption" tone="muted" className="font-semibold">
           Synopsis
         </Text>
-        <Text as="p" class="max-w-[75ch]">
+        <Text as="p" className="max-w-[75ch]">
           {film.overview || "No overview available."}
         </Text>
-        <dl data-slot="movie-additional-details" class={classes.metadata()}>
+        <dl data-slot="movie-additional-details" className={classes.metadata()}>
           {film.originalTitle && (
             <div>
               <Text as="dt" size="caption" tone="muted">

@@ -9,7 +9,7 @@ const result = await Bun.build({
   naming: "main.js",
   target: "browser",
   format: "iife",
-  jsx: { runtime: "automatic", importSource: "preact" },
+  jsx: { runtime: "automatic", importSource: "react" },
   env: "disable",
   define: { "process.env.NODE_ENV": '"production"' },
 });

@@ -5,9 +5,10 @@ const skeleton = tv({
 });
 
 interface SkeletonProps {
-  class?: string;
+  className?: string;
 }
 
 export function Skeleton(props: SkeletonProps) {
-  return <div aria-hidden="true" class={skeleton({ class: props.class })} />;
+  const { className } = props;
+  return <div aria-hidden="true" className={skeleton({ class: className })} />;
 }

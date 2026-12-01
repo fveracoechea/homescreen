@@ -18,10 +18,10 @@ const classes = home();
 export function Home() {
   const recovery = MediaCatalog.useDiscoveryRecovery();
   return (
-    <Stack data-slot="home" space="section" class={classes.screen()}>
+    <Stack data-slot="home" space="section" className={classes.screen()}>
       <HomeWallpaper />
       <Welcome />
-      <Page data-slot="home-shelves" class={classes.shelves()}>
+      <Page data-slot="home-shelves" className={classes.shelves()}>
         <Stack space="section">
           <Launcher.UI.Apps />
           {recovery.unavailable && (

@@ -1,6 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { useSyncExternalStore } from "preact/compat";
-import { ArrowDownIcon, ArrowUpIcon, PinIcon, XIcon } from "lucide-preact";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowDownIcon, ArrowUpIcon, PinIcon, XIcon } from "lucide-react";
 import { tv } from "tailwind-variants";
 import { Match, Result } from "effect";
 import { Button } from "../../../components/button/button";
@@ -78,11 +77,11 @@ interface AppIdentityProps {
 function AppIdentity(props: AppIdentityProps) {
   const { app, subtitle } = props;
   return (
-    <div class={classes.identity()}>
-      <span class={classes.icon()} aria-hidden="true">
+    <div className={classes.identity()}>
+      <span className={classes.icon()} aria-hidden="true">
         <AppLogo appId={app.appId} />
       </span>
-      <div class={classes.name()}>
+      <div className={classes.name()}>
         <Text as="h3" size="body">
           {app.name}
         </Text>
@@ -119,13 +118,13 @@ function PinnedApp(props: PinnedAppProps) {
   };
   return (
     <li>
-      <Card class={classes.row()}>
+      <Card className={classes.row()}>
         <AppIdentity app={app} />
-        <div class={classes.controls()}>
+        <div className={classes.controls()}>
           <Button
             {...navigation}
             variant="secondary"
-            class={classes.iconButton()}
+            className={classes.iconButton()}
             data-action="earlier"
             data-nav-id={JSON.stringify([app.appId, "earlier"])}
             data-nav-action="earlier"
@@ -138,7 +137,7 @@ function PinnedApp(props: PinnedAppProps) {
           <Button
             {...navigation}
             variant="secondary"
-            class={classes.iconButton()}
+            className={classes.iconButton()}
             data-action="later"
             data-nav-id={JSON.stringify([app.appId, "later"])}
             data-nav-action="later"
@@ -176,7 +175,7 @@ function PinnedApp(props: PinnedAppProps) {
           )}
         </div>
         {canChooseTarget && (
-          <div id={targetPanel} hidden={!showTargets} class="w-full">
+          <div id={targetPanel} hidden={!showTargets} className="w-full">
             {showTargets && <Targets app={app} adapter={adapter} />}
           </div>
         )}
@@ -226,16 +225,16 @@ function CustomManagement(props: CustomManagementProps) {
         <DeleteConfirmation app={editor.app} complete={completeDelete} />
       )}
       {customApps.length > 0 && (
-        <section aria-label="Custom apps" class={classes.column()}>
+        <section aria-label="Custom apps" className={classes.column()}>
           <Text as="h2" size="heading">
             Custom apps
           </Text>
-          <ul class={classes.list()}>
+          <ul className={classes.list()}>
             {customApps.map((app) => (
               <li key={app.appId}>
-                <Card class={classes.row()}>
+                <Card className={classes.row()}>
                   <AppIdentity app={app} subtitle={app.appId} />
-                  <div class={classes.controls()}>
+                  <div className={classes.controls()}>
                     <Button
                       variant="secondary"
                       data-app-id={app.appId}
@@ -468,9 +467,9 @@ export function Picker(props: PickerProps) {
       {error && <p role="alert">{error}</p>}
       <div id="app-picker" hidden={!adding}>
         {adding && (
-          <div class={classes.column()}>
-            <div class={classes.search()}>
-              <div class={classes.searchField()}>
+          <div className={classes.column()}>
+            <div className={classes.search()}>
+              <div className={classes.searchField()}>
                 <Field htmlFor="app-search" label="Search available apps">
                   <Input
                     ref={searchInput}
@@ -482,7 +481,7 @@ export function Picker(props: PickerProps) {
                     value={search}
                     onInput={(event) => setSearch(event.currentTarget.value)}
                     onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.isComposing) {
+                      if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                         event.preventDefault();
                         browse();
                       }
@@ -504,10 +503,10 @@ export function Picker(props: PickerProps) {
                 Clear
               </Button>
             </div>
-            <ul class={classes.list()} aria-label="Available apps">
+            <ul className={classes.list()} aria-label="Available apps">
               {available.map((app, index) => (
                 <li key={app.appId}>
-                  <Card class={classes.row()}>
+                  <Card className={classes.row()}>
                     <AppIdentity app={app} />
                     <Button
                       variant="secondary"
@@ -539,11 +538,11 @@ export function Picker(props: PickerProps) {
           </div>
         )}
       </div>
-      <div class={classes.column()}>
+      <div className={classes.column()}>
         <Text as="p" size="caption" tone="muted">
           Your Home order. Changes save automatically on this device.
         </Text>
-        <ol class={classes.list()} aria-label="Pinned apps">
+        <ol className={classes.list()} aria-label="Pinned apps">
           {favorites.map((app, index) => (
             <PinnedApp
               key={catalogByTarget.get(app.appId)?.appId ?? app.appId}
@@ -570,7 +569,7 @@ export function Picker(props: PickerProps) {
         completeEdit={completeEdit}
         completeDelete={completeDelete}
       />
-      <output class={classes.notice()}>{notice}</output>
+      <output className={classes.notice()}>{notice}</output>
     </Section>
   );
 }

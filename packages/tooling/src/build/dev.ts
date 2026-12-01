@@ -81,10 +81,11 @@ function mediaProxy(mediaPort: number): Plugin {
 }
 
 export async function startDev(port = 3001, mediaPort = 3002) {
+  const config = tvConfig("development");
   const server = await createServer({
-    ...tvConfig("development"),
+    ...config,
     appType: "mpa",
-    plugins: [developmentEntry(), mediaProxy(mediaPort)],
+    plugins: [...(config.plugins ?? []), developmentEntry(), mediaProxy(mediaPort)],
     optimizeDeps: { entries: [tvEntry.slice(1)] },
     server: {
       host: "127.0.0.1",

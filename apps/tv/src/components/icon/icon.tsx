@@ -7,7 +7,7 @@ import {
   ArrowLeftIcon,
   ClockIcon,
   ExternalLinkIcon,
-} from "lucide-preact";
+} from "lucide-react";
 
 const icon = tv({ base: "size-6 shrink-0" });
 const icons = {
@@ -22,15 +22,15 @@ const icons = {
 
 interface IconProps {
   name: keyof typeof icons;
-  class?: string;
+  className?: string;
 }
 
 export function Icon(props: IconProps) {
-  const { name, class: className } = props;
+  const { name, className } = props;
   const GlyphIcon = icons[name];
   return (
     <GlyphIcon
-      class={icon({ class: className })}
+      className={icon({ class: className })}
       strokeWidth={1.7}
       aria-hidden="true"
       focusable="false"

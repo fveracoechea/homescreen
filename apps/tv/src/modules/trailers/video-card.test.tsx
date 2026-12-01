@@ -1,8 +1,9 @@
+import "../../testing/dom";
 import { expect, test } from "bun:test";
-import { render } from "preact-render-to-string";
+import { renderToStaticMarkup as render } from "react-dom/server";
 import { VideoCard } from "./video-card";
-import { render as renderDom } from "preact";
-import { act } from "preact/test-utils";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
 import { Window } from "happy-dom";
 import { VideoLink } from "./video-link";
 
@@ -33,29 +34,37 @@ test("missing YouTube thumbnails fall back to a smaller thumbnail, then artwork"
   const browser = new Window({ url: "http://localhost/" });
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   try {
-    renderDom(
-      <VideoCard
-        title="Dune"
-        artwork="/media/dune.jpg"
-        video={{ key: "X1aFkAkFASk", name: "Official trailer" }}
-        navId="trailer-dune"
-        row="trailers"
-      />,
-      root,
+    act(() =>
+      rootView.render(
+        <VideoCard
+          title="Dune"
+          artwork="/media/dune.jpg"
+          video={{ key: "X1aFkAkFASk", name: "Official trailer" }}
+          navId="trailer-dune"
+          row="trailers"
+        />,
+      ),
     );
     const image = root.querySelector("img");
     expect(image?.getAttribute("src")).toBe("https://i.ytimg.com/vi/X1aFkAkFASk/maxresdefault.jpg");
     Object.defineProperty(image, "naturalWidth", { value: 120 });
-    image?.dispatchEvent(new window.Event("load"));
+    act(() => {
+      image?.dispatchEvent(new window.Event("load"));
+    });
     expect(image?.getAttribute("src")).toBe("https://i.ytimg.com/vi/X1aFkAkFASk/hqdefault.jpg");
-    image?.dispatchEvent(new window.Event("error"));
+    act(() => {
+      image?.dispatchEvent(new window.Event("error"));
+    });
     expect(image?.getAttribute("src")).toBe("/media/dune.jpg");
-    image?.dispatchEvent(new window.Event("error"));
+    act(() => {
+      image?.dispatchEvent(new window.Event("error"));
+    });
     expect(image?.hidden).toBe(true);
     expect(root.querySelector("a")?.getAttribute("href")).toContain("X1aFkAkFASk");
   } finally {
-    renderDom(null, root);
+    act(() => rootView.unmount());
   }
 });
 
@@ -92,24 +101,24 @@ test("webOS trailer actions launch the exact video in YouTube without a browser 
   });
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   const trailer = { key: "X1aFkAkFASk", name: "Official trailer" };
   const clip = { key: "dQw4w9WgXcQ", name: "Clip" };
   try {
-    await act(() =>
-      renderDom(
+    await act(async () =>
+      rootView.render(
         <>
           <VideoCard title="Dune" artwork={null} video={trailer} navId="trailer" row="videos" />
           <VideoLink video={clip} navId="clip" row="videos" />
           <VideoLink video={{ key: "v=invalid", name: "Invalid" }} navId="invalid" row="videos" />
         </>,
-        root,
       ),
     );
     expect(root.querySelectorAll("a")).toHaveLength(0);
     expect(root.querySelectorAll("button")).toHaveLength(2);
     const button = root.querySelector<HTMLButtonElement>('[data-nav-id="trailer"]');
-    await act(() => {
+    await act(async () => {
       button?.focus();
       button?.click();
       button?.click();
@@ -134,7 +143,7 @@ test("webOS trailer actions launch the exact video in YouTube without a browser 
       await Bun.sleep(0);
     });
     expect(root.querySelector('[role="alert"]') === null).toBe(true);
-    await act(() => {
+    await act(async () => {
       root.querySelector<HTMLButtonElement>('[data-nav-id="clip"]')?.click();
       reply('{"returnValue":true}');
     });
@@ -143,7 +152,7 @@ test("webOS trailer actions launch the exact video in YouTube without a browser 
       params: { contentTarget: "v=dQw4w9WgXcQ" },
     });
   } finally {
-    await act(() => renderDom(null, root));
+    await act(async () => rootView.unmount());
     await browser.happyDOM.close();
   }
 });

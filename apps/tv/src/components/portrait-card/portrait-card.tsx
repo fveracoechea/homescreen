@@ -1,5 +1,5 @@
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- Readable static cards need TV remote focus without pretending to be actions. */
-import type { ComponentProps } from "preact";
+import type { ComponentProps } from "react";
 import { tv } from "tailwind-variants";
 import { Text } from "../typography/typography";
 import { MediaImage } from "../media-image/media-image";
@@ -23,10 +23,7 @@ const styles = tv({
   },
 });
 const classes = styles();
-interface PortraitCardProps extends Omit<
-  ComponentProps<"article">,
-  "children" | "class" | "className"
-> {
+interface PortraitCardProps extends Omit<ComponentProps<"article">, "children" | "className"> {
   name: string;
   description: string;
   image: string | null;
@@ -35,9 +32,14 @@ interface PortraitCardProps extends Omit<
 export function PortraitCard(props: PortraitCardProps) {
   const { name, description, image, ...rest } = props;
   return (
-    <article {...rest} tabIndex={0} class={classes.card()} aria-label={`${name}, ${description}`}>
-      <div class={classes.portrait()} data-focus-ring="">
-        <span class={classes.initials()} aria-hidden="true">
+    <article
+      {...rest}
+      tabIndex={0}
+      className={classes.card()}
+      aria-label={`${name}, ${description}`}
+    >
+      <div className={classes.portrait()} data-focus-ring="">
+        <span className={classes.initials()} aria-hidden="true">
           {name
             .split(" ")
             .map((part) => part[0])
@@ -46,7 +48,7 @@ export function PortraitCard(props: PortraitCardProps) {
         </span>
         {image && (
           <MediaImage
-            class={classes.photo()}
+            className={classes.photo()}
             src={image}
             kind="portrait"
             alt=""

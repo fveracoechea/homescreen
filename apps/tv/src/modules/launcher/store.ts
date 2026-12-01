@@ -1,4 +1,4 @@
-import { createStore as createPreferenceStore } from "@tanstack/preact-store";
+import { createStore as createPreferenceStore } from "@tanstack/react-store";
 import { Result, Schema } from "effect";
 import { FavoriteSchema, customAppLimit, pinLimit, type Favorite } from "./policy";
 import { catalogApps, catalogByTarget } from "./catalog";

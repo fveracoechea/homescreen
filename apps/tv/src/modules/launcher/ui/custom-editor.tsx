@@ -1,5 +1,5 @@
-import { useForm } from "@tanstack/preact-form";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useForm } from "@tanstack/react-form";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Result } from "effect";
 import { Button } from "../../../components/button/button";
 import { Field, Form, Input } from "../../../components/form/form";
@@ -7,7 +7,7 @@ import { favoritesFor } from "../store";
 import { favoriteFormSchema, isFavoriteAppId, type Favorite } from "../policy";
 import { editFailureMessage } from "./edit-feedback";
 import type { TvAdapter } from "../adapter";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/preact-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { checkOptions, scopeFor } from "../checks";
 
 interface CustomEditorProps {
@@ -54,7 +54,7 @@ function EditorForm(props: CustomEditorProps) {
       onKeyDown={(event) => {
         if (
           event.key === "Enter" &&
-          !event.isComposing &&
+          !event.nativeEvent.isComposing &&
           !event.altKey &&
           !event.ctrlKey &&
           !event.metaKey &&

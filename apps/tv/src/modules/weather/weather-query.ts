@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/preact-query";
+import { useQuery } from "@tanstack/react-query";
 import { hc } from "hono/client";
 import type { MediaAppType } from "@homescreen/server/rpc";
 import { Env } from "../../env";
