@@ -474,6 +474,113 @@ export const TrendingAllResponse = S.Struct({
 });
 
 /**
+ * Get the trending movies on TMDB.
+ * @summary Movies
+ */
+export const trendingMoviesResponsePageMin = -9007199254740991;
+
+export const trendingMoviesResponsePageMax = 9007199254740991;
+
+export const trendingMoviesResponsePageMultipleOf = 1;
+
+export const trendingMoviesResponseResultsItemIdMin = -9007199254740991;
+
+export const trendingMoviesResponseResultsItemIdMax = 9007199254740991;
+
+export const trendingMoviesResponseResultsItemIdMultipleOf = 1;
+
+export const trendingMoviesResponseResultsItemGenreIdsItemMin = -9007199254740991;
+
+export const trendingMoviesResponseResultsItemGenreIdsItemMax = 9007199254740991;
+
+export const trendingMoviesResponseResultsItemGenreIdsItemMultipleOf = 1;
+
+export const trendingMoviesResponseResultsItemVoteCountMin = -9007199254740991;
+
+export const trendingMoviesResponseResultsItemVoteCountMax = 9007199254740991;
+
+export const trendingMoviesResponseResultsItemVoteCountMultipleOf = 1;
+
+export const trendingMoviesResponseTotalPagesMin = -9007199254740991;
+
+export const trendingMoviesResponseTotalPagesMax = 9007199254740991;
+
+export const trendingMoviesResponseTotalPagesMultipleOf = 1;
+
+export const trendingMoviesResponseTotalResultsMin = -9007199254740991;
+
+export const trendingMoviesResponseTotalResultsMax = 9007199254740991;
+
+export const trendingMoviesResponseTotalResultsMultipleOf = 1;
+
+export const TrendingMoviesResponse = S.Struct({
+  page: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(trendingMoviesResponsePageMin),
+      S.isLessThanOrEqualTo(trendingMoviesResponsePageMax),
+      S.isMultipleOf(trendingMoviesResponsePageMultipleOf),
+    ),
+  ),
+  results: S.optional(
+    S.Array(
+      S.Struct({
+        adult: S.optional(S.Boolean),
+        backdrop_path: S.optional(S.Union([S.String, S.Null])),
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(trendingMoviesResponseResultsItemIdMin),
+            S.isLessThanOrEqualTo(trendingMoviesResponseResultsItemIdMax),
+            S.isMultipleOf(trendingMoviesResponseResultsItemIdMultipleOf),
+          ),
+        ),
+        title: S.optional(S.String),
+        original_language: S.optional(S.String),
+        original_title: S.optional(S.String),
+        overview: S.optional(S.String),
+        poster_path: S.optional(S.Union([S.String, S.Null])),
+        media_type: S.optional(S.String),
+        genre_ids: S.optional(
+          S.Array(
+            S.Finite.check(
+              S.isGreaterThanOrEqualTo(trendingMoviesResponseResultsItemGenreIdsItemMin),
+              S.isLessThanOrEqualTo(trendingMoviesResponseResultsItemGenreIdsItemMax),
+              S.isMultipleOf(trendingMoviesResponseResultsItemGenreIdsItemMultipleOf),
+            ),
+          ),
+        ),
+        popularity: S.optional(S.Finite),
+        release_date: S.optional(S.String),
+        video: S.optional(S.Boolean),
+        vote_average: S.optional(S.Finite),
+        vote_count: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(trendingMoviesResponseResultsItemVoteCountMin),
+            S.isLessThanOrEqualTo(trendingMoviesResponseResultsItemVoteCountMax),
+            S.isMultipleOf(trendingMoviesResponseResultsItemVoteCountMultipleOf),
+          ),
+        ),
+        name: S.optional(S.String),
+        first_air_date: S.optional(S.String),
+      }),
+    ),
+  ),
+  total_pages: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(trendingMoviesResponseTotalPagesMin),
+      S.isLessThanOrEqualTo(trendingMoviesResponseTotalPagesMax),
+      S.isMultipleOf(trendingMoviesResponseTotalPagesMultipleOf),
+    ),
+  ),
+  total_results: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(trendingMoviesResponseTotalResultsMin),
+      S.isLessThanOrEqualTo(trendingMoviesResponseTotalResultsMax),
+      S.isMultipleOf(trendingMoviesResponseTotalResultsMultipleOf),
+    ),
+  ),
+});
+
+/**
  * Get a list of TV shows that air in the next 7 days.
  * @summary On The Air
  */

@@ -18,6 +18,7 @@ export default defineConfig({
         mode: "include",
         operationIds: [
           "trending-all",
+          "trending-movies",
           "discover-movie",
           "movie-now-playing-list",
           "movie-popular-list",

@@ -1,0 +1,20 @@
+import { Schema } from "effect";
+
+export class TvHostError extends Schema.TaggedError<
+  TvHostError,
+  { readonly brand: unique symbol }
+>()("TvHostError", {
+  reason: Schema.Literals([
+    "AppNotFound",
+    "AppLocked",
+    "SecurityRestricted",
+    "UnsupportedAppType",
+    "RequestDenied",
+    "InvalidResponse",
+    "InvalidInstallationStatus",
+    "BridgeFailed",
+    "TimedOut",
+    "DemoCheckFailed",
+    "UnsupportedHost",
+  ]),
+}) {}
