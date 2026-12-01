@@ -93,11 +93,11 @@ See also the [current boundary rules][boundaries].
 
 ## TanStack rules
 
-| Library                | Evidence and branch recommendation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Query                  | `@tanstack/eslint-plugin-query@5.107.1` is already loaded through a pass-through JS module. Keep the five selected rules: `exhaustive-deps`, `no-unstable-deps`, `no-rest-destructuring`, `infinite-query-property-order`, and `mutation-property-order`. TanStack documents Oxlint support, but `no-void-query-fn` is silent there because it needs type information. The installed `no-rest-destructuring` source also uses parser services for one fallback. Verify selected rules against actual Preact and React imports with passing and failing examples before adding more. [Query guide][query] · [Pinned package source][query-npm] · [Current config][config] |
-| Router                 | `@tanstack/eslint-plugin-router@1.162.0` is published but not installed, and the TV currently routes with `preact-iso`. Adopt the upstream `create-route-property-order` rule with the TanStack Router cutover. The rule source visits call expressions and fixes property order without a TS checker. The Router docs describe ESLint, not Oxlint support. Verify loading the exact plugin through `jsPlugins`, reporting a violation, and applying its fix. Scope it to Router code and exclude generated route output as needed. [Router guide][router] · [Published package][router-npm] · [Rule source][router-source] · [TV manifest][tv]                          |
-| Form, Store and Charts | The TV pins `@tanstack/preact-form@1.30.5`, `@tanstack/preact-store@0.13.6` and `@tanstack/charts@1.5.0`. No first-party plugin was found in the inspected upstream trees, and the npm lookups for `@tanstack/eslint-plugin-form`, `-store` and `-charts` returned 404. Do not copy Query rules into stand-ins. Keep TypeScript and behavior tests for these libraries. [Form tree][form] · [Store tree][store] · [Charts tree][charts] · [TV manifest][tv]                                                                                                                                                                                                              |
+| Library                | Evidence and branch recommendation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Query                  | `@tanstack/eslint-plugin-query@5.107.1` is already loaded through a pass-through JS module. Keep the five selected rules. See the [Oxlint verification](#query-rules-under-oxlint) for their coverage and limits. [Query guide][query] · [Pinned package source][query-npm] · [Current config][config]                                                                                                                                                                                                                                                                                                                                          |
+| Router                 | `@tanstack/eslint-plugin-router@1.162.0` is published but not installed, and the TV currently routes with `preact-iso`. Adopt the upstream `create-route-property-order` rule with the TanStack Router cutover. The rule source visits call expressions and fixes property order without a TS checker. The Router docs describe ESLint, not Oxlint support. Verify loading the exact plugin through `jsPlugins`, reporting a violation, and applying its fix. Scope it to Router code and exclude generated route output as needed. [Router guide][router] · [Published package][router-npm] · [Rule source][router-source] · [TV manifest][tv] |
+| Form, Store and Charts | The TV pins `@tanstack/preact-form@1.30.5`, `@tanstack/preact-store@0.13.6` and `@tanstack/charts@1.5.0`. No first-party plugin was found in the inspected upstream trees, and the npm lookups for `@tanstack/eslint-plugin-form`, `-store` and `-charts` returned 404. Do not copy Query rules into stand-ins. Keep TypeScript and behavior tests for these libraries. [Form tree][form] · [Store tree][store] · [Charts tree][charts] · [TV manifest][tv]                                                                                                                                                                                     |
 
 ## First branch slice
 
@@ -116,7 +116,53 @@ This note did not install Effect TSGo or the Router plugin.
 The exact LSP client setup, the patched CLI and its exit status across workspace configs, the optional native Oxlint integration, new rule fixtures, and the Router fix under Bun remain unverified.
 The existing lint baseline passed; no browser, C3, or migration build was run.
 
+## Query rules under Oxlint
+
+[#80][query-ticket] verified the five selected rules with Oxlint 1.93.0 and `@tanstack/eslint-plugin-query` 5.107.1.
+The [fixtures][query-fixtures] use named Query imports and `useEffect` from `preact/hooks`.
+The React run substitutes named imports from `@tanstack/react-query` and `react` without installing the React adapter.
+This checks lint behavior, not React runtime compatibility.
+Both adapters' valid examples exit 0.
+Both invalid examples exit 1 with one diagnostic for each rule:
+
+| Rule                            | Invalid example                             | Valid example                                |
+| ------------------------------- | ------------------------------------------- | -------------------------------------------- |
+| `exhaustive-deps`               | The key omits `id`, which `queryFn` reads.  | Include `id` in `queryKey`.                  |
+| `no-unstable-deps`              | An effect depends on the whole hook result. | Depend on the destructured `data` instead.   |
+| `no-rest-destructuring`         | A named `useQuery` result uses object rest. | Destructure only the fields the caller uses. |
+| `infinite-query-property-order` | `getNextPageParam` precedes `queryFn`.      | Put `queryFn` before `getNextPageParam`.     |
+| `mutation-property-order`       | `onError` precedes `onMutate`.              | Put `onMutate` before `onError`.             |
+
+`no-rest-destructuring` does not flag rest destructuring of a wrapper that returns `UseQueryResult`.
+That fallback needs TypeScript parser services, which the JS plugin does not receive even with `--type-aware`.
+`no-void-query-fn` needs the same services and reports nothing for a query that resolves to `undefined`.
+Keep it disabled.
+The Query configuration stays unchanged, and Router lint activation stays with the router cutover.
+
+Run the checks from the repository root in Bash.
+The lint config excludes fixture files, so copy them to a temporary directory in the TV workspace.
+`-A all` suppresses the native lint categories for the import-pattern probes without disabling the five configured Query rules.
+The last command enables `no-void-query-fn` for that probe only.
+It exits 0 with no diagnostics for either unsupported example.
+
+```bash
+probe=$(mktemp -d apps/tv/src/query-lint.XXXXXX)
+trap 'rm -- "$probe"/{preact,react}-{valid,invalid,unsupported}.ts; rmdir -- "$probe"' EXIT
+fixtures=packages/tooling/src/lint/fixtures/query
+for example in valid invalid unsupported; do
+  cp "$fixtures/$example.ts" "$probe/preact-$example.ts"
+  sed -e 's|@tanstack/preact-query|@tanstack/react-query|' \
+    -e 's|"preact/hooks"|"react"|' "$fixtures/$example.ts" > "$probe/react-$example.ts"
+done
+
+bun --no-env-file run lint -A all --format=agent "$probe"/{preact,react}-valid.ts
+bun --no-env-file run lint -A all --format=agent "$probe"/{preact,react}-invalid.ts
+bun --no-env-file run lint -A all -D query/no-void-query-fn --format=agent "$probe"/{preact,react}-unsupported.ts
+```
+
 [issue]: https://github.com/fveracoechea/homescreen/issues/74
+[query-ticket]: https://github.com/fveracoechea/homescreen/issues/80
+[query-fixtures]: ../../packages/tooling/src/lint/fixtures/query/
 [root]: ../../package.json
 [tooling]: ../../packages/tooling/package.json
 [tv]: ../../apps/tv/package.json
