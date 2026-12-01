@@ -9,9 +9,4 @@ export const StaticMedia = {
       await Bun.write(`${directory}/${relative}`, Bun.file(source));
     }
   },
-  response(path: string) {
-    const relative = path.replace(/^\//, "");
-    if (!filename.test(relative)) return;
-    return new Response(Bun.file(`apps/tv/dist/${relative}`));
-  },
 };

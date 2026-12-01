@@ -13,6 +13,7 @@ export interface BrowserSessionContext {
   url: string;
   directory: string;
   requests: string[];
+  scriptRequests: ReadonlySet<string>;
   waitFor(expression: string): Promise<void>;
   recordStage(name: string): Promise<void>;
 }
@@ -28,6 +29,7 @@ export async function runBrowserSession(input: {
   const { kind, directory } = input;
   const errors: string[] = [];
   const requests: string[] = [];
+  const scriptRequests = new Set<string>();
   const stages: { name: string; at: number }[] = [];
   let view: Bun.WebView | undefined;
   let prepared: Prepared | undefined;
@@ -75,6 +77,7 @@ export async function runBrowserSession(input: {
         .object({ data: z.object({ type: z.string(), request: z.object({ url: z.string() }) }) })
         .parse(event);
       if (/^https?:/.test(parsed.data.request.url)) requests.push(parsed.data.request.url);
+      if (parsed.data.type === "Script") scriptRequests.add(parsed.data.request.url);
     });
     view.addEventListener("Runtime.exceptionThrown", () => errors.push("Uncaught page exception"));
     const current = view;
@@ -84,6 +87,7 @@ export async function runBrowserSession(input: {
         url: prepared?.url ?? input.url,
         directory,
         requests,
+        scriptRequests,
         recordStage,
         waitFor: async (expression) => {
           await current.evaluate(
