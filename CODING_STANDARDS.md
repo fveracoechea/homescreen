@@ -46,6 +46,11 @@ Entrypoints, bootstrap and environment files use ordinary exports; generic helpe
 Cross-module imports use `main.ts` or `schemas.ts`. Browser components stay independent of features and host code.
 Only `packages/contracts` exports shared pure schemas. Import internal packages through their declared exports and `workspace:*` dependencies.
 Browser code may import only types from `@homescreen/server/rpc`; use `hono/client`, never Hono's server runtime.
+Wire contracts cannot depend on apps, host runtimes, or upstream-only schemas.
+Existing upstream registrations may use their own generated schemas until the server owns those files.
+The TV imports wire contracts from public package exports, not relative paths or upstream-only schemas.
+The local import boundary check follows literal imports and re-exports, including type-only ones; it does not prove bundle isolation.
+See [ADR-0002](docs/adr/0002-use-oxlint-and-oxfmt.md) for the lint policy.
 Each workspace keeps its own file selections in local TypeScript configs; shared presets contain compiler options only.
 
 ### Effect service entries
