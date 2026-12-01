@@ -7,7 +7,7 @@ import { Window } from "happy-dom";
 import { RouterProvider } from "@tanstack/react-router";
 import { createFileHistory } from "../../../lib/file-history";
 import { createTvRouter } from "../../../router";
-import { discoveryRpcResponse } from "../../../testing/media-fixtures";
+import { discoveryRpcResponse, weatherRpcResponse } from "../../../testing/media-fixtures";
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 function expectNaturalTitleHeight(root: Element) {
@@ -52,7 +52,8 @@ test("home loads rows on visibility, fetches only the changed category, and reus
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
         const url = new URL(request.url);
-        if (url.pathname === "/media/weather") return Response.json({ weather: null });
+        const weather = await weatherRpcResponse(request);
+        if (weather) return weather;
         requests.push(url);
         const rpc = url.pathname === "/media/rpc";
         if (rpc || url.searchParams.get("section") === "trending") await trending.promise;

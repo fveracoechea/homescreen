@@ -39,6 +39,15 @@ test("weather stays off without a server ZIP", async () => {
   const response = await mediaApp.request("/media/weather");
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ weather: null });
+  const rpc = await mediaApp.request("/media/rpc", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ _tag: "Request", id: 0, tag: "Weather", payload: {}, headers: [] }),
+  });
+  expect(rpc.status).toBe(200);
+  expect(await rpc.json()).toEqual([
+    { _tag: "Exit", requestId: 0, exit: { _tag: "Success", value: { weather: null } } },
+  ]);
 });
 
 test("invalid app queries fail before any upstream request", async () => {

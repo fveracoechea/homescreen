@@ -1,53 +1,42 @@
-import { createFetch, createSchema } from "@better-fetch/fetch";
-import { forecastRoutes, geocodingRoutes } from "@homescreen/contracts/open-meteo/schemas";
-import type { WeatherOutput } from "@homescreen/contracts/weather/schemas";
-import { z } from "zod";
-import { Env } from "../../env";
+import { Cache, Config, Context, DateTime, Effect, Exit, Layer, Option, Schema } from "effect";
+import { WeatherOutput } from "@homescreen/contracts/media/main";
+import { OpenMeteo, type Forecast } from "../open-meteo/main";
+import { WeatherError } from "./errors";
 
-const freshness = 10 * 60 * 1000;
-const geocode = createFetch({
-  baseURL: "https://geocoding-api.open-meteo.com",
-  schema: createSchema(geocodingRoutes, { strict: true }),
-  throw: true,
-  timeout: 4000,
-});
+export { WeatherError } from "./errors";
 
-const forecast = createFetch({
-  baseURL: "https://api.open-meteo.com",
-  schema: createSchema(forecastRoutes, { strict: true }),
-  throw: true,
-  timeout: 4000,
-});
-
-type Reading = NonNullable<z.infer<typeof WeatherOutput>["weather"]>;
-type Forecast = z.infer<(typeof forecastRoutes)["@get/v1/forecast"]["output"]>;
-const isoDate = z.iso.date();
+type Reading = NonNullable<typeof WeatherOutput.Type.weather>;
+const Zip = Schema.Trim.check(Schema.isPattern(/^\d{5}$/));
 const forecastDays = 8;
 
 function localDate(time: string | number | undefined, offset: number) {
   if (typeof time !== "number") return;
-  const date = new Date((time + offset) * 1000);
-  if (Number.isNaN(date.getTime())) return;
-  return isoDate.safeParse(date.toISOString().slice(0, 10)).data;
+  const date = Option.map(DateTime.make((time + offset) * 1000), DateTime.formatIsoDateUtc);
+  return Option.getOrUndefined(Option.filter(date, (value) => /^\d{4}-\d{2}-\d{2}$/.test(value)));
 }
 
 function readDaylight(daylight: number | undefined) {
   if (daylight === 0 || daylight === 1) return daylight === 1;
 }
 
+function readHumidity(humidity: number | undefined) {
+  return humidity !== undefined && humidity >= 0 && humidity <= 100 ? humidity : null;
+}
+
 function readHours(hourly: Forecast["hourly"]): Reading["hourly"] {
   if (!hourly?.time) return [];
-  const samples: Reading["hourly"] = [];
+  const samples: Array<Reading["hourly"][number]> = [];
   for (const [index, time] of hourly.time.entries()) {
     const temperatureF = hourly.temperature_2m?.[index];
     if (typeof time !== "number" || temperatureF === undefined) continue;
-    const humidity = hourly.relative_humidity_2m?.[index];
+    const conditionCode = hourly.weather_code?.[index];
+    const isDay = readDaylight(hourly.is_day?.[index]);
     samples.push({
       timestamp: time * 1000,
       temperatureF,
-      humidityPercent: humidity !== undefined && humidity >= 0 && humidity <= 100 ? humidity : null,
-      conditionCode: hourly.weather_code?.[index],
-      isDay: readDaylight(hourly.is_day?.[index]),
+      humidityPercent: readHumidity(hourly.relative_humidity_2m?.[index]),
+      ...(conditionCode === undefined ? {} : { conditionCode }),
+      ...(isDay === undefined ? {} : { isDay }),
     });
   }
   return samples;
@@ -65,7 +54,7 @@ function readNextDays(
     weather_code: codes = [],
   } = daily ?? {};
   if (!time || localDate(time[0], offset) !== today) return [];
-  const days: Reading["nextDays"] = [];
+  const days: Array<Reading["nextDays"][number]> = [];
   for (let index = 1; index < Math.min(time.length, forecastDays); index++) {
     const date = localDate(time[index], offset);
     const highF = highs[index];
@@ -79,37 +68,17 @@ function readNextDays(
   return days;
 }
 
-async function readWeather(zip: string): Promise<Reading> {
-  const location = await geocode("@get/v1/search", {
-    query: { name: zip, countryCode: "US" },
-  });
-  const coordinates = location.results?.find(({ postcodes }) => postcodes?.includes(zip));
-  if (coordinates?.latitude === undefined || coordinates.longitude === undefined)
-    throw new Error("No weather location");
-  const { current, hourly, daily, timezone, utc_offset_seconds } = await forecast(
-    "@get/v1/forecast",
-    {
-      query: {
-        latitude: String(coordinates.latitude),
-        longitude: String(coordinates.longitude),
-        current: ["temperature_2m", "weather_code", "is_day"],
-        hourly: ["temperature_2m", "relative_humidity_2m", "weather_code", "is_day"],
-        daily: ["temperature_2m_max", "temperature_2m_min", "weather_code"],
-        temperature_unit: "fahrenheit",
-        timezone: "auto",
-        timeformat: "unixtime",
-        past_hours: 5,
-        forecast_hours: 14,
-        forecast_days: forecastDays,
-      },
-    },
-  );
-  if (!current || !timezone || utc_offset_seconds === undefined)
-    throw new Error("No current conditions");
+function normalize({
+  current,
+  hourly,
+  daily,
+  timezone,
+  utc_offset_seconds,
+}: Forecast): Reading | undefined {
+  if (!current || !timezone || utc_offset_seconds === undefined) return;
   const { temperature_2m: temperatureF, weather_code: conditionCode, is_day: daylight } = current;
   const isDay = readDaylight(daylight);
-  if (temperatureF === undefined || conditionCode === undefined || isDay === undefined)
-    throw new Error("Incomplete current conditions");
+  if (temperatureF === undefined || conditionCode === undefined || isDay === undefined) return;
   const date = localDate(current.time, utc_offset_seconds);
   return {
     temperatureF,
@@ -121,23 +90,46 @@ async function readWeather(zip: string): Promise<Reading> {
   };
 }
 
-interface CachedWeather {
-  expiresAt: number;
-  reading: ReturnType<typeof readWeather>;
+export class Weather extends Context.Service<
+  Weather,
+  { readonly read: Effect.Effect<typeof WeatherOutput.Type, WeatherError> }
+>()("@homescreen/server/weather/main/Weather") {
+  static readonly layerNoDeps = Layer.effect(
+    Weather,
+    Effect.gen(function* () {
+      const openMeteo = yield* OpenMeteo;
+      const configured = yield* Config.option(Config.String("ZIP_CODE"));
+      const disabled = Weather.of({ read: Effect.succeed({ weather: null }) });
+      if (Option.isNone(configured) || configured.value === "") return disabled;
+      const zip = yield* Schema.decodeEffect(Zip)(configured.value).pipe(Effect.option);
+      if (Option.isNone(zip)) {
+        yield* Effect.logWarning("Invalid ZIP_CODE; weather is disabled");
+        return disabled;
+      }
+
+      const lookup = Effect.fn("Weather.lookup")(
+        function* (zip: string) {
+          const coordinates = yield* openMeteo.locate(zip);
+          const forecast = yield* openMeteo.forecast(coordinates, forecastDays);
+          const weather = normalize(forecast);
+          if (!weather) return yield* new WeatherError({ reason: "incomplete-current" });
+          return yield* Schema.decodeEffect(WeatherOutput)({ weather });
+        },
+        Effect.mapError((error) =>
+          error instanceof WeatherError
+            ? error
+            : new WeatherError({
+                reason: error._tag === "OpenMeteoError" ? error.reason : "invalid-response",
+              }),
+        ),
+      );
+      const readings = yield* Cache.makeWith(lookup, {
+        capacity: 1,
+        timeToLive: (exit) => (Exit.isSuccess(exit) ? "10 minutes" : "0 seconds"),
+      });
+      return Weather.of({ read: Cache.get(readings, zip.value) });
+    }),
+  );
+
+  static readonly layer = Weather.layerNoDeps.pipe(Layer.provide(OpenMeteo.layer));
 }
-
-let cached: CachedWeather | undefined;
-
-export const Weather = {
-  read() {
-    const zip = Env.ZIP_CODE;
-    if (!zip) return null;
-    if (cached && cached.expiresAt > Date.now()) return cached.reading;
-    const reading = readWeather(zip).catch((error: unknown) => {
-      cached = undefined;
-      throw error;
-    });
-    cached = { expiresAt: Date.now() + freshness, reading };
-    return reading;
-  },
-};

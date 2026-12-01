@@ -6,6 +6,14 @@ Bun.env.TMDB_API_ACCESS_TOKEN = "synthetic-test-token";
 Bun.env.ZIP_CODE = "02139";
 const { mediaApp } = await import("./main");
 
+function readWeatherRpc(payload: unknown = {}) {
+  return mediaApp.request("/media/rpc", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "null" },
+    body: JSON.stringify({ _tag: "Request", id: 0, tag: "Weather", payload, headers: [] }),
+  });
+}
+
 function mockUpstream(handlers: HttpHandler[]) {
   return spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
@@ -21,7 +29,7 @@ function mockUpstream(handlers: HttpHandler[]) {
   );
 }
 
-test("provider failures do not expose the upstream error or ZIP", async () => {
+test("provider failures do not expose the upstream error or ZIP and do not cache the failure", async () => {
   const upstream = mockUpstream([
     http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
       HttpResponse.json({ reason: "Private ZIP: 02139" }, { status: 503 }),
@@ -31,6 +39,44 @@ test("provider failures do not expose the upstream error or ZIP", async () => {
     const response = await mediaApp.request("/media/weather");
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "Weather is unavailable" });
+    const rpc = await readWeatherRpc();
+    expect(rpc.status).toBe(200);
+    expect(await rpc.json()).toEqual([
+      {
+        _tag: "Exit",
+        requestId: 0,
+        exit: { _tag: "Failure", cause: [{ _tag: "Fail", error: { _tag: "WeatherUnavailable" } }] },
+      },
+    ]);
+    expect(upstream).toHaveBeenCalledTimes(2);
+  } finally {
+    upstream.mockRestore();
+  }
+});
+
+test("weather rejects a forecast with malformed known fields", async () => {
+  const upstream = mockUpstream([
+    http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
+      HttpResponse.json({ results: [{ postcodes: ["02139"], latitude: 42, longitude: -71 }] }),
+    ),
+    http.get("https://api.open-meteo.com/v1/forecast", () =>
+      HttpResponse.json({
+        timezone: "America/New_York",
+        utc_offset_seconds: -18000,
+        current: { temperature_2m: 48, weather_code: 0, is_day: 1 },
+        hourly: { weather_code: [1.5] },
+      }),
+    ),
+  ]);
+  try {
+    const response = await readWeatherRpc();
+    expect(await response.json()).toEqual([
+      {
+        _tag: "Exit",
+        requestId: 0,
+        exit: { _tag: "Failure", cause: [{ _tag: "Fail", error: { _tag: "WeatherUnavailable" } }] },
+      },
+    ]);
   } finally {
     upstream.mockRestore();
   }
@@ -153,10 +199,22 @@ test("weather exposes hourly readings across midnight and seven days after today
       },
     };
     expect(await response.json()).toEqual(expected);
-    const next = await mediaApp.request("/media/weather");
-    expect(await next.json()).toEqual(expected);
+    const next = await readWeatherRpc();
+    expect(next.status).toBe(200);
+    expect(next.headers.get("access-control-allow-origin")).toBe("*");
+    expect(await next.json()).toEqual([
+      { _tag: "Exit", requestId: 0, exit: { _tag: "Success", value: expected } },
+    ]);
     expect(upstream).toHaveBeenCalledTimes(2);
   } finally {
     upstream.mockRestore();
   }
 });
+
+test.each([{ payload: { zip: "02138" } }, { payload: null }, { payload: [] }])(
+  "weather RPC rejects a payload other than an empty object: %j",
+  async ({ payload }) => {
+    const response = await readWeatherRpc(payload);
+    expect(response.status).toBe(400);
+  },
+);

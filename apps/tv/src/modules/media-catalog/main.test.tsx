@@ -7,7 +7,7 @@ import { isCancelledError, QueryClient, QueryClientProvider } from "@tanstack/re
 import { RouterProvider } from "@tanstack/react-router";
 import { createFileHistory } from "../../lib/file-history";
 import { createTvRouter } from "../../router";
-import { discoveryRpcResponse } from "../../testing/media-fixtures";
+import { discoveryRpcResponse, weatherRpcResponse } from "../../testing/media-fixtures";
 import { MediaCatalog as LiveMedia, type LiveFilmDetails } from "./main";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -48,11 +48,12 @@ const detail: LiveFilmDetails = {
   },
 };
 
-function recommendationsResponse(request: Request) {
+async function recommendationsResponse(request: Request) {
   const { pathname } = new URL(request.url);
   const rail = { source: "live", items: [discoveryMovie] };
+  const weather = await weatherRpcResponse(request);
+  if (weather) return weather;
   if (pathname === "/media/rpc") return discoveryRpcResponse(request, rail);
-  if (pathname === "/media/weather") return Response.json({ weather: null });
   return Response.json(pathname === "/media/movies/11" ? detail : rail);
 }
 

@@ -212,7 +212,7 @@ Response defaults never invent missing upstream values.
 `generate.ts` adds Better Fetch registrations for consumed operations and formats the output.
 Generated schemas do not expose additional app-server routes.
 
-Run `bun run weather-api:generate` to regenerate the Open-Meteo Zod schemas and Better Fetch registrations.
+Run `bun run weather-api:generate` to regenerate the server-only Open-Meteo Effect response schemas.
 The forecast and geocoding OpenAPI documents are pinned in `packages/tooling/src/weather-api/pinned/`.
 
 Account, movie favorites, ratings, and watchlist previews use hardcoded UI data:

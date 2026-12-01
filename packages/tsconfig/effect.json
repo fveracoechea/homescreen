@@ -141,10 +141,6 @@
             "options": { "diagnosticSeverity": { "globalConsole": "off" } }
           },
           {
-            "include": ["../../apps/server/src/modules/weather/main.ts"],
-            "options": { "diagnosticSeverity": { "globalDate": "off" } }
-          },
-          {
             "include": ["../../apps/tv/src/lib/format.test.ts"],
             "options": { "diagnosticSeverity": { "processEnv": "off" } }
           }

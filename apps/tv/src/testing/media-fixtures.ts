@@ -55,10 +55,12 @@ export function showFixture(id = 84773): LiveShowDetails {
   };
 }
 
-export function mediaResponse(input: RequestInfo | URL, init?: RequestInit) {
+export async function mediaResponse(input: RequestInfo | URL, init?: RequestInit) {
   const request = new Request(input, init);
   const url = new URL(request.url);
   if (url.pathname === "/media/rpc") {
+    const weather = await weatherRpcResponse(request);
+    if (weather) return weather;
     url.searchParams.set("section", "trending");
     url.searchParams.set("category", "today");
     const data = discoveryData(url);
@@ -94,6 +96,24 @@ export async function discoveryRpcResponse(request: Request, value: unknown) {
     return Response.json({ error: "Unexpected fixture request" }, { status: 400 });
   }
   return Response.json([{ _tag: "Exit", requestId: message.id, exit: { _tag: "Success", value } }]);
+}
+
+export async function weatherRpcResponse(
+  request: Request,
+  exit: unknown = { _tag: "Success", value: { weather: null } },
+) {
+  if (request.method !== "POST" || new URL(request.url).pathname !== "/media/rpc") return;
+  const message: unknown = await request.clone().json();
+  if (
+    message &&
+    typeof message === "object" &&
+    "tag" in message &&
+    message.tag === "Weather" &&
+    "id" in message &&
+    (typeof message.id === "number" || typeof message.id === "string")
+  ) {
+    return Response.json([{ _tag: "Exit", requestId: message.id, exit }]);
+  }
 }
 
 function discoveryData(url: URL) {
