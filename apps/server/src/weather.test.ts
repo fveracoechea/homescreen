@@ -54,33 +54,39 @@ test("provider failures do not expose the upstream error or ZIP and do not cache
   }
 });
 
-test("weather rejects a forecast with malformed known fields", async () => {
-  const upstream = mockUpstream([
-    http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
-      HttpResponse.json({ results: [{ postcodes: ["02139"], latitude: 42, longitude: -71 }] }),
-    ),
-    http.get("https://api.open-meteo.com/v1/forecast", () =>
-      HttpResponse.json({
-        timezone: "America/New_York",
-        utc_offset_seconds: -18000,
-        current: { temperature_2m: 48, weather_code: 0, is_day: 1 },
-        hourly: { weather_code: [1.5] },
-      }),
-    ),
-  ]);
-  try {
-    const response = await readWeatherRpc();
-    expect(await response.json()).toEqual([
-      {
-        _tag: "Exit",
-        requestId: 0,
-        exit: { _tag: "Failure", cause: [{ _tag: "Fail", error: { _tag: "WeatherUnavailable" } }] },
-      },
+test.each([{ hourly: { weather_code: [1.5] } }, { current: { time: 1.5 } }])(
+  "weather rejects a forecast with malformed known fields: %j",
+  async ({ hourly, current }) => {
+    const upstream = mockUpstream([
+      http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
+        HttpResponse.json({ results: [{ postcodes: ["02139"], latitude: 42, longitude: -71 }] }),
+      ),
+      http.get("https://api.open-meteo.com/v1/forecast", () =>
+        HttpResponse.json({
+          timezone: "America/New_York",
+          utc_offset_seconds: -18000,
+          current: { temperature_2m: 48, weather_code: 0, is_day: 1, ...current },
+          hourly,
+        }),
+      ),
     ]);
-  } finally {
-    upstream.mockRestore();
-  }
-});
+    try {
+      const response = await readWeatherRpc();
+      expect(await response.json()).toEqual([
+        {
+          _tag: "Exit",
+          requestId: 0,
+          exit: {
+            _tag: "Failure",
+            cause: [{ _tag: "Fail", error: { _tag: "WeatherUnavailable" } }],
+          },
+        },
+      ]);
+    } finally {
+      upstream.mockRestore();
+    }
+  },
+);
 
 test("weather exposes hourly readings across midnight and seven days after today", async () => {
   const time = [

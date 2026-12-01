@@ -11,6 +11,12 @@ export const getV1ForecastResponseUtcOffsetSecondsMax = 9007199254740991;
 
 export const getV1ForecastResponseUtcOffsetSecondsMultipleOf = 1;
 
+export const getV1ForecastResponseHourlyTimeItemTwoMin = -9007199254740991;
+
+export const getV1ForecastResponseHourlyTimeItemTwoMax = 9007199254740991;
+
+export const getV1ForecastResponseHourlyTimeItemTwoMultipleOf = 1;
+
 export const getV1ForecastResponseHourlyWeatherCodeItemMin = -9007199254740991;
 
 export const getV1ForecastResponseHourlyWeatherCodeItemMax = 9007199254740991;
@@ -29,11 +35,35 @@ export const getV1ForecastResponseHourlyIsDayItemMax = 9007199254740991;
 
 export const getV1ForecastResponseHourlyIsDayItemMultipleOf = 1;
 
+export const getV1ForecastResponseDailyTimeItemTwoMin = -9007199254740991;
+
+export const getV1ForecastResponseDailyTimeItemTwoMax = 9007199254740991;
+
+export const getV1ForecastResponseDailyTimeItemTwoMultipleOf = 1;
+
 export const getV1ForecastResponseDailyWeatherCodeItemMin = -9007199254740991;
 
 export const getV1ForecastResponseDailyWeatherCodeItemMax = 9007199254740991;
 
 export const getV1ForecastResponseDailyWeatherCodeItemMultipleOf = 1;
+
+export const getV1ForecastResponseDailySunriseItemTwoMin = -9007199254740991;
+
+export const getV1ForecastResponseDailySunriseItemTwoMax = 9007199254740991;
+
+export const getV1ForecastResponseDailySunriseItemTwoMultipleOf = 1;
+
+export const getV1ForecastResponseDailySunsetItemTwoMin = -9007199254740991;
+
+export const getV1ForecastResponseDailySunsetItemTwoMax = 9007199254740991;
+
+export const getV1ForecastResponseDailySunsetItemTwoMultipleOf = 1;
+
+export const getV1ForecastResponseCurrentTimeTwoMin = -9007199254740991;
+
+export const getV1ForecastResponseCurrentTimeTwoMax = 9007199254740991;
+
+export const getV1ForecastResponseCurrentTimeTwoMultipleOf = 1;
 
 export const getV1ForecastResponseCurrentIntervalMin = -9007199254740991;
 
@@ -52,6 +82,12 @@ export const getV1ForecastResponseCurrentWeatherCodeMin = -9007199254740991;
 export const getV1ForecastResponseCurrentWeatherCodeMax = 9007199254740991;
 
 export const getV1ForecastResponseCurrentWeatherCodeMultipleOf = 1;
+
+export const getV1ForecastResponseMinutely15TimeItemTwoMin = -9007199254740991;
+
+export const getV1ForecastResponseMinutely15TimeItemTwoMax = 9007199254740991;
+
+export const getV1ForecastResponseMinutely15TimeItemTwoMultipleOf = 1;
 
 export const getV1ForecastResponseMinutely15WeatherCodeItemMin = -9007199254740991;
 
@@ -81,7 +117,18 @@ export const GetV1ForecastResponse = S.Struct({
   timezone_abbreviation: S.optional(S.String),
   hourly: S.optional(
     S.Struct({
-      time: S.optional(S.Array(S.Union([S.String, S.Finite]))),
+      time: S.optional(
+        S.Array(
+          S.Union([
+            S.String,
+            S.Finite.check(
+              S.isGreaterThanOrEqualTo(getV1ForecastResponseHourlyTimeItemTwoMin),
+              S.isLessThanOrEqualTo(getV1ForecastResponseHourlyTimeItemTwoMax),
+              S.isMultipleOf(getV1ForecastResponseHourlyTimeItemTwoMultipleOf),
+            ),
+          ]),
+        ),
+      ),
       temperature_2m: S.optional(S.Array(S.Finite)),
       temperature_2m_min: S.optional(S.Array(S.Finite)),
       temperature_2m_max: S.optional(S.Array(S.Finite)),
@@ -825,7 +872,18 @@ export const GetV1ForecastResponse = S.Struct({
   ),
   daily: S.optional(
     S.Struct({
-      time: S.optional(S.Array(S.Union([S.String, S.Finite]))),
+      time: S.optional(
+        S.Array(
+          S.Union([
+            S.String,
+            S.Finite.check(
+              S.isGreaterThanOrEqualTo(getV1ForecastResponseDailyTimeItemTwoMin),
+              S.isLessThanOrEqualTo(getV1ForecastResponseDailyTimeItemTwoMax),
+              S.isMultipleOf(getV1ForecastResponseDailyTimeItemTwoMultipleOf),
+            ),
+          ]),
+        ),
+      ),
       weather_code: S.optional(
         S.Array(
           S.Finite.check(
@@ -839,8 +897,30 @@ export const GetV1ForecastResponse = S.Struct({
       temperature_2m_min: S.optional(S.Array(S.Finite)),
       apparent_temperature_max: S.optional(S.Array(S.Finite)),
       apparent_temperature_min: S.optional(S.Array(S.Finite)),
-      sunrise: S.optional(S.Array(S.Union([S.String, S.Finite]))),
-      sunset: S.optional(S.Array(S.Union([S.String, S.Finite]))),
+      sunrise: S.optional(
+        S.Array(
+          S.Union([
+            S.String,
+            S.Finite.check(
+              S.isGreaterThanOrEqualTo(getV1ForecastResponseDailySunriseItemTwoMin),
+              S.isLessThanOrEqualTo(getV1ForecastResponseDailySunriseItemTwoMax),
+              S.isMultipleOf(getV1ForecastResponseDailySunriseItemTwoMultipleOf),
+            ),
+          ]),
+        ),
+      ),
+      sunset: S.optional(
+        S.Array(
+          S.Union([
+            S.String,
+            S.Finite.check(
+              S.isGreaterThanOrEqualTo(getV1ForecastResponseDailySunsetItemTwoMin),
+              S.isLessThanOrEqualTo(getV1ForecastResponseDailySunsetItemTwoMax),
+              S.isMultipleOf(getV1ForecastResponseDailySunsetItemTwoMultipleOf),
+            ),
+          ]),
+        ),
+      ),
       daylight_duration: S.optional(S.Array(S.Finite)),
       sunshine_duration: S.optional(S.Array(S.Finite)),
       uv_index_max: S.optional(S.Array(S.Finite)),
@@ -887,7 +967,16 @@ export const GetV1ForecastResponse = S.Struct({
   ),
   current: S.optional(
     S.Struct({
-      time: S.optional(S.Union([S.String, S.Finite])),
+      time: S.optional(
+        S.Union([
+          S.String,
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(getV1ForecastResponseCurrentTimeTwoMin),
+            S.isLessThanOrEqualTo(getV1ForecastResponseCurrentTimeTwoMax),
+            S.isMultipleOf(getV1ForecastResponseCurrentTimeTwoMultipleOf),
+          ),
+        ]),
+      ),
       interval: S.optional(
         S.Finite.check(
           S.isGreaterThanOrEqualTo(getV1ForecastResponseCurrentIntervalMin),
@@ -946,7 +1035,18 @@ export const GetV1ForecastResponse = S.Struct({
   ),
   minutely_15: S.optional(
     S.Struct({
-      time: S.optional(S.Array(S.Union([S.String, S.Finite]))),
+      time: S.optional(
+        S.Array(
+          S.Union([
+            S.String,
+            S.Finite.check(
+              S.isGreaterThanOrEqualTo(getV1ForecastResponseMinutely15TimeItemTwoMin),
+              S.isLessThanOrEqualTo(getV1ForecastResponseMinutely15TimeItemTwoMax),
+              S.isMultipleOf(getV1ForecastResponseMinutely15TimeItemTwoMultipleOf),
+            ),
+          ]),
+        ),
+      ),
       temperature_2m: S.optional(S.Array(S.Finite)),
       relative_humidity_2m: S.optional(S.Array(S.Finite)),
       dew_point_2m: S.optional(S.Array(S.Finite)),
