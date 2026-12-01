@@ -15,8 +15,10 @@
   },
   "dependencies": {
     "@better-fetch/fetch": "catalog:",
+    "@effect/platform-bun": "catalog:",
     "@homescreen/contracts": "workspace:*",
     "@t3-oss/env-core": "0.13.11",
+    "effect": "catalog:",
     "hono": "catalog:",
     "zod": "catalog:"
   },

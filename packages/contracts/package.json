@@ -11,6 +11,7 @@
     "./weather/schemas": "./src/weather/schemas.ts"
   },
   "dependencies": {
+    "effect": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

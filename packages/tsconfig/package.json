@@ -5,6 +5,7 @@
   "exports": {
     "./base.json": "./base.json",
     "./browser.json": "./browser.json",
-    "./bun.json": "./bun.json"
+    "./bun.json": "./bun.json",
+    "./effect.json": "./effect.json"
   }
 }

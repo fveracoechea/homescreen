@@ -1,4 +1,4 @@
 {
-  "extends": "@homescreen/tsconfig/bun.json",
+  "extends": ["@homescreen/tsconfig/bun.json", "@homescreen/tsconfig/effect.json"],
   "include": ["src/**/*.ts"]
 }

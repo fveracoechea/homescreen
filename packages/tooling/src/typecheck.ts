@@ -5,7 +5,7 @@ if (await Bun.file("apps/server/src/rpc.ts").exists()) {
 }
 
 const compiler = Bun.fileURLToPath(
-  new URL("./bin/tsc", import.meta.resolve("typescript7/package.json")),
+  new URL("./dist/effect-tsgo.cjs", import.meta.resolve("@effect/tsgo/package.json")),
 );
 
 for (const [pattern, config] of [
@@ -22,7 +22,7 @@ for (const [pattern, config] of [
 ] as const) {
   if (!Array.from(new Bun.Glob(pattern).scanSync()).some((file) => !/\.data\.tsx?$/.test(file)))
     continue;
-  const child = Bun.spawn([process.execPath, compiler, "-p", config], {
+  const child = Bun.spawn([process.execPath, compiler, "tsc@7.0.2", "-p", config], {
     stdout: "inherit",
     stderr: "inherit",
   });
