@@ -14,7 +14,18 @@ export default defineConfig({
     input: {
       target: "packages/tooling/src/media-api/pinned/v3.openapi",
       override: { transformer: transformEffectDocument },
-      filters: { mode: "include", operationIds: ["trending-all"] },
+      filters: {
+        mode: "include",
+        operationIds: [
+          "trending-all",
+          "discover-movie",
+          "movie-now-playing-list",
+          "movie-popular-list",
+          "movie-videos",
+          "tv-series-on-the-air-list",
+          "tv-series-videos",
+        ],
+      },
     },
     output: {
       client: "effect",

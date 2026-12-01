@@ -12,9 +12,27 @@ const Trailer = Schema.Struct({
   name: Schema.String.check(Schema.isMaxLength(500)),
 });
 
-export const TrendingTodayInput = Schema.Struct({
-  region: Schema.optionalKey(Schema.Literals(["US", "GB", "CA"])),
-});
+const Region = Schema.optionalKey(Schema.Literals(["US", "GB", "CA"]));
+export const TrendingTodayInput = Schema.Struct({ region: Region });
+
+const PopularCategory = Schema.Literals(["streaming", "tv", "rent", "theaters"]);
+export const DiscoveryInput = Schema.Union([
+  Schema.Struct({
+    section: Schema.Literal("trending"),
+    category: Schema.Literal("week"),
+    region: Region,
+  }),
+  Schema.Struct({
+    section: Schema.Literal("trailers"),
+    category: Schema.Union([Schema.Literal("popular"), PopularCategory]),
+    region: Region,
+  }),
+  Schema.Struct({
+    section: Schema.Literal("popular"),
+    category: PopularCategory,
+    region: Region,
+  }),
+]);
 
 export const DiscoveryItem = Schema.Struct({
   id: Schema.Int.check(Schema.isGreaterThan(0)),

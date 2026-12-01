@@ -83,6 +83,52 @@ test("the Today Query rejects unsafe wire images without retrying", async () => 
   }
 });
 
+test("the rentals Query sends its region over RPC and recovers using the same key", async () => {
+  const queryClient = new QueryClient();
+  const browser = new Window({ url: "http://127.0.0.1:3012/" });
+  Object.assign(globalThis, { location: browser.location });
+  const requests: Request[] = [];
+  const fetchFixture = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        requests.push(request.clone());
+        if (requests.length === 1) return new Response("private upstream details", { status: 503 });
+        return discoveryRpcResponse(request, { source: "live", items: [discoveryMovie] });
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  try {
+    const query = LiveMedia.discovery({ section: "popular", category: "rent", region: "CA" });
+    expect([...query.queryKey]).toEqual([
+      "live-media",
+      "discovery",
+      { section: "popular", category: "rent", region: "CA" },
+    ]);
+    const failed = await queryClient.fetchQuery(query).catch((error: unknown) => error);
+    expect(failed).toHaveProperty("_tag", "MediaUnavailable");
+    expect(requests).toHaveLength(1);
+    const request = requests[0];
+    if (!request) throw new Error("Missing rentals request");
+    expect(new URL(request.url).pathname).toBe("/media/rpc");
+    expect(request.method).toBe("POST");
+    expect(await request.json()).toMatchObject({
+      tag: "Discovery",
+      payload: { section: "popular", category: "rent", region: "CA" },
+    });
+    expect(await queryClient.fetchQuery(query)).toEqual({
+      source: "live",
+      items: [discoveryMovie],
+    });
+    expect(queryClient.getQueryState(query.queryKey)?.status).toBe("success");
+  } finally {
+    queryClient.clear();
+    fetchFixture.mockRestore();
+    await browser.happyDOM.close();
+  }
+});
+
 test("cancelling the Today Query aborts its HTTP request", async () => {
   const browser = new Window({ url: "http://127.0.0.1:3012/" });
   Object.assign(globalThis, { location: browser.location });

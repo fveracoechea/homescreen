@@ -13,6 +13,7 @@ import {
 import { Tmdb } from "../tmdb/main";
 import { card, detail } from "./normalize";
 import { discovery, trendingCards } from "./discovery";
+import { discoveryRead } from "./discovery-read";
 import { showDetail } from "./show";
 import { DiscoveryError } from "./errors";
 
@@ -115,7 +116,10 @@ const legacy = {
 
 export class MediaCatalog extends Context.Service<
   MediaCatalog,
-  { readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError> }
+  {
+    readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError>;
+    readonly discovery: ReturnType<typeof discoveryRead>;
+  }
 >()("@homescreen/server/media-catalog/main/MediaCatalog") {
   static readonly legacy = legacy;
 
@@ -147,7 +151,7 @@ export class MediaCatalog extends Context.Service<
             }),
         ),
       );
-      return MediaCatalog.of({ trendingToday });
+      return MediaCatalog.of({ trendingToday, discovery: discoveryRead(tmdb.discovery) });
     }),
   ).pipe(Layer.provide(Tmdb.layer));
 }

@@ -20,11 +20,13 @@ import { MediaCatalog } from "./modules/media-catalog/main";
 import { Weather } from "./modules/weather/main";
 import { Env } from "./env";
 import { admitRpc } from "./rpc-http";
+import { discoveryHandler } from "./discovery-rails-rpc";
 
 const mediaHandlers = MediaRpcs.toLayer(
   Effect.gen(function* () {
     const catalog = yield* MediaCatalog;
     return MediaRpcs.of({
+      Discovery: discoveryHandler(catalog.discovery),
       TrendingToday: () =>
         catalog.trendingToday.pipe(
           Effect.tapError((error) => Effect.logWarning("TrendingToday unavailable", error.reason)),
