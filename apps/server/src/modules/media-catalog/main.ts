@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Context, Effect, Layer, Schema } from "effect";
 import { DiscoveryItem, DiscoveryOutput } from "@homescreen/contracts/media/main";
+import type { FilmInput as FilmRequest, FilmOutput } from "@homescreen/contracts/media/main";
 import {
   CatalogOutput,
   CatalogQuery,
@@ -14,9 +15,10 @@ import { Tmdb } from "../tmdb/main";
 import { card, detail } from "./normalize";
 import { discovery, trendingCards } from "./discovery";
 import { showDetail } from "./show";
-import { DiscoveryError } from "./errors";
+import { DiscoveryError, type FilmError } from "./errors";
+import { readFilm } from "./film";
 
-export { DiscoveryError } from "./errors";
+export { DiscoveryError, FilmError } from "./errors";
 
 interface CatalogInput {
   category: z.input<typeof CatalogQuery>["category"];
@@ -115,7 +117,10 @@ const legacy = {
 
 export class MediaCatalog extends Context.Service<
   MediaCatalog,
-  { readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError> }
+  {
+    readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError>;
+    film(input: typeof FilmRequest.Type): Effect.Effect<typeof FilmOutput.Type, FilmError>;
+  }
 >()("@homescreen/server/media-catalog/main/MediaCatalog") {
   static readonly legacy = legacy;
 
@@ -140,14 +145,16 @@ export class MediaCatalog extends Context.Service<
                 cause instanceof DiscoveryError
                   ? cause.reason
                   : cause._tag === "TmdbError"
-                    ? cause.reason
+                    ? cause.reason === "not-found"
+                      ? "HttpClientError"
+                      : cause.reason
                     : cause._tag === "TimeoutError"
                       ? "TimeoutError"
                       : "invalid-card",
             }),
         ),
       );
-      return MediaCatalog.of({ trendingToday });
+      return MediaCatalog.of({ trendingToday, film: readFilm(tmdb) });
     }),
   ).pipe(Layer.provide(Tmdb.layer));
 }

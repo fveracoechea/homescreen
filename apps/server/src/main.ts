@@ -6,7 +6,7 @@ import { bodyLimit } from "hono/body-limit";
 import { Effect, Layer } from "effect";
 import { HttpRouter } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
-import { MediaRpcs, MediaUnavailable } from "@homescreen/contracts/media/main";
+import { MediaNotFound, MediaRpcs, MediaUnavailable } from "@homescreen/contracts/media/main";
 import {
   CatalogQuery,
   FilmParams,
@@ -25,6 +25,22 @@ const mediaHandlers = MediaRpcs.toLayer(
   Effect.gen(function* () {
     const catalog = yield* MediaCatalog;
     return MediaRpcs.of({
+      Film: (input) =>
+        catalog.film(input).pipe(
+          Effect.catch(
+            Effect.fnUntraced(function* (error) {
+              if (error.reason === "not-found") return yield* new MediaNotFound({ id: input.id });
+              yield* Effect.logWarning("Film unavailable", error.reason);
+              return yield* new MediaUnavailable();
+            }),
+          ),
+          Effect.catchDefect(
+            Effect.fnUntraced(function* () {
+              yield* Effect.logError("Film unavailable: defect");
+              return yield* new MediaUnavailable();
+            }),
+          ),
+        ),
       TrendingToday: () =>
         catalog.trendingToday.pipe(
           Effect.tapError((error) => Effect.logWarning("TrendingToday unavailable", error.reason)),

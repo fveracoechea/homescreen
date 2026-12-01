@@ -1,3 +1,5 @@
+import { Schema } from "effect";
+import { FilmInput, FilmOutput } from "@homescreen/contracts/media/main";
 import type {
   DiscoveryItem,
   LiveFilmDetails,
@@ -55,10 +57,37 @@ export function showFixture(id = 84773): LiveShowDetails {
   };
 }
 
-export function mediaResponse(input: RequestInfo | URL, init?: RequestInit) {
+function tmdbImage(path: string | null, size: "w780" | "w500" | "w185") {
+  const name = path?.match(/^\.\/media\/([a-f0-9]+\.(?:jpg|png|webp))$/)?.[1];
+  return name ? `https://image.tmdb.org/t/p/${size}/${name}` : null;
+}
+
+function filmRpcFixture(id: string, region: LiveFilmDetails["region"]): LiveFilmDetails | null {
+  if (!films.has(Number(id))) return null;
+  const value = filmFixture(Number(id));
+  const { film } = value;
+  return {
+    ...value,
+    region,
+    availability: region === "US" ? value.availability : null,
+    film: {
+      ...film,
+      artwork: tmdbImage(film.artwork, "w780"),
+      poster: tmdbImage(film.poster, "w500"),
+      cast: film.cast.map((member) => ({
+        ...member,
+        portrait: tmdbImage(member.portrait, "w185"),
+      })),
+    },
+  };
+}
+
+export async function mediaResponse(input: RequestInfo | URL, init?: RequestInit) {
   const request = new Request(input, init);
   const url = new URL(request.url);
   if (url.pathname === "/media/rpc") {
+    const film = await filmRpcResponse(request.clone(), filmRpcFixture);
+    if (film) return film;
     url.searchParams.set("section", "trending");
     url.searchParams.set("category", "today");
     const data = discoveryData(url);
@@ -78,6 +107,39 @@ export function mediaResponse(input: RequestInfo | URL, init?: RequestInit) {
       ? Response.json(showFixture(id))
       : new Response("Not found", { status: 404 });
   return Response.json(discoveryData(url));
+}
+
+const encodeFilm = Schema.encodeSync(FilmOutput);
+const filmTag = Schema.is(Schema.Struct({ tag: Schema.Literal("Film") }));
+const decodeFilmRequest = Schema.decodeUnknownOption(
+  Schema.Struct({
+    id: Schema.Union([Schema.Int, Schema.String]),
+    tag: Schema.Literal("Film"),
+    payload: FilmInput,
+  }),
+);
+
+export async function filmRpcResponse(
+  request: Request,
+  load: (
+    id: string,
+    region: LiveFilmDetails["region"],
+  ) => LiveFilmDetails | null | Promise<LiveFilmDetails | null>,
+) {
+  const message: unknown = await request.json();
+  if (!filmTag(message)) return;
+  const parsed = decodeFilmRequest(message);
+  if (request.method !== "POST" || parsed._tag === "None")
+    return Response.json({ error: "Invalid Film fixture request" }, { status: 400 });
+  const {
+    id: requestId,
+    payload: { id, region = "US" },
+  } = parsed.value;
+  const value = await load(id, region);
+  const exit = value
+    ? { _tag: "Success", value: encodeFilm(value) }
+    : { _tag: "Failure", cause: [{ _tag: "Fail", error: { _tag: "MediaNotFound", id } }] };
+  return Response.json([{ _tag: "Exit", requestId, exit }]);
 }
 
 export async function discoveryRpcResponse(request: Request, value: unknown) {

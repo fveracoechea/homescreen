@@ -4,6 +4,7 @@ import { useQuery, queryOptions, useQueryClient, type QueryState } from "@tansta
 import { useCallback, useSyncExternalStore } from "react";
 import { Effect } from "effect";
 import { MediaUnavailable } from "@homescreen/contracts/media/main";
+import type { FilmInput as FilmRequest, FilmOutput } from "@homescreen/contracts/media/main";
 import { MediaApi } from "../media-api/main";
 import { runtime } from "../../runtime";
 import { Env } from "../../env";
@@ -14,7 +15,7 @@ function client() {
 
 type Client = ReturnType<typeof client>;
 type CatalogData = InferResponseType<Client["media"]["catalog"]["$get"], 200>;
-export type LiveFilmDetails = InferResponseType<Client["media"]["movies"][":id"]["$get"], 200>;
+export type LiveFilmDetails = typeof FilmOutput.Type;
 
 export type LiveShowDetails = InferResponseType<Client["media"]["tv"][":id"]["$get"], 200>;
 
@@ -36,7 +37,7 @@ interface CatalogInput<Selected = CatalogData> {
 }
 interface FilmInput<Selected = LiveFilmDetails> {
   id?: string | undefined;
-  region?: InferRequestType<Client["media"]["movies"][":id"]["$get"]>["query"]["region"];
+  region?: (typeof FilmRequest.Type)["region"];
   select?: (data: LiveFilmDetails) => Selected;
 }
 interface ShowInput {
@@ -80,12 +81,16 @@ function film<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
     queryKey: ["live-media", "film", id, region],
     queryFn: async ({ signal }) => {
       if (!id) throw new Error("Choose a film");
-      const response = await client().media.movies[":id"].$get(
-        { param: { id }, query: { region } },
-        { init: { signal } },
+      return runtime.runPromise(
+        Effect.gen(function* () {
+          const api = yield* MediaApi;
+          return yield* api.Film({ id, region });
+        }).pipe(
+          Effect.catchTag("RpcClientError", () => new MediaUnavailable()),
+          Effect.catchDefect(() => new MediaUnavailable()),
+        ),
+        { signal },
       );
-      if (!response.ok) throw new Error("Movie data is unavailable");
-      return response.json();
     },
     ...liveReadOptions,
     ...(select ? { select } : {}),

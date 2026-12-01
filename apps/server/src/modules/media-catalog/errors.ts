@@ -12,3 +12,17 @@ export class DiscoveryError extends Schema.TaggedError<
     "TimeoutError",
   ]),
 }) {}
+
+export class FilmError extends Schema.TaggedError<FilmError, { readonly brand: unique symbol }>()(
+  "FilmError",
+  {
+    reason: Schema.Literals([
+      "not-found",
+      "incomplete-details",
+      "invalid-details",
+      "invalid-response",
+      "HttpClientError",
+      "TimeoutError",
+    ]),
+  },
+) {}

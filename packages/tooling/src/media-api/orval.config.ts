@@ -29,6 +29,34 @@ export default defineConfig({
       },
     },
   },
+  v3FilmEffect: {
+    input: {
+      target: "packages/tooling/src/media-api/pinned/v3.openapi",
+      override: { transformer: transformEffectDocument },
+      filters: {
+        mode: "include",
+        operationIds: [
+          "movie-details",
+          "movie-credits",
+          "movie-videos",
+          "movie-watch-providers",
+          "movie-release-dates",
+        ],
+      },
+    },
+    output: {
+      client: "effect",
+      mode: "single",
+      target: "apps/server/src/modules/tmdb/film.generated.ts",
+      override: {
+        header: false,
+        effect: {
+          version: 4,
+          generate: { param: false, query: false, header: false, body: false, response: true },
+        },
+      },
+    },
+  },
   v4: {
     input: {
       target: "packages/tooling/src/media-api/pinned/v4.openapi",

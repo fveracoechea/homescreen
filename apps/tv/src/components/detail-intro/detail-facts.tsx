@@ -22,7 +22,7 @@ const classes = styles();
 interface DetailFactsProps {
   label: string;
   certification: string | null;
-  genres: string[];
+  genres: readonly string[];
   runtime?: number;
 }
 
