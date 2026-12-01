@@ -5,6 +5,10 @@
   },
   "jsPlugins": [
     {
+      "name": "effect-module",
+      "specifier": "./packages/tooling/src/lint/effect-module-plugin.ts"
+    },
+    {
       "name": "query",
       "specifier": "./packages/tooling/src/lint/query-plugin.ts"
     },
@@ -137,6 +141,15 @@
     ".quality-probes"
   ],
   "overrides": [
+    {
+      "files": [
+        "apps/{server,tv}/src/modules/*/**/*.ts",
+        "apps/{server,tv}/src/modules/*/**/*.tsx"
+      ],
+      "rules": {
+        "effect-module/public-service-entry": "error"
+      }
+    },
     {
       "files": [
         "packages/contracts/src/tmdb/*.generated.ts",

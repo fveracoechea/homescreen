@@ -47,3 +47,18 @@ Cross-module imports use `main.ts` or `schemas.ts`. Browser components stay inde
 Only `packages/contracts` exports shared pure schemas. Import internal packages through their declared exports and `workspace:*` dependencies.
 Browser code may import only types from `@homescreen/server/rpc`; use `hono/client`, never Hono's server runtime.
 Each workspace keeps its own file selections in local TypeScript configs; shared presets contain compiler options only.
+
+### Effect service entries
+
+Declare and export one `Context.Service` class from the service module's `main.ts`.
+Put Layers and `Context.Reference` settings on the class.
+Re-export only the schemas and tagged errors that callers need, by name from `./schemas.ts` and `./errors.ts`.
+Do not use either file as a separate public entry.
+
+Effect TSGo checks service IDs with `deterministicKeys` and method requirements with `leakingRequirements`.
+Oxlint checks the entry shape under `apps/server/src/modules/` and `apps/tv/src/modules/`.
+It recognizes top-level classes that extend a direct Effect `Context.Service` call, including import aliases.
+It does not infer service types from wrapper functions or check the types of re-exports.
+Type-only exports are allowed, and plain features and unmigrated modules keep their existing entry shape.
+Test and browser probe files are outside this check.
+Generated `*.generated.ts` files are exempt because generators own their exports.
