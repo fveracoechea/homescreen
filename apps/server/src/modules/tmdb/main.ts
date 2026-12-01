@@ -4,6 +4,7 @@ import { Config, Context, Effect, flow, Layer, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Env } from "../../env";
 import { TrendingAllResponse } from "./v3.generated";
+import { showReads, type ShowReads } from "./show";
 
 import { TmdbError } from "./errors";
 
@@ -11,7 +12,7 @@ export { TmdbError } from "./errors";
 
 export class Tmdb extends Context.Service<
   Tmdb,
-  { readonly trendingToday: Effect.Effect<typeof TrendingAllResponse.Type, TmdbError> }
+  { readonly trendingToday: Effect.Effect<typeof TrendingAllResponse.Type, TmdbError> } & ShowReads
 >()("@homescreen/server/tmdb/main/Tmdb") {
   static readonly fetch = createFetch({
     baseURL: "https://api.themoviedb.org",
@@ -50,7 +51,7 @@ export class Tmdb extends Context.Service<
             }),
         ),
       );
-      return Tmdb.of({ trendingToday });
+      return Tmdb.of({ trendingToday, ...showReads(client) });
     }),
   ).pipe(Layer.provide(FetchHttpClient.layer));
 }

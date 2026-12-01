@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { Context, Effect, Layer, Schema } from "effect";
-import { DiscoveryItem, DiscoveryOutput } from "@homescreen/contracts/media/main";
+import {
+  DiscoveryItem,
+  DiscoveryOutput,
+  ShowOutput,
+  type ShowInput,
+} from "@homescreen/contracts/media/main";
 import {
   CatalogOutput,
   CatalogQuery,
@@ -9,12 +14,14 @@ import {
   DiscoveryQuery,
   ShowParams,
   ShowQuery,
+  ShowOutput as LegacyShowOutput,
 } from "@homescreen/contracts/media-catalog/schemas";
 import { Tmdb } from "../tmdb/main";
 import { card, detail } from "./normalize";
 import { discovery, trendingCards } from "./discovery";
 import { showDetail } from "./show";
 import { DiscoveryError } from "./errors";
+import { readShow, type ShowError } from "./show-read";
 
 export { DiscoveryError } from "./errors";
 
@@ -53,7 +60,9 @@ const legacy = {
     if (show.id !== Number(id) || show.adult === true) throw new Error("Invalid TV show");
     if (!credits.cast || !videos.results || !providers.results)
       throw new Error("Incomplete TV details");
-    return showDetail({ show, credits, videos, providers, certifications, region });
+    return LegacyShowOutput.parse(
+      showDetail({ show, credits, videos, providers, certifications, region }),
+    );
   },
   discovery(input: z.input<typeof DiscoveryQuery> & { signal: AbortSignal }) {
     const { signal, ...filters } = input;
@@ -115,7 +124,10 @@ const legacy = {
 
 export class MediaCatalog extends Context.Service<
   MediaCatalog,
-  { readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError> }
+  {
+    readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError>;
+    show(input: typeof ShowInput.Type): Effect.Effect<typeof ShowOutput.Type, ShowError>;
+  }
 >()("@homescreen/server/media-catalog/main/MediaCatalog") {
   static readonly legacy = legacy;
 
@@ -147,7 +159,7 @@ export class MediaCatalog extends Context.Service<
             }),
         ),
       );
-      return MediaCatalog.of({ trendingToday });
+      return MediaCatalog.of({ trendingToday, show: readShow(tmdb) });
     }),
   ).pipe(Layer.provide(Tmdb.layer));
 }

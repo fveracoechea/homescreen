@@ -1,13 +1,14 @@
 import { Schema } from "effect";
 
-const Image = Schema.NullOr(
+export const Image = Schema.NullOr(
   Schema.String.check(
     Schema.isPattern(
       /^https:\/\/image\.tmdb\.org\/t\/p\/(?:w780|w500|w185)\/[A-Za-z0-9]+\.(?:jpg|png|webp)$/,
     ),
   ),
 );
-const Trailer = Schema.Struct({
+
+export const Trailer = Schema.Struct({
   key: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{11}$/)),
   name: Schema.String.check(Schema.isMaxLength(500)),
 });

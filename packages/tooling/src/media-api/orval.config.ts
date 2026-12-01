@@ -36,4 +36,32 @@ export default defineConfig({
     },
     output: zodSchemas("packages/contracts/src/tmdb/v4.generated.ts"),
   },
+  v3ShowEffect: {
+    input: {
+      target: "packages/tooling/src/media-api/pinned/v3.openapi",
+      override: { transformer: transformEffectDocument },
+      filters: {
+        mode: "include",
+        operationIds: [
+          "tv-series-details",
+          "tv-series-aggregate-credits",
+          "tv-series-videos",
+          "tv-series-watch-providers",
+          "tv-series-content-ratings",
+        ],
+      },
+    },
+    output: {
+      client: "effect",
+      mode: "single",
+      target: "apps/server/src/modules/tmdb/show.generated.ts",
+      override: {
+        header: false,
+        effect: {
+          version: 4,
+          generate: { param: false, query: false, header: false, body: false, response: true },
+        },
+      },
+    },
+  },
 });

@@ -1,21 +1,10 @@
-import { z } from "zod";
-import { ShowOutput } from "@homescreen/contracts/media-catalog/schemas";
-import type {
-  TvSeriesDetailsResponse,
-  TvSeriesAggregateCreditsResponse,
-  TvSeriesVideosResponse,
-  TvSeriesWatchProvidersResponse,
-  TvSeriesContentRatingsResponse,
-} from "@homescreen/contracts/tmdb/v3.generated";
+import type { ShowOutput } from "@homescreen/contracts/media/main";
+import type { Tmdb } from "../tmdb/main";
+import type { Effect } from "effect";
 import { image, providersFor, trailersFor } from "./normalize";
 
-interface ShowInput {
-  show: z.output<typeof TvSeriesDetailsResponse>;
-  credits: z.output<typeof TvSeriesAggregateCreditsResponse>;
-  videos: z.output<typeof TvSeriesVideosResponse>;
-  providers: z.output<typeof TvSeriesWatchProvidersResponse>;
-  certifications: z.output<typeof TvSeriesContentRatingsResponse> | null;
-  region: z.output<typeof ShowOutput>["region"];
+interface ShowInput extends Effect.Success<ReturnType<Tmdb["Service"]["show"]>> {
+  region: (typeof ShowOutput.Type)["region"];
 }
 
 function metadata(show: ShowInput["show"]) {
@@ -53,7 +42,7 @@ function production(show: ShowInput["show"]) {
 export function showDetail(input: ShowInput) {
   const { show, credits, videos, providers, certifications, region } = input;
   const listings = providers.results?.[region];
-  return ShowOutput.parse({
+  return {
     source: "live",
     region,
     availability: listings
@@ -110,5 +99,5 @@ export function showDetail(input: ShowInput) {
           poster: image(season.poster_path, "w500"),
         })),
     },
-  });
+  };
 }

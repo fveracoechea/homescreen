@@ -120,7 +120,9 @@ export function detail(input: DetailInput) {
   });
 }
 
-export function trailersFor(videos: z.output<typeof VideosResponse>["results"]) {
+export function trailersFor(
+  videos: Readonly<NonNullable<z.output<typeof VideosResponse>["results"]>> | undefined,
+) {
   return (videos ?? [])
     .filter(
       (video) =>
@@ -138,7 +140,7 @@ interface ProviderInput {
   provider_name?: string | undefined;
   logo_path?: string | null | undefined;
 }
-export function providersFor(providers: ProviderInput[] | undefined) {
+export function providersFor(providers: readonly ProviderInput[] | undefined) {
   return (providers ?? []).map((provider) => ({
     id: provider.provider_id,
     name: provider.provider_name,

@@ -20,6 +20,7 @@ import { MediaCatalog } from "./modules/media-catalog/main";
 import { Weather } from "./modules/weather/main";
 import { Env } from "./env";
 import { admitRpc } from "./rpc-http";
+import { handleShow } from "./show-rpc";
 
 const mediaHandlers = MediaRpcs.toLayer(
   Effect.gen(function* () {
@@ -36,6 +37,7 @@ const mediaHandlers = MediaRpcs.toLayer(
             }),
           ),
         ),
+      Show: (input) => handleShow(catalog, input),
     });
   }),
 );

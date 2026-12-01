@@ -4,6 +4,7 @@ import { useQuery, queryOptions, useQueryClient, type QueryState } from "@tansta
 import { useCallback, useSyncExternalStore } from "react";
 import { Effect } from "effect";
 import { MediaUnavailable } from "@homescreen/contracts/media/main";
+import type { ShowOutput } from "@homescreen/contracts/media/main";
 import { MediaApi } from "../media-api/main";
 import { runtime } from "../../runtime";
 import { Env } from "../../env";
@@ -16,7 +17,7 @@ type Client = ReturnType<typeof client>;
 type CatalogData = InferResponseType<Client["media"]["catalog"]["$get"], 200>;
 export type LiveFilmDetails = InferResponseType<Client["media"]["movies"][":id"]["$get"], 200>;
 
-export type LiveShowDetails = InferResponseType<Client["media"]["tv"][":id"]["$get"], 200>;
+export type LiveShowDetails = typeof ShowOutput.Type;
 
 export type LiveMovieCard = CatalogData["items"][number];
 
@@ -41,7 +42,7 @@ interface FilmInput<Selected = LiveFilmDetails> {
 }
 interface ShowInput {
   id?: string | undefined;
-  region: InferRequestType<Client["media"]["tv"][":id"]["$get"]>["query"]["region"];
+  region: LiveShowDetails["region"] | undefined;
 }
 
 interface MediaReadState {
@@ -123,12 +124,17 @@ function show(input: ShowInput) {
     queryKey: ["live-media", "show", id, region],
     queryFn: async ({ signal }) => {
       if (!id) throw new Error("Choose a TV show");
-      const response = await client().media.tv[":id"].$get(
-        { param: { id }, query: { region } },
-        { init: { signal } },
+      if (!/^[1-9]\d{0,8}$/.test(id)) throw new MediaUnavailable();
+      return runtime.runPromise(
+        Effect.gen(function* () {
+          const api = yield* MediaApi;
+          return yield* api.Show({ id: Number(id), ...(region === undefined ? {} : { region }) });
+        }).pipe(
+          Effect.catchTag("RpcClientError", () => new MediaUnavailable()),
+          Effect.catchDefect(() => new MediaUnavailable()),
+        ),
+        { signal },
       );
-      if (!response.ok) throw new Error("TV data is unavailable");
-      return response.json();
     },
     ...liveReadOptions,
   });
