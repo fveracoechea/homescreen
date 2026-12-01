@@ -153,9 +153,12 @@ test("shell navigation and search-only history preserve content focus memory", a
       settings?.click();
     });
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
-    page.browser.history.pushState(null, "", "?route=%2F");
-    await act(() => {
-      page.browser.dispatchEvent(new page.browser.PopStateEvent("popstate"));
+    await act(async () => {
+      const popped = new Promise<void>((resolve) =>
+        page.browser.addEventListener("popstate", () => resolve(), { once: true }),
+      );
+      page.browser.history.back();
+      await popped;
     });
     expect(page.root.querySelector("h1")?.id).toBe("home-heading");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe(id);

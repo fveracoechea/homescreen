@@ -41,6 +41,7 @@ test("home categories load titles and trailers, preserve their URL, and route TV
     );
     await flush();
     await flush();
+    const homeHistoryLength = browser.history.length;
     const streaming = root.querySelector("#popular-panel")?.textContent;
     expect(streaming).not.toContain("listings in");
     await act(() => root.querySelector<HTMLButtonElement>("#popular-tab-rent")?.click());
@@ -63,6 +64,10 @@ test("home categories load titles and trailers, preserve their URL, and route TV
     );
     await act(() => root.querySelector<HTMLButtonElement>("#popular-tab-tv")?.click());
     await flush();
+    expect(browser.history.length).toBe(homeHistoryLength);
+    expect(new URL(browser.location.href).searchParams.get("route")).toBe(
+      "/?popular=tv&trailers=tv",
+    );
     const show = root.querySelector<HTMLAnchorElement>('[data-nav-row="popular"]');
     expect(show?.href).toContain("%2Ftv%2F");
     show?.focus();
