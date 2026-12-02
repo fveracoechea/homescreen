@@ -13,7 +13,7 @@ test("vertical navigation returns to the selected tab from above and below", asy
   const rootView = createRoot(root);
   document.body.append(root);
   function Example() {
-    const [value, setValue] = useState("a");
+    const [value, setValue] = useState<"a" | "b">("a");
     return (
       <Navigation.UI.Scope path="/">
         <button data-nav-id="above" data-nav-row="above">

@@ -13,7 +13,7 @@ test("tabs activate on focus and keep selection in sync with keyboard navigation
   document.body.append(root);
   const selections: string[] = [];
   function Example() {
-    const [value, setValue] = useState("a");
+    const [value, setValue] = useState<"a" | "b">("a");
     return (
       <Tabs
         id="films"
