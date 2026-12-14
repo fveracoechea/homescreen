@@ -3,6 +3,7 @@ import { NetworkFailure } from "../../../components/network-failure/network-fail
 import { Page, Stack } from "../../../components/layout/layout";
 import { Launcher } from "../../launcher/main";
 import { MediaCatalog } from "../../media-catalog/main";
+import type { HomeCategories } from "../categories";
 import { Trending, TrailerCollection, PopularCollection } from "./collections";
 import { Welcome } from "./welcome";
 import { HomeWallpaper } from "./home-wallpaper";
@@ -15,13 +16,18 @@ const home = tv({
 });
 const classes = home();
 
-export function Home() {
+interface HomeProps {
+  categories: HomeCategories;
+}
+
+export function Home(props: HomeProps) {
+  const { categories } = props;
   const recovery = MediaCatalog.useDiscoveryRecovery();
   return (
-    <Stack data-slot="home" space="section" class={classes.screen()}>
+    <Stack data-slot="home" space="section" className={classes.screen()}>
       <HomeWallpaper />
       <Welcome />
-      <Page data-slot="home-shelves" class={classes.shelves()}>
+      <Page data-slot="home-shelves" className={classes.shelves()}>
         <Stack space="section">
           <Launcher.UI.Apps />
           {recovery.unavailable && (
@@ -33,9 +39,9 @@ export function Home() {
           )}
           <div hidden={recovery.unavailable}>
             <Stack space="section">
-              <Trending />
-              <TrailerCollection />
-              <PopularCollection />
+              <Trending category={categories.trending} />
+              <TrailerCollection category={categories.trailers} />
+              <PopularCollection category={categories.popular} />
             </Stack>
           </div>
         </Stack>

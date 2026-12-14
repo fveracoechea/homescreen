@@ -4,26 +4,20 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./main": "./src/main.ts",
-    "./rpc": {
-      "types": "./.types/apps/server/src/rpc.d.ts"
-    }
+    "./main": "./src/main.ts"
   },
   "scripts": {
     "dev": "bun --env-file=../../.env --watch src/main.ts",
     "start": "bun --env-file=../../.env src/main.ts"
   },
   "dependencies": {
-    "@better-fetch/fetch": "catalog:",
+    "@effect/platform-bun": "catalog:",
     "@homescreen/contracts": "workspace:*",
-    "@t3-oss/env-core": "0.13.11",
-    "hono": "catalog:",
-    "zod": "catalog:"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@homescreen/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
-    "msw": "catalog:",
-    "typescript7": "catalog:"
+    "msw": "catalog:"
   }
 }

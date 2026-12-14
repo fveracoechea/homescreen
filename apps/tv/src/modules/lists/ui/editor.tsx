@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useState } from "react";
 import { Button } from "../../../components/button/button";
 import { Text } from "../../../components/typography/typography";
 

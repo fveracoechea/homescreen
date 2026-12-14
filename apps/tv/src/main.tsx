@@ -1,18 +1,5 @@
-import { render } from "preact";
-import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
-import { App } from "./App";
-import { activateTheme } from "./design-tokens/theme";
-import { FileLocationProvider } from "./lib/file-location";
+import { createRoot } from "react-dom/client";
+import { prepareApp } from "./bootstrap";
 
-const queryClient = new QueryClient();
-const root = document.getElementById("app");
-if (!root) throw new Error("Homescreen requires its app root");
-activateTheme(document.documentElement);
-render(
-  <QueryClientProvider client={queryClient}>
-    <FileLocationProvider>
-      <App />
-    </FileLocationProvider>
-  </QueryClientProvider>,
-  root,
-);
+const { root, app } = prepareApp();
+createRoot(root).render(app);

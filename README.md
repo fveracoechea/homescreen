@@ -1,8 +1,8 @@
 # homescreen
 
 A personal dashboard for an LG webOS TV, initially targeting an LG C3.
-Native Preact, TypeScript, preact-iso, and Preact Query power the UI.
-Bun runs development tools and the Hono media server, not the TV.
+React, TypeScript, TanStack Router, and TanStack Query power the UI.
+Bun runs development tools and the Effect media server, not the TV.
 
 ## Development
 
@@ -16,11 +16,11 @@ bun run quality
 ```
 
 For live media, put `TMDB_API_ACCESS_TOKEN` in the ignored root `.env` file.
-`bun dev` starts the UI at `http://127.0.0.1:3001/` and the media API on loopback port 3002.
+`bun dev` starts the UI at `http://127.0.0.1:3001/` and the media API on loopback port 3004.
 Use `PORT` and `MEDIA_PORT` to change those ports.
 `MEDIA_HOST` changes the API bind address.
 Reload the browser to rebuild UI changes. The server watches its source.
-`bun run app-server:start` starts only the media server.
+`bun run app-server:start` starts only the media server, on loopback port 3002 by default.
 
 Open `apps/tv/dist/index.html` after building to preview the fixed-file shell and launcher.
 Development builds use the same-origin media API through the development UI.
@@ -32,6 +32,22 @@ There is no implemented household-control integration.
 The five workspaces are `apps/tv`, `apps/server`, `packages/contracts`, `packages/tsconfig`, and `packages/tooling`.
 Each owns its dependencies and TypeScript configuration.
 Shared dependency versions live in the root catalog; internal dependencies use `workspace:*`.
+
+### TypeScript editor diagnostics
+
+After the frozen install, open the repository in Neovim 0.11 or later with Bun on `PATH`.
+Run this command from the repository root:
+
+```sh
+nvim --clean --cmd 'luafile .nvim/effect.lua'
+```
+
+This starts only the workspace-pinned Effect TSGo for TypeScript and TSX.
+For another editor that accepts a custom stdio server, set its working directory to the repository root.
+Use `bun --no-env-file run --silent typecheck:project --lsp --stdio` and disable its other TypeScript servers.
+
+The editor is optional. The same compiler runs in `bun run typecheck`, with no language server connection.
+To check one project, run `bun --no-env-file run typecheck:project -p apps/server/tsconfig.json` or substitute another project config.
 
 ## Nix packages
 
@@ -49,7 +65,7 @@ The server executable is `result-server/bin/app-server`.
 `bun build --compile` embeds the server and Bun in that executable; it needs no separate Bun installation or JavaScript bundle.
 It disables runtime loading of `.env`, `bunfig.toml`, `tsconfig.json`, and `package.json`.
 Nix still supplies its shared-library runtime dependencies.
-The TV artifact is `result-tv/com.homescreen.launcher_0.2.0_all.ipk`.
+The TV artifact is `result-tv/com.homescreen.launcher_<version>_all.ipk`.
 The TV build stages fresh assets and uses the official webOS CLI without a second minification pass.
 The TV runs browser JavaScript, so Bun executable compilation does not apply to the IPK.
 Pinned inputs make builds self-contained; IPK byte-for-byte reproducibility is not established.
@@ -82,9 +98,12 @@ The build rejects a nixpkgs Bun version that differs from `package.json`.
 
 ## TV build mode
 
+Vite serves the TV app over HTTP during development. The Bun API remains behind the same-origin media proxy.
+The packaged TV still loads one classic `main.js` beside `index.html`; see [ADR-0009](docs/adr/0009-use-react-and-eager-tanstack-router-on-the-tv.md).
+
 `apps/tv/src/env.ts` exposes the typed `Env.mode` value, either `development` or `production`.
 It also exposes the public, build-time `Env.apiUrl`.
-These are application settings, separate from the bundler's Preact optimization setting.
+These are application settings, separate from the renderer's production build.
 
 - `bun run dev` and `bun run build` select development mode.
 - `bun run build --production` and `nix build .#tv-ipk` select production mode.
@@ -135,18 +154,19 @@ Home-button interception and cross-app Back behavior are not implemented or prom
 
 ## Media server
 
-`apps/server/src/main.ts` owns the chained Hono routes and is the only server runtime entry point.
+`apps/server/src/main.ts` composes and launches the Effect server.
 It serves media discovery, title details, and current weather.
-The browser uses inferred Hono RPC types without a second schema or validation layer.
+The TV and server share the `MediaRpcs` contract. All operations use JSON at `POST /media/rpc`.
 TMDB credentials, endpoint selection, aggregation, and normalization stay on the server.
 
-| Request                 | Purpose                                                               |
-| ----------------------- | --------------------------------------------------------------------- |
-| `GET /media/catalog`    | Trending or popular movie cards                                       |
-| `GET /media/discovery`  | Categorized media and official trailers                               |
-| `GET /media/movies/:id` | Film metadata, cast, trailers, and regional watch listings            |
-| `GET /media/tv/:id`     | Series metadata, cast, seasons, trailers, and regional watch listings |
-| `GET /media/weather`    | Current conditions in Fahrenheit, when configured                     |
+| Procedure       | Purpose                                                               |
+| --------------- | --------------------------------------------------------------------- |
+| `Catalog`       | Weekly trending or popular movie cards                                |
+| `TrendingToday` | Today's trending film and series cards                                |
+| `Discovery`     | Categorized media and official trailers                               |
+| `Film`          | Film metadata, cast, trailers, and regional watch listings            |
+| `Show`          | Series metadata, cast, seasons, trailers, and regional watch listings |
+| `Weather`       | Current conditions in Fahrenheit, when configured                     |
 
 The development UI proxies these reads so browser requests stay same-origin.
 Film watch listings support US, GB, and CA.
@@ -154,7 +174,8 @@ Media failures show a retry panel. Home keeps the Welcome and Your Apps availabl
 There is no offline media mode or bundled catalog.
 Home picks a bundled wallpaper from the active theme at launch.
 The server caches weather for ten minutes and does not cache TMDB results.
-Better Fetch uses native fetch with a timeout and generated Zod validation.
+Effect's HTTP client bounds upstream reads and validates responses with generated schemas.
+The Bun listener uses a 10-second idle timeout.
 The packaged server accepts runtime environment variables only and does not load `.env` files:
 
 | Variable                | Default     | Purpose                                   |
@@ -179,20 +200,23 @@ Deploy only behind the homelab's trusted-LAN network policy, never publicly.
 The UI still needs outbound access to TMDB artwork, and the server needs the TMDB API.
 Physical-C3 HTTPS and CORS behavior require device verification.
 
+`Catalog` accepts `category: "trending"` or `category: "popular"`. An empty payload selects weekly trending movies.
+No TV screen calls it. It remains available to first-party clients through the shared RPC contract.
+The legacy GET endpoints are no longer served. Before deployment, confirm that any private callers can switch to RPC.
+
 ## TMDB schemas
 
 ```sh
 bun run media-api:generate
 ```
 
-`packages/tooling/src/media-api/orval.config.ts` configures Orval's Zod 4 output.
-The pinned v3 and v4 OpenAPI documents produce one schema file per version under `packages/contracts/src/tmdb/`.
-`operation-model.ts` corrects known upstream schema inaccuracies, including nullable artwork, fractional ratings, and malformed JSON bodies.
+Orval generates Effect response schemas for consumed operations from the pinned v3 OpenAPI document.
+The output lives in `apps/server/src/modules/tmdb/`.
+`operation-model.ts` corrects known upstream schema inaccuracies, including nullable artwork and fractional ratings.
 Response defaults never invent missing upstream values.
-`generate.ts` adds Better Fetch registrations for consumed operations and formats the output.
 Generated schemas do not expose additional app-server routes.
 
-Run `bun run weather-api:generate` to regenerate the Open-Meteo Zod schemas and Better Fetch registrations.
+Run `bun run weather-api:generate` to regenerate the server-only Open-Meteo Effect response schemas.
 The forecast and geocoding OpenAPI documents are pinned in `packages/tooling/src/weather-api/pinned/`.
 
 Account, movie favorites, ratings, and watchlist previews use hardcoded UI data:
@@ -212,7 +236,7 @@ Feature modules own Query policy for live server data; generated code contains n
 Use `bun run test <test-path>` for a targeted test.
 Tests cover application rules and user behavior, including production launcher policy and API CORS.
 They do not test frameworks, generated schemas, or tooling internals.
-Installation and type checking emit the server's type-only RPC declarations.
+The build caps the classic `main.js` script at 256 KiB using Bun gzip level 9.
 
 Browser checks need Chromium, D-Bus session tools, and `ps`.
 The Nix development shell supplies the system tools, pinned Bun, and the official webOS CLI.

@@ -1,13 +1,74 @@
+import "../../testing/dom";
 import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
-import { act } from "preact/test-utils";
-import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
-import { App } from "../../App";
-import { FileLocationProvider } from "../../lib/file-location";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
+import { isCancelledError, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "@tanstack/react-router";
+import { createFileHistory } from "../../lib/file-history";
+import { createTvRouter } from "../../router";
+import {
+  discoveryRpcResponse,
+  filmRpcResponse,
+  mediaResponse,
+  weatherRpcResponse,
+} from "../../testing/media-fixtures";
 import { MediaCatalog as LiveMedia, type LiveFilmDetails } from "./main";
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+test.each([undefined, "", "01", "1000000000"])(
+  "detail queries reject invalid IDs (%s) without a request",
+  async (id) => {
+    const queryClient = new QueryClient();
+    const wire = spyOn(globalThis, "fetch");
+    try {
+      const film = await queryClient
+        .fetchQuery(LiveMedia.film({ id }))
+        .catch((error: unknown) => error);
+      const show = await queryClient
+        .fetchQuery(LiveMedia.show({ id, region: undefined }))
+        .catch((error: unknown) => error);
+      expect(film).toHaveProperty("_tag", "InvalidMediaId");
+      expect(show).toHaveProperty("_tag", "InvalidMediaId");
+      expect(wire).not.toHaveBeenCalled();
+    } finally {
+      wire.mockRestore();
+      queryClient.clear();
+    }
+  },
+);
+
+test("detail queries keep a missing title distinct from a failed request", async () => {
+  const queryClient = new QueryClient();
+  const browser = new Window({ url: "http://localhost/" });
+  Object.assign(globalThis, { location: browser.location });
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign((input: RequestInfo | URL, init?: RequestInit) => mediaResponse(input, init), {
+      preconnect: globalThis.fetch.preconnect,
+    }),
+  );
+  try {
+    const id = "999999999";
+    const film = await queryClient
+      .fetchQuery(LiveMedia.film({ id }))
+      .catch((error: unknown) => error);
+    const show = await queryClient
+      .fetchQuery(LiveMedia.show({ id, region: undefined }))
+      .catch((error: unknown) => error);
+    expect(film).toMatchObject({ _tag: "MediaNotFound", id });
+    expect(show).toMatchObject({ _tag: "MediaNotFound", id: Number(id) });
+    wire.mockRejectedValue(new Error("private upstream detail"));
+    const unavailable = await queryClient
+      .fetchQuery(LiveMedia.show({ id: "1", region: "US" }))
+      .catch((error: unknown) => error);
+    expect(unavailable).toMatchObject({ _tag: "MediaUnavailable" });
+  } finally {
+    wire.mockRestore();
+    queryClient.clear();
+    await browser.happyDOM.close();
+  }
+});
 
 const movie = {
   id: 11,
@@ -45,12 +106,141 @@ const detail: LiveFilmDetails = {
   },
 };
 
+async function recommendationsResponse(request: Request) {
+  const { pathname } = new URL(request.url);
+  const rail = { source: "live", items: [discoveryMovie] };
+  const weather = await weatherRpcResponse(request);
+  if (weather) return weather;
+  if (pathname === "/media/rpc")
+    return (
+      (await filmRpcResponse(request.clone(), () => detail)) ?? discoveryRpcResponse(request, rail)
+    );
+  return Response.json(rail);
+}
+
+test("the Today Query rejects unsafe wire images without retrying", async () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
+  const browser = new Window({ url: "http://127.0.0.1:3012/" });
+  Object.assign(globalThis, { location: browser.location });
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) =>
+        discoveryRpcResponse(new Request(input, init), {
+          source: "live",
+          items: [{ ...discoveryMovie, poster: "https://untrusted.example/poster.jpg" }],
+        }),
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  try {
+    const today = LiveMedia.discovery({ section: "trending", category: "today" });
+    const result = await queryClient.fetchQuery(today).catch((error: unknown) => error);
+    expect(result).toHaveProperty("_tag", "MediaUnavailable");
+    expect(queryClient.getQueryData(today.queryKey)).toBeUndefined();
+    expect(wire).toHaveBeenCalledTimes(1);
+  } finally {
+    queryClient.clear();
+    wire.mockRestore();
+    await browser.happyDOM.close();
+  }
+});
+
+test("the rentals Query sends its region over RPC and recovers using the same key", async () => {
+  const queryClient = new QueryClient();
+  const browser = new Window({ url: "http://127.0.0.1:3012/" });
+  Object.assign(globalThis, { location: browser.location });
+  const requests: Request[] = [];
+  const fetchFixture = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        requests.push(request.clone());
+        if (requests.length === 1) return new Response("private upstream details", { status: 503 });
+        return discoveryRpcResponse(request, { source: "live", items: [discoveryMovie] });
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  try {
+    const query = LiveMedia.discovery({ section: "popular", category: "rent", region: "CA" });
+    expect([...query.queryKey]).toEqual([
+      "live-media",
+      "discovery",
+      { section: "popular", category: "rent", region: "CA" },
+    ]);
+    const failed = await queryClient.fetchQuery(query).catch((error: unknown) => error);
+    expect(failed).toHaveProperty("_tag", "MediaUnavailable");
+    expect(requests).toHaveLength(1);
+    const request = requests[0];
+    if (!request) throw new Error("Missing rentals request");
+    expect(new URL(request.url).pathname).toBe("/media/rpc");
+    expect(request.method).toBe("POST");
+    expect(await request.json()).toMatchObject({
+      tag: "Discovery",
+      payload: { section: "popular", category: "rent", region: "CA" },
+    });
+    expect(await queryClient.fetchQuery(query)).toEqual({
+      source: "live",
+      items: [discoveryMovie],
+    });
+    expect(queryClient.getQueryState(query.queryKey)?.status).toBe("success");
+  } finally {
+    queryClient.clear();
+    fetchFixture.mockRestore();
+    await browser.happyDOM.close();
+  }
+});
+
+test("cancelling the Today Query aborts its HTTP request", async () => {
+  const browser = new Window({ url: "http://127.0.0.1:3012/" });
+  Object.assign(globalThis, { location: browser.location });
+  const started = Promise.withResolvers<void>();
+  const cancelled = Promise.withResolvers<void>();
+  const wire = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        request.signal.addEventListener("abort", () => cancelled.resolve(), { once: true });
+        started.resolve();
+        await cancelled.promise;
+        return discoveryRpcResponse(request, { source: "live", items: [] });
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
+  try {
+    const today = LiveMedia.discovery({ section: "trending", category: "today" });
+    const fetched = client.fetchQuery(today).catch((error: unknown) => error);
+    await started.promise;
+    await client.cancelQueries({ queryKey: today.queryKey });
+    expect(isCancelledError(await fetched)).toBe(true);
+    await cancelled.promise;
+    expect(client.getQueryData(today.queryKey)).toBeUndefined();
+  } finally {
+    cancelled.resolve();
+    client.clear();
+    wire.mockRestore();
+    await browser.happyDOM.close();
+  }
+}, 2000);
+
 function expectAdditionalMovieDetails(root: Element) {
   const additional = root.querySelector('[data-slot="movie-additional-details"]');
   expect(additional?.textContent).toContain("Production companiesLive studio");
   expect(additional?.textContent).toContain("Production countriesFrance");
   expect(additional?.textContent).toContain("Box office$450,000,000");
   expect(additional?.textContent).not.toContain("Budget");
+}
+
+function stubFilm(value: LiveFilmDetails = detail, onRegion?: (region: string) => void) {
+  return Object.assign(
+    async (input: RequestInfo | URL, init?: RequestInit) =>
+      (await filmRpcResponse(new Request(input, init), (_id, region) => {
+        onRegion?.(region);
+        return value;
+      })) ?? new Response("Unexpected RPC", { status: 400 }),
+    { preconnect: globalThis.fetch.preconnect },
+  );
 }
 
 async function flush() {
@@ -70,22 +260,23 @@ async function mount(route = "/") {
   });
   document.head.innerHTML = '<meta name="homescreen-media" content="live">';
   const root = document.createElement("div");
+  const rootView = createRoot(root);
+  const history = createFileHistory();
+  const router = createTvRouter(client, history);
   document.body.append(root);
-  await act(() =>
-    render(
+  await act(async () =>
+    rootView.render(
       <QueryClientProvider client={client}>
-        <FileLocationProvider>
-          <App />
-        </FileLocationProvider>
+        <RouterProvider router={router} />
       </QueryClientProvider>,
-      root,
     ),
   );
   return {
     root,
     browser,
     async dispose() {
-      await act(() => render(null, root));
+      await act(async () => rootView.unmount());
+      history.destroy();
       client.clear();
       await browser.happyDOM.close();
     },
@@ -93,11 +284,7 @@ async function mount(route = "/") {
 }
 
 test("movie header groups certification, genres and runtime beneath the title", async () => {
-  const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(async () => Response.json(detail), {
-      preconnect: globalThis.fetch.preconnect,
-    }),
-  );
+  const wire = spyOn(globalThis, "fetch").mockImplementation(stubFilm());
   const page = await mount("/movies/11");
   try {
     await flush();
@@ -143,9 +330,7 @@ test.each([
   { certification: null, genres: [], runtime: 0, text: undefined },
 ])("movie header omits missing facts without empty separators: %j", async (facts) => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(async () => Response.json({ ...detail, film: { ...detail.film, ...facts } }), {
-      preconnect: globalThis.fetch.preconnect,
-    }),
+    stubFilm({ ...detail, film: { ...detail.film, ...facts } }),
   );
   const page = await mount("/movies/11");
   try {
@@ -170,14 +355,10 @@ test.each([
   },
 ])("release date includes month, year and status: %j", async (release) => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(
-      async () =>
-        Response.json({
-          ...detail,
-          film: { ...detail.film, releaseDate: release.releaseDate, status: release.status },
-        }),
-      { preconnect: globalThis.fetch.preconnect },
-    ),
+    stubFilm({
+      ...detail,
+      film: { ...detail.film, releaseDate: release.releaseDate, status: release.status },
+    }),
   );
   const page = await mount("/movies/11");
   try {
@@ -196,12 +377,8 @@ test.each([
 test("failed live refresh hides retained recommendations and remote navigation reaches retry", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
-      async (input: RequestInfo | URL) =>
-        Response.json(
-          new URL(new Request(input).url).pathname === "/media/movies/11"
-            ? detail
-            : { source: "live", items: [discoveryMovie] },
-        ),
+      async (input: RequestInfo | URL, init?: RequestInit) =>
+        recommendationsResponse(new Request(input, init)),
       {
         preconnect: globalThis.fetch.preconnect,
       },
@@ -213,8 +390,10 @@ test("failed live refresh hides retained recommendations and remote navigation r
     await flush();
     expect(fixture.root.querySelector("#trending-panel")?.textContent).toContain(movie.title);
     wire.mockRejectedValue(new Error("upstream unavailable"));
-    await client.refetchQueries({
-      queryKey: LiveMedia.discovery({ section: "trending", category: "today" }).queryKey,
+    await act(async () => {
+      await client.refetchQueries({
+        queryKey: LiveMedia.discovery({ section: "trending", category: "today" }).queryKey,
+      });
     });
     await flush();
     expect(
@@ -235,18 +414,14 @@ test("failed live refresh hides retained recommendations and remote navigation r
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-home");
     wire.mockImplementation(
       Object.assign(
-        async (input: RequestInfo | URL) =>
-          Response.json(
-            new URL(new Request(input).url).pathname === "/media/movies/11"
-              ? detail
-              : { source: "live", items: [discoveryMovie] },
-          ),
+        async (input: RequestInfo | URL, init?: RequestInit) =>
+          recommendationsResponse(new Request(input, init)),
         {
           preconnect: globalThis.fetch.preconnect,
         },
       ),
     );
-    await act(() =>
+    await act(async () =>
       fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-home"]')?.click(),
     );
     await flush();
@@ -285,10 +460,8 @@ test("live detail pending and error recovery remains remote reachable and retrie
     );
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-movie-details");
     expect(fixture.root.querySelector('[data-nav-id="back-to-films"]') === null).toBe(true);
-    wire.mockImplementation(
-      Object.assign(async () => Response.json(detail), { preconnect: globalThis.fetch.preconnect }),
-    );
-    await act(() =>
+    wire.mockImplementation(stubFilm());
+    await act(async () =>
       fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-movie-details"]')?.click(),
     );
     await flush();
@@ -301,15 +474,10 @@ test("live detail pending and error recovery remains remote reachable and retrie
 });
 
 test("movie details request only US availability even when a deep link specifies another region", async () => {
-  const regions: (string | null)[] = [];
+  const regions: string[] = [];
   const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(
-      async (input: RequestInfo | URL) => {
-        const request = new Request(input);
-        regions.push(new URL(request.url).searchParams.get("region"));
-        return Response.json({ ...detail, film: { ...detail.film, rating: null } });
-      },
-      { preconnect: globalThis.fetch.preconnect },
+    stubFilm({ ...detail, film: { ...detail.film, rating: null } }, (region) =>
+      regions.push(region),
     ),
   );
   const fixture = await mount("/movies/11?region=GB");
@@ -328,7 +496,7 @@ test("movie details request only US availability even when a deep link specifies
   }
 });
 
-test("live Home and film routes use inferred RPC reads without browser credentials", async () => {
+test("live Home opens film details through RPC", async () => {
   const browser = new Window({ url: "http://127.0.0.1:3012/" });
   Object.assign(globalThis, {
     window: browser,
@@ -342,30 +510,26 @@ test("live Home and film routes use inferred RPC reads without browser credentia
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
         requests.push(request);
-        const { pathname } = new URL(request.url);
-        if (pathname === "/media/weather") return Response.json({ weather: null });
-        return Response.json(
-          pathname.endsWith("/11") ? detail : { source: "live", items: [discoveryMovie] },
-        );
+        return recommendationsResponse(request.clone());
       },
       { preconnect: globalThis.fetch.preconnect },
     ),
   );
   const root = document.createElement("div");
+  const rootView = createRoot(root);
+  const history = createFileHistory();
+  const router = createTvRouter(client, history);
   document.body.append(root);
   try {
     await client.fetchQuery(LiveMedia.discovery({ section: "trending", category: "today" }));
     await client.fetchQuery(LiveMedia.discovery({ section: "trailers", category: "popular" }));
     await client.fetchQuery(LiveMedia.discovery({ section: "popular", category: "streaming" }));
     await client.fetchQuery(LiveMedia.film({ id: "11" }));
-    await act(() =>
-      render(
+    await act(async () =>
+      rootView.render(
         <QueryClientProvider client={client}>
-          <FileLocationProvider>
-            <App />
-          </FileLocationProvider>
+          <RouterProvider router={router} />
         </QueryClientProvider>,
-        root,
       ),
     );
     expect(root.querySelector("h1")?.id).toBe("home-heading");
@@ -390,17 +554,30 @@ test("live Home and film routes use inferred RPC reads without browser credentia
       "https://www.youtube.com/watch?v=AbCdEfGhI_1",
     );
     expect(root.textContent).not.toContain("Check options on TMDB");
-    expect(requests.length).toBe(5);
+    expect(await Promise.all(requests.map((request) => request.json()))).toMatchObject([
+      { tag: "TrendingToday", payload: { region: "US" } },
+      { tag: "Discovery", payload: { section: "trailers", category: "popular", region: "US" } },
+      { tag: "Discovery", payload: { section: "popular", category: "streaming", region: "US" } },
+      { tag: "Film", payload: { id: "11", region: "US" } },
+      { tag: "Weather", payload: {} },
+    ]);
+    expect(
+      requests.every(
+        (request) => !request.headers.has("traceparent") && !request.headers.has("b3"),
+      ),
+    ).toBe(true);
     expect(
       requests.every(
         (request) =>
           new URL(request.url).origin === "http://127.0.0.1:3012" &&
-          request.method === "GET" &&
+          request.method === "POST" &&
+          new URL(request.url).pathname === "/media/rpc" &&
           !request.headers.has("authorization"),
       ),
     ).toBe(true);
   } finally {
-    await act(() => render(null, root));
+    await act(async () => rootView.unmount());
+    history.destroy();
     client.clear();
     wire.mockRestore();
     await browser.happyDOM.close();

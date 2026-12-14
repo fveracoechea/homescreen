@@ -1,6 +1,5 @@
 {
-  "extends": "@homescreen/tsconfig/browser.json",
-  "compilerOptions": { "jsx": "react-jsx", "jsxImportSource": "preact" },
+  "extends": ["@homescreen/tsconfig/browser.json", "@homescreen/tsconfig/effect.json"],
   "include": ["src/**/*.ts", "src/**/*.tsx"],
   "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
 }

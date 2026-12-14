@@ -1,30 +1,13 @@
-import { useEffect, useRef, useState } from "preact/hooks";
 import { Launcher } from "../launcher/main";
 import { watchUrl } from "./watch-url";
 
 export function useVideoLaunch(videoId: string) {
-  const request = useRef<AbortController | null>(null);
-  const [failed, setFailed] = useState(false);
   const href = watchUrl(videoId);
-  const native = href && typeof window !== "undefined" ? Launcher.youtubePlayer(window) : null;
-
-  useEffect(function cancelLaunchOnUnmount() {
-    return () => request.current?.abort();
-  }, []);
+  const youtube = Launcher.useYoutubeLaunch();
 
   function launch() {
-    if (!native || request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setFailed(false);
-    native(videoId, controller.signal)
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      })
-      .finally(() => {
-        request.current = null;
-      });
+    if (href) youtube.open(videoId);
   }
 
-  return { href, native: !!native, launch, failed };
+  return { href, native: youtube.native, launch, failed: youtube.failed };
 }

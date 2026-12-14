@@ -1,10 +1,12 @@
+import "../../../testing/dom";
 import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
-import { act } from "preact/test-utils";
-import { App } from "../../../App";
-import { FileLocationProvider } from "../../../lib/file-location";
-import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
+import { RouterProvider } from "@tanstack/react-router";
+import { createFileHistory } from "../../../lib/file-history";
+import { createTvRouter } from "../../../router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MediaCatalog } from "../../media-catalog/main";
 import { mediaResponse } from "../../../testing/media-fixtures";
 
@@ -18,9 +20,12 @@ async function mount(route = "/") {
     location: browser.location,
   });
   const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(async (input: RequestInfo | URL) => mediaResponse(input), {
-      preconnect: globalThis.fetch.preconnect,
-    }),
+    Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => mediaResponse(input, init),
+      {
+        preconnect: globalThis.fetch.preconnect,
+      },
+    ),
   );
   const client = new QueryClient();
   await Promise.all([
@@ -31,22 +36,23 @@ async function mount(route = "/") {
     client.fetchQuery(MediaCatalog.film({ id: "1368337" })),
   ]);
   const root = document.createElement("div");
+  const rootView = createRoot(root);
+  const history = createFileHistory();
+  const router = createTvRouter(client, history);
   document.body.append(root);
-  await act(() =>
-    render(
+  await act(async () =>
+    rootView.render(
       <QueryClientProvider client={client}>
-        <FileLocationProvider>
-          <App />
-        </FileLocationProvider>
+        <RouterProvider router={router} />
       </QueryClientProvider>,
-      root,
     ),
   );
   return {
     browser,
     root,
     async dispose() {
-      await act(() => render(null, root));
+      await act(async () => rootView.unmount());
+      history.destroy();
       client.clear();
       wire.mockRestore();
       await browser.happyDOM.close();
@@ -54,14 +60,14 @@ async function mount(route = "/") {
   };
 }
 
-test("home film links navigate through preact-iso to live details and back", async () => {
+test("home film links navigate through the fixed-file router to live details and back", async () => {
   const fixture = await mount();
   const { root } = fixture;
   const scroll = spyOn(fixture.browser, "scrollTo");
   try {
     const arrival = root.querySelector<HTMLAnchorElement>('[data-nav-id="trending-movie-1368337"]');
     arrival?.focus();
-    await act(() => arrival?.click());
+    await act(async () => arrival?.click());
     expect(root.querySelector("h1")?.textContent).toBe("The Odyssey");
     expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" });
     expect(root.textContent).toContain("Christopher Nolan");
@@ -72,10 +78,12 @@ test("home film links navigate through preact-iso to live details and back", asy
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
     expect(root.querySelector('[data-nav-id="back-to-films"]') === null).toBe(true);
     expect(window.location.pathname).toBe("/desktop/index.html");
-    await act(() => root.querySelector<HTMLAnchorElement>('[data-nav-id="overview"]')?.click());
+    await act(async () =>
+      root.querySelector<HTMLAnchorElement>('[data-nav-id="overview"]')?.click(),
+    );
     expect(root.querySelector("h1")?.id).toBe("home-heading");
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
-    await act(() =>
+    await act(async () =>
       root.querySelector<HTMLAnchorElement>('[data-nav-id="trending-movie-693134"]')?.click(),
     );
     expect(root.querySelector("#film-title")?.textContent).toBe("Dune: Part Two");

@@ -1,5 +1,5 @@
-import { toChildArray, type ComponentProps } from "preact";
-import { RotateCcwIcon } from "lucide-preact";
+import { Children, type ComponentProps } from "react";
+import { RotateCcwIcon } from "lucide-react";
 import { tv, type VariantProps } from "tailwind-variants";
 import { CardButton } from "../card/card";
 import { Skeleton } from "../skeleton/skeleton";
@@ -41,39 +41,53 @@ const endCard = tv({
     "text-[length:var(--type-card-title)]",
   ],
 });
+const skeletonCard = tv({
+  slots: {
+    image: "",
+    copy: "space-y-1 px-1 pt-4",
+    title: "h-[2.6em] w-4/5 text-[length:var(--type-card-title)]",
+    subtitle: "h-[1.35em] w-1/2 text-[length:var(--type-card-subtitle)]",
+  },
+  variants: {
+    size: {
+      wide: { image: "aspect-video" },
+      compact: { image: "aspect-[2/3]" },
+    },
+  },
+});
 
 interface CarouselProps
-  extends Omit<ComponentProps<"ol">, "class" | "className">, VariantProps<typeof carousel> {
-  class?: string;
+  extends Omit<ComponentProps<"ol">, "className">, VariantProps<typeof carousel> {
+  className?: string;
   navigationRow?: string | undefined;
 }
-interface CarouselItemProps extends Omit<ComponentProps<"li">, "class" | "className"> {
-  class?: string;
+interface CarouselItemProps extends Omit<ComponentProps<"li">, "className"> {
+  className?: string;
 }
 
 export function Carousel(props: CarouselProps) {
-  const { size, class: className, ref, children, navigationRow, ...rest } = props;
-  const cards = toChildArray(children);
+  const { size, className, ref, children, navigationRow, ...rest } = props;
+  const cards = Children.toArray(children);
   return (
-    <div class="carousel-window">
+    <div className="carousel-window">
       <ol
         {...rest}
         data-nav-carousel=""
         ref={ref ?? null}
-        class={carousel({ size, class: className })}
+        className={carousel({ size, class: className })}
       >
         {cards}
         {navigationRow && cards.length > 1 && (
           <CarouselItem>
             <CardButton
-              class={endCard()}
+              className={endCard()}
               data-nav-id={`carousel-end:${navigationRow}`}
               data-nav-row={navigationRow}
               data-nav-rail-end=""
             >
-              <RotateCcwIcon class="mx-auto size-6" aria-hidden="true" focusable="false" />
-              <span class="font-semibold">End of list</span>
-              <span class="text-[length:var(--type-caption)] text-[var(--color-muted)]">
+              <RotateCcwIcon className="mx-auto size-6" aria-hidden="true" focusable="false" />
+              <span className="font-semibold">End of list</span>
+              <span className="text-[length:var(--type-caption)] text-[var(--color-muted)]">
                 Back to first item
               </span>
             </CardButton>
@@ -85,8 +99,8 @@ export function Carousel(props: CarouselProps) {
 }
 
 export function CarouselItem(props: CarouselItemProps) {
-  const { class: className, ...rest } = props;
-  return <li {...rest} class={item({ class: className })} />;
+  const { className, ...rest } = props;
+  return <li {...rest} className={item({ class: className })} />;
 }
 
 interface CarouselSkeletonProps {
@@ -96,18 +110,17 @@ interface CarouselSkeletonProps {
 
 export function CarouselSkeleton(props: CarouselSkeletonProps) {
   const { label, size } = props;
+  const { image, copy, title, subtitle } = skeletonCard({ size });
   return (
-    <output class="block" aria-busy="true">
-      <span class="sr-only">Loading {label.toLowerCase()}…</span>
+    <output className="block" aria-busy="true">
+      <span className="sr-only">Loading {label.toLowerCase()}…</span>
       <Carousel size={size} aria-hidden="true">
         {Array.from({ length: size === "wide" ? 4 : 6 }, (_, index) => (
           <CarouselItem key={index}>
-            <Skeleton class={size === "wide" ? "aspect-video" : "aspect-[2/3]"} />
-            <div class="space-y-1 px-1 pt-4">
-              <Skeleton class="h-[2.6em] w-4/5 text-[length:var(--type-card-title)]" />
-              <Skeleton
-                class={["h-[1.35em] w-1/2", "text-[length:var(--type-card-subtitle)]"].join(" ")}
-              />
+            <Skeleton className={image()} />
+            <div className={copy()}>
+              <Skeleton className={title()} />
+              <Skeleton className={subtitle()} />
             </div>
           </CarouselItem>
         ))}

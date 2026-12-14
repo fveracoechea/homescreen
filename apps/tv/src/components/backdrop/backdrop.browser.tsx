@@ -1,4 +1,4 @@
-import { render } from "preact";
+import { createRoot } from "react-dom/client";
 import { Backdrop } from "./backdrop";
 
 const image =
@@ -8,9 +8,8 @@ const image =
       '<rect width="1920" height="1080" fill="white"/></svg>',
   );
 
-render(
-  <Backdrop image={image} labelledBy="title" class="min-h-[36rem]">
+createRoot(document.getElementById("app") ?? document.body).render(
+  <Backdrop image={image} labelledBy="title" className="min-h-[36rem]">
     <h1 id="title">Bright banner artwork</h1>
   </Backdrop>,
-  document.getElementById("app") ?? document.body,
 );

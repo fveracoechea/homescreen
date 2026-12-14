@@ -1,10 +1,23 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { http, HttpResponse } from "msw/http";
 import { getResponse, type HttpHandler } from "msw";
+import { mediaHttp, readRpcSuccess } from "./media-http.test-helper";
 
 Bun.env.TMDB_API_ACCESS_TOKEN = "synthetic-test-token";
 delete Bun.env.ZIP_CODE;
-const { mediaApp } = await import("./main");
+const request = mediaHttp();
+
+function post(tag: string, payload: unknown = {}) {
+  return request("/media/rpc", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "null" },
+    body: JSON.stringify({ _tag: "Request", id: 0, tag, payload, headers: [] }),
+  });
+}
+
+async function read(tag: string, payload?: unknown) {
+  return readRpcSuccess(await post(tag, payload));
+}
 
 const handlers: HttpHandler[] = [];
 beforeEach(() => {
@@ -27,32 +40,28 @@ afterEach(() => {
 });
 
 test("packaged file-origin apps can read API errors without credentials", async () => {
-  const response = await mediaApp.request("/media/movies/0", {
-    headers: { origin: "null" },
-  });
+  const response = await post("Film", { id: "0" });
   expect(response.status).toBe(400);
   expect(response.headers.get("access-control-allow-origin")).toBe("*");
   expect(response.headers.has("access-control-allow-credentials")).toBe(false);
 });
 
 test("weather stays off without a server ZIP", async () => {
-  const response = await mediaApp.request("/media/weather");
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ weather: null });
+  expect(await read("Weather")).toEqual({ weather: null });
 });
 
 test("invalid app queries fail before any upstream request", async () => {
-  for (const path of [
-    "/media/catalog?category=evil",
-    "/media/catalog?api_key=secret",
-    "/media/movies/0",
-    "/media/movies/11?region=XX",
-    "/media/tv/0",
-    "/media/tv/22?region=XX",
-    "/media/tv/22?api_key=secret",
-    "/media/discovery?section=popular&category=today",
-  ]) {
-    expect((await mediaApp.request(path)).status).toBe(400);
+  for (const [tag, payload] of [
+    ["Catalog", { category: "evil" }],
+    ["Catalog", { api_key: "secret" }],
+    ["Film", { id: "0" }],
+    ["Film", { id: "11", region: "XX" }],
+    ["Show", { id: 0 }],
+    ["Show", { id: 22, region: "XX" }],
+    ["Show", { id: 22, api_key: "secret" }],
+    ["Discovery", { section: "popular", category: "today" }],
+  ] as const) {
+    expect((await post(tag, payload)).status).toBe(400);
   }
 });
 
@@ -73,16 +82,14 @@ test("catalogs return twenty non-adult films and never reuse server results", as
       });
     }),
   );
-  const first = await mediaApp.request("/media/catalog");
-  expect(await first.json()).toMatchObject({
+  expect(await read("Catalog")).toMatchObject({
     source: "live",
     items: [
       { id: 1, title: "Film 1-0", poster: null },
       ...Array.from({ length: 19 }, (_, index) => ({ id: index + 2 })),
     ],
   });
-  const second = await mediaApp.request("/media/catalog");
-  expect(await second.json()).toHaveProperty("items.0.title", "Film 2-0");
+  expect(await read("Catalog")).toHaveProperty("items.0.title", "Film 2-0");
   expect(calls).toBe(2);
 });
 
@@ -146,9 +153,7 @@ test("film details combine metadata, cast, official trailers and the selected re
       }),
     ),
   );
-  const response = await mediaApp.request("/media/movies/11?region=GB");
-  expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({
+  expect(await read("Film", { id: "11", region: "GB" })).toMatchObject({
     source: "live",
     region: "GB",
     film: {
@@ -166,7 +171,7 @@ test("film details combine metadata, cast, official trailers and the selected re
       free: [{ id: 8, name: "Free", logo: "https://image.tmdb.org/t/p/w185/logo.png" }],
     },
   });
-  expect(await (await mediaApp.request("/media/movies/11")).json()).toMatchObject({
+  expect(await read("Film", { id: "11" })).toMatchObject({
     region: "US",
     availability: null,
   });
@@ -231,9 +236,7 @@ test("TV details include series credits and ordered season summaries with Specia
       }),
     ),
   );
-  const response = await mediaApp.request("/media/tv/22?region=GB");
-  expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({
+  expect(await read("Show", { id: 22, region: "GB" })).toMatchObject({
     source: "live",
     region: "GB",
     show: {
@@ -265,7 +268,7 @@ test("TV details include series credits and ordered season summaries with Specia
       buy: [{ id: 9, name: "Buy", logo: null }],
     },
   });
-  expect(await (await mediaApp.request("/media/tv/22")).json()).toMatchObject({
+  expect(await read("Show", { id: 22 })).toMatchObject({
     region: "US",
     availability: null,
   });
@@ -297,9 +300,7 @@ test.each([
       HttpResponse.json({ results: {} }),
     ),
   );
-  const response = await mediaApp.request("/media/tv/22");
-  expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({
+  expect(await read("Show", { id: 22 })).toMatchObject({
     show: {
       firstAirDate: "",
       runtimes: [],
@@ -369,14 +370,8 @@ test.each(["foreign-only", "blank", "missing", "unavailable"])(
             }),
       ),
     );
-    for (const [path, field] of [
-      ["/media/movies/11", "film"],
-      ["/media/tv/22", "show"],
-    ] as const) {
-      const response = await mediaApp.request(path);
-      expect(response.status).toBe(200);
-      expect(await response.json()).toHaveProperty(`${field}.certification`, null);
-    }
+    expect(await read("Film", { id: "11" })).toHaveProperty("film.certification", null);
+    expect(await read("Show", { id: 22 })).toHaveProperty("show.certification", null);
   },
 );
 
@@ -403,9 +398,9 @@ test.each(["upstream", "adult", "wrong-id", "incomplete"])(
         HttpResponse.json({ results: {} }),
       ),
     );
-    const response = await mediaApp.request("/media/tv/22");
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ error: "Movie data is unavailable" });
+    const response = await post("Show", { id: 22 });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(unavailable);
   },
 );
 
@@ -428,18 +423,14 @@ test("discovery excludes people and adult media and selects monetization by regi
       return HttpResponse.json({ results: [{ id: 5, title: "Streaming" }] });
     }),
   );
-  expect(
-    await (await mediaApp.request("/media/discovery?section=trending&category=today")).json(),
-  ).toMatchObject({
+  expect(await read("TrendingToday")).toMatchObject({
     items: [
       { title: "Film", kind: "movie" },
       { title: "Series", kind: "tv", year: "2026" },
     ],
   });
   expect(
-    await (
-      await mediaApp.request("/media/discovery?section=popular&category=streaming&region=GB")
-    ).json(),
+    await read("Discovery", { section: "popular", category: "streaming", region: "GB" }),
   ).toMatchObject({ items: [{ title: "Streaming" }] });
 });
 
@@ -450,15 +441,23 @@ test("upstream failures expose only the app error and allow a later successful r
       () => new HttpResponse("private-upstream-secret", { status: 401 }),
     ),
   );
-  const failed = await mediaApp.request("/media/catalog?category=popular");
-  expect(failed.status).toBe(503);
-  expect(await failed.json()).toEqual({ error: "Movie data is unavailable" });
+  const failed = await post("Catalog", { category: "popular" });
+  expect(failed.status).toBe(200);
+  expect(await failed.json()).toEqual(unavailable);
   handlers.unshift(
     http.get("https://api.themoviedb.org/3/movie/popular", () =>
       HttpResponse.json({ results: [{ id: 11, title: "Recovered" }] }),
     ),
   );
-  expect(await (await mediaApp.request("/media/catalog?category=popular")).json()).toMatchObject({
+  expect(await read("Catalog", { category: "popular" })).toMatchObject({
     items: [{ title: "Recovered" }],
   });
 });
+
+const unavailable = [
+  {
+    _tag: "Exit",
+    requestId: 0,
+    exit: { _tag: "Failure", cause: [{ _tag: "Fail", error: { _tag: "MediaUnavailable" } }] },
+  },
+];

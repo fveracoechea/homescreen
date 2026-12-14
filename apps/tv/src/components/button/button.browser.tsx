@@ -1,4 +1,5 @@
-import { createRef, render } from "preact";
+import { createRoot } from "react-dom/client";
+import { createRef, type MouseEvent } from "react";
 import { Button, ButtonLink } from "./button";
 import { IconButton } from "../icon-button/icon-button";
 import { Tabs } from "../tabs/tabs";
@@ -17,7 +18,7 @@ function RefreshIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      stroke-width="2"
+      strokeWidth="2"
       focusable="false"
     >
       <title>Decorative refresh</title>
@@ -26,19 +27,19 @@ function RefreshIcon() {
   );
 }
 
-function recordIcon(event: MouseEvent) {
+function recordIcon(event: MouseEvent<HTMLButtonElement>) {
   document
     .getElementById("icon-events")
     ?.append(`${event.type}:${event.isTrusted}:${event.currentTarget === iconRef.current};`);
 }
 
-function record(event: MouseEvent) {
+function record(event: MouseEvent<HTMLButtonElement>) {
   document
     .getElementById("events")
     ?.append(`${event.type}:${event.isTrusted}:${event.currentTarget === ref.current};`);
 }
 
-render(
+createRoot(root).render(
   <main>
     <h1>Button examples</h1>
     <Button id="enabled" ref={ref} onClick={record}>
@@ -89,9 +90,8 @@ render(
       onSelect={() => {}}
     />
     <Input id="focus-input" aria-label="Search examples" />
-    <div class="w-40">
+    <div className="w-40">
       <PortraitCard id="focus-portrait" name="Amy Adams" description="Louise Banks" image={null} />
     </div>
   </main>,
-  root,
 );

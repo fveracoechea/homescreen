@@ -7,12 +7,14 @@ export function desktopAssertions({
   url,
   directory,
   requests,
+  scriptRequests,
   waitFor,
 }: {
   view: Bun.WebView;
   url: string;
   directory: string;
   requests: readonly string[];
+  scriptRequests: ReadonlySet<string>;
   waitFor: (expression: string) => Promise<void>;
 }) {
   async function heading(text: string) {
@@ -41,6 +43,9 @@ export function desktopAssertions({
     if (initial) await heading(initial === "/settings" ? "Settings" : "Screen not found");
     else await offlineHome();
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
+    expect(
+      await view.evaluate("Array.from(document.scripts, ({ type, src }) => ({ type, src }))"),
+    ).toEqual([{ type: "", src: new URL("./main.js", url).href }]);
     if (!initial) {
       expect(
         await view.evaluate(`Array.from(document.querySelectorAll('nav a'), link => ({
@@ -93,6 +98,7 @@ export function desktopAssertions({
     await clickNavigation("nav a:nth-child(2)");
     await heading("Settings");
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
+    expect([...scriptRequests]).toEqual([new URL("./main.js", url).href]);
     expect(requests).toEqual([]);
   }
 

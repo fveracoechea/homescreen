@@ -1,7 +1,8 @@
+import "../../testing/dom";
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
-import { act } from "preact/test-utils";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
 import { Navigation } from "./main";
 import { Carousel, CarouselItem } from "../../components/carousel/carousel";
 
@@ -9,10 +10,11 @@ test("the public scope moves actual focus across semantic rows without wrapping"
   const browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   try {
-    await act(() =>
-      render(
+    await act(async () =>
+      rootView.render(
         <Navigation.UI.Scope path="/">
           <button data-nav-id="one" data-nav-row="shell" data-nav-action="one">
             One
@@ -24,7 +26,6 @@ test("the public scope moves actual focus across semantic rows without wrapping"
             Three
           </button>
         </Navigation.UI.Scope>,
-        root,
       ),
     );
     const controls = root.querySelectorAll("button");
@@ -47,7 +48,7 @@ test("the public scope moves actual focus across semantic rows without wrapping"
     expect(document.activeElement === controls[2]).toBe(true);
     expect(press("Tab")).toBe(false);
   } finally {
-    render(null, root);
+    act(() => rootView.unmount());
     await browser.happyDOM.close();
   }
 });
@@ -56,10 +57,11 @@ test("the end action takes focus back to the first eligible item", async () => {
   const browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   try {
-    await act(() =>
-      render(
+    await act(async () =>
+      rootView.render(
         <Navigation.UI.Scope path="/">
           <Carousel aria-label="Titles" navigationRow="titles">
             {["disabled", "first", "last"].map((id) => (
@@ -76,7 +78,6 @@ test("the end action takes focus back to the first eligible item", async () => {
             ))}
           </Carousel>
         </Navigation.UI.Scope>,
-        root,
       ),
     );
     root.querySelector<HTMLButtonElement>('[data-nav-id="last"]')?.focus();
@@ -91,7 +92,7 @@ test("the end action takes focus back to the first eligible item", async () => {
     root.querySelector<HTMLButtonElement>("[data-nav-rail-end]")?.click();
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("first");
   } finally {
-    render(null, root);
+    act(() => rootView.unmount());
     await browser.happyDOM.close();
   }
 });

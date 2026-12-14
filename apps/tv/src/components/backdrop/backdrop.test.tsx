@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { render } from "preact-render-to-string";
+import { renderToStaticMarkup as render } from "react-dom/server";
 import { Backdrop } from "./backdrop";
 
 test("full-width TMDB backdrops use originals with smaller screen alternatives", () => {
@@ -11,10 +11,10 @@ test("full-width TMDB backdrops use originals with smaller screen alternatives",
   expect(markup).toContain('src="https://image.tmdb.org/t/p/original/backdrop.jpg"');
   expect(markup).toContain('media="(max-width: 1280px)"');
   expect(markup).toContain(
-    'srcset="https://image.tmdb.org/t/p/w780/backdrop.jpg 780w, https://image.tmdb.org/t/p/w1280/backdrop.jpg 1280w"',
+    'srcSet="https://image.tmdb.org/t/p/w780/backdrop.jpg 780w, https://image.tmdb.org/t/p/w1280/backdrop.jpg 1280w"',
   );
   expect(markup).toContain('sizes="100vw"');
-  expect(markup).toContain('fetchpriority="high"');
+  expect(markup).toMatch(/fetchpriority="high"/i);
   expect(markup).toContain('aria-labelledby="title"');
 });
 

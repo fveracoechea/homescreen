@@ -1,11 +1,14 @@
+import "../../../testing/dom";
 import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
-import { act } from "preact/test-utils";
-import { App } from "../../../App";
-import { FileLocationProvider } from "../../../lib/file-location";
-import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
-import { mediaResponse } from "../../../testing/media-fixtures";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
+import { RouterProvider } from "@tanstack/react-router";
+import { createFileHistory } from "../../../lib/file-history";
+import { createTvRouter } from "../../../router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { discoveryRpcResponse, mediaResponse } from "../../../testing/media-fixtures";
+import { showRpcResponse } from "../../../testing/show-rpc-fixture";
 
 async function mount(route: string, live = false) {
   const browser = new Window({
@@ -18,22 +21,25 @@ async function mount(route: string, live = false) {
   });
   const wire = !live
     ? spyOn(globalThis, "fetch").mockImplementation(
-        Object.assign(async (input: RequestInfo | URL) => mediaResponse(input), {
-          preconnect: globalThis.fetch.preconnect,
-        }),
+        Object.assign(
+          async (input: RequestInfo | URL, init?: RequestInit) => mediaResponse(input, init),
+          {
+            preconnect: globalThis.fetch.preconnect,
+          },
+        ),
       )
     : undefined;
   const client = new QueryClient();
   const root = document.createElement("div");
+  const rootView = createRoot(root);
+  const history = createFileHistory();
+  const router = createTvRouter(client, history);
   document.body.append(root);
-  await act(() =>
-    render(
+  await act(async () =>
+    rootView.render(
       <QueryClientProvider client={client}>
-        <FileLocationProvider>
-          <App />
-        </FileLocationProvider>
+        <RouterProvider router={router} />
       </QueryClientProvider>,
-      root,
     ),
   );
   if (!live)
@@ -44,7 +50,8 @@ async function mount(route: string, live = false) {
     root,
     browser,
     async dispose() {
-      await act(() => render(null, root));
+      await act(async () => rootView.unmount());
+      history.destroy();
       client.clear();
       wire?.mockRestore();
       await browser.happyDOM.close();
@@ -157,9 +164,13 @@ async function flush() {
 
 test("live TV details place informational season cards between watch options and cast", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(async () => Response.json(liveDetails), {
-      preconnect: globalThis.fetch.preconnect,
-    }),
+    Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) =>
+        (await showRpcResponse(new Request(input, init), () => liveDetails)) ?? Response.error(),
+      {
+        preconnect: globalThis.fetch.preconnect,
+      },
+    ),
   );
   const page = await mount("/tv/22", true);
   try {
@@ -221,8 +232,8 @@ test("live TV details place informational season cards between watch options and
 test("future seasons retain the planned date and show Not released instead of episode count", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
-      async () =>
-        Response.json({
+      async (input: RequestInfo | URL, init?: RequestInit) =>
+        (await showRpcResponse(new Request(input, init), () => ({
           ...liveDetails,
           show: {
             ...liveDetails.show,
@@ -238,7 +249,7 @@ test("future seasons retain the planned date and show Not released instead of ep
               },
             ],
           },
-        }),
+        }))) ?? Response.error(),
       { preconnect: globalThis.fetch.preconnect },
     ),
   );
@@ -257,9 +268,13 @@ test("future seasons retain the planned date and show Not released instead of ep
 
 test("TV header places its kind above the title and certification and genres below", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(async () => Response.json(liveDetails), {
-      preconnect: globalThis.fetch.preconnect,
-    }),
+    Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) =>
+        (await showRpcResponse(new Request(input, init), () => liveDetails)) ?? Response.error(),
+      {
+        preconnect: globalThis.fetch.preconnect,
+      },
+    ),
   );
   const page = await mount("/tv/22", true);
   try {
@@ -289,16 +304,17 @@ test("TV header places its kind above the title and certification and genres bel
 test("live TV cards open internal details and Back restores the selected category and card focus", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
-      async (input: RequestInfo | URL) => {
-        const path = new URL(new Request(input).url).pathname;
-        return Response.json(
-          path === "/media/tv/22"
-            ? liveDetails
-            : {
-                source: "live",
-                items: [{ ...liveDetails.show, kind: "tv", trailer: null }],
-              },
-        );
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        const path = new URL(request.url).pathname;
+        if (path !== "/media/rpc") return mediaResponse(request);
+        const show = await showRpcResponse(request, () => liveDetails);
+        if (show) return show;
+        const { id, title, overview, year, artwork, poster } = liveDetails.show;
+        return discoveryRpcResponse(request, {
+          source: "live",
+          items: [{ id, title, overview, year, artwork, poster, kind: "tv", trailer: null }],
+        });
       },
       { preconnect: globalThis.fetch.preconnect },
     ),
@@ -309,9 +325,9 @@ test("live TV cards open internal details and Back restores the selected categor
     const link = page.root.querySelector<HTMLAnchorElement>('[data-nav-id="popular-tv-22"]');
     expect(link?.getAttribute("target")).toBeNull();
     expect(link?.href).toContain("%2Ftv%2F22");
-    await act(() => link?.focus());
+    await act(async () => link?.focus());
     await flush();
-    await act(() => link?.click());
+    await act(async () => link?.click());
     await flush();
     expect(page.root.querySelector("#show-title")?.textContent).toBe("Live series");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
@@ -330,11 +346,11 @@ test("live TV cards open internal details and Back restores the selected categor
       await flush();
     }
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("popular-tv-22");
-    await act(() =>
+    await act(async () =>
       page.root.querySelector<HTMLAnchorElement>('[data-nav-id="popular-tv-22"]')?.click(),
     );
     await flush();
-    await act(() =>
+    await act(async () =>
       page.root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]')?.click(),
     );
     await flush();
@@ -350,25 +366,25 @@ test("TV details always use US availability and retain the Home return location"
   const regions: (string | null)[] = [];
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
-      async (input: RequestInfo | URL) => {
-        const region = new URL(new Request(input).url).searchParams.get("region");
-        regions.push(region);
-        return Response.json({
-          ...liveDetails,
-          region,
-          availability: {
-            ...liveDetails.availability,
-            flatrate: [{ id: 8, name: `${region} Stream`, logo: null }],
-          },
-          show: {
-            ...liveDetails.show,
-            certification: null,
-            genres: [],
-            seasonSummaries: [],
-            runtimes: [],
-          },
-        });
-      },
+      async (input: RequestInfo | URL, init?: RequestInit) =>
+        (await showRpcResponse(new Request(input, init), ({ region = "US" }) => {
+          regions.push(region);
+          return {
+            ...liveDetails,
+            region,
+            availability: {
+              ...liveDetails.availability,
+              flatrate: [{ id: 8, name: `${region} Stream`, logo: null }],
+            },
+            show: {
+              ...liveDetails.show,
+              certification: null,
+              genres: [],
+              seasonSummaries: [],
+              runtimes: [],
+            },
+          };
+        })) ?? Response.error(),
       { preconnect: globalThis.fetch.preconnect },
     ),
   );
@@ -417,11 +433,15 @@ test("TV loading and failure retain shell navigation and expose a working retry"
     );
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-tv-details");
     wire.mockImplementation(
-      Object.assign(async () => Response.json(liveDetails), {
-        preconnect: globalThis.fetch.preconnect,
-      }),
+      Object.assign(
+        async (input: RequestInfo | URL, init?: RequestInit) =>
+          (await showRpcResponse(new Request(input, init), () => liveDetails)) ?? Response.error(),
+        {
+          preconnect: globalThis.fetch.preconnect,
+        },
+      ),
     );
-    await act(() =>
+    await act(async () =>
       page.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-tv-details"]')?.click(),
     );
     await flush();
@@ -438,7 +458,9 @@ test("unknown TV deep links retain an actionable home recovery", async () => {
   const { root } = fixture;
   try {
     expect(root.querySelector("h1")?.textContent).toBe("Unable to load TV details");
-    await act(() => root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]')?.click());
+    await act(async () =>
+      root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]')?.click(),
+    );
     await flush();
     await flush();
     expect(root.querySelector("h1")?.id).toBe("home-heading");

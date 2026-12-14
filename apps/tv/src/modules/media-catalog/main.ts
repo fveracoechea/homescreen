@@ -1,44 +1,41 @@
-import { hc, type InferRequestType, type InferResponseType } from "hono/client";
-import type { MediaAppType } from "@homescreen/server/rpc";
-import { useQuery, queryOptions, useQueryClient, type QueryState } from "@tanstack/preact-query";
-import { useCallback } from "preact/hooks";
-import { useSyncExternalStore } from "preact/compat";
-import { Env } from "../../env";
+import { useQuery, queryOptions, useQueryClient, type QueryState } from "@tanstack/react-query";
+import { useCallback, useSyncExternalStore } from "react";
+import { Effect, Schema } from "effect";
+import {
+  MediaIdText,
+  MediaUnavailable,
+  type DiscoveryInput,
+  type DiscoveryItem as DiscoveryItemSchema,
+  type FilmInput as FilmRequest,
+  type FilmOutput,
+  type ShowOutput,
+  type TrendingTodayInput,
+} from "@homescreen/contracts/media/main";
+import { MediaApi } from "../media-api/main";
+import { runtime } from "../../runtime";
+import { detailValue, InvalidMediaId, type DetailQueryError } from "./detail-error";
+export type LiveFilmDetails = typeof FilmOutput.Type;
 
-function client() {
-  return hc<MediaAppType>(Env.apiUrl || location.origin);
+export type LiveShowDetails = typeof ShowOutput.Type;
+
+export type DiscoveryItem = typeof DiscoveryItemSchema.Type;
+
+type TodayRegion = typeof TrendingTodayInput.Type;
+interface TodayDiscoveryQuery extends TodayRegion {
+  section: "trending";
+  category: "today";
 }
 
-type Client = ReturnType<typeof client>;
-type CatalogData = InferResponseType<Client["media"]["catalog"]["$get"], 200>;
-export type LiveFilmDetails = InferResponseType<Client["media"]["movies"][":id"]["$get"], 200>;
+export type DiscoveryQuery = typeof DiscoveryInput.Type | TodayDiscoveryQuery;
 
-export type LiveShowDetails = InferResponseType<Client["media"]["tv"][":id"]["$get"], 200>;
-
-export type LiveMovieCard = CatalogData["items"][number];
-
-export type DiscoveryItem = InferResponseType<
-  Client["media"]["discovery"]["$get"],
-  200
->["items"][number];
-
-type DiscoveryRequest = InferRequestType<Client["media"]["discovery"]["$get"]>["query"];
-export type DiscoveryQuery = Omit<DiscoveryRequest, "region"> & {
-  region?: DiscoveryRequest["region"];
-};
-
-interface CatalogInput<Selected = CatalogData> {
-  category: InferRequestType<Client["media"]["catalog"]["$get"]>["query"]["category"];
-  select?: (data: CatalogData) => Selected;
-}
 interface FilmInput<Selected = LiveFilmDetails> {
   id?: string | undefined;
-  region?: InferRequestType<Client["media"]["movies"][":id"]["$get"]>["query"]["region"];
+  region?: (typeof FilmRequest.Type)["region"];
   select?: (data: LiveFilmDetails) => Selected;
 }
 interface ShowInput {
   id?: string | undefined;
-  region: InferRequestType<Client["media"]["tv"][":id"]["$get"]>["query"]["region"];
+  region: LiveShowDetails["region"] | undefined;
 }
 
 interface MediaReadState {
@@ -55,34 +52,22 @@ const liveReadOptions = {
 } as const;
 
 const discoveryKey = ["live-media", "discovery"] as const;
-
-function catalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
-  const { select, category } = input;
-  const query = { category };
-  return queryOptions({
-    queryKey: ["live-media", "catalog", query],
-    queryFn: async ({ signal }) => {
-      const response = await client().media.catalog.$get({ query }, { init: { signal } });
-      if (!response.ok) throw new Error("Movie data is unavailable");
-      return response.json();
-    },
-    ...liveReadOptions,
-    ...(select ? { select } : {}),
-  });
-}
+const isMediaId = Schema.is(MediaIdText);
 
 function film<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
   const { id, region = "US", select } = input;
-  return queryOptions({
+  return queryOptions<LiveFilmDetails, DetailQueryError, Selected>({
     queryKey: ["live-media", "film", id, region],
     queryFn: async ({ signal }) => {
-      if (!id) throw new Error("Choose a film");
-      const response = await client().media.movies[":id"].$get(
-        { param: { id }, query: { region } },
-        { init: { signal } },
+      if (!isMediaId(id)) throw new InvalidMediaId();
+      const exit = await runtime.runPromiseExit(
+        Effect.gen(function* () {
+          const api = yield* MediaApi;
+          return yield* api.Film({ id, region });
+        }),
+        { signal },
       );
-      if (!response.ok) throw new Error("Movie data is unavailable");
-      return response.json();
+      return detailValue(exit);
     },
     ...liveReadOptions,
     ...(select ? { select } : {}),
@@ -93,34 +78,43 @@ function discovery(input: DiscoveryQuery) {
   const query = { ...input, region: input.region ?? "US" };
   return queryOptions({
     queryKey: [...discoveryKey, query],
-    queryFn: async ({ signal }) => {
-      const response = await client().media.discovery.$get({ query }, { init: { signal } });
-      if (!response.ok) throw new Error("Movie data is unavailable");
-      return response.json();
-    },
+    queryFn: ({ signal }) =>
+      runtime.runPromise(
+        Effect.gen(function* () {
+          const api = yield* MediaApi;
+          return yield* query.section === "trending" && query.category === "today"
+            ? api.TrendingToday({ region: query.region })
+            : api.Discovery(query);
+        }).pipe(
+          Effect.catchTag("RpcClientError", () => new MediaUnavailable()),
+          Effect.catchDefect(() => new MediaUnavailable()),
+        ),
+        { signal },
+      ),
     ...liveReadOptions,
   });
 }
 
 function show(input: ShowInput) {
   const { id, region } = input;
-  return queryOptions({
+  return queryOptions<LiveShowDetails, DetailQueryError>({
     queryKey: ["live-media", "show", id, region],
     queryFn: async ({ signal }) => {
-      if (!id) throw new Error("Choose a TV show");
-      const response = await client().media.tv[":id"].$get(
-        { param: { id }, query: { region } },
-        { init: { signal } },
+      if (!isMediaId(id)) throw new InvalidMediaId();
+      const exit = await runtime.runPromiseExit(
+        Effect.gen(function* () {
+          const api = yield* MediaApi;
+          return yield* api.Show({ id: Number(id), ...(region === undefined ? {} : { region }) });
+        }),
+        { signal },
       );
-      if (!response.ok) throw new Error("TV data is unavailable");
-      return response.json();
+      return detailValue(exit);
     },
     ...liveReadOptions,
   });
 }
 
 export const MediaCatalog = {
-  catalog,
   film,
   discovery,
   show,
@@ -150,9 +144,6 @@ export const MediaCatalog = {
   },
   useShow(input: ShowInput) {
     return useQuery(show(input));
-  },
-  useCatalog<Selected = CatalogData>(input: CatalogInput<Selected>) {
-    return useQuery(catalog(input));
   },
   useFilm<Selected = LiveFilmDetails>(input: FilmInput<Selected>) {
     return useQuery(film(input));

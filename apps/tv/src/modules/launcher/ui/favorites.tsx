@@ -1,22 +1,24 @@
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { useSyncExternalStore } from "preact/compat";
-import { ArrowDownIcon, ArrowUpIcon, PinIcon, XIcon } from "lucide-preact";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowDownIcon, ArrowUpIcon, PinIcon, XIcon } from "lucide-react";
 import { tv } from "tailwind-variants";
+import { Match, Result } from "effect";
 import { Button } from "../../../components/button/button";
 import { Card } from "../../../components/card/card";
 import { Field, Input } from "../../../components/form/form";
 import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
 import { favoritesFor } from "../store";
-import { Inventory, type InventoryState, type LauncherRuntime } from "../inventory";
+import { Inventory, type InventoryState } from "../inventory";
 import type { Favorite } from "../policy";
-import { adapterFor, type TvAdapter } from "../adapter";
+import { tvHost } from "../../../runtime";
+import type { TvAdapter } from "../host";
 import { catalogByTarget } from "../catalog";
 import { Checks, scopeFor } from "../checks";
 import { Targets } from "./targets";
 import { CustomEditor } from "./custom-editor";
 import { DeleteConfirmation } from "./delete-confirmation";
 import { AppLogo } from "./app-logo";
+import { editFailureMessage, preferenceWarnings } from "./edit-feedback";
 
 const styles = tv({
   slots: {
@@ -76,11 +78,11 @@ interface AppIdentityProps {
 function AppIdentity(props: AppIdentityProps) {
   const { app, subtitle } = props;
   return (
-    <div class={classes.identity()}>
-      <span class={classes.icon()} aria-hidden="true">
+    <div className={classes.identity()}>
+      <span className={classes.icon()} aria-hidden="true">
         <AppLogo appId={app.appId} />
       </span>
-      <div class={classes.name()}>
+      <div className={classes.name()}>
         <Text as="h3" size="body">
           {app.name}
         </Text>
@@ -117,13 +119,13 @@ function PinnedApp(props: PinnedAppProps) {
   };
   return (
     <li>
-      <Card class={classes.row()}>
+      <Card className={classes.row()}>
         <AppIdentity app={app} />
-        <div class={classes.controls()}>
+        <div className={classes.controls()}>
           <Button
             {...navigation}
             variant="secondary"
-            class={classes.iconButton()}
+            className={classes.iconButton()}
             data-action="earlier"
             data-nav-id={JSON.stringify([app.appId, "earlier"])}
             data-nav-action="earlier"
@@ -136,7 +138,7 @@ function PinnedApp(props: PinnedAppProps) {
           <Button
             {...navigation}
             variant="secondary"
-            class={classes.iconButton()}
+            className={classes.iconButton()}
             data-action="later"
             data-nav-id={JSON.stringify([app.appId, "later"])}
             data-nav-action="later"
@@ -174,7 +176,7 @@ function PinnedApp(props: PinnedAppProps) {
           )}
         </div>
         {canChooseTarget && (
-          <div id={targetPanel} hidden={!showTargets} class="w-full">
+          <div id={targetPanel} hidden={!showTargets} className="w-full">
             {showTargets && <Targets app={app} adapter={adapter} />}
           </div>
         )}
@@ -183,7 +185,7 @@ function PinnedApp(props: PinnedAppProps) {
   );
 }
 
-interface FavoritesProps extends Partial<LauncherRuntime> {
+interface FavoritesProps {
   adapter?: TvAdapter;
 }
 
@@ -224,16 +226,16 @@ function CustomManagement(props: CustomManagementProps) {
         <DeleteConfirmation app={editor.app} complete={completeDelete} />
       )}
       {customApps.length > 0 && (
-        <section aria-label="Custom apps" class={classes.column()}>
+        <section aria-label="Custom apps" className={classes.column()}>
           <Text as="h2" size="heading">
             Custom apps
           </Text>
-          <ul class={classes.list()}>
+          <ul className={classes.list()}>
             {customApps.map((app) => (
               <li key={app.appId}>
-                <Card class={classes.row()}>
+                <Card className={classes.row()}>
                   <AppIdentity app={app} subtitle={app.appId} />
-                  <div class={classes.controls()}>
+                  <div className={classes.controls()}>
                     <Button
                       variant="secondary"
                       data-app-id={app.appId}
@@ -270,7 +272,7 @@ function CustomManagement(props: CustomManagementProps) {
 }
 
 export function Favorites(props: FavoritesProps) {
-  const { mode = "auto", adapter = adapterFor({ host: window, mode }) } = props;
+  const { adapter = tvHost } = props;
   return (
     <Checks key={scopeFor(adapter)} adapter={adapter}>
       <Picker
@@ -330,9 +332,12 @@ export function Picker(props: PickerProps) {
   });
 
   function pin(app: Favorite) {
-    const problem = store.add(app);
-    setError(problem);
-    if (problem) return;
+    const result = store.add(app);
+    if (Result.isFailure(result)) {
+      setError(editFailureMessage(result.failure));
+      return;
+    }
+    setError("");
     const index = available.findIndex((item) => item.appId === app.appId);
     const next = available[index + 1] ?? available[index - 1];
     pendingFocus.current = next
@@ -346,7 +351,7 @@ export function Picker(props: PickerProps) {
     const app = favorites[index];
     if (!app) return;
     const next = favorites[index + 1] ?? favorites[index - 1];
-    store.remove(appId);
+    const result = store.remove(appId);
     const visible = Inventory.available({
       inventory: pickerInventory,
       favorites: store.getSnapshot().favorites,
@@ -357,27 +362,35 @@ export function Picker(props: PickerProps) {
       : adding && visible
         ? { appId, action: "pin" }
         : "add-apps";
+    if (Result.isFailure(result)) {
+      setError(editFailureMessage(result.failure));
+      setNotice("");
+      return;
+    }
     setError("");
     setNotice(`${app.name} unpinned.`);
   }
 
   function move(input: { appId: string; direction: -1 | 1 }) {
     const { appId, direction } = input;
-    const index = favorites.findIndex((app) => app.appId === appId);
-    const app = favorites[index];
-    const nextIndex = index + direction;
-    if (!app || nextIndex < 0 || nextIndex >= favorites.length) return;
+    const result = store.move(appId, direction);
+    if (Result.isFailure(result)) {
+      setError(editFailureMessage(result.failure));
+      setNotice("");
+      return;
+    }
+    const { favorite, position, total } = result.success;
     const action =
-      nextIndex === 0
+      position === 1
         ? "later"
-        : nextIndex === favorites.length - 1
+        : position === total
           ? "earlier"
           : direction === -1
             ? "earlier"
             : "later";
     pendingFocus.current = { appId, action };
-    store.move(appId, direction);
-    setNotice(`${app.name} moved to position ${nextIndex + 1}.`);
+    setError("");
+    setNotice(`${favorite.name} moved to position ${position}.`);
   }
 
   function browse() {
@@ -406,10 +419,28 @@ export function Picker(props: PickerProps) {
 
   function completeDelete(confirmed: boolean) {
     if (editor?.kind !== "delete") return;
-    if (confirmed) store.deleteCustom(editor.app.appId);
-    pendingFocus.current = confirmed ? "add-custom" : { appId: editor.app.appId, action: "delete" };
+    const { appId } = editor.app;
     setEditor(null);
-    setNotice(confirmed ? "Custom app and its favorite deleted." : "Custom app kept.");
+    if (!confirmed) {
+      pendingFocus.current = { appId, action: "delete" };
+      setNotice("Custom app kept.");
+      return;
+    }
+    const result = store.deleteCustom(appId);
+    if (Result.isFailure(result)) {
+      const stillPinned = store.getSnapshot().favorites.some((app) => app.appId === appId);
+      pendingFocus.current = stillPinned ? { appId, action: "remove" } : "add-custom";
+      setError(
+        Match.valueTags(result.failure, {
+          CustomAppRemoved: () => "This custom app was already removed. No pins were changed.",
+        }),
+      );
+      setNotice("");
+      return;
+    }
+    pendingFocus.current = "add-custom";
+    setError("");
+    setNotice("Custom app and its favorite deleted.");
   }
 
   return (
@@ -436,13 +467,13 @@ export function Picker(props: PickerProps) {
           section.current?.querySelector<HTMLButtonElement>("button:focus") ?? null;
       }}
     >
-      {warning && <output>{warning}</output>}
+      {warning && <output>{preferenceWarnings[warning]}</output>}
       {error && <p role="alert">{error}</p>}
       <div id="app-picker" hidden={!adding}>
         {adding && (
-          <div class={classes.column()}>
-            <div class={classes.search()}>
-              <div class={classes.searchField()}>
+          <div className={classes.column()}>
+            <div className={classes.search()}>
+              <div className={classes.searchField()}>
                 <Field htmlFor="app-search" label="Search available apps">
                   <Input
                     ref={searchInput}
@@ -454,7 +485,7 @@ export function Picker(props: PickerProps) {
                     value={search}
                     onInput={(event) => setSearch(event.currentTarget.value)}
                     onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.isComposing) {
+                      if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                         event.preventDefault();
                         browse();
                       }
@@ -476,10 +507,10 @@ export function Picker(props: PickerProps) {
                 Clear
               </Button>
             </div>
-            <ul class={classes.list()} aria-label="Available apps">
+            <ul className={classes.list()} aria-label="Available apps">
               {available.map((app, index) => (
                 <li key={app.appId}>
-                  <Card class={classes.row()}>
+                  <Card className={classes.row()}>
                     <AppIdentity app={app} />
                     <Button
                       variant="secondary"
@@ -511,11 +542,11 @@ export function Picker(props: PickerProps) {
           </div>
         )}
       </div>
-      <div class={classes.column()}>
+      <div className={classes.column()}>
         <Text as="p" size="caption" tone="muted">
           Your Home order. Changes save automatically on this device.
         </Text>
-        <ol class={classes.list()} aria-label="Pinned apps">
+        <ol className={classes.list()} aria-label="Pinned apps">
           {favorites.map((app, index) => (
             <PinnedApp
               key={catalogByTarget.get(app.appId)?.appId ?? app.appId}
@@ -537,12 +568,12 @@ export function Picker(props: PickerProps) {
       <CustomManagement
         editor={editor}
         customApps={customApps}
-        adapter={adapter ?? adapterFor({ host: window, mode: "auto" })}
+        adapter={adapter ?? tvHost}
         open={setEditor}
         completeEdit={completeEdit}
         completeDelete={completeDelete}
       />
-      <output class={classes.notice()}>{notice}</output>
+      <output className={classes.notice()}>{notice}</output>
     </Section>
   );
 }

@@ -1,112 +1,81 @@
-import { Hono } from "hono";
-import { logger } from "hono/logger";
-import { cors } from "hono/cors";
-import { validator } from "hono/validator";
-import {
-  CatalogQuery,
-  FilmParams,
-  FilmQuery,
-  DiscoveryQuery,
-  ShowParams,
-  ShowQuery,
-} from "@homescreen/contracts/media-catalog/schemas";
-import { WeatherOutput } from "@homescreen/contracts/weather/schemas";
+import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
+import { Config, Effect, Layer, Schema, SchemaTransformation } from "effect";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { RpcSerialization, RpcServer } from "effect/rpc";
+import { MediaRpcs, WeatherUnavailable } from "@homescreen/contracts/media/main";
 import { MediaCatalog } from "./modules/media-catalog/main";
 import { Weather } from "./modules/weather/main";
-import { Env } from "./env";
+import { admitRpc } from "./rpc-http";
+import { redactDetail, redactMedia, redactRpc } from "./rpc-errors";
 
-export const mediaApp = new Hono()
-  .basePath("/media")
-  .use(cors({ origin: "*", allowMethods: ["GET", "OPTIONS"], credentials: false }))
-  .use(logger((message) => console.log(message.replace(/[?#]\S*/g, ""))))
-  .use(async (context, next) => {
-    await next();
-    context.header("cache-control", "no-store");
-    context.header("x-content-type-options", "nosniff");
-  })
-  .onError((_error, context) => context.json({ error: "Movie data is unavailable" }, 503))
-  .get("/weather", async (context) => {
-    try {
-      return context.json(WeatherOutput.parse({ weather: await Weather.read() }));
-    } catch {
-      return context.json({ error: "Weather is unavailable" }, 503);
-    }
-  })
-  .get(
-    "/discovery",
-    validator("query", (value, context) => {
-      const parsed = DiscoveryQuery.safeParse(value);
-      return parsed.success ? parsed.data : context.json({ error: "Invalid discovery query" }, 400);
-    }),
-    async (context) =>
-      context.json(
-        await MediaCatalog.discovery({
-          ...context.req.valid("query"),
-          signal: context.req.raw.signal,
-        }),
-      ),
-  )
-  .get(
-    "/catalog",
-    validator("query", (value, context) => {
-      const parsed = CatalogQuery.safeParse(value);
-      return parsed.success ? parsed.data : context.json({ error: "Invalid catalog query" }, 400);
-    }),
-    async (context) =>
-      context.json(
-        await MediaCatalog.catalog({
-          ...context.req.valid("query"),
-          signal: context.req.raw.signal,
-        }),
-      ),
-  )
-  .get(
-    "/tv/:id",
-    validator("param", (value, context) => {
-      const parsed = ShowParams.safeParse(value);
-      return parsed.success ? parsed.data : context.json({ error: "Invalid TV show" }, 400);
-    }),
-    validator("query", (value, context) => {
-      const parsed = ShowQuery.safeParse(value);
-      return parsed.success ? parsed.data : context.json({ error: "Invalid region" }, 400);
-    }),
-    async (context) =>
-      context.json(
-        await MediaCatalog.show({
-          ...context.req.valid("param"),
-          ...context.req.valid("query"),
-          signal: context.req.raw.signal,
-        }),
-      ),
-  )
-  .get(
-    "/movies/:id",
-    validator("param", (value, context) => {
-      const parsed = FilmParams.safeParse(value);
-      return parsed.success ? parsed.data : context.json({ error: "Invalid film" }, 400);
-    }),
-    validator("query", (value, context) => {
-      const parsed = FilmQuery.safeParse(value);
-      return parsed.success ? parsed.data : context.json({ error: "Invalid region" }, 400);
-    }),
-    async (context) =>
-      context.json(
-        await MediaCatalog.film({
-          ...context.req.valid("param"),
-          ...context.req.valid("query"),
-          signal: context.req.raw.signal,
-        }),
-      ),
-  );
+const mediaHandlers = MediaRpcs.toLayer(
+  Effect.gen(function* () {
+    const catalog = yield* MediaCatalog;
+    const weather = yield* Weather;
+    return MediaRpcs.of({
+      Discovery: (input) => redactMedia(catalog.discovery(input), "Discovery"),
+      Film: (input) => redactDetail(catalog.film(input), "Film", input.id),
+      Catalog: (input) => redactMedia(catalog.catalog(input), "Catalog"),
+      TrendingToday: () => redactMedia(catalog.trendingToday, "TrendingToday"),
+      Show: (input) => redactDetail(catalog.show(input), "Show", input.id),
+      Weather: () => redactRpc(weather.read, "Weather", () => new WeatherUnavailable()),
+    });
+  }),
+);
 
-export type MediaAppType = typeof mediaApp;
+const rpcRoute = HttpRouter.use(
+  Effect.fnUntraced(function* (router) {
+    const handle = yield* RpcServer.toHttpEffect(MediaRpcs);
+    yield* router.add("POST", MediaRpcs.path, admitRpc(handle));
+  }),
+);
 
-if (import.meta.main) {
-  const server = Bun.serve({
-    hostname: Env.MEDIA_HOST,
-    port: Env.MEDIA_PORT,
-    maxRequestBodySize: 0,
-    fetch: mediaApp.fetch,
-  });
-  console.log(`Movie API: ${server.url.href}`);
-}
+const responsePolicy = HttpRouter.middleware(
+  (respond) =>
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const response = yield* respond;
+      const path = request.url.split(/[?#]/, 1)[0];
+      yield* Effect.logInfo(`${request.method} ${path} ${response.status}`);
+      return HttpServerResponse.setHeaders(response, {
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+      });
+    }),
+  { global: true },
+);
+
+export const MediaRoutes = rpcRoute.pipe(
+  Layer.provide([mediaHandlers, RpcSerialization.layerJson]),
+  Layer.provide([MediaCatalog.layer, Weather.layer]),
+  Layer.provide(
+    HttpRouter.cors({ allowedMethods: ["POST", "OPTIONS"], allowedHeaders: ["content-type"] }),
+  ),
+  Layer.provide(responsePolicy),
+);
+
+const Main = HttpRouter.serve(MediaRoutes, { disableLogger: true }).pipe(
+  Layer.provide(
+    BunHttpServer.layerConfig({
+      hostname: Config.String("MEDIA_HOST").pipe(
+        Config.withDefault(""),
+        Config.map((host) => host || "127.0.0.1"),
+      ),
+      port: Config.schema(
+        Schema.Union([
+          Schema.Literal("").pipe(
+            Schema.decodeTo(
+              Schema.Finite,
+              SchemaTransformation.transform({ decode: () => 3002, encode: () => "" }),
+            ),
+          ),
+          Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 })),
+        ]),
+        "MEDIA_PORT",
+      ).pipe(Config.withDefault(3002)),
+      idleTimeout: Config.succeed(10),
+    }),
+  ),
+);
+
+if (import.meta.main) BunRuntime.runMain(Layer.launch(Main));

@@ -1,4 +1,4 @@
-import { RefreshCwIcon, WifiOffIcon } from "lucide-preact";
+import { RefreshCwIcon, WifiOffIcon } from "lucide-react";
 import { tv } from "tailwind-variants";
 import { Button } from "../button/button";
 import { Stack } from "../layout/layout";
@@ -22,14 +22,14 @@ interface NetworkFailureProps {
 export function NetworkFailure(props: NetworkFailureProps) {
   const { title, onRetry, navId } = props;
   return (
-    <section class={classes.panel()} aria-labelledby={`${navId}-title`}>
+    <section className={classes.panel()} aria-labelledby={`${navId}-title`}>
       <Stack>
-        <WifiOffIcon class={classes.icon()} aria-hidden="true" />
+        <WifiOffIcon className={classes.icon()} aria-hidden="true" />
         <div role="alert">
           <Text as="h1" size="title" id={`${navId}-title`}>
             {title}
           </Text>
-          <Text as="p" tone="muted" class={classes.copy()}>
+          <Text as="p" tone="muted" className={classes.copy()}>
             Check your connection and try again.
           </Text>
         </div>

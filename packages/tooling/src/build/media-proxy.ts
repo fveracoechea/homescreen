@@ -1,18 +1,14 @@
 import { z } from "zod";
-
-export function isMediaProxyPath(path: string) {
-  return /^\/media\/(catalog|discovery|weather|(?:movies|tv)(?:\/.*)?)$/.test(path);
-}
+import { MediaRpcs } from "@homescreen/contracts/media/main";
 
 export function createMediaProxy(port: number) {
-  const origin = `http://127.0.0.1:${z.int().min(1).max(65535).parse(port)}`;
-  return async function read(path: string, signal: AbortSignal) {
-    const url = new URL(path, origin);
-    if (url.origin !== origin || !isMediaProxyPath(url.pathname))
-      throw new Error("Invalid movie proxy request");
+  const url = `http://127.0.0.1:${z.int().min(1).max(65535).parse(port)}${MediaRpcs.path}`;
+  return async function read(body: ArrayBuffer, signal: AbortSignal) {
     try {
       const response = await fetch(url, {
-        method: "GET",
+        method: "POST",
+        body,
+        headers: { "content-type": "application/json" },
         signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
         redirect: "error",
         credentials: "omit",

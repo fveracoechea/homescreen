@@ -39,7 +39,7 @@ let
     '';
     outputHashMode = "recursive";
     outputHashAlgo = "sha256";
-    outputHash = "sha256-drnBwfjcPHPHTrAxID1YWy7Darhn0dWJJhwfPL9aF5A=";
+    outputHash = "sha256-pWNRfz89FZl8NGg7yWfwt0mPeKS+cbajtnb50Pe6Log=";
   };
   src = lib.fileset.toSource {
     inherit root;
@@ -50,8 +50,12 @@ let
       ../apps/tv/public
       ../apps/tv/webos
       ../apps/tv/index.html
+      ../apps/tv/tsconfig.json
       ../packages/contracts/src
       ../packages/tooling/src/build
+      ../packages/tsconfig/base.json
+      ../packages/tsconfig/browser.json
+      ../packages/tsconfig/effect.json
     ];
   };
   common = {
@@ -114,7 +118,6 @@ in
         buildPhase = ''
           runHook preBuild
           bun --no-env-file packages/tooling/src/build/build.ts --production
-          rm tv-package/metafile.json
           ares-package --no-minify tv-package --outdir ipk
           runHook postBuild
         '';

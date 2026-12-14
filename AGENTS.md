@@ -5,6 +5,13 @@
 - Commit most changes and push them to main.
 - Do not write unsolicited markdown unless explicitly asked or required by a skill.
 
+## Effect
+
+- Before writing Effect code, read `node_modules/effect/AGENTS.md` and its `ai-docs/` in the workspace that imports `effect`.
+- For fast feedback, run `bun --no-env-file run typecheck:project -p <workspace-tsconfig>` and `bun --no-env-file run lint --format=agent <changed-files>`.
+- Run `bun run test <test-file>` for behavior changes. Run `bun run quality` before delivery.
+- See [TypeScript editor diagnostics](README.md#typescript-editor-diagnostics) for the optional Effect language server.
+
 ## Intent skills
 
 Use the repository’s installed Intent. If it is unavailable, report the missing dependency instead of downloading a replacement.

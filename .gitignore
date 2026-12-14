@@ -4,6 +4,5 @@ dist/
 .quality-probes/
 
 .env
-apps/server/.types/
 result
 result-*

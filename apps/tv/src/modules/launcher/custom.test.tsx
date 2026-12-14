@@ -1,9 +1,10 @@
+import "../../testing/dom";
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
-import { act } from "preact/test-utils";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
 import { Launcher } from "./main";
-import type { TvAdapter } from "./adapter";
+import type { TvAdapter } from "./host";
 import { Navigation } from "../navigation/main";
 
 async function setup(raw = '{"version":1,"favorites":[]}', adapter?: TvAdapter) {
@@ -16,14 +17,14 @@ async function setup(raw = '{"version":1,"favorites":[]}', adapter?: TvAdapter) 
   });
   browser.localStorage.setItem("homescreen.launcher.favorites", raw);
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
-  await act(() =>
-    render(
+  await act(async () =>
+    rootView.render(
       <Navigation.UI.Scope path="/favorites">
         <Launcher.UI.Apps {...(adapter ? { adapter } : {})} />
         <Launcher.UI.Favorites {...(adapter ? { adapter } : {})} />
       </Navigation.UI.Scope>,
-      root,
     ),
   );
   async function click(label: string) {
@@ -40,7 +41,7 @@ async function setup(raw = '{"version":1,"favorites":[]}', adapter?: TvAdapter) 
   async function fill(id: string, value: string) {
     const input = root.querySelector<HTMLInputElement>(`#${id}`);
     expect(input !== null).toBe(true);
-    await act(() => {
+    await act(async () => {
       if (!input) return;
       input.value = value;
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -48,11 +49,19 @@ async function setup(raw = '{"version":1,"favorites":[]}', adapter?: TvAdapter) 
   }
 
   async function close() {
-    await act(() => render(null, root));
+    await act(async () => rootView.unmount());
     await browser.happyDOM.close();
   }
 
-  return { browser, root, click, fill, close };
+  function updateSavedApps(raw: string) {
+    const key = "homescreen.launcher.favorites";
+    browser.localStorage.setItem(key, raw);
+    const event = new browser.StorageEvent("storage", { storageArea: browser.localStorage });
+    Object.defineProperty(event, "key", { value: key });
+    browser.dispatchEvent(event);
+  }
+
+  return { browser, root, click, fill, close, updateSavedApps };
 }
 
 test("OK leaves native text editing and D-pad navigation reaches custom form actions", async () => {
@@ -64,7 +73,9 @@ test("OK leaves native text editing and D-pad navigation reaches custom form act
       cancelable: true,
       ...options,
     });
-    document.activeElement?.dispatchEvent(event);
+    act(() => {
+      document.activeElement?.dispatchEvent(event);
+    });
     return event.defaultPrevented;
   }
 
@@ -122,7 +133,7 @@ test("a custom definition can be saved, pinned, launched and restored without ma
       );
       await restored.click("Unpin <b>My player</b>");
       expect(document.activeElement?.id).toBe("add-apps");
-      await act(() => restored.root.querySelector<HTMLButtonElement>("#add-apps")?.click());
+      await act(async () => restored.root.querySelector<HTMLButtonElement>("#add-apps")?.click());
       expect(restored.root.querySelector('[aria-label="Pin <b>My player</b>"]') !== null).toBe(
         true,
       );
@@ -170,7 +181,7 @@ test("a changed custom target gets a new check and launch failures preserve the 
     });
     const tile = ui.root.querySelector<HTMLButtonElement>('[aria-label="Open Player"]');
     expect(tile?.disabled).toBe(false);
-    await act(() => tile?.focus());
+    await act(async () => tile?.focus());
     await ui.click("Open Player");
     expect(launched).toEqual(["owner.new"]);
     expect(document.activeElement === tile).toBe(true);
@@ -211,7 +222,7 @@ test("custom checks use the adapter without launching and changed IDs cannot inh
     expect(ui.root.textContent).toContain("Checking installation");
     await ui.fill("custom-app-id", "new.target");
     expect(signals[checks.indexOf("old.target")]?.aborted).toBe(true);
-    await act(() => finish("missing"));
+    await act(async () => finish("missing"));
     expect(ui.root.querySelector('[aria-label="Custom installation status"]')?.textContent).toBe(
       "Installation not checked.",
     );
@@ -265,6 +276,51 @@ test("editing retains favorite position and deletion is confirmed with useful fo
     await ui.fill("custom-app-id", "owner.second");
     await ui.click("Save custom app");
     await ui.click("Pin Restored");
+  } finally {
+    await ui.close();
+  }
+});
+
+test("confirming a stale custom deletion reports the failure and leaves the pin available to unpin", async () => {
+  const ui = await setup(
+    '{"version":2,"favorites":[{"name":"Player","appId":"owner.player"}],"customApps":[{"name":"Player","appId":"owner.player"}]}',
+  );
+  const external = '{"version":1,"favorites":[{"name":"Player","appId":"owner.player"}]}';
+  try {
+    await ui.click("Delete Player");
+    await act(async () => ui.updateSavedApps(external));
+    await ui.click("Confirm delete");
+    expect(ui.root.querySelector('[aria-label="Delete Player?"]') === null).toBe(true);
+    expect(ui.root.textContent).not.toContain("Custom app and its favorite deleted.");
+    expect(ui.root.querySelector('[role="alert"]')?.textContent).toBe(
+      "This custom app was already removed. No pins were changed.",
+    );
+    expect(ui.browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(external);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Unpin Player");
+    await ui.click("Unpin Player");
+    expect(ui.root.textContent).toContain("Player unpinned.");
+  } finally {
+    await ui.close();
+  }
+});
+
+test("an unpin from a stale view does not claim to remove an externally unpinned app", async () => {
+  const ui = await setup('{"version":1,"favorites":[{"name":"Player","appId":"owner.player"}]}');
+  const external = '{"version":1,"favorites":[]}';
+  try {
+    const unpin = ui.root.querySelector<HTMLButtonElement>('[aria-label="Unpin Player"]');
+    if (!unpin) throw new Error("Missing Unpin Player button");
+    await act(async () => {
+      unpin.focus();
+      ui.updateSavedApps(external);
+      unpin.click();
+    });
+    expect(ui.root.textContent).not.toContain("Player unpinned.");
+    expect(ui.root.querySelector('[role="alert"]')?.textContent).toBe(
+      "That app is no longer pinned.",
+    );
+    expect(document.activeElement?.id).toBe("add-apps");
+    expect(ui.browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(external);
   } finally {
     await ui.close();
   }
@@ -341,6 +397,7 @@ test("custom errors identify invalid fields and duplicate targets without changi
     await ui.click("Add custom app");
     await ui.click("Save custom app");
     expect(ui.root.querySelector("#custom-name")?.getAttribute("aria-invalid")).toBe("true");
+    expect(ui.root.querySelector("#custom-app-id")?.getAttribute("aria-invalid")).toBe("true");
     expect(document.activeElement?.id).toBe("custom-name");
     expect(ui.root.textContent).toContain("Display name must be 1-80 characters.");
     await ui.fill("custom-name", "A".repeat(81));
@@ -354,6 +411,7 @@ test("custom errors identify invalid fields and duplicate targets without changi
         ui.root.querySelector<HTMLButtonElement>('[data-nav-id="check-custom-app"]')?.disabled,
       ).toBe(true);
       await ui.click("Save custom app");
+      expect(document.activeElement?.id).toBe("custom-app-id");
       expect(ui.root.textContent).toContain(
         "App ID must be 1-256 characters without whitespace or controls.",
       );
@@ -387,17 +445,21 @@ test("a duplicate target stays correctable and returns to D-pad actions after co
     await ui.fill("custom-app-id", "owner.corrected");
     expect(ui.root.querySelector("#custom-save-error")?.textContent).toBe("");
     expect(document.activeElement?.getAttribute("aria-invalid")).toBe("false");
-    document.activeElement?.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Enter",
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+    await act(async () => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("check-custom-app");
-    document.activeElement?.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
-    );
+    await act(async () => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+      );
+    });
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("save-custom-app");
     await ui.click("Save custom app");
     expect(ui.root.querySelector('[aria-label="Pin Player"]') !== null).toBe(true);

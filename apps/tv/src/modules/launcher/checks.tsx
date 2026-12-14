@@ -1,5 +1,4 @@
-import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   QueryClient,
   QueryClientProvider,
@@ -7,8 +6,11 @@ import {
   useQuery,
   useQueries,
   type UseQueryResult,
-} from "@tanstack/preact-query";
-import type { TvAdapter } from "./adapter";
+} from "@tanstack/react-query";
+import { Effect } from "effect";
+import { runtime } from "../../runtime";
+import { TvHost } from "../tv-host/main";
+import type { TvAdapter } from "./host";
 import { catalogByTarget } from "./catalog";
 import type { Favorite } from "./policy";
 
@@ -27,7 +29,16 @@ export function scopeFor(adapter: TvAdapter): number {
 export function checkOptions(adapter: TvAdapter, appId: string) {
   return queryOptions({
     queryKey: ["launcher", adapter.scope, scopeFor(adapter), appId],
-    queryFn: ({ signal }) => adapter.check({ appId, signal }),
+    queryFn: async ({ signal }) => {
+      if (adapter.check) return adapter.check({ appId, signal });
+      return runtime.runPromise(
+        Effect.gen(function* () {
+          const host = yield* TvHost;
+          return yield* host.check(appId);
+        }),
+        { signal },
+      );
+    },
     enabled: adapter.kind !== "unsupported",
     networkMode: "always",
     retry: false,
@@ -52,7 +63,7 @@ export function useAppCheck(adapter: TvAdapter, app: Favorite) {
 
 interface ChecksProps {
   adapter: TvAdapter;
-  children: ComponentChildren;
+  children: ReactNode;
 }
 
 export function Checks(props: ChecksProps) {

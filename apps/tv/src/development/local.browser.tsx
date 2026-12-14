@@ -1,4 +1,4 @@
-import { render } from "preact";
+import { createRoot } from "react-dom/client";
 import { Account } from "../modules/account/main";
 import { Lists } from "../modules/lists/main";
 import { Movie } from "../modules/movie/main";
@@ -22,4 +22,4 @@ function LocalPreview() {
 
 const root = document.getElementById("app");
 if (!root) throw new Error("Missing preview root");
-render(<LocalPreview />, root);
+createRoot(root).render(<LocalPreview />);

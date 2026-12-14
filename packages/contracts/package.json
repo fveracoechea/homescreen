@@ -4,14 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./json/schemas": "./src/json/schemas.ts",
-    "./media-catalog/schemas": "./src/media-catalog/schemas.ts",
-    "./open-meteo/schemas": "./src/open-meteo/schemas.ts",
-    "./tmdb/*": "./src/tmdb/*.ts",
-    "./weather/schemas": "./src/weather/schemas.ts"
+    "./media/main": "./src/media/main.ts"
   },
   "dependencies": {
-    "zod": "catalog:"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@homescreen/tsconfig": "workspace:*",

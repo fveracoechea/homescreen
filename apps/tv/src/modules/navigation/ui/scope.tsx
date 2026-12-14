@@ -1,16 +1,16 @@
-import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { ownFocus, type EntryFocus } from "../focus";
 
 interface ScopeProps {
   path: string;
   entryFocus?: EntryFocus | undefined;
-  class?: string;
-  children: ComponentChildren;
+  historyTraversal?: boolean;
+  className?: string;
+  children: ReactNode;
 }
 
 export function Scope(props: ScopeProps) {
-  const { path, entryFocus, class: className, children } = props;
+  const { path, entryFocus, historyTraversal, className, children } = props;
   const root = useRef<HTMLDivElement>(null);
   const owner = useRef<ReturnType<typeof ownFocus> | null>(null);
   useLayoutEffect(function subscribeToScopedFocus() {
@@ -23,12 +23,12 @@ export function Scope(props: ScopeProps) {
   }, []);
   useLayoutEffect(
     function restoreCommittedRouteFocus() {
-      owner.current?.route(path, entryFocus);
+      owner.current?.route(path, entryFocus, historyTraversal);
     },
-    [path, entryFocus],
+    [path, entryFocus, historyTraversal],
   );
   return (
-    <div ref={root} class={className}>
+    <div ref={root} className={className}>
       {children}
     </div>
   );

@@ -1,9 +1,15 @@
+// Vite interprets relative output directories from the app root, not the caller's directory.
+import { resolve } from "node:path";
+import { build } from "vite";
 import { StaticMedia } from "./static-media";
+import { tvConfig, tvEntry, tvRoot } from "./vite-config";
 
 interface BuildOptions {
   mode?: "development" | "production";
   apiUrl?: string;
 }
+
+const gzipBudget = 256 * 1024;
 
 function apiOrigin(value: string): string {
   if (!value) return "";
@@ -27,45 +33,31 @@ export async function buildDesktop(
     apiUrl = mode === "production" ? "https://homescreen.veracoechea.com" : "",
   }: BuildOptions = {},
 ): Promise<void> {
-  const origin = apiOrigin(apiUrl);
-  const result = await Bun.build({
-    entrypoints: ["apps/tv/src/main.tsx"],
-    outdir: directory,
-    target: "browser",
-    format: "iife",
-    splitting: false,
-    jsx: { runtime: "automatic", importSource: "preact" },
-    env: "disable",
-    define: {
-      "process.env.NODE_ENV": '"production"',
-      __HOMESCREEN_MODE__: JSON.stringify(mode),
-      __HOMESCREEN_API_URL__: JSON.stringify(origin),
+  await build({
+    ...tvConfig(mode, apiOrigin(apiUrl)),
+    build: {
+      outDir: resolve(directory),
+      emptyOutDir: false,
+      copyPublicDir: false,
+      target: "chrome94",
+      lib: {
+        entry: tvRoot + tvEntry,
+        formats: ["iife"],
+        name: "Homescreen",
+        fileName: () => "main.js",
+        cssFileName: "styles",
+      },
+      rolldownOptions: { output: { codeSplitting: false } },
     },
-    minify: true,
-    metafile: true,
   });
-  if (!result.success || !result.metafile) throw new Error("Desktop JavaScript build failed");
-  const css = Bun.spawn(
-    [
-      process.execPath,
-      Bun.fileURLToPath(import.meta.resolve("tailwindcss/lib/cli.js")),
-      "--input",
-      "apps/tv/src/styles.css",
-      "--output",
-      `${directory}/styles.css`,
-      "--content",
-      "apps/tv/src/**/*.{ts,tsx}",
-      "--minify",
-    ],
-    { stdout: "pipe", stderr: "pipe" },
-  );
-  const [exit, output] = await Promise.all([css.exited, new Response(css.stderr).text()]);
-  if (exit !== 0) throw new Error(`Desktop CSS build failed: ${output}`);
-  await Bun.write(`${directory}/index.html`, Bun.file("apps/tv/index.html"));
-  await Bun.write(`${directory}/appinfo.json`, Bun.file("apps/tv/webos/appinfo.json"));
-  await Bun.write(`${directory}/icon.png`, Bun.file("apps/tv/webos/icon.png"));
+  const bundle = await Bun.file(`${directory}/main.js`).bytes();
+  const gzipBytes = Bun.gzipSync(bundle, { level: 9 }).byteLength;
+  if (gzipBytes > gzipBudget)
+    throw new Error(`TV main.js is ${gzipBytes} bytes gzipped; budget is ${gzipBudget} bytes`);
+  await Bun.write(`${directory}/index.html`, Bun.file(`${tvRoot}/index.html`));
+  await Bun.write(`${directory}/appinfo.json`, Bun.file(`${tvRoot}/webos/appinfo.json`));
+  await Bun.write(`${directory}/icon.png`, Bun.file(`${tvRoot}/webos/icon.png`));
   await StaticMedia.copy(directory);
-  await Bun.write(`${directory}/metafile.json`, JSON.stringify(result.metafile, null, 2));
 }
 
 if (import.meta.main) {

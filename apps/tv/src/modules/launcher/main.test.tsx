@@ -1,22 +1,24 @@
+import "../../testing/dom";
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { render } from "preact";
-import { act } from "preact/test-utils";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
 import { Launcher } from "./main";
+import { TvHost } from "../tv-host/main";
 
 test("fresh launcher shows the owner's ordered favorites without writing preferences", async () => {
   const browser = new Window({ url: "https://desktop.invalid" });
   Object.assign(globalThis, { document: browser.document, window: browser });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   try {
-    await act(() =>
-      render(
+    await act(async () =>
+      rootView.render(
         <>
           <Launcher.UI.Apps />
           <Launcher.UI.Favorites />
         </>,
-        root,
       ),
     );
     expect(
@@ -51,7 +53,7 @@ test("fresh launcher shows the owner's ordered favorites without writing prefere
     ]);
     expect(browser.localStorage.length).toBe(0);
   } finally {
-    await act(() => render(null, root));
+    await act(async () => rootView.unmount());
     await browser.happyDOM.close();
   }
 });
@@ -64,14 +66,15 @@ test("the finished picker preserves configured text and pins a preview without l
     JSON.stringify({ version: 1, favorites: [{ name: "<b>My app</b>", appId: "configured.app" }] }),
   );
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   let launches = 0;
   browser.addEventListener("homescreen:launch", () => {
     launches += 1;
   });
   try {
-    await act(() => render(<Launcher.UI.Favorites />, root));
-    await act(() => root.querySelector<HTMLButtonElement>("#add-apps")?.click());
+    await act(async () => rootView.render(<Launcher.UI.Favorites />));
+    await act(async () => root.querySelector<HTMLButtonElement>("#add-apps")?.click());
     expect(root.querySelector('label[for="app-search"]')?.textContent).toBe(
       "Search available apps",
     );
@@ -79,7 +82,9 @@ test("the finished picker preserves configured text and pins a preview without l
       "<b>My app</b>",
     );
     expect(root.querySelector("li b")).toBeNull();
-    await act(() => root.querySelector<HTMLButtonElement>('[aria-label="Pin Netflix"]')?.click());
+    await act(async () =>
+      root.querySelector<HTMLButtonElement>('[aria-label="Pin Netflix"]')?.click(),
+    );
     expect(
       [...root.querySelectorAll('[aria-label="Pinned apps"] li h3')].map(
         (item) => item.textContent,
@@ -88,18 +93,20 @@ test("the finished picker preserves configured text and pins a preview without l
     expect(root.textContent).not.toContain("Checking installation");
     expect(launches).toBe(0);
   } finally {
-    await act(() => render(null, root));
+    await act(async () => rootView.unmount());
     await browser.happyDOM.close();
   }
 });
 
-test("runtime mode never substitutes simulation in an unsupported production browser", async () => {
+test("an unsupported runtime never substitutes simulation in the UI", async () => {
   const browser = new Window({ url: "file:///preview/index.html" });
   Object.assign(globalThis, { document: browser.document, window: browser });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   try {
-    await act(() => render(<Launcher.UI.Apps mode="runtime" />, root));
+    const adapter = TvHost.select(browser, "runtime");
+    await act(async () => rootView.render(<Launcher.UI.Apps adapter={adapter} />));
     expect(root.textContent).toContain("App launching is unavailable on this device");
     const button = root.querySelector<HTMLButtonElement>('[aria-label="Open YouTube"]');
     expect(button).not.toBeNull();
@@ -107,56 +114,7 @@ test("runtime mode never substitutes simulation in an unsupported production bro
     expect(root.textContent).not.toContain("simulated");
     expect(root.textContent).not.toContain("preview only");
   } finally {
-    await act(() => render(null, root));
-    await browser.happyDOM.close();
-  }
-});
-
-test("explicit demo makes no native calls even when native capability exists", async () => {
-  const browser = new Window({ url: "file:///preview/index.html" });
-  let requests = 0;
-  Object.assign(browser, {
-    PalmSystem: {},
-    PalmServiceBridge: function () {
-      return {
-        onservicecallback: (_message: string) => {},
-        call() {
-          requests += 1;
-          this.onservicecallback('{"returnValue":false,"errorCode":-103}');
-        },
-        cancel() {},
-      };
-    },
-  });
-  Object.assign(globalThis, { document: browser.document, window: browser });
-  const root = document.createElement("div");
-  document.body.append(root);
-  try {
-    await act(() => render(<Launcher.UI.Apps mode="demo" />, root));
-    const button = root.querySelector<HTMLButtonElement>('[aria-label="Preview YouTube"]');
-    await act(() => {
-      button?.focus();
-      button?.click();
-    });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    });
-    expect(root.textContent).toContain("YouTube preview only");
-    expect(document.activeElement).toBe(button);
-    expect(requests).toBe(0);
-    expect(browser.localStorage.length).toBe(0);
-    await act(() => render(<Launcher.UI.Apps />, root));
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    });
-    expect(requests).toBe(11);
-    expect(root.textContent).toContain("TV security restrictions prevented this request");
-    expect(root.textContent).toContain("TV security restrictions");
-    expect(root.textContent).not.toContain("does not support");
-    expect(root.textContent).not.toContain("simulated");
-    expect(root.textContent).not.toContain("preview only");
-  } finally {
-    await act(() => render(null, root));
+    await act(async () => rootView.unmount());
     await browser.happyDOM.close();
   }
 });
@@ -165,22 +123,24 @@ test("default edits update Home and a new window retains the exact order after r
   const browser = new Window({ url: "https://desktop.invalid" });
   Object.assign(globalThis, { document: browser.document, window: browser });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   const key = "homescreen.launcher.favorites";
   try {
-    await act(() =>
-      render(
+    await act(async () =>
+      rootView.render(
         <>
           <Launcher.UI.Apps />
           <Launcher.UI.Favorites />
         </>,
-        root,
       ),
     );
-    await act(() =>
+    await act(async () =>
       root.querySelector<HTMLButtonElement>('[aria-label="Move Netflix earlier"]')?.click(),
     );
-    await act(() => root.querySelector<HTMLButtonElement>('[aria-label="Unpin YouTube"]')?.click());
+    await act(async () =>
+      root.querySelector<HTMLButtonElement>('[aria-label="Unpin YouTube"]')?.click(),
+    );
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Unpin Prime Video");
     expect(
       [...root.querySelectorAll('[aria-label="Your Apps"] [aria-label^="Preview "]')].map(
@@ -200,11 +160,12 @@ test("default edits update Home and a new window retains the exact order after r
     const reloaded = new Window({ url: "https://desktop.invalid" });
     try {
       reloaded.localStorage.setItem(key, saved ?? "");
-      await act(() => render(null, root));
+      await act(async () => rootView.unmount());
       Object.assign(globalThis, { document: reloaded.document, window: reloaded });
       const next = document.createElement("div");
+      const nextView = createRoot(next);
       document.body.append(next);
-      await act(() => render(<Launcher.UI.Apps />, next));
+      await act(async () => nextView.render(<Launcher.UI.Apps />));
       expect(
         [...next.querySelectorAll('[aria-label="Your Apps"] [aria-label^="Preview "]')].map(
           (button) => button.getAttribute("aria-label"),
@@ -219,12 +180,12 @@ test("default edits update Home and a new window retains the exact order after r
         "Preview Peacock",
         "Preview Twitch",
       ]);
-      await act(() => render(null, next));
+      await act(async () => nextView.unmount());
     } finally {
       await reloaded.happyDOM.close();
     }
   } finally {
-    await act(() => render(null, root));
+    await act(async () => rootView.unmount());
     await browser.happyDOM.close();
   }
 });
@@ -233,15 +194,15 @@ test("a failed save stays visible on Home even after a simulated launch", async 
   const browser = new Window({ url: "https://desktop.invalid" });
   Object.assign(globalThis, { document: browser.document, window: browser });
   const root = document.createElement("div");
+  const rootView = createRoot(root);
   document.body.append(root);
   try {
-    await act(() =>
-      render(
+    await act(async () =>
+      rootView.render(
         <>
           <Launcher.UI.Apps />
           <Launcher.UI.Favorites />
         </>,
-        root,
       ),
     );
     Object.defineProperty(browser, "localStorage", {
@@ -249,8 +210,10 @@ test("a failed save stays visible on Home even after a simulated launch", async 
         throw new Error("quota");
       },
     });
-    await act(() => root.querySelector<HTMLButtonElement>('[aria-label="Unpin YouTube"]')?.click());
-    await act(() =>
+    await act(async () =>
+      root.querySelector<HTMLButtonElement>('[aria-label="Unpin YouTube"]')?.click(),
+    );
+    await act(async () =>
       root.querySelector<HTMLButtonElement>('[aria-label="Preview Netflix"]')?.click(),
     );
     await act(async () => {
@@ -260,7 +223,7 @@ test("a failed save stays visible on Home even after a simulated launch", async 
     expect(home?.textContent).toContain("Changes are not saved");
     expect(home?.textContent).toContain("Netflix preview only");
   } finally {
-    await act(() => render(null, root));
+    await act(async () => rootView.unmount());
     await browser.happyDOM.close();
   }
 });

@@ -1,10 +1,14 @@
+import "../../../testing/dom";
 import { expect, spyOn, test } from "bun:test";
-import { render } from "preact";
-import { act } from "preact/test-utils";
-import { QueryClient, QueryClientProvider } from "@tanstack/preact-query";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
-import { App } from "../../../App";
-import { FileLocationProvider } from "../../../lib/file-location";
+import { RouterProvider } from "@tanstack/react-router";
+import { createFileHistory } from "../../../lib/file-history";
+import { createTvRouter } from "../../../router";
+import { discoveryRpcFixture, weatherRpcResponse } from "../../../testing/media-fixtures";
+import type { DiscoveryQuery } from "../../media-catalog/main";
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 function expectNaturalTitleHeight(root: Element) {
@@ -40,7 +44,8 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     location: browser.location,
     IntersectionObserver: observeVisibility,
   });
-  const requests: URL[] = [];
+  const requests: DiscoveryQuery[] = [];
+  const trending = Promise.withResolvers<void>();
   const pending = Promise.withResolvers<Response>();
   let cancelled = false;
   const wire = spyOn(globalThis, "fetch").mockImplementation(
@@ -48,35 +53,42 @@ test("home loads rows on visibility, fetches only the changed category, and reus
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
         const url = new URL(request.url);
-        if (url.pathname === "/media/weather") return Response.json({ weather: null });
-        requests.push(url);
-        if (url.searchParams.get("category") === "tv") {
-          request.signal.addEventListener("abort", () => {
-            cancelled = true;
-          });
-          return pending.promise;
-        }
-        const title = url.searchParams.get("category") ?? "Movie";
-        return Response.json({
-          source: "live",
-          items: [
-            {
-              id: 11,
-              kind: "movie",
-              title,
-              year: "2026",
-              overview: "Live metadata",
-              artwork: null,
-              poster: null,
-              trailer: { key: "AbCdEfGhI_1", name: "Official trailer" },
-            },
-          ],
+        const weather = await weatherRpcResponse(request);
+        if (weather) return weather;
+        expect(url.pathname).toBe("/media/rpc");
+        return discoveryRpcFixture(request, async (query) => {
+          requests.push(query);
+          if (query.section === "trending") await trending.promise;
+          if (query.category === "tv") {
+            request.signal.addEventListener("abort", () => {
+              cancelled = true;
+            });
+            return pending.promise;
+          }
+          return {
+            source: "live",
+            items: [
+              {
+                id: 11,
+                kind: "movie",
+                title: query.category,
+                year: "2026",
+                overview: "Live metadata",
+                artwork: null,
+                poster: null,
+                trailer: { key: "AbCdEfGhI_1", name: "Official trailer" },
+              },
+            ],
+          };
         });
       },
       { preconnect: globalThis.fetch.preconnect },
     ),
   );
   const root = document.createElement("div");
+  const rootView = createRoot(root);
+  const history = createFileHistory();
+  const router = createTvRouter(client, history);
   document.body.append(root);
   async function flush() {
     await act(async () => {
@@ -85,14 +97,11 @@ test("home loads rows on visibility, fetches only the changed category, and reus
   }
 
   try {
-    await act(() =>
-      render(
+    await act(async () =>
+      rootView.render(
         <QueryClientProvider client={client}>
-          <FileLocationProvider>
-            <App />
-          </FileLocationProvider>
+          <RouterProvider router={router} />
         </QueryClientProvider>,
-        root,
       ),
     );
     expect(root.querySelector("h1#home-heading") !== null).toBe(true);
@@ -101,49 +110,55 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     expect(root.querySelector("#trailers-panel output .aspect-video") !== null).toBe(true);
     expect(root.querySelectorAll('#trailers-panel [aria-hidden="true"] > li')).toHaveLength(4);
     expect(root.querySelector("#popular-panel output [data-nav-id]")).toBeNull();
+    trending.resolve();
     await flush();
     await flush();
-    expect(requests.map((url) => url.searchParams.get("section"))).toEqual(["trending"]);
+    expect(requests).toEqual([{ section: "trending", category: "today", region: "US" }]);
     expect(root.querySelector("#trending-panel")?.textContent).toContain("today");
-    await act(() => observers.find((entry) => entry.element?.closest("#trailers-panel"))?.enter());
+    await act(async () =>
+      observers.find((entry) => entry.element?.closest("#trailers-panel"))?.enter(),
+    );
     await flush();
-    expect(requests.at(-1)?.searchParams.get("section")).toBe("trailers");
+    expect(requests.at(-1)).toEqual({ section: "trailers", category: "popular", region: "US" });
     expect(root.querySelector("#trailers-panel a")?.getAttribute("href")).toBe(
       "https://www.youtube.com/watch?v=AbCdEfGhI_1",
     );
-    await act(() => observers.find((entry) => entry.element?.closest("#popular-panel"))?.enter());
+    await act(async () =>
+      observers.find((entry) => entry.element?.closest("#popular-panel"))?.enter(),
+    );
     await flush();
     expect(requests).toHaveLength(3);
-    await act(() => root.querySelector<HTMLButtonElement>("#popular-tab-rent")?.click());
+    await act(async () => root.querySelector<HTMLButtonElement>("#popular-tab-rent")?.click());
     await flush();
     expect(requests).toHaveLength(4);
-    expect(requests.at(-1)?.searchParams.get("category")).toBe("rent");
+    expect(requests.at(-1)).toEqual({ section: "popular", category: "rent", region: "US" });
     expect(root.querySelector("#popular-panel")?.textContent).toContain("rent");
     expectNaturalTitleHeight(root);
     expect(root.querySelector("#trending-panel")?.textContent).toContain("today");
     expect(root.querySelector("#trending-panel output")).toBeNull();
     expect(root.querySelectorAll('#trending-panel li[class*="card-reveal"]')).toHaveLength(1);
-    await act(() => root.querySelector<HTMLButtonElement>("#popular-tab-streaming")?.click());
+    await act(async () => root.querySelector<HTMLButtonElement>("#popular-tab-streaming")?.click());
     await flush();
     expect(requests).toHaveLength(4);
-    await act(() => root.querySelector<HTMLButtonElement>("#popular-tab-tv")?.click());
+    await act(async () => root.querySelector<HTMLButtonElement>("#popular-tab-tv")?.click());
     expect(root.querySelector("#popular-panel")?.textContent).toContain("Loading popular titles");
-    await act(() => root.querySelector<HTMLButtonElement>("#popular-tab-rent")?.click());
+    await act(async () => root.querySelector<HTMLButtonElement>("#popular-tab-rent")?.click());
     await flush();
     expect(cancelled).toBe(true);
     pending.resolve(Response.json({ source: "live", items: [] }));
     await flush();
     expect(root.querySelector("#popular-panel")?.textContent).toContain("rent");
     expect(root.querySelector("#popular-tab-rent")?.getAttribute("aria-selected")).toBe("true");
-    await act(() => root.querySelector<HTMLButtonElement>("#trending-tab-week")?.click());
+    await act(async () => root.querySelector<HTMLButtonElement>("#trending-tab-week")?.click());
     await flush();
     expect(root.querySelector("h1")?.id).toBe("home-heading");
     expect(root.querySelector("#trending-panel")?.textContent).toContain("week");
-    expect(requests.at(-1)?.searchParams.get("section")).toBe("trending");
-    expect(requests.at(-1)?.searchParams.get("category")).toBe("week");
+    expect(requests.at(-1)).toEqual({ section: "trending", category: "week", region: "US" });
     expect(browser.location.search).toContain("trending%3Dweek");
   } finally {
-    await act(() => render(null, root));
+    trending.resolve();
+    await act(async () => rootView.unmount());
+    history.destroy();
     client.clear();
     wire.mockRestore();
     Object.assign(globalThis, { IntersectionObserver: originalObserver });

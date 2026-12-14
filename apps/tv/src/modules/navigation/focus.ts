@@ -356,12 +356,13 @@ export function ownFocus(root: HTMLElement) {
   doc.addEventListener("wheel", motion.cancel, { passive: true });
   view.addEventListener("popstate", popstate);
   return {
-    route(nextPath: string, entryFocus?: EntryFocus) {
+    route(nextPath: string, entryFocus?: EntryFocus, historyTraversal = historyReturn) {
       if (path === nextPath) {
         historyReturn = false;
         return;
       }
       const initial = path === undefined;
+      historyReturn = historyTraversal;
       pendingRestore = undefined;
       path = nextPath;
       const targets = controls(root);

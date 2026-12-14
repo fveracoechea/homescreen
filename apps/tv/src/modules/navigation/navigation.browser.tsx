@@ -1,12 +1,17 @@
-import { options } from "preact";
-import "../../main";
+import { Profiler } from "react";
+import { createRoot } from "react-dom/profiling";
+import { prepareApp } from "../../bootstrap";
 
-const probe = { renders: 0, rectangles: 0 };
+const probe = { commits: 0 };
 Object.assign(window, { navigationProbe: probe });
-const diffed = options.diffed?.bind(options);
-options.diffed = (vnode) => {
-  if (typeof vnode.type === "function" && ["App", "Favorites"].includes(vnode.type.name)) {
-    probe.renders += 1;
-  }
-  diffed?.(vnode);
-};
+const { root, app } = prepareApp();
+createRoot(root).render(
+  <Profiler
+    id="TV"
+    onRender={() => {
+      probe.commits++;
+    }}
+  >
+    {app}
+  </Profiler>,
+);

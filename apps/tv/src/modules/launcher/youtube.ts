@@ -1,12 +1,14 @@
-import { adapterFor } from "./adapter";
+import { tvHost } from "../../runtime";
+import { useLaunch } from "./launch-mutation";
 
-export function youtubePlayer(host: Window) {
-  const adapter = adapterFor({ host, mode: "auto" });
-  if (adapter.kind !== "native") return null;
-  return (videoId: string, signal: AbortSignal) =>
-    adapter.launch({
-      appId: "youtube.leanback.v4",
-      params: { contentTarget: `v=${encodeURIComponent(videoId)}` },
-      signal,
-    });
+export function useYoutubeLaunch() {
+  const { start, mutation } = useLaunch(tvHost, "youtube.leanback.v4");
+  const native = tvHost.kind === "native";
+  return {
+    native,
+    failed: mutation.isError,
+    open(videoId: string) {
+      if (native) start({ contentTarget: `v=${encodeURIComponent(videoId)}` });
+    },
+  };
 }

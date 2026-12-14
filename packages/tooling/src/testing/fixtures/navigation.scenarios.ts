@@ -14,7 +14,15 @@ async function waitFor(view: Bun.WebView, expression: string) {
 }
 
 async function focused(view: Bun.WebView, id: string) {
-  await waitFor(view, `${active}===${JSON.stringify(id)}`);
+  try {
+    await waitFor(view, `${active}===${JSON.stringify(id)}`);
+  } catch (error) {
+    const location = await view.evaluate("location.href");
+    const target = await view.evaluate(active);
+    throw new Error(`Expected focus on ${id}, got ${String(target)} at ${String(location)}`, {
+      cause: error,
+    });
+  }
   expect(await view.evaluate(active)).toBe(id);
 }
 
@@ -23,6 +31,52 @@ async function focusVisible(view: Bun.WebView) {
     view,
     "(()=>{const r=document.activeElement.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})()",
   );
+}
+
+export async function assertDetailPrefetch(view: Bun.WebView) {
+  const film = "[data-nav-id=trending-movie-693134]";
+  const show = "[data-nav-id=trending-tv-291507]";
+  await waitFor(view, `document.querySelector(${JSON.stringify(show)})`);
+  const home = await view.evaluate("location.href");
+  await view.evaluate(`(() => {
+    const fetchMedia = window.fetch;
+    const retry = new Promise(resolve => { window.releaseFilm = resolve; });
+    window.detailRequests = { films: 0, shows: 0 };
+    window.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      if (path === '/media/rpc' && request.method === 'POST') {
+        const { tag, payload } = await request.clone().json();
+        if (tag === 'Film' && payload.id === '693134' && payload.region === 'US') {
+          window.detailRequests.films++;
+          if (window.detailRequests.films === 1) return new Response(null, { status: 503 });
+          await retry;
+        }
+        if (tag === 'Show' && payload.id === 291507 && payload.region === 'US')
+          window.detailRequests.shows++;
+      }
+      return fetchMedia(request);
+    };
+  })()`);
+
+  await view.evaluate(`document.querySelector(${JSON.stringify(film)}).focus()`);
+  await waitFor(view, "window.detailRequests.films === 1");
+  expect(await view.evaluate("location.href")).toBe(home);
+  expect(await view.evaluate("!!document.querySelector('#home-heading')")).toBe(true);
+  await view.evaluate(`document.querySelector(${JSON.stringify(film)}).click()`);
+  await waitFor(view, "document.querySelector('[aria-label=\"Loading movie details\"]')");
+  await waitFor(view, "window.detailRequests.films === 2");
+  await view.evaluate("window.releaseFilm()");
+  await waitFor(view, "document.querySelector('#film-title')");
+  await view.evaluate("document.querySelector('[data-nav-id=overview]').click()");
+  await waitFor(view, `document.querySelector(${JSON.stringify(show)})`);
+
+  await view.evaluate(`document.querySelector(${JSON.stringify(show)}).focus()`);
+  await waitFor(view, "window.detailRequests.shows === 1");
+  expect(await view.evaluate("location.href")).toBe(home);
+  await view.evaluate(`document.querySelector(${JSON.stringify(show)}).click()`);
+  await waitFor(view, "document.querySelector('h1')?.textContent === 'The Body'");
+  expect(await view.evaluate("window.detailRequests")).toEqual({ films: 2, shows: 1 });
 }
 
 export async function assertWallpaperRotation(view: Bun.WebView, artifacts: string) {
@@ -463,8 +517,9 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelectorAll('[aria-label=\"Pinned apps\"] li').length===0");
   await view.evaluate("document.querySelector('#app-search').focus()");
   await focused(view, "app-search");
+  const beforeSearch = await view.evaluate("window.navigationProbe.commits");
   await view.type("abcdef");
-  expect(await view.evaluate("window.navigationProbe.renders>0")).toBe(true);
+  await waitFor(view, `window.navigationProbe.commits > ${String(beforeSearch)}`);
   await view.press("ArrowLeft");
   expect(await view.evaluate("document.activeElement.selectionStart")).toBe(5);
   await view.press("ArrowUp");
@@ -560,33 +615,8 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     await focused(view, favorite(2, "earlier"));
     await view.press("Tab", { modifiers: ["Shift"] });
     await focused(view, favorite(1));
-    await view.evaluate(
-      "(()=>{window.navigationProbe.renders=0;window.navigationProbe.rectangles=0;window.navigationRectangle=Element.prototype.getBoundingClientRect;Element.prototype.getBoundingClientRect=function(){window.navigationProbe.rectangles++;return window.navigationRectangle.call(this)}})()",
-    );
-    await view.cdp("Input.dispatchKeyEvent", {
-      type: "keyDown",
-      key: "ArrowDown",
-      code: "ArrowDown",
-      windowsVirtualKeyCode: 40,
-      autoRepeat: false,
-    });
-    await view.cdp("Input.dispatchKeyEvent", {
-      type: "keyDown",
-      key: "ArrowDown",
-      code: "ArrowDown",
-      windowsVirtualKeyCode: 40,
-      autoRepeat: true,
-    });
-    await view.cdp("Input.dispatchKeyEvent", {
-      type: "keyUp",
-      key: "ArrowDown",
-      code: "ArrowDown",
-      windowsVirtualKeyCode: 40,
-    });
-    await focused(view, favorite(3));
-    const probe = await view.evaluate("window.navigationProbe");
-    expect(probe).toEqual({ renders: 0, rectangles: 0 });
-    await view.evaluate("Element.prototype.getBoundingClientRect=window.navigationRectangle");
+    const probe = await measureRepeatedDown(view);
+    expect(probe).toEqual({ commits: 0, rectangles: 0 });
     await view.evaluate(
       `Array.from(document.querySelectorAll('[data-nav-id]')).find(node=>node.dataset.navId===${JSON.stringify(favorite(29))}).focus({preventScroll:true})`,
     );
@@ -629,10 +659,14 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     expect(await view.evaluate("window.launches")).toBe(0);
     expect(requests).toEqual([]);
     expect(await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`)).not.toBe(persisted);
+    const deliberateWork = await measureDeliberateWork(view);
+    expect(deliberateWork.commits).toBeGreaterThan(0);
+    expect(deliberateWork.rectangles).toBeGreaterThan(0);
     await Bun.write(
       `${artifacts}/navigation-probe.json`,
       JSON.stringify({
         probe,
+        deliberateWork,
         requests,
         physicalRemoteEvidence: false,
       }),
@@ -640,6 +674,53 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
   } finally {
     view.removeEventListener("Network.requestWillBeSent", request);
   }
+}
+
+async function measureDeliberateWork(view: Bun.WebView) {
+  await view.evaluate(`(() => {
+    const start = ${JSON.stringify(favorite(1))};
+    document.querySelector('[data-nav-id=' + CSS.escape(start) + ']').focus();
+    document.addEventListener('keydown', () => {
+      document.activeElement.getBoundingClientRect();
+      const key = ${JSON.stringify(key)};
+      const preferences = JSON.parse(localStorage.getItem(key));
+      preferences.favorites.find(item => item.appId === 'configured.15').name = 'Probe update';
+      localStorage.setItem(key, JSON.stringify(preferences));
+      window.dispatchEvent(new StorageEvent('storage', {key, storageArea: localStorage}));
+    }, { once: true });
+  })()`);
+  return measureRepeatedDown(view);
+}
+
+async function measureRepeatedDown(view: Bun.WebView) {
+  await view.evaluate(`(() => {
+    const before = window.navigationProbe.commits;
+    const readRectangle = Element.prototype.getBoundingClientRect;
+    let rectangles = 0;
+    Element.prototype.getBoundingClientRect = function () {
+      rectangles++;
+      return readRectangle.call(this);
+    };
+    window.stopNavigationProbe = () => {
+      Element.prototype.getBoundingClientRect = readRectangle;
+      delete window.stopNavigationProbe;
+      return { commits: window.navigationProbe.commits - before, rectangles };
+    };
+  })()`);
+  let probe;
+  try {
+    const arrow = { key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 };
+    await view.cdp("Input.dispatchKeyEvent", { ...arrow, type: "keyDown", autoRepeat: false });
+    await view.cdp("Input.dispatchKeyEvent", { ...arrow, type: "keyDown", autoRepeat: true });
+    await view.cdp("Input.dispatchKeyEvent", { ...arrow, type: "keyUp" });
+    await focused(view, favorite(3));
+    await view.evaluate(
+      "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
+    );
+  } finally {
+    probe = await view.evaluate("window.stopNavigationProbe()");
+  }
+  return z.object({ commits: z.number(), rectangles: z.number() }).parse(probe);
 }
 
 export async function assertHistory(view: Bun.WebView, artifacts: string) {

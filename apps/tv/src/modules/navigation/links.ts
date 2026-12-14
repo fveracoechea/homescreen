@@ -24,6 +24,7 @@ export const links = {
     const home = links.home({ returnTo });
     if (home !== "/") params.set("returnTo", home);
     if (region) params.set("region", region);
-    return path + (params.size ? `?${params}` : "");
+    const query = params.toString();
+    return query ? `${path}?${query}` : path;
   },
 };

@@ -1,10 +1,13 @@
-import { useState } from "preact/hooks";
-import { useQueries } from "@tanstack/preact-query";
+import { useState } from "react";
+import { useQueries } from "@tanstack/react-query";
+import { Result } from "effect";
 import { Button } from "../../../components/button/button";
 import { catalogByTarget } from "../catalog";
 import { checkOptions, installationLabel } from "../checks";
 import { favoritesFor } from "../store";
-import type { TvAdapter } from "../adapter";
+import { editFailureMessage } from "./edit-feedback";
+import { hostErrorMessage } from "./host-feedback";
+import type { TvAdapter } from "../host";
 import type { Favorite } from "../policy";
 
 interface TargetsProps {
@@ -23,22 +26,28 @@ export function Targets(props: TargetsProps) {
   return (
     <fieldset>
       <legend>{app.name} launch target</legend>
-      {catalog.targets.map((target, index) => (
-        <div key={target.appId}>
-          <Button
-            variant="secondary"
-            aria-label={`Use ${target.appId} for ${app.name}`}
-            aria-pressed={target.appId === app.appId}
-            data-nav-id={JSON.stringify([catalog.appId, target.appId, "target"])}
-            data-nav-row={`targets-${catalog.appId}`}
-            onClick={() => setError(favoritesFor(window).selectTarget(app.appId, target.appId))}
-          >
-            {target.appId}
-          </Button>
-          <span>{installationLabel({ adapter, check: checks[index] })}</span>
-          {checks[index]?.isError && <p role="alert">{checks[index]?.error?.message}</p>}
-        </div>
-      ))}
+      {catalog.targets.map((target, index) => {
+        const check = checks[index];
+        return (
+          <div key={target.appId}>
+            <Button
+              variant="secondary"
+              aria-label={`Use ${target.appId} for ${app.name}`}
+              aria-pressed={target.appId === app.appId}
+              data-nav-id={JSON.stringify([catalog.appId, target.appId, "target"])}
+              data-nav-row={`targets-${catalog.appId}`}
+              onClick={() => {
+                const result = favoritesFor(window).selectTarget(app.appId, target.appId);
+                setError(Result.isFailure(result) ? editFailureMessage(result.failure) : "");
+              }}
+            >
+              {target.appId}
+            </Button>
+            <span>{installationLabel({ adapter, check })}</span>
+            {check?.isError && <p role="alert">{hostErrorMessage(check.error)}</p>}
+          </div>
+        );
+      })}
       <Button
         size="small"
         variant="ghost"

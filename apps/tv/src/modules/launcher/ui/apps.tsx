@@ -1,6 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
-import { useSyncExternalStore } from "preact/compat";
-import { useMutation } from "@tanstack/preact-query";
+import { useRef, useSyncExternalStore } from "react";
 import { tv } from "tailwind-variants";
 import { CardButton } from "../../../components/card/card";
 import { Button } from "../../../components/button/button";
@@ -8,11 +6,14 @@ import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
 import { Section } from "../../../components/section/section";
 import { favoritesFor } from "../store";
 import { catalogByTarget } from "../catalog";
+import { tvHost } from "../../../runtime";
 import { Checks, useAppCheck, scopeFor } from "../checks";
-import { adapterFor, type TvAdapter } from "../adapter";
-import type { LauncherRuntime } from "../inventory";
+import type { TvAdapter } from "../host";
+import { useLaunch } from "../launch-mutation";
 import type { Favorite } from "../policy";
 import { AppLogo } from "./app-logo";
+import { preferenceWarnings } from "./edit-feedback";
+import { hostErrorMessage } from "./host-feedback";
 
 const styles = tv({
   slots: {
@@ -40,12 +41,12 @@ const styles = tv({
 const classes = styles();
 export const appTileRow = "app-tiles";
 
-interface AppsProps extends Partial<LauncherRuntime> {
+interface AppsProps {
   adapter?: TvAdapter;
 }
 
 export function Apps(props: AppsProps) {
-  const { mode = "auto", adapter = adapterFor({ host: window, mode }) } = props;
+  const { adapter = tvHost } = props;
   return (
     <Checks key={scopeFor(adapter)} adapter={adapter}>
       <AppTiles adapter={adapter} />
@@ -66,7 +67,7 @@ function AppTiles(props: AppTilesProps) {
       {favorites.length ? (
         <Carousel
           size="compact"
-          class={classes.rail()}
+          className={classes.rail()}
           aria-label="Your Apps"
           navigationRow={adapter.kind === "unsupported" ? undefined : appTileRow}
         >
@@ -80,7 +81,7 @@ function AppTiles(props: AppTilesProps) {
       {favorites.length > 0 && adapter.kind === "unsupported" && (
         <p>App launching is unavailable on this device.</p>
       )}
-      {warning && <output class={classes.notice()}>{warning}</output>}
+      {warning && <output className={classes.notice()}>{preferenceWarnings[warning]}</output>}
     </Section>
   );
 }
@@ -92,31 +93,19 @@ interface AppTileProps {
 
 function AppTile(props: AppTileProps) {
   const { app, adapter } = props;
-  const [controller] = useState(() => new AbortController());
   const tile = useRef<HTMLButtonElement>(null);
   const simulated = adapter.kind === "demo";
   const supported = adapter.kind !== "unsupported";
   const catalog = catalogByTarget.get(app.appId);
   // One failed check must not suspend other tiles or prevent an unknown-status launch.
   const check = useAppCheck(adapter, app);
-  const launch = useMutation({
-    mutationKey: ["launcher-launch", adapter.scope, scopeFor(adapter), app.appId],
-    mutationFn: () => adapter.launch({ appId: app.appId, signal: controller.signal }),
-    networkMode: "always",
-    retry: false,
-  });
-  useEffect(
-    function cancelLaunchOnExit() {
-      return () => controller.abort();
-    },
-    [controller],
-  );
+  const { mutation: launch, start } = useLaunch(adapter, app.appId);
   const missing = check.isSuccess && check.data === "missing";
   return (
     <CarouselItem>
       <CardButton
         ref={tile}
-        class={styles({ brand: catalog?.brand }).tile()}
+        className={styles({ brand: catalog?.brand }).tile()}
         aria-label={`${simulated ? "Preview" : "Open"} ${app.name}`}
         disabled={!supported || missing}
         aria-busy={launch.isPending}
@@ -125,19 +114,17 @@ function AppTile(props: AppTileProps) {
         data-nav-item={app.appId}
         data-nav-action="preview"
         data-nav-fallback="content"
-        onClick={() => {
-          if (!launch.isPending) launch.mutate();
-        }}
+        onClick={() => start()}
       >
-        <span class={classes.logo()}>
+        <span className={classes.logo()}>
           <AppLogo appId={app.appId} />
         </span>
       </CardButton>
-      <span class={classes.name()}>{app.name}</span>
-      {missing && <p class={classes.notice()}>Not installed</p>}
+      <span className={classes.name()}>{app.name}</span>
+      {missing && <p className={classes.notice()}>Not installed</p>}
       {check.isError && (
-        <p class={classes.notice()} role="alert">
-          {check.error.message}
+        <p className={classes.notice()} role="alert">
+          {hostErrorMessage(check.error)}
         </p>
       )}
       {check.isError && !simulated && (
@@ -156,10 +143,10 @@ function AppTile(props: AppTileProps) {
           Retry {app.name} check
         </Button>
       )}
-      {launch.isError && <p role="alert">{launch.error.message}</p>}
+      {launch.isError && <p role="alert">{hostErrorMessage(launch.error)}</p>}
       {launch.isPending && <output>Opening {app.name}</output>}
       {launch.isSuccess && (
-        <output class={classes.notice()}>
+        <output className={classes.notice()}>
           {simulated
             ? `${app.name} preview only. Simulated launch; no app was launched.`
             : `${app.name} launch requested.`}
