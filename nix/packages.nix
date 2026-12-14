@@ -36,10 +36,12 @@ let
     installPhase = ''
       mkdir -p "$out"
       find . -type d -name node_modules -prune -exec cp -a --parents {} "$out" \;
+      # Bun's isolated linker nondeterministically links peer bins into the package store.
+      find "$out" -path '*/node_modules/.bun/*/node_modules/.bin' -prune -exec rm -rf {} +
     '';
     outputHashMode = "recursive";
     outputHashAlgo = "sha256";
-    outputHash = "sha256-pWNRfz89FZl8NGg7yWfwt0mPeKS+cbajtnb50Pe6Log=";
+    outputHash = "sha256-q67cJ/FmNZHFwNKYHsY96upAQ/WwmRqaJk9LxocYL2E=";
   };
   src = lib.fileset.toSource {
     inherit root;

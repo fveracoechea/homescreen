@@ -1,5 +1,5 @@
-if (Bun.version !== "1.4.4") {
-  throw new Error(`Expected Bun 1.4.4, received ${Bun.version}`);
+if (Bun.version !== "1.4.5") {
+  throw new Error(`Expected Bun 1.4.5, received ${Bun.version}`);
 }
 if (process.env.npm_execpath && !process.env.npm_execpath.includes("bun")) {
   throw new Error("Use Bun to install dependencies");
