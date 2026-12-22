@@ -1,15 +1,16 @@
 import { Config, Context, Effect, flow, Layer, Schema } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { filmRequests } from "./film";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { filmReads, type FilmReads } from "./film";
+import { english, makeRead } from "./read";
 import { showReads, type ShowReads } from "./show";
 import {
   MoviePopularListResponse,
   TrendingAllResponse,
   TrendingMoviesResponse,
 } from "./v3.generated";
-import { discoveryReads } from "./discovery-reads";
+import { discoveryReads, type DiscoveryReads } from "./discovery-reads";
 
-import { TmdbError } from "./errors";
+import type { TmdbError } from "./errors";
 
 export { TmdbError } from "./errors";
 
@@ -25,14 +26,14 @@ export class Tmdb extends Context.Service<
   Tmdb,
   {
     readonly trendingToday: Effect.Effect<typeof TrendingAllResponse.Type, TmdbError>;
-    readonly discovery: ReturnType<typeof discoveryReads>;
+    readonly discovery: DiscoveryReads;
     catalog(
       category: "trending" | "popular",
     ): Effect.Effect<
       typeof TrendingMoviesResponse.Type | typeof MoviePopularListResponse.Type,
       TmdbError
     >;
-  } & ReturnType<typeof filmRequests> &
+  } & FilmReads &
     ShowReads
 >()("@homescreen/server/tmdb/main/Tmdb") {
   static readonly layer = Layer.effect(
@@ -51,48 +52,22 @@ export class Tmdb extends Context.Service<
         ),
         HttpClient.filterStatusOk,
       );
-      const trendingToday = Effect.gen(function* () {
-        const response = yield* client.get("/3/trending/all/day", {
-          urlParams: { language: "en-US" },
-        });
-        return yield* HttpClientResponse.schemaBodyJson(TrendingAllResponse)(response);
-      }).pipe(
+      const read = makeRead(client);
+      const discovery = discoveryReads(read);
+      const trendingToday = read(TrendingAllResponse, "/3/trending/all/day", english).pipe(
         Effect.withSpan("Tmdb.trendingToday"),
-        Effect.timeout("5 seconds"),
-        Effect.mapError(
-          (cause) =>
-            new TmdbError({
-              reason: Schema.isSchemaError(cause) ? "invalid-response" : cause._tag,
-            }),
-        ),
       );
-      const catalog = Effect.fn("Tmdb.catalog")(
-        function* (category: "trending" | "popular") {
-          if (category === "popular") {
-            const response = yield* client.get("/3/movie/popular", {
-              urlParams: { language: "en-US", page: 1 },
-            });
-            return yield* HttpClientResponse.schemaBodyJson(MoviePopularListResponse)(response);
-          }
-          const response = yield* client.get("/3/trending/movie/week", {
-            urlParams: { language: "en-US" },
-          });
-          return yield* HttpClientResponse.schemaBodyJson(TrendingMoviesResponse)(response);
-        },
-        Effect.timeout("5 seconds"),
-        Effect.mapError(
-          (cause) =>
-            new TmdbError({
-              reason: Schema.isSchemaError(cause) ? "invalid-response" : cause._tag,
-            }),
-        ),
-      );
+      const catalog = Effect.fn("Tmdb.catalog")(function* (category: "trending" | "popular") {
+        return yield* category === "popular"
+          ? discovery.popular
+          : read(TrendingMoviesResponse, "/3/trending/movie/week", english);
+      });
       return Tmdb.of({
         trendingToday,
         catalog,
-        discovery: discoveryReads(client),
-        ...filmRequests(client),
-        ...showReads(client),
+        discovery,
+        ...filmReads(read),
+        ...showReads(read),
       });
     }),
   ).pipe(Layer.provide(FetchHttpClient.layer));

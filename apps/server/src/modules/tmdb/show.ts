@@ -1,6 +1,6 @@
 import { Effect, Option, Schema } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import { TmdbError } from "./errors";
+import type { TmdbError } from "./errors";
+import { english, type TmdbRead } from "./read";
 import {
   TvSeriesAggregateCreditsResponse,
   TvSeriesContentRatingsResponse,
@@ -26,48 +26,24 @@ export interface ShowReads {
   show(id: number): Effect.Effect<ShowResponses, TmdbError | TmdbShowNotFound>;
 }
 
-export function showReads(client: HttpClient.HttpClient): ShowReads {
-  function read<S extends Schema.ConstraintDecoder<unknown, never>>(
-    schema: S,
-    path: string,
-    localized: boolean,
-  ) {
-    return client
-      .get(path, localized ? { urlParams: { language: "en-US" } } : {})
-      .pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)), Effect.timeout("5 seconds"));
-  }
-
-  function unavailable(
-    cause: Schema.SchemaError | { readonly _tag: "HttpClientError" | "TimeoutError" },
-  ) {
-    return new TmdbError({
-      reason: Schema.isSchemaError(cause) ? "invalid-response" : cause._tag,
-    });
-  }
-
+export function showReads(read: TmdbRead): ShowReads {
   const show = Effect.fn("Tmdb.show")(function* (id: number) {
     const path = `/3/tv/${id}`;
     const related = Effect.all(
       {
-        credits: read(TvSeriesAggregateCreditsResponse, `${path}/aggregate_credits`, true),
-        videos: read(TvSeriesVideosResponse, `${path}/videos`, true),
-        providers: read(TvSeriesWatchProvidersResponse, `${path}/watch/providers`, false),
-        certifications: read(TvSeriesContentRatingsResponse, `${path}/content_ratings`, false).pipe(
+        credits: read(TvSeriesAggregateCreditsResponse, `${path}/aggregate_credits`, english),
+        videos: read(TvSeriesVideosResponse, `${path}/videos`, english),
+        providers: read(TvSeriesWatchProvidersResponse, `${path}/watch/providers`),
+        certifications: read(TvSeriesContentRatingsResponse, `${path}/content_ratings`).pipe(
           Effect.option,
         ),
       },
       { concurrency: "unbounded" },
-    ).pipe(Effect.mapError(unavailable), Effect.result);
+    ).pipe(Effect.result);
     const [show, relatedResult] = yield* Effect.all(
       [
-        read(TvSeriesDetailsResponse, path, true).pipe(
-          Effect.mapError((cause) =>
-            cause._tag === "HttpClientError" &&
-            cause.reason._tag === "StatusCodeError" &&
-            cause.reason.response.status === 404
-              ? new TmdbShowNotFound()
-              : unavailable(cause),
-          ),
+        read(TvSeriesDetailsResponse, path, english).pipe(
+          Effect.mapError((error) => (error.status === 404 ? new TmdbShowNotFound() : error)),
         ),
         related,
       ],

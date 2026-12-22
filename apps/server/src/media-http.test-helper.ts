@@ -1,14 +1,15 @@
 import { afterAll } from "bun:test";
 import { BunHttpServer } from "@effect/platform-bun";
-import { Context, Layer, ManagedRuntime, Schema } from "effect";
+import { Context, Layer, Logger, ManagedRuntime, Schema } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { MediaRoutes } from "./main";
 
-export function mediaHttp() {
+export function mediaHttp(logger: Logger.Logger<unknown, unknown> = Logger.defaultLogger) {
   const send = globalThis.fetch;
   const runtime = ManagedRuntime.make(
     HttpRouter.serve(MediaRoutes, { disableLogger: true, disableListenLog: true }).pipe(
       Layer.provideMerge(BunHttpServer.layerTest),
+      Layer.provide(Logger.layer([logger])),
     ),
   );
   afterAll(() => runtime.dispose());

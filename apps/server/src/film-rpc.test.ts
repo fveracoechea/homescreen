@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { Logger } from "effect";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
 import { mediaHttp, readRpcSuccess } from "./media-http.test-helper";
 
 Bun.env.TMDB_API_ACCESS_TOKEN = "film-rpc-test-token";
 const fetchHttp = globalThis.fetch;
-const sendHttp = mediaHttp();
+const warnings: unknown[] = [];
+const sendHttp = mediaHttp(
+  Logger.make(({ logLevel, message }) => {
+    if (logLevel === "Warn") warnings.push(message);
+  }),
+);
 const movieUrl = "https://api.themoviedb.org/3/movie/11";
 const upstream: HttpHandler[] = [];
 
@@ -34,6 +40,7 @@ beforeEach(() => {
 
 afterEach(() => {
   upstream.length = 0;
+  warnings.length = 0;
   mock.restore();
 });
 
@@ -74,22 +81,56 @@ test("maps a missing film to MediaNotFound even when related resources are missi
 });
 
 test.each([
-  ["details upstream error", 503, {}],
-  ["invalid upstream details", 200, { ...sample, runtime: 120.5 }],
-  ["invalid normalized details", 200, { ...sample, vote_average: 99 }],
-  ["mismatched film id", 200, { ...sample, id: 12 }],
-  ["adult film", 200, { ...sample, adult: true }],
-  ["missing credits", 200, sample],
-])("redacts film failures: %s", async (_scenario, status, body) => {
+  [
+    "details upstream error",
+    "HttpClientError",
+    http.get(movieUrl, () => new HttpResponse(null, { status: 503 })),
+  ],
+  [
+    "invalid upstream details",
+    "invalid-response",
+    http.get(movieUrl, () => HttpResponse.json({ ...sample, runtime: 120.5 })),
+  ],
+  [
+    "invalid normalized details",
+    "invalid-details",
+    http.get(movieUrl, () => HttpResponse.json({ ...sample, vote_average: 99 })),
+  ],
+  [
+    "mismatched film id",
+    "invalid-details",
+    http.get(movieUrl, () => HttpResponse.json({ ...sample, id: 12 })),
+  ],
+  [
+    "adult film",
+    "invalid-details",
+    http.get(movieUrl, () => HttpResponse.json({ ...sample, adult: true })),
+  ],
+  [
+    "credits endpoint returns 404",
+    "HttpClientError",
+    http.get(`${movieUrl}/credits`, () => new HttpResponse("private credits", { status: 404 })),
+  ],
+  [
+    "incomplete credits",
+    "incomplete-details",
+    http.get(`${movieUrl}/credits`, () => HttpResponse.json({})),
+  ],
+  [
+    "incomplete videos",
+    "incomplete-details",
+    http.get(`${movieUrl}/videos`, () => HttpResponse.json({})),
+  ],
+  [
+    "incomplete providers",
+    "incomplete-details",
+    http.get(`${movieUrl}/watch/providers`, () => HttpResponse.json({})),
+  ],
+] as const)("redacts film failures: %s", async (_scenario, reason, override) => {
   upstream.push(
-    http.get(movieUrl, () =>
-      HttpResponse.json({ ...body, private: "private details" }, { status }),
-    ),
-    http.get(`${movieUrl}/credits`, () =>
-      _scenario === "missing credits"
-        ? new HttpResponse("private credits", { status: 404 })
-        : HttpResponse.json({ cast: [], crew: [] }),
-    ),
+    override,
+    http.get(movieUrl, () => HttpResponse.json(sample)),
+    http.get(`${movieUrl}/credits`, () => HttpResponse.json({ cast: [], crew: [] })),
     http.get(`${movieUrl}/videos`, () => HttpResponse.json({ results: [] })),
     http.get(`${movieUrl}/watch/providers`, () => HttpResponse.json({ results: {} })),
     http.get(`${movieUrl}/release_dates`, () => HttpResponse.json({ results: [] })),
@@ -97,6 +138,7 @@ test.each([
   const response = await post({ id: "11" });
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual(failure({ _tag: "MediaUnavailable" }));
+  expect(warnings).toEqual([["Film unavailable", reason]]);
 });
 
 test("disconnecting Film RPC aborts parallel upstream reads", async () => {

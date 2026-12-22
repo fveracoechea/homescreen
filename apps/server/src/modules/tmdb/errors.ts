@@ -4,6 +4,7 @@ export class TmdbError extends Schema.TaggedError<TmdbError, { readonly brand: u
   "TmdbError",
   {
     reason: Schema.Literals(["invalid-response", "HttpClientError", "TimeoutError"]),
+    status: Schema.optionalKey(Schema.Int),
   },
 ) {}
 

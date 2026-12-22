@@ -1,6 +1,6 @@
-import { Effect, Schema } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import { TmdbError, TmdbFilmNotFound } from "./errors";
+import { Effect, Option } from "effect";
+import { type TmdbError, TmdbFilmNotFound } from "./errors";
+import { english, type TmdbRead } from "./read";
 import {
   MovieCreditsResponse,
   MovieDetailsResponse,
@@ -9,36 +9,41 @@ import {
   MovieWatchProvidersResponse,
 } from "./v3.generated";
 
-export function filmRequests(client: HttpClient.HttpClient) {
-  const read = <S extends Schema.ConstraintDecoder<unknown, never>>(
-    path: string,
-    schema: S,
-    localized: boolean,
-    reportsNotFound = false,
-  ) =>
-    client.get(path, localized ? { urlParams: { language: "en-US" } } : undefined).pipe(
-      Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
-      Effect.timeout("5 seconds"),
-      Effect.mapError((cause) => {
-        if (Schema.isSchemaError(cause)) return new TmdbError({ reason: "invalid-response" });
-        if (
-          reportsNotFound &&
-          cause._tag === "HttpClientError" &&
-          cause.reason._tag === "StatusCodeError" &&
-          cause.reason.response.status === 404
-        )
-          return new TmdbFilmNotFound();
-        return new TmdbError({ reason: cause._tag });
-      }),
-    );
+interface FilmResponses {
+  film: typeof MovieDetailsResponse.Type;
+  credits: typeof MovieCreditsResponse.Type;
+  videos: typeof MovieVideosResponse.Type;
+  providers: typeof MovieWatchProvidersResponse.Type;
+  releases: typeof MovieReleaseDatesResponse.Type | null;
+}
 
-  return {
-    movie: (id: string) => read(`/3/movie/${id}`, MovieDetailsResponse, true, true),
-    movieCredits: (id: string) => read(`/3/movie/${id}/credits`, MovieCreditsResponse, true),
-    movieVideos: (id: string) => read(`/3/movie/${id}/videos`, MovieVideosResponse, true),
-    movieWatchProviders: (id: string) =>
-      read(`/3/movie/${id}/watch/providers`, MovieWatchProvidersResponse, false),
-    movieReleaseDates: (id: string) =>
-      read(`/3/movie/${id}/release_dates`, MovieReleaseDatesResponse, false),
-  };
+export interface FilmReads {
+  film(id: number): Effect.Effect<FilmResponses, TmdbError | TmdbFilmNotFound>;
+}
+
+export function filmReads(read: TmdbRead): FilmReads {
+  const film = Effect.fn("Tmdb.film")(function* (id: number) {
+    const path = `/3/movie/${id}`;
+    const related = Effect.all(
+      {
+        credits: read(MovieCreditsResponse, `${path}/credits`, english),
+        videos: read(MovieVideosResponse, `${path}/videos`, english),
+        providers: read(MovieWatchProvidersResponse, `${path}/watch/providers`),
+        releases: read(MovieReleaseDatesResponse, `${path}/release_dates`).pipe(Effect.option),
+      },
+      { concurrency: "unbounded" },
+    ).pipe(Effect.result);
+    const [film, relatedResult] = yield* Effect.all(
+      [
+        read(MovieDetailsResponse, path, english).pipe(
+          Effect.mapError((error) => (error.status === 404 ? new TmdbFilmNotFound() : error)),
+        ),
+        related,
+      ],
+      { concurrency: "unbounded" },
+    );
+    const { releases, ...responses } = yield* Effect.fromResult(relatedResult);
+    return { ...responses, film, releases: Option.getOrNull(releases) };
+  });
+  return { film };
 }
