@@ -59,11 +59,33 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       await view.press("Tab", { modifiers: ["Shift"] });
       await view.press("Tab", { modifiers: ["Shift"] });
       expect(await view.evaluate("document.activeElement?.textContent.trim()")).toBe("Home");
+      expect(
+        await view.evaluate("getComputedStyle(document.querySelector('nav')).outlineColor"),
+      ).toBe("rgb(136, 192, 208)");
       await view.press("Tab");
       expect(await view.evaluate("document.activeElement?.textContent")).toBe(" Settings");
-      expect(await view.evaluate("getComputedStyle(document.activeElement).outlineStyle")).toBe(
-        "solid",
-      );
+      expect(
+        await view.evaluate(`(() => {
+          const link = getComputedStyle(document.activeElement);
+          const nav = getComputedStyle(document.querySelector('nav'));
+          return {
+            linkOutline: link.outlineStyle,
+            linkDecoration: link.textDecorationLine,
+            navOutline: nav.outlineStyle,
+            navColor: nav.outlineColor,
+          };
+        })()`),
+      ).toEqual({
+        linkOutline: "none",
+        linkDecoration: "underline",
+        navOutline: "solid",
+        navColor: "rgb(136, 192, 208)",
+      });
+      await view.press("Tab");
+      expect(
+        await view.evaluate("getComputedStyle(document.querySelector('nav')).outlineColor"),
+      ).toBe("rgba(0, 0, 0, 0)");
+      await view.press("Tab", { modifiers: ["Shift"] });
       await view.press("Enter");
       await heading("Settings");
     } else {

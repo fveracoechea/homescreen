@@ -3,11 +3,14 @@ import { focusTransition } from "./focus";
 
 export const segmentedControl = tv({
   slots: {
-    group: ["flex max-w-full flex-wrap gap-1 rounded-lg p-1.5", "bg-[var(--color-control-track)]"],
+    group: [
+      "flex max-w-full flex-wrap gap-1 rounded-lg p-1.5",
+      "bg-[var(--color-control-track)] focus-within:[outline-color:var(--color-focus)]",
+    ],
     item: [
       "min-h-10 rounded-[var(--radius-control)] px-5 py-0.5",
       "text-[length:var(--type-caption)] font-semibold leading-none",
-      "focus:[outline-color:var(--color-focus)]",
+      "focus:[outline-style:none]",
       focusTransition,
     ],
   },

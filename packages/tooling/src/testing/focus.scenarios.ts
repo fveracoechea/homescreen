@@ -11,7 +11,7 @@ export async function assertFocusMotion(view: Bun.WebView, directory: string) {
     { control: "#secondary", ring: "#secondary" },
     { control: "#icon-enabled", ring: "#icon-enabled" },
     { control: "#focus-link", ring: "#focus-link" },
-    { control: "#focus-tabs-tab-first", ring: "#focus-tabs-tab-first" },
+    { control: "#focus-tabs-tab-first", ring: "[role=tablist]" },
     { control: "#focus-input", ring: "#focus-input" },
     { control: "#focus-portrait", ring: "#focus-portrait [data-focus-ring]" },
   ];
@@ -100,13 +100,14 @@ export async function assertFocusMotion(view: Bun.WebView, directory: string) {
     await view.evaluate(`(() => {
       const tab = document.querySelector('#focus-tabs-tab-first');
       tab.focus();
-      const style = getComputedStyle(tab);
+      const style = getComputedStyle(tab.closest('[role=tablist]'));
       return {
         focused: document.activeElement === tab,
         focusVisible: tab.matches(':focus-visible'),
         color: style.outlineColor,
         outline: style.outlineStyle,
         width: style.outlineWidth,
+        buttonOutline: getComputedStyle(tab).outlineStyle,
       };
     })()`),
   ).toEqual({
@@ -115,12 +116,13 @@ export async function assertFocusMotion(view: Bun.WebView, directory: string) {
     color: "rgb(136, 192, 208)",
     outline: "solid",
     width: "3px",
+    buttonOutline: "none",
   });
   expect(
     await view.evaluate(`(() => {
       const tab = document.querySelector('#focus-tabs-tab-first');
       tab.blur();
-      return getComputedStyle(tab).outlineColor;
+      return getComputedStyle(tab.closest('[role=tablist]')).outlineColor;
     })()`),
   ).toBe("rgba(0, 0, 0, 0)");
 }

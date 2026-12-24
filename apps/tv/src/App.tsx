@@ -22,7 +22,8 @@ const shell = tv({
 });
 const classes = shell();
 const screenNav = segmentedControl();
-const screenLink = "flex min-h-11 items-center justify-center gap-2 sm:min-w-32";
+const screenLink =
+  "flex min-h-11 items-center justify-center gap-2 focus:underline focus:underline-offset-4 sm:min-w-32";
 const homeEntryFocus = { row: Launcher.appTileRow };
 
 interface TraversalContext {
@@ -54,7 +55,12 @@ export function App() {
     <Navigation.UI.Scope path={path} entryFocus={entryFocus} historyTraversal={historyTraversal}>
       <Page>
         <header data-slot="screen-header" className={classes.header()}>
-          <nav data-slot="screen-tabs" aria-label="Screens" className={screenNav.group()}>
+          <nav
+            data-slot="screen-tabs"
+            aria-label="Screens"
+            data-focus-ring=""
+            className={screenNav.group()}
+          >
             <a
               href={routeHref(
                 Navigation.links.home({ returnTo: mediaDetails ? returnTo : undefined }),
