@@ -37,7 +37,7 @@ test.each([0, 1, 2, 3, 4])("%i videos only show a restart action on multi-item r
   ].slice(0, count);
   const markup = render(<Videos title="A film" artwork={null} videos={videos} />);
   expect(markup.match(/data-nav-id="video-/g) ?? []).toHaveLength(count);
-  expect(markup.includes("Back to first item")).toBe(count > 1);
+  expect(markup.includes("Back to start")).toBe(count > 1);
   if (count > 0) expect(markup).toContain('id="official-trailers"');
 });
 

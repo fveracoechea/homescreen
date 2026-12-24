@@ -101,7 +101,7 @@ export async function assertDetails(input: AssertDetailsInput) {
       const anchor=track.parentElement.getBoundingClientRect().left+
         parseFloat(getComputedStyle(track).paddingLeft);
       return card===track.lastElementChild.previousElementSibling&&
-        Math.abs(card.getBoundingClientRect().left-anchor)<1;
+        Math.abs(track.getBoundingClientRect().left+card.offsetLeft-anchor)<=1;
     })()`,
   );
   expect(await view.evaluate("scrollY")).toBe(vertical);

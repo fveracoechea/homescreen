@@ -151,7 +151,8 @@ export async function assertCarouselSnapping(view: Bun.WebView, artifacts: strin
             const card=document.activeElement.closest('li');
             if(card?.parentElement!==rail) return false;
             const start=rail.parentElement.getBoundingClientRect().left;
-            return Math.abs(card.getBoundingClientRect().left-start-parseFloat(getComputedStyle(rail).paddingLeft))<=1;
+            return Math.abs(rail.getBoundingClientRect().left+card.offsetLeft-start-
+              parseFloat(getComputedStyle(rail).paddingLeft))<=1;
           })()`,
         );
         await focusVisible(view);
@@ -189,7 +190,7 @@ export async function assertCarouselSnapping(view: Bun.WebView, artifacts: strin
               step(true);
               const card=document.activeElement.closest('li');
               resolve(document.activeElement===controls[2] &&
-                Math.abs(card.getBoundingClientRect().left-anchor)<=1 &&
+                Math.abs(rail.getBoundingClientRect().left+card.offsetLeft-anchor)<=1 &&
                 rail.getAnimations().length===0);
             }
             interrupt();
@@ -236,10 +237,12 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
     const travel = await view.evaluate(`new Promise((resolve,reject)=>{
       const rail=document.querySelector('ol[aria-label="Trending titles"]');
       document.querySelector('[data-nav-id=trending-tv-213375]').focus({preventScroll:true});
-      window.scrollTo({top:0,behavior:'instant'});
-      const target=rail.querySelector('[data-nav-id=trending-tv-291507]').closest('li');
+       window.scrollTo({top:0,behavior:'instant'});
+       const target=rail.querySelector('[data-nav-id=trending-tv-291507]').closest('li');
+       const title=target.querySelector('h3');
+       const titleHeight=title.getBoundingClientRect().height;
       const anchor=rail.parentElement.getBoundingClientRect().left+parseFloat(getComputedStyle(rail).paddingLeft);
-      const railDistance=()=>target.getBoundingClientRect().left-anchor;
+       const railDistance=()=>rail.getBoundingClientRect().left+target.offsetLeft-anchor;
       const initialDistance=railDistance();
       const start=performance.now();
       document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
@@ -252,7 +255,9 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
         pageSlide ||= scrollY>0 && scrollY<end-1;
         const distance=railDistance();
         railSlide ||= distance>1 && distance<initialDistance-1;
-        if(scrollY>=end && Math.abs(distance)<1) return resolve({immediate,pageSlide,railSlide});
+         if(scrollY>=end && Math.abs(distance)<1 && target.getAnimations().length===0)
+           return resolve({immediate,pageSlide,railSlide,
+             titleScale:Math.round(title.getBoundingClientRect().height/titleHeight*100)/100});
         if(performance.now()-start>300) return reject(new Error('Directional scroll did not settle within 300 ms'));
         requestAnimationFrame(sample);
       }
@@ -263,9 +268,18 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
       immediate: { page: instant, rail: instant, focus: "trending-tv-291507" },
       pageSlide: !instant,
       railSlide: !instant,
+      titleScale: instant ? 1 : 1.04,
     });
     await focused(view, "trending-tv-291507");
     await focusVisible(view);
+    await waitFor(
+      view,
+      `(()=>{
+        const card=document.activeElement.closest('li');
+        return getComputedStyle(card).opacity==='1' &&
+          getComputedStyle(card.previousElementSibling).opacity==='0.75';
+      })()`,
+    );
     expect(await view.evaluate("scrollY>0")).toBe(true);
     await Bun.write(`${artifacts}/scroll-${motion}.png`, await view.screenshot());
     await view.evaluate(`(()=>{
@@ -313,27 +327,19 @@ export async function assertCarouselEdges(view: Bun.WebView, artifacts: string) 
         const selector = `ol[aria-label=${JSON.stringify(label)}]`;
         const rail = `document.querySelector(${JSON.stringify(selector)})`;
         const content = `${rail}.lastElementChild.previousElementSibling`;
-        const end = `${rail}.lastElementChild`;
+        const first = `${rail}.firstElementChild`;
+        const left = (item: string) => `${rail}.getBoundingClientRect().left+${item}.offsetLeft`;
         const anchor = `(${rail}.parentElement.getBoundingClientRect().left+parseFloat(getComputedStyle(${rail}).paddingLeft))`;
         await view.evaluate(
           `${content}.querySelector('[data-nav-id]').focus({preventScroll:true})`,
         );
-        expect(
-          await view.evaluate(`Math.abs(${content}.getBoundingClientRect().left-${anchor})<=1`),
-        ).toBe(true);
+        expect(await view.evaluate(`Math.abs(${left(content)}-${anchor})<=1`)).toBe(true);
         await view.press("ArrowRight");
         await waitFor(
           view,
-          `document.activeElement===${end}.querySelector('button')&&Math.abs(${end}.getBoundingClientRect().left-${anchor})<=1`,
+          `document.activeElement===${first}.querySelector('[data-nav-id]')&&Math.abs(${left(first)}-${anchor})<=1`,
         );
         await focusVisible(view);
-        await view.press("Enter");
-        expect(
-          await view.evaluate(
-            `document.activeElement===${rail}.firstElementChild.querySelector('[data-nav-id]')&&
-            Math.abs(${rail}.firstElementChild.getBoundingClientRect().left-${anchor})<=1`,
-          ),
-        ).toBe(true);
       }
       await Bun.write(`${artifacts}/start-${motion}-${width}.png`, await view.screenshot());
     }
@@ -362,13 +368,9 @@ export async function assertCarouselReturn(view: Bun.WebView, artifacts: string)
   await focusVisible(view);
 
   for (let count = 0; count < 5; count += 1) await view.press("ArrowRight");
-  await focused(view, "carousel-end:trending");
-  await focusVisible(view);
-  await view.press("ArrowRight");
-  expect(await view.evaluate(active)).toBe("carousel-end:trending");
-  await Bun.write(`${artifacts}/end-of-list.png`, await view.screenshot());
-  await view.press("Enter");
   await focused(view, "trending-movie-693134");
+  await focusVisible(view);
+  await Bun.write(`${artifacts}/carousel-wrap.png`, await view.screenshot());
   await view.press("ArrowLeft");
   expect(await view.evaluate(active)).toBe("trending-movie-693134");
 }

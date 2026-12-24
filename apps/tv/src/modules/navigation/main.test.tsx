@@ -53,7 +53,7 @@ test("the public scope moves actual focus across semantic rows without wrapping"
   }
 });
 
-test("the end action takes focus back to the first eligible item", async () => {
+test("focusing the end of a carousel returns focus to its first eligible item", async () => {
   const browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
@@ -88,8 +88,10 @@ test("the end action takes focus back to the first eligible item", async () => {
     });
     document.activeElement?.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("carousel-end:titles");
-    root.querySelector<HTMLButtonElement>("[data-nav-rail-end]")?.click();
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("first");
+    const end = root.querySelector<HTMLButtonElement>("[data-nav-rail-end]");
+    expect(end?.tabIndex).toBe(-1);
+    end?.focus();
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("first");
   } finally {
     act(() => rootView.unmount());

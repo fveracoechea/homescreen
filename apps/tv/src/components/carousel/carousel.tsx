@@ -1,7 +1,6 @@
 import { Children, type ComponentProps } from "react";
 import { RotateCcwIcon } from "lucide-react";
 import { tv, type VariantProps } from "tailwind-variants";
-import { CardButton } from "../card/card";
 import { Skeleton } from "../skeleton/skeleton";
 
 export const carouselImageSizes = {
@@ -37,8 +36,8 @@ const carousel = tv({
 const item = tv({ base: "min-w-0 shrink-0 basis-[var(--rail-card-width)]" });
 const endCard = tv({
   base: [
-    "grid h-full min-h-28 place-content-center gap-3 p-4 text-center leading-snug",
-    "text-[length:var(--type-card-title)]",
+    "grid h-full min-h-28 w-full cursor-pointer place-content-center gap-2 p-4 text-center",
+    "rounded-[var(--radius-card)] text-sm text-[var(--color-muted)] hover:text-[var(--color-text)]",
   ],
 });
 const skeletonCard = tv({
@@ -79,18 +78,17 @@ export function Carousel(props: CarouselProps) {
         {cards}
         {navigationRow && cards.length > 1 && (
           <CarouselItem>
-            <CardButton
+            <button
+              type="button"
+              tabIndex={-1}
               className={endCard()}
               data-nav-id={`carousel-end:${navigationRow}`}
               data-nav-row={navigationRow}
               data-nav-rail-end=""
             >
-              <RotateCcwIcon className="mx-auto size-6" aria-hidden="true" focusable="false" />
-              <span className="font-semibold">End of list</span>
-              <span className="text-[length:var(--type-caption)] text-[var(--color-muted)]">
-                Back to first item
-              </span>
-            </CardButton>
+              <RotateCcwIcon className="mx-auto size-4" aria-hidden="true" focusable="false" />
+              <span>Back to start</span>
+            </button>
           </CarouselItem>
         )}
       </ol>

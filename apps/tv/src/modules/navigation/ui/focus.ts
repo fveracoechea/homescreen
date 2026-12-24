@@ -57,6 +57,7 @@ function controls(root: HTMLElement) {
 
 const nearest: ScrollIntoViewOptions = { block: "nearest", inline: "nearest", behavior: "instant" };
 const carousel = "ol[data-nav-carousel]";
+const railEnd = "[data-nav-rail-end]";
 
 interface DirectionalReveal {
   node: HTMLElement;
@@ -217,6 +218,7 @@ export function ownFocus(root: HTMLElement) {
     motion.cancel();
     const targets = controls(root);
     const active = targets.find((target) => target.node === doc.activeElement);
+    if (active?.node.matches(railEnd) && wrapRail(active.node, targets)) return;
     focusedControl = active?.node;
     const section = focusedControl?.closest("section") ?? null;
     if (section !== observedSection) {
@@ -306,18 +308,25 @@ export function ownFocus(root: HTMLElement) {
     pointer = true;
   }
 
+  function wrapRail(end: HTMLElement, targets: readonly Control[]) {
+    const rail = end.closest(carousel);
+    const first = targets.find(
+      (target) =>
+        target.node !== end && target.row === end.dataset.navRow && rail?.contains(target.node),
+    );
+    if (!first) return false;
+    pointer = false;
+    first.node.focus({ preventScroll: true });
+    return true;
+  }
+
   function click(event: MouseEvent) {
     if (!view || !(event.target instanceof view.Element)) return;
     const rail = event.target.closest<HTMLOListElement>(carousel);
     if (!rail) return;
-    const end = event.target.closest<HTMLButtonElement>("[data-nav-rail-end]");
+    const end = event.target.closest<HTMLButtonElement>(railEnd);
     if (end) {
-      const first = controls(root).find(
-        (target) =>
-          target.node !== end && target.row === end.dataset.navRow && rail.contains(target.node),
-      );
-      pointer = false;
-      first?.node.focus({ preventScroll: true });
+      wrapRail(end, controls(root));
     } else if (pointer && focusedControl?.contains(event.target)) {
       selectCarouselItem(rail, focusedControl, true);
     }
