@@ -468,7 +468,11 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.press("ArrowLeft");
   await focused(view, "overview");
   await view.press("ArrowRight");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Settings'");
   await focused(view, "settings");
+  await view.press("ArrowLeft");
+  await waitFor(view, "document.querySelector('#home-heading')!==null");
+  await focused(view, "overview");
   await view.press("ArrowDown");
   await focused(view, JSON.stringify(["youtube.leanback.v4", "preview"]));
   await view.press("ArrowRight");
@@ -760,14 +764,11 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   );
   await focused(view, "add-apps");
   await view.press("Tab", { modifiers: ["Shift"] });
-  await focused(view, "settings");
-  await view.press("Enter");
   await waitFor(view, "document.querySelector('h1')?.textContent==='Settings'");
   await focused(view, "settings");
   await click(view, "nav a");
   await focused(view, "overview");
   await view.press("ArrowRight");
-  await view.press("Enter");
   await waitFor(view, "document.querySelector('h1')?.textContent==='Settings'");
   await focused(view, "settings");
   await view.evaluate(

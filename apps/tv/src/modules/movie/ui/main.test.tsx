@@ -83,7 +83,7 @@ test("home film links navigate through the fixed-file router to live details and
       root.querySelector<HTMLAnchorElement>('[data-nav-id="overview"]')?.click(),
     );
     expect(root.querySelector("h1")?.id).toBe("home-heading");
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
     await act(async () =>
       root.querySelector<HTMLAnchorElement>('[data-nav-id="trending-movie-693134"]')?.click(),
     );

@@ -1,6 +1,7 @@
 import {
   Outlet,
   useRouteContext,
+  useRouter,
   useRouterState,
   useSearch,
   type RouterState,
@@ -39,6 +40,7 @@ function selectCommittedLocation(state: RouterState) {
 }
 
 export function App() {
+  const { history } = useRouter();
   const isHistoryTraversal = useRouteContext({
     from: "__root__",
     select: selectTraversal,
@@ -50,7 +52,16 @@ export function App() {
   const mediaDetails = path.startsWith("/movies/") || path.startsWith("/tv/");
   const home = path === "/";
   const settings = path === "/settings";
+  const homeRoute = home
+    ? `/${committed.searchStr}`
+    : Navigation.links.home({ returnTo: mediaDetails ? returnTo : undefined });
   const entryFocus = home ? homeEntryFocus : mediaDetails ? "overview" : undefined;
+
+  function activateScreen(target: HTMLElement, screen: "/" | "/settings", href: string) {
+    if (Navigation.UI.activatesOnFocus(target) && history.location.pathname !== screen)
+      history.push(href);
+  }
+
   return (
     <Navigation.UI.Scope path={path} entryFocus={entryFocus} historyTraversal={historyTraversal}>
       <Page>
@@ -62,9 +73,7 @@ export function App() {
             className={screenNav.group()}
           >
             <a
-              href={routeHref(
-                Navigation.links.home({ returnTo: mediaDetails ? returnTo : undefined }),
-              )}
+              href={routeHref(homeRoute)}
               data-nav-id="overview"
               data-nav-row="shell"
               data-nav-shell=""
@@ -72,6 +81,8 @@ export function App() {
               data-nav-fallback="shell"
               className={screenNav.item({ selected: home, class: screenLink })}
               aria-current={home ? "page" : undefined}
+              tabIndex={settings ? -1 : undefined}
+              onFocus={(event) => activateScreen(event.currentTarget, "/", homeRoute)}
             >
               <Icon name="home" className="size-5" /> Home
             </a>
@@ -83,6 +94,8 @@ export function App() {
               data-nav-action="settings"
               className={screenNav.item({ selected: settings, class: screenLink })}
               aria-current={settings ? "page" : undefined}
+              tabIndex={home ? -1 : undefined}
+              onFocus={(event) => activateScreen(event.currentTarget, "/settings", "/settings")}
             >
               <Icon name="settings" className="size-5" /> Settings
             </a>

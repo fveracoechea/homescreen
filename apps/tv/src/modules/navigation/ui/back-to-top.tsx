@@ -1,5 +1,6 @@
 import { ArrowUpIcon } from "lucide-react";
 import { Button } from "../../../components/button/button";
+import { focusWithoutActivation } from "./focus";
 
 export function BackToTop() {
   return (
@@ -12,7 +13,7 @@ export function BackToTop() {
         const target =
           doc.querySelector<HTMLElement>('[data-nav-shell][aria-current="page"]') ??
           doc.querySelector<HTMLElement>('[data-nav-fallback="shell"]');
-        target?.focus({ preventScroll: true });
+        if (target) focusWithoutActivation(target);
         doc.defaultView?.scrollTo({ top: 0, left: 0, behavior: "instant" });
       }}
     >

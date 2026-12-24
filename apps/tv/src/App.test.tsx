@@ -136,6 +136,35 @@ test("settings edits pinned apps and shows credits without a companion connectio
   }
 });
 
+test("directional focus switches screens and stays in the navigation tabs", async () => {
+  const page = await mount();
+  function move(key: string) {
+    document.activeElement?.dispatchEvent(
+      new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+    );
+  }
+
+  try {
+    page.root.querySelector<HTMLElement>('[data-nav-id="overview"]')?.focus();
+    await act(async () => move("ArrowRight"));
+    expect(page.root.querySelector("h1")?.textContent).toBe("Settings");
+    expect(document.activeElement?.getAttribute("aria-current")).toBe("page");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
+
+    await act(async () => move("ArrowDown"));
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("add-apps");
+    await act(async () => move("ArrowUp"));
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
+
+    await act(async () => move("ArrowLeft"));
+    expect(page.root.querySelector("h1")?.id).toBe("home-heading");
+    expect(document.activeElement?.getAttribute("aria-current")).toBe("page");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+  } finally {
+    await page.close();
+  }
+});
+
 test("unknown routes preserve Home and Settings navigation", async () => {
   const page = await mount("/unknown");
   try {

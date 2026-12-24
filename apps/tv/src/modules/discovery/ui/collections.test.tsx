@@ -122,7 +122,7 @@ test("Home defaults, category URLs and detail return links work without URLSearc
     });
     expect(root.querySelector("h1")?.id).toBe("home-heading");
     expect(root.querySelector("#popular-tab-tv")?.getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(root.querySelector('[aria-label="Preview YouTube"]'));
+    expect(document.activeElement).toBe(root.querySelector('nav [aria-current="page"]'));
   } finally {
     if (size) Object.defineProperty(paramsPrototype, "size", size);
     await act(async () => rootView.unmount());

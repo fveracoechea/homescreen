@@ -57,12 +57,12 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
         "Preview YouTube",
       );
       await view.press("Tab", { modifiers: ["Shift"] });
-      await view.press("Tab", { modifiers: ["Shift"] });
       expect(await view.evaluate("document.activeElement?.textContent.trim()")).toBe("Home");
       expect(
         await view.evaluate("getComputedStyle(document.querySelector('nav')).outlineColor"),
       ).toBe("rgb(136, 192, 208)");
-      await view.press("Tab");
+      await view.press("ArrowRight");
+      await heading("Settings");
       expect(await view.evaluate("document.activeElement?.textContent")).toBe(" Settings");
       expect(
         await view.evaluate(`(() => {
@@ -86,7 +86,10 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
         await view.evaluate("getComputedStyle(document.querySelector('nav')).outlineColor"),
       ).toBe("rgba(0, 0, 0, 0)");
       await view.press("Tab", { modifiers: ["Shift"] });
-      await view.press("Enter");
+      await view.press("ArrowLeft");
+      await offlineHome();
+      expect(await view.evaluate("document.activeElement?.textContent.trim()")).toBe("Home");
+      await view.press("ArrowRight");
       await heading("Settings");
     } else {
       await view.reload();
