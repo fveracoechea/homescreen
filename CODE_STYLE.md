@@ -4,6 +4,12 @@ Pick the guidance for your task and check the owning workspace manifest and root
 
 ## Pick the task
 
+- React rendering, effects, or loading: Load `react-best-practices`.
+- React component APIs, compound components, or shared component state: Load `react-composition`.
+- Module boundaries, public interfaces, or Effect services and Layers: Load `deep-modules`.
+- TanStack routing, queries, mutations, forms, or charts: Load `tanstack-tools` and check for a matching [Intent skill](#intent-skills).
+- Sorting, filtering, lookups, or iteration: Load `collections-and-iteration`.
+- Deciding whether a unit test earns its place or whether an assertion catches a regression: Load `unit-testing`.
 - TV routes: Read the [packaged routing decision](docs/adr/0009-use-react-and-eager-tanstack-router-on-the-tv.md) before changing navigation or URL handling.
 - TV previews: Keep preview data in the UI so it never crosses the app-server boundary as live data.
 - Schema ownership: See [ADR-0010](docs/adr/0010-share-effect-rpc-media-contracts.md) before generating upstream schemas or changing a shared contract.
