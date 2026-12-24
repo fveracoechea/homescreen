@@ -22,7 +22,7 @@
     "format:check": "bun --no-install packages/tooling/src/command.ts format:check",
     "lint": "bun --no-install packages/tooling/src/command.ts lint",
     "typecheck": "bun packages/tooling/src/typecheck.ts",
-    "typecheck:project": "bun --no-install ./node_modules/.bin/effect-tsgo tsc@7.0.2",
+    "typecheck:project": "bun --no-install ./node_modules/.bin/effect-tsgo tsc@7.1.2",
     "lint:verify": "bun lint --no-script --type-aware --deny-warnings --report-unused-disable-directives --config oxlint.config.ts",
     "fmt:check": "bun fmt --no-script --check --ignore-path .gitignore --ignore-path .oxfmtignore --config oxfmt.config.ts",
     "verify": "bun run --parallel --no-exit-on-error typecheck lint:verify fmt:check",
@@ -32,7 +32,7 @@
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
-    "@fveracoechea/operator": "npm:@jsr/fveracoechea__operator@6.0.1"
+    "@fveracoechea/operator": "npm:@jsr/fveracoechea__operator@6.0.3"
   },
   "engines": {
     "bun": "1.5.0",
@@ -40,23 +40,23 @@
   },
   "packageManager": "bun@1.5.0",
   "catalog": {
-    "@effect/platform-bun": "4.2.1",
-    "@effect/tsgo": "0.78.0",
+    "@effect/platform-bun": "4.2.2",
+    "@effect/tsgo": "0.79.0",
     "@tanstack/react-form": "1.33.6",
-    "@tanstack/react-query": "5.108.7",
-    "@tanstack/react-router": "1.171.0",
+    "@tanstack/react-query": "5.108.9",
+    "@tanstack/react-router": "1.172.1",
     "@tanstack/react-store": "0.11.4",
-    "@tanstack/router-plugin": "1.170.1",
+    "@tanstack/router-plugin": "1.170.3",
     "@types/bun": "1.5.0",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "effect": "4.2.1",
-    "msw": "3.0.10",
+    "effect": "4.2.2",
+    "msw": "3.0.13",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-variants": "0.3.1",
-    "typescript7": "npm:typescript@7.0.2",
-    "vite": "8.4.3",
+    "typescript7": "npm:typescript@7.1.2",
+    "vite": "8.4.5",
     "zod": "4.6.7"
   },
   "intent": {

@@ -1,68 +1,55 @@
-# Coding standards
+# Code style
 
-Check the owning workspace's `package.json` and resolve any `catalog:` versions from the root `package.json` before applying upstream examples.
+Pick the guidance for your task and check the owning workspace manifest and root catalog before applying upstream examples.
 
-- Use React 19 and React DOM without renderer aliases.
-  Before changing components, hooks, state, or routing, read [React guidance](docs/agents/react.md).
-  See the [React docs](https://react.dev/reference/react).
-- Import `lucide-react` icons as named values whose local binding ends with `Icon`, such as `HomeIcon` and `ClockIcon`.
-  Type-only imports are exempt.
-  Catalog imports and re-exports are not allowed.
-- Use Tailwind CSS utilities and module-level `tv()` recipes for long or conditional styles.
-  See [component style](docs/agents/react.md#component-style) and [Tailwind CSS v3](https://v3.tailwindcss.com/docs/utility-first).
-  This project pins Tailwind Variants 0.3.1 with Tailwind CSS 3; the current [Variants docs](https://www.tailwind-variants.org/llms.txt) describe v4.
-- Keep remote data, loading states, and errors in `@tanstack/react-query`, not mirrored local state or fetching effects.
-  Load package-shipped guidance through [Intent](AGENTS.md#intent-skills) when available.
-  See the [React Query docs](https://tanstack.com/query/latest/docs/framework/react/overview)
-  and [project state guidance](docs/agents/react.md#choose-the-state-owner).
-- Validate RPC boundaries with shared Effect schemas. Use Effect `HttpClient` with schema-backed responses for upstream reads.
-  TV data reads run through `MediaApi` in Query callbacks.
-  Keep TV-only feature previews hardcoded in UI code, without mocked HTTP requests.
-  Infer request and response types from schemas instead of asserting unvalidated data.
-- Use [Orval](https://orval.dev/llms.txt) to generate Effect response schemas for consumed TMDB and Open-Meteo operations.
-  Keep pinned inputs and generation scripts in `packages/tooling/`. Emit schemas into the server modules that use them.
-  Put app-owned wire contracts in `packages/contracts/`. See [ADR-0010](docs/adr/0010-share-effect-rpc-media-contracts.md).
-- Keep feature internals private and shared UI independent of features.
-  Import across features through `main.ts` or `schemas.ts`, not generic barrels.
-  Keep browser, app server, native, and tooling runtimes separate.
-  See [module and runtime boundaries](#module-and-runtime-boundaries).
-- Use Bun for dependencies, scripts, builds, and isolated tests; Bun does not run on the TV.
-  Keep tests beside the code they exercise.
-  See [Bun](https://bun.com/llms.txt) and [development commands](README.md#development).
-- Use strict TypeScript and interfaces for object shapes; avoid `any`, unsafe assertions, and unhandled promises.
-  Let Oxfmt and Oxlint enforce formatting and lint rules.
-  Run `bun run quality` before delivering code changes.
-  For Markdown-only changes, check formatting and whitespace instead; do not run the quality suite.
-  Test app rules and user behavior, not frameworks, dependency configuration, generated schemas, or tooling internals.
-  See [Oxc](https://oxc.rs/llms.txt) and [TypeScript presets](packages/tsconfig/base.json).
+## Pick the task
+
+- Components, hooks, state, or routing: Read [React guidance](docs/agents/react.md).
+- TV data: Keep remote state in Query and call `MediaApi` from Query callbacks. Keep TV-only previews hardcoded in the UI.
+- Icons: Import `lucide-react` values by name with a local `Icon` suffix, such as `HomeIcon`. Skip icon catalogs and re-exports.
+- Styling: Follow [component style](docs/agents/react.md#component-style). Tailwind CSS 3 pairs with Tailwind Variants 0.3.
+- Effect: Read `node_modules/effect/AGENTS.md` and its `ai-docs/` in the importing workspace before writing Effect code.
+- RPC and HTTP: Validate shared RPC contracts and upstream `HttpClient` responses with Effect schemas. Infer types from those schemas.
+- App server: Use `Config` for startup settings and secrets, and `HttpRouter` and Effect RPC over JSON HTTP for operations.
+- Upstream schemas: Use Orval for consumed TMDB and Open-Meteo operations. Keep pinned inputs and scripts in `packages/tooling/`.
+  Generate schemas into the consuming server module. See [ADR-0010](docs/adr/0010-share-effect-rpc-media-contracts.md) for app-owned contracts.
+- TypeScript: Use interfaces for object shapes. Keep file selections in workspace configs and compiler options in [shared presets](packages/tsconfig/base.json).
+- Tests: Keep tests beside the code they exercise. Test app rules and user behavior through their normal entry points.
 
 ## Module and runtime boundaries
 
-`apps/tv/src/modules/` and `apps/server/src/modules/` own their feature and capability internals.
-Only these application modules use the named interface-object convention.
-Entrypoints, bootstrap and environment files use ordinary exports; generic helpers belong in `src/lib/`.
-Cross-module imports use `main.ts` or `schemas.ts`. Browser components stay independent of features and host code.
-Only `packages/contracts` exports shared pure schemas. Import internal packages through their declared exports and `workspace:*` dependencies.
-Browser code cannot import the server runtime, including its types. Use the shared RPC contract.
-Wire contracts cannot depend on apps, host runtimes, or upstream-only schemas.
-The TV imports wire contracts from public package exports, not relative paths or upstream-only schemas.
-The local import boundary check follows literal imports and re-exports, including type-only ones; it does not prove bundle isolation.
-See [ADR-0002](docs/adr/0002-use-oxlint-and-oxfmt.md) for the lint policy.
-Each workspace keeps its own file selections in local TypeScript configs; shared presets contain compiler options only.
+- Use the named interface-object convention for feature and capability modules under `apps/tv/src/modules/` and `apps/server/src/modules/`.
+  Use ordinary exports for entrypoints, bootstrap, and environment files; put generic helpers in `src/lib/`.
+- Import across features through `main.ts` or `schemas.ts`. Keep shared UI independent of features and host code.
+- Import internal packages through their declared exports and `workspace:*` dependencies.
+- Put shared wire schemas in `packages/contracts`. Keep them independent of apps, host runtimes, and upstream schemas.
+- Use public contract exports in the TV, including for types; server and native code belong in their own runtimes. Bun does not run on the TV.
+- Treat the import boundary check as a check of literal imports and re-exports, including types. Verify bundle isolation separately when needed.
+  See [ADR-0002](docs/adr/0002-use-oxlint-and-oxfmt.md) for the lint policy.
 
 ### Effect service entries
 
-Declare and export one `Context.Service` class from the service module's `main.ts`.
-Put Layers and `Context.Reference` settings on the class.
-Re-export only the schemas and tagged errors that callers need, by name from `./schemas.ts` and `./errors.ts`.
-Do not use either file as a separate public entry.
+Export one `Context.Service` class from the module's `main.ts`. Put Layers and `Context.Reference` settings on the class.
+Re-export caller-facing schemas and tagged errors by name from `main.ts`; keep `schemas.ts` and `errors.ts` internal to the service.
 
-Effect TSGo checks service IDs with `deterministicKeys` and method requirements with `leakingRequirements`.
-Oxlint checks the entry shape under `apps/server/src/modules/` and `apps/tv/src/modules/`.
-It recognizes top-level class declarations that extend a direct Effect `Context.Service` call, including import aliases.
-It also rejects direct exports of `Context.Service` keys and service class expressions, including exports through a named local binding.
-It does not follow assignments or infer service types from wrapper functions or re-exports.
-Type-only exports are allowed, and plain features and unmigrated modules keep their existing entry shape.
-Test and browser probe files are outside this check.
-Generated `*.generated.ts` files are exempt because generators own their exports.
-Use `Config` for startup settings and secrets. Use `HttpRouter` and Effect RPC over JSON HTTP for app-server operations.
+## Intent skills
+
+Run `bun --no-env-file run intent list` from the root. Load the most specific match with
+`bun --no-env-file run intent load <package>#<skill>` and read its guidance before editing.
+An empty list is valid. Report unavailable Intent or missing relevant skills and continue with the available guidance.
+To look up APIs, see [TanStack CLI](https://tanstack.com/cli/latest) for `search-docs`, and check examples against the installed version.
+
+## Verification
+
+- For Markdown-only changes, check formatting and whitespace. Run `operator code-style` when changing this guide.
+- For other changes, run `bun run verify`. Run `bun run quality` for code and dependency changes.
+- For targeted feedback, run `bun --no-env-file run lint --format=agent <changed-files>` and the
+  [per-project typecheck](README.md#typescript-editor-diagnostics).
+- For behavior changes, run `bun run test <test-file>`. See [development commands](README.md#development) for the build and preview workflow.
+
+## Upstream references
+
+- [Bun APIs](https://bun.com/llms.txt), [check](https://bun.com/docs/runtime/check.md), [test](https://bun.com/docs/test.md),
+  [lint](https://bun.com/docs/lint.md), and [format](https://bun.com/docs/format.md).
+- [React](https://react.dev/reference/react), [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview),
+  [Tailwind CSS 3](https://v3.tailwindcss.com/docs/utility-first), [Orval](https://orval.dev/llms.txt), and [Oxc](https://oxc.rs/llms.txt).

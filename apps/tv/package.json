@@ -11,14 +11,14 @@
   },
   "dependencies": {
     "@homescreen/contracts": "workspace:*",
-    "@tanstack/charts": "1.5.0",
-    "@tanstack/history": "1.162.5",
+    "@tanstack/charts": "1.6.1",
+    "@tanstack/history": "1.162.6",
     "@tanstack/react-form": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-store": "catalog:",
     "effect": "catalog:",
-    "lucide-react": "1.91.0",
+    "lucide-react": "1.96.0",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tailwind-variants": "catalog:"
