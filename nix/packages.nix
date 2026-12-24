@@ -13,11 +13,13 @@ let
     ../packages/tsconfig/package.json
   ];
   bunVersion = (builtins.fromJSON (builtins.readFile ../package.json)).engines.bun;
-  bun =
-    assert lib.assertMsg (
-      pkgs.bun.version == bunVersion
-    ) "The nixpkgs Bun version must match package.json (${bunVersion})";
-    pkgs.bun;
+  bun = pkgs.bun.overrideAttrs (_: {
+    version = bunVersion;
+    src = pkgs.fetchurl {
+      url = "https://github.com/oven-sh/bun/releases/download/bun-v${bunVersion}/bun-linux-x64-baseline.zip";
+      hash = "sha256-leV+7L4V1FcLA1O60Onu4zZWyKTlM67oZ3ga2+LacB0=";
+    };
+  });
   dependencies = pkgs.stdenvNoCC.mkDerivation {
     pname = "homescreen-dependencies";
     version = "0";
@@ -41,7 +43,7 @@ let
     '';
     outputHashMode = "recursive";
     outputHashAlgo = "sha256";
-    outputHash = "sha256-q67cJ/FmNZHFwNKYHsY96upAQ/WwmRqaJk9LxocYL2E=";
+    outputHash = "sha256-+2FZzI5GXh0Ke1HftGPtotNAo5g+fz/BirNEwR0dG44=";
   };
   src = lib.fileset.toSource {
     inherit root;

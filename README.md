@@ -6,12 +6,13 @@ Bun runs development tools and the Effect media server, not the TV.
 
 ## Development
 
-Install Bun 1.4.5. Run commands from the repository root:
+Install Bun 1.5.0. Run commands from the repository root:
 
 ```sh
 bun install --frozen-lockfile
 bun run dev
 bun run build
+bun run verify
 bun run quality
 ```
 
@@ -53,7 +54,7 @@ To check one project, run `bun --no-env-file run typecheck:project -p apps/serve
 
 The flake supports `x86_64-linux`.
 Its nixpkgs input follows `nixos-unstable`, with an exact revision recorded in `flake.lock`.
-Both builds include Bun 1.4.5 and locked dependencies; neither needs host Bun, a TMDB token, or TV access.
+Both builds include Bun 1.5.0 and locked dependencies; neither needs host Bun, a TMDB token, or TV access.
 Only declared source files enter the builds, not `.env`, existing `node_modules`, or `dist`.
 
 ```sh
@@ -247,5 +248,5 @@ Desktop browser results do not establish physical-TV compatibility.
 
 ## Contributing
 
-Read [CODING_STANDARDS.md](CODING_STANDARDS.md) and [AGENTS.md](AGENTS.md).
+Read [CODE_STYLE.md](CODE_STYLE.md) and [AGENTS.md](AGENTS.md).
 Architectural decisions live under [docs/adr/](docs/adr/).

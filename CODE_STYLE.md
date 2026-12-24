@@ -5,13 +5,16 @@ Check the owning workspace's `package.json` and resolve any `catalog:` versions 
 - Use React 19 and React DOM without renderer aliases.
   Before changing components, hooks, state, or routing, read [React guidance](docs/agents/react.md).
   See the [React docs](https://react.dev/reference/react).
-- Import `lucide-react` icons as named values whose local binding ends with `Icon`, such as `HomeIcon` and `ClockIcon`; type-only imports are exempt. Catalog imports and re-exports are not allowed.
+- Import `lucide-react` icons as named values whose local binding ends with `Icon`, such as `HomeIcon` and `ClockIcon`.
+  Type-only imports are exempt.
+  Catalog imports and re-exports are not allowed.
 - Use Tailwind CSS utilities and module-level `tv()` recipes for long or conditional styles.
   See [component style](docs/agents/react.md#component-style) and [Tailwind CSS v3](https://v3.tailwindcss.com/docs/utility-first).
   This project pins Tailwind Variants 0.3.1 with Tailwind CSS 3; the current [Variants docs](https://www.tailwind-variants.org/llms.txt) describe v4.
 - Keep remote data, loading states, and errors in `@tanstack/react-query`, not mirrored local state or fetching effects.
   Load package-shipped guidance through [Intent](AGENTS.md#intent-skills) when available.
-  See the [React Query docs](https://tanstack.com/query/latest/docs/framework/react/overview) and [project state guidance](docs/agents/react.md#choose-the-state-owner).
+  See the [React Query docs](https://tanstack.com/query/latest/docs/framework/react/overview)
+  and [project state guidance](docs/agents/react.md#choose-the-state-owner).
 - Validate RPC boundaries with shared Effect schemas. Use Effect `HttpClient` with schema-backed responses for upstream reads.
   TV data reads run through `MediaApi` in Query callbacks.
   Keep TV-only feature previews hardcoded in UI code, without mocked HTTP requests.

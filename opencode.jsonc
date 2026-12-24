@@ -1,0 +1,34 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "formatter": {
+    "oxfmt": {
+      "command": [
+        "bun",
+        "fmt",
+        "--no-script",
+        "--config",
+        "oxfmt.config.ts",
+        "--ignore-path",
+        ".gitignore",
+        "--ignore-path",
+        ".oxfmtignore",
+        "--no-error-on-unmatched-pattern",
+        "$FILE",
+      ],
+      "extensions": [
+        ".ts",
+        ".tsx",
+        ".mts",
+        ".cts",
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs",
+        ".json",
+        ".jsonc",
+        ".css",
+        ".md",
+      ],
+    },
+  },
+}

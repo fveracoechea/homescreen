@@ -1,6 +1,9 @@
 ## Guidelines
 
-- Follow CODING_STANDARDS.md when writing or changing code.
+- Read [CODE_STYLE.md](CODE_STYLE.md) before writing or reviewing code.
+- Run `operator --help` to discover Operator commands. Use Operator workflows for code reviews.
+- Run `bun run verify` before handing back changes. See `bun run quality` for the full suite.
+- Use `react-best-practices` for client-side React and `deep-modules` for Effect services and module boundaries.
 - Comments: Minimal inline comments, prefer self-documenting code
 - Commit most changes and push them to main.
 - Do not write unsolicited markdown unless explicitly asked or required by a skill.
