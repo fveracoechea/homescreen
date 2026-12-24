@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { Button } from "../../../components/button/button";
 import { Card } from "../../../components/card/card";
-import type { Favorite } from "../policy";
+import type { Favorite } from "../schemas";
 
 interface DeleteConfirmationProps {
   app: Favorite;

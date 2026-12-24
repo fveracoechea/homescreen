@@ -1,4 +1,3 @@
-// Vite interprets relative output directories from the app root, not the caller's directory.
 import { resolve } from "node:path";
 import { build } from "vite";
 import { StaticMedia } from "./static-media";
@@ -28,11 +27,12 @@ function apiOrigin(value: string): string {
 
 export async function buildDesktop(
   directory = "apps/tv/dist",
-  {
+  options?: BuildOptions,
+): Promise<void> {
+  const {
     mode = "development",
     apiUrl = mode === "production" ? "https://homescreen.veracoechea.com" : "",
-  }: BuildOptions = {},
-): Promise<void> {
+  } = options ?? {};
   await build({
     ...tvConfig(mode, apiOrigin(apiUrl)),
     build: {

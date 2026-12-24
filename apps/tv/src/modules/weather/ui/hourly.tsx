@@ -9,8 +9,8 @@ import { SunIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { tv } from "tailwind-variants";
 import { chartPaint } from "../../../design-tokens/chart-paint";
-import { describeCondition } from "../conditions";
-import type { WeatherReading } from "../weather-query";
+import type { WeatherReading } from "../query-options/main";
+import { describeCondition } from "./conditions";
 
 const hourly = tv({
   slots: {

@@ -1,5 +1,5 @@
-import { Effect, Option, Schema } from "effect";
-import type { TmdbError } from "./errors";
+import { Effect, Option } from "effect";
+import { TmdbShowNotFound, type TmdbError } from "./errors";
 import { english, type TmdbRead } from "./read";
 import {
   TvSeriesAggregateCreditsResponse,
@@ -8,11 +8,6 @@ import {
   TvSeriesVideosResponse,
   TvSeriesWatchProvidersResponse,
 } from "./v3.generated";
-
-class TmdbShowNotFound extends Schema.TaggedError<
-  TmdbShowNotFound,
-  { readonly brand: unique symbol }
->()("TmdbShowNotFound", {}) {}
 
 interface ShowResponses {
   show: typeof TvSeriesDetailsResponse.Type;

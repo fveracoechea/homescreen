@@ -1,5 +1,4 @@
-import { Scope } from "./ui/scope";
 import { links } from "./links";
-import { BackToTop } from "./ui/back-to-top";
+import * as UI from "./ui/main";
 
-export const Navigation = { links, UI: { Scope, BackToTop } };
+export const Navigation = { links, UI };

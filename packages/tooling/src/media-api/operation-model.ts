@@ -24,13 +24,13 @@ export const transformEffectDocument = defineTransformer((spec) => {
   return Object.assign(corrected, numericBounds(corrected));
 });
 
+/** Orval's Effect output emits Schema.Number for both OpenAPI numeric types. */
 function numericBounds(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(numericBounds);
   if (value === null || typeof value !== "object") return value;
   const result = Object.fromEntries(
     Object.entries(zObjectRecord.parse(value)).map(([key, child]) => [key, numericBounds(child)]),
   );
-  // Orval's Effect output emits Schema.Number for both OpenAPI numeric types.
   if (result.type === "integer") {
     result.multipleOf ??= 1;
     result.minimum ??= Number.MIN_SAFE_INTEGER;
@@ -77,9 +77,9 @@ function responseModel(value: unknown, catalog: boolean): unknown {
   return correctProperties(result, catalog);
 }
 
+/** TMDB read examples allow fractional ratings and null artwork. */
 function correctProperties(result: Record<string, unknown>, catalog: boolean) {
   const properties = zObjectRecord.parse(result.properties);
-  // TMDB read examples allow fractional ratings and null artwork.
   for (const [key, child] of Object.entries(properties)) {
     if (key === "vote_average") properties[key] = { type: "number" };
     else if (nullable.has(key)) properties[key] = { anyOf: [child, { type: "null" }] };
@@ -112,6 +112,10 @@ function body(properties: Record<string, unknown>) {
   return { content: { "application/json": { schema: { type: "object", properties } } } };
 }
 
+/**
+ * @see https://developer.themoviedb.org/reference/movie-add-rating
+ * @see https://developer.themoviedb.org/v4/reference/list-add-items
+ */
 export function correctOperation(operation: Record<string, unknown>) {
   const id = z.string().parse(operation.operationId);
   const parameters = z.array(zObjectRecord).parse(operation.parameters ?? []);
@@ -126,7 +130,6 @@ export function correctOperation(operation: Record<string, unknown>) {
       parameter.schema = { type: "string" };
   }
   operation.parameters = parameters;
-  // https://developer.themoviedb.org/reference/movie-add-rating documents JSON, not RAW_BODY.
   if (["movie-add-rating", "tv-series-add-rating", "tv-episode-add-rating"].includes(id))
     operation.requestBody = body({ value: { type: "number" } });
   if (id === "account-add-favorite")
@@ -135,7 +138,6 @@ export function correctOperation(operation: Record<string, unknown>) {
       media_id: { type: "integer" },
       favorite: { type: "boolean" },
     });
-  // https://developer.themoviedb.org/v4/reference/list-add-items
   if (id === "list-add-items" || id === "list-update-items") {
     const properties: Record<string, unknown> = {
       media_type: { type: "string" },

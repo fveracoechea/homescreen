@@ -4,18 +4,28 @@ import { RpcClient, RpcGroup, RpcSerialization } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 import { MediaRpcs } from "@homescreen/contracts/media/main";
 import { Env } from "../../env";
+import { detailValue } from "./detail-error";
 
-export class MediaApi extends Context.Service<
-  MediaApi,
-  RpcClient.RpcClient<RpcGroup.Rpcs<typeof MediaRpcs>, RpcClientError>
->()("@homescreen/tv/media-api/main/MediaApi") {
-  static readonly layer = Layer.effect(MediaApi, RpcClient.make(MediaRpcs)).pipe(
+export type { DetailQueryError } from "./detail-error";
+
+export { InvalidMediaId } from "./errors";
+
+export interface MediaApiShape extends RpcClient.RpcClient<
+  RpcGroup.Rpcs<typeof MediaRpcs>,
+  RpcClientError
+> {}
+
+export const MediaApi = { detailValue };
+
+export class MediaApiService extends Context.Service<MediaApiService, MediaApiShape>()(
+  "homescreen/modules/media-api/MediaApiService",
+) {
+  static readonly layer = Layer.effect(this, RpcClient.make(MediaRpcs)).pipe(
     Layer.provide(
       RpcClient.layerProtocolHttp({
         url: "",
         transformClient: (client) =>
           client.pipe(
-            // Resolve the exact RPC path on media requests, not when the shared TV runtime starts.
             HttpClient.mapRequest((request) =>
               HttpClientRequest.setUrl(
                 request,

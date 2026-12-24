@@ -25,12 +25,12 @@ test("alternate launch targets show safe installation feedback from the native b
     "homescreen.launcher.favorites",
     '{"version":1,"favorites":[{"name":"HBO Max","appId":"com.wbd.stream"}]}',
   );
-  const { Launcher } = await import("../main");
+  const { Favorites } = await import("./main");
   const root = document.createElement("div");
   const view = createRoot(root);
   document.body.append(root);
   try {
-    await act(async () => view.render(<Launcher.UI.Favorites />));
+    await act(async () => view.render(<Favorites />));
     const options = root.querySelector<HTMLButtonElement>(
       '[aria-label="Launch options for HBO Max"]',
     );

@@ -3,7 +3,7 @@ import { Schema } from "effect";
 export class TvHostError extends Schema.TaggedError<
   TvHostError,
   { readonly brand: unique symbol }
->()("TvHostError", {
+>()("TvHost.TvHostError", {
   reason: Schema.Literals([
     "AppNotFound",
     "AppLocked",

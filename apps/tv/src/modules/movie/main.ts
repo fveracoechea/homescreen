@@ -1,4 +1,6 @@
-import { Film } from "./ui/film";
-import { Favorites } from "./ui/favorites";
+import { queryOptions } from "./query-options/main";
+import * as UI from "./ui/main";
 
-export const Movie = { UI: { Film, Favorites } };
+export type { LiveFilmDetails } from "./query-options/main";
+
+export const Movie = { UI, queryOptions };

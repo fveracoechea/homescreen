@@ -18,14 +18,16 @@ export interface BrowserSessionContext {
   recordStage(name: string): Promise<void>;
 }
 
-export async function runBrowserSession(input: {
+interface RunBrowserSessionInput {
   kind: string;
   url: string;
   directory: string;
   source: string;
   prepare(): Promise<Prepared | undefined>;
   run(context: BrowserSessionContext, prepared: Prepared | undefined): Promise<void>;
-}) {
+}
+
+export async function runBrowserSession(input: RunBrowserSessionInput) {
   const { kind, directory } = input;
   const errors: string[] = [];
   const requests: string[] = [];
@@ -112,9 +114,7 @@ export async function runBrowserSession(input: {
   } catch (error) {
     try {
       if (view) await Bun.write(`${directory}/failure.png`, await view.screenshot());
-    } catch {
-      /* The original failure remains authoritative if the browser has closed. */
-    }
+    } catch {}
     await Bun.write(
       `${directory}/failure.json`,
       JSON.stringify({ kind, error: String(error), errors, requests }, null, 2),

@@ -8,6 +8,39 @@ Homescreen presents movie and TV show information for choosing what to watch.
 The greeting, local clock, date, and optional current weather at the top of Home.
 _Avoid_: Highlight, hero
 
+**Weather**:
+Current conditions and the hourly and seven-day outlook for the ZIP code set for Homescreen.
+
+**Movie**:
+A standalone film that can appear in recommendations or have its own detail page.
+
+**TV show**:
+A program whose episodes may be organized into seasons.
+
+**Discovery**:
+Recommendations grouped by what is trending, what has trailers, or what is popular by availability.
+
+**Media catalog**:
+The collection of movies and TV shows from which Homescreen draws title details and recommendations.
+
+**Launcher**:
+The Home section and editor for pinned apps and launching them on the TV.
+
+**Cast**:
+The credited performers and characters for a **Movie** or **TV show**.
+
+**Trailer**:
+A promotional video for a title.
+
+**Watch guide**:
+A title's streaming, rental, and purchase availability by provider.
+
+**Account**:
+The local profile preview shown in Settings.
+
+**Lists**:
+The local watchlist preview for adding or removing titles.
+
 **Certification**:
 A country's age or content classification for a movie or TV show, such as PG-13 or TV-MA.
 _Avoid_: Audience score, user rating

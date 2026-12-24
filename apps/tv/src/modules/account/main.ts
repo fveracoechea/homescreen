@@ -1,3 +1,3 @@
-import { Details } from "./ui/details";
+import * as UI from "./ui/main";
 
-export const Account = { UI: { Details } };
+export const Account = { UI };

@@ -1,4 +1,3 @@
-// Vite needs absolute filesystem paths; Bun has no path resolver.
 import { resolve } from "node:path";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import tailwindcss from "tailwindcss";

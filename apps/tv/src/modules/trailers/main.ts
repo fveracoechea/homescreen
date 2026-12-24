@@ -1,9 +1,3 @@
-import { watchUrl } from "./watch-url";
-import { VideoLink } from "./video-link";
-import { Videos } from "./videos";
-import { VideoCard } from "./video-card";
+import * as UI from "./ui/main";
 
-export const Trailers = {
-  watchUrl,
-  UI: { VideoLink, Videos, VideoCard },
-};
+export const Trailers = { UI };

@@ -1,5 +1,5 @@
 import { Match } from "effect";
-import type { EditFailure } from "../edit-failure";
+import type { EditFailure } from "../errors";
 
 export function editFailureMessage(error: EditFailure) {
   return Match.valueTags(error, {

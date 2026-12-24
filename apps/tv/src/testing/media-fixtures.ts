@@ -6,12 +6,9 @@ import {
   ShowOutput,
   TrendingTodayInput,
 } from "@homescreen/contracts/media/main";
-import type {
-  DiscoveryItem,
-  DiscoveryQuery,
-  LiveFilmDetails,
-  LiveShowDetails,
-} from "../modules/media-catalog/main";
+import type { DiscoveryItem, DiscoveryQuery } from "../modules/discovery/main";
+import type { LiveFilmDetails } from "../modules/movie/main";
+import type { LiveShowDetails } from "../modules/tv-show/main";
 import type { WatchAvailability } from "../modules/watch-guide/main";
 import { showRpcResponse } from "./show-rpc-fixture";
 import movies from "./data/movies.json";

@@ -1,4 +1,9 @@
-function validateStartup(startup: { deadline: number; readyFile: string } | undefined) {
+interface Startup {
+  deadline: number;
+  readyFile: string;
+}
+
+function validateStartup(startup: Startup | undefined) {
   if (
     startup &&
     (!Number.isSafeInteger(startup.deadline) || startup.deadline <= 0 || startup.deadline > 30000)
@@ -10,7 +15,7 @@ export async function runIsolated(
   command: string[],
   deadline: number,
   env = process.env,
-  startup?: { deadline: number; readyFile: string },
+  startup?: Startup,
 ) {
   if (process.platform !== "linux")
     throw new Error("Browser process cleanup currently requires Linux process groups");

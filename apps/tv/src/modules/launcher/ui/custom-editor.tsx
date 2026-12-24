@@ -3,12 +3,12 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Result } from "effect";
 import { Button } from "../../../components/button/button";
 import { Field, Form, Input } from "../../../components/form/form";
-import { favoritesFor } from "../store";
-import { favoriteFormSchema, isFavoriteAppId, type Favorite } from "../policy";
+import { PinnedApps } from "../pinned-apps/main";
+import { isFavoriteAppId, type Favorite } from "../schemas";
 import { editFailureMessage } from "./edit-feedback";
-import type { TvAdapter } from "../host";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { checkOptions, scopeFor } from "../checks";
+import { queryOptions, type TvAdapter } from "../query-options/main";
+import { formOptions } from "../form-options/main";
 import { hostErrorMessage } from "./host-feedback";
 
 interface CustomEditorProps {
@@ -31,10 +31,9 @@ function EditorForm(props: CustomEditorProps) {
   const root = useRef<HTMLFormElement>(null);
   const [error, setError] = useState("");
   const form = useForm({
-    defaultValues: { name: app?.name ?? "", appId: app?.appId ?? "" },
-    validators: { onSubmit: favoriteFormSchema, onChange: favoriteFormSchema },
+    ...formOptions.customApp(app),
     onSubmit: ({ value }) => {
-      const result = favoritesFor(window).saveCustom(value, app?.appId);
+      const result = PinnedApps.favoritesFor(window).saveCustom(value, app?.appId);
       if (Result.isFailure(result)) {
         setError(editFailureMessage(result.failure));
         root.current?.querySelector<HTMLElement>("#custom-app-id")?.focus();
@@ -173,11 +172,7 @@ interface InstallationCheckProps {
 
 function InstallationCheck(props: InstallationCheckProps) {
   const { appId, invalid, adapter } = props;
-  const check = useQuery({
-    ...checkOptions(adapter, appId),
-    queryKey: ["launcher-custom-check", adapter.scope, scopeFor(adapter), appId],
-    enabled: false,
-  });
+  const check = useQuery(queryOptions.checkCustom({ adapter, appId }));
   return (
     <div>
       <Button

@@ -1,5 +1,5 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { ownFocus, type EntryFocus } from "../focus";
+import { ownFocus, type EntryFocus } from "./focus";
 
 interface ScopeProps {
   path: string;

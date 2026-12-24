@@ -4,13 +4,12 @@ import { Window } from "happy-dom";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { Favorites, Picker } from "./favorites";
-import type { InventoryState } from "../inventory";
-import type { Favorite } from "../policy";
-import { Preferences } from "../preferences";
+import { PinnedApps, type InventoryState } from "../pinned-apps/main";
+import type { Favorite } from "../schemas";
 
 const key = "homescreen.launcher.favorites";
 
-async function editor(input: {
+interface EditorFixture {
   favorites?: Favorite[];
   inventory?: InventoryState;
   run(
@@ -19,7 +18,9 @@ async function editor(input: {
     browser: Window,
     remount: () => Promise<void>,
   ): Promise<void>;
-}) {
+}
+
+async function editor(input: EditorFixture) {
   const { favorites, inventory, run } = input;
   const browser = new Window({ url: "https://desktop.invalid" });
   Object.assign(globalThis, { document: browser.document, window: browser });
@@ -156,7 +157,7 @@ test("reordering does not wrap, disables edges, preserves identity and focuses e
       await click(root, "Move Beta later");
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Move Beta earlier");
       expect(names(root, "Pinned apps")).toEqual(["Alpha", "Gamma", "Beta"]);
-      expect(Preferences.read(browser.localStorage)?.favorites).toEqual(
+      expect(PinnedApps.preferences.read(browser.localStorage)?.favorites).toEqual(
         ["Alpha", "Gamma", "Beta"].map((name) => ({ name, appId: name })),
       );
       await remount();
@@ -250,7 +251,9 @@ test("legacy pins preserve configured names/IDs/order and render text safely", a
         ["earlier", "later", "remove"].map((action) => JSON.stringify([appId, action])),
       );
       await click(root, "Pin YouTube");
-      expect(Preferences.read(browser.localStorage)?.favorites.slice(0, 2)).toEqual(favorites);
+      expect(PinnedApps.preferences.read(browser.localStorage)?.favorites.slice(0, 2)).toEqual(
+        favorites,
+      );
     },
   });
 });

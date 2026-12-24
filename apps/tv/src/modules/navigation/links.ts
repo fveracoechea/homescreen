@@ -1,11 +1,14 @@
-interface DetailLink {
-  path: string;
+interface HomeLink {
   returnTo?: string | undefined;
+}
+
+interface DetailLink extends HomeLink {
+  path: string;
   region?: string | undefined;
 }
 
 export const links = {
-  home(input: { returnTo?: string | undefined }) {
+  home(input: HomeLink) {
     const { returnTo } = input;
     if (!returnTo?.startsWith("/") || returnTo.startsWith("//") || returnTo.length > 256)
       return "/";

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AppWindowIcon } from "lucide-react";
-import { catalogByTarget } from "../catalog";
+import { PinnedApps } from "../pinned-apps/main";
 
 interface AppLogoProps {
   appId: string;
@@ -8,7 +8,7 @@ interface AppLogoProps {
 
 export function AppLogo(props: AppLogoProps) {
   const { appId } = props;
-  const logo = catalogByTarget.get(appId)?.logo;
+  const logo = PinnedApps.lookup(appId)?.logo;
   const [failedLogo, setFailedLogo] = useState("");
   return logo && logo !== failedLogo ? (
     <img

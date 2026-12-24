@@ -4,13 +4,12 @@ import { CardButton } from "../../../components/card/card";
 import { Button } from "../../../components/button/button";
 import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
 import { Section } from "../../../components/section/section";
-import { favoritesFor } from "../store";
-import { catalogByTarget } from "../catalog";
+import { PinnedApps } from "../pinned-apps/main";
 import { tvHost } from "../../../runtime";
-import { Checks, useAppCheck, scopeFor } from "../checks";
-import type { TvAdapter } from "../host";
-import { useLaunch } from "../launch-mutation";
-import type { Favorite } from "../policy";
+import { Checks, useAppCheck } from "./checks";
+import { scopeFor, type TvAdapter } from "../query-options/main";
+import { useLaunch } from "./use-launch";
+import type { Favorite } from "../schemas";
 import { AppLogo } from "./app-logo";
 import { preferenceWarnings } from "./edit-feedback";
 import { hostErrorMessage } from "./host-feedback";
@@ -60,7 +59,7 @@ interface AppTilesProps {
 
 function AppTiles(props: AppTilesProps) {
   const { adapter } = props;
-  const store = favoritesFor(window);
+  const store = PinnedApps.favoritesFor(window);
   const { favorites, warning } = useSyncExternalStore(store.subscribe, store.getSnapshot);
   return (
     <Section title="Your Apps" headingId="apps-heading">
@@ -96,8 +95,7 @@ function AppTile(props: AppTileProps) {
   const tile = useRef<HTMLButtonElement>(null);
   const simulated = adapter.kind === "demo";
   const supported = adapter.kind !== "unsupported";
-  const catalog = catalogByTarget.get(app.appId);
-  // One failed check must not suspend other tiles or prevent an unknown-status launch.
+  const catalog = PinnedApps.lookup(app.appId);
   const check = useAppCheck(adapter, app);
   const { mutation: launch, start } = useLaunch(adapter, app.appId);
   const missing = check.isSuccess && check.data === "missing";

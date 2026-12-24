@@ -7,12 +7,14 @@ async function waitFor(view: Bun.WebView, expression: string) {
   );
 }
 
-export async function assertDetails(input: {
+interface AssertDetailsInput {
   view: Bun.WebView;
   artifacts: string;
   width: number;
   height: number;
-}) {
+}
+
+export async function assertDetails(input: AssertDetailsInput) {
   const { view, artifacts, width, height } = input;
   await view.resize(width, height);
   await waitFor(view, "document.querySelector('[data-nav-id=trending-movie-693134]')!==null");

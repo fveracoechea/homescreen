@@ -128,7 +128,6 @@ const publicImport: Rule = {
     }
 
     function checkImportType(node: ImportSource): void {
-      // Oxlint's stock import restrictions do not visit inline TypeScript import types.
       if ((contracts || tv) && typeof node.value === "string") {
         if (isHostTypeSource(node.value, contracts, testFile)) {
           context.report({ node, message: `Do not import host types from ${node.value}. ${doc}` });

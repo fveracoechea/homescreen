@@ -126,6 +126,25 @@
         },
         "overrides": [
           {
+            "include": ["../../apps/server/src/modules/media-rpc/admit.ts"],
+            "options": { "allowedUnstableApis": ["effect/http", "effect/ByteSize#bytes"] }
+          },
+          {
+            "include": ["../../apps/server/src/lib/effect-test.ts"],
+            "options": { "allowedUnstableApis": ["effect/testing/TestConsole"] }
+          },
+          {
+            "include": [
+              "../../apps/server/src/modules/media-catalog/main.ts",
+              "../../apps/server/src/modules/open-meteo/main.ts",
+              "../../apps/server/src/modules/tmdb/main.ts",
+              "../../apps/server/src/modules/weather/main.ts",
+              "../../apps/tv/src/modules/media-api/main.ts",
+              "../../apps/tv/src/modules/tv-host/main.ts"
+            ],
+            "options": { "diagnosticSeverity": { "deterministicKeys": "off" } }
+          },
+          {
             "include": ["../../apps/server/src/**/*.ts"],
             "options": {
               "diagnosticSeverity": {
@@ -139,6 +158,14 @@
           {
             "include": ["../../apps/tv/src/lib/format.test.ts"],
             "options": { "diagnosticSeverity": { "processEnv": "off" } }
+          },
+          {
+            "include": ["../../apps/tv/src/testing/effect-test.ts"],
+            "options": { "diagnosticSeverity": { "strictEffectProvide": "off" } }
+          },
+          {
+            "include": ["../../apps/server/src/media-http.test-helper.ts"],
+            "options": { "diagnosticSeverity": { "globalFetch": "off" } }
           }
         ]
       }

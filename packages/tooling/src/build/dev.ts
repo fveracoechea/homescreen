@@ -1,4 +1,3 @@
-// Vite middleware writes to Node HTTP streams, not Web Responses.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { arrayBuffer } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";

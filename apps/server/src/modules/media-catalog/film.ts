@@ -14,7 +14,7 @@ export function readFilm(tmdb: Tmdb["Service"]) {
       Effect.mapError(
         (error) =>
           new FilmError({
-            reason: error._tag === "TmdbFilmNotFound" ? "not-found" : error.reason,
+            reason: error._tag === "Tmdb.TmdbFilmNotFound" ? "not-found" : error.reason,
           }),
       ),
     );

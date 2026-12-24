@@ -1,3 +1,3 @@
-import { Forecast } from "./ui/outlook";
+import * as UI from "./ui/main";
 
-export const Weather = { UI: { Forecast } };
+export const Weather = { UI };

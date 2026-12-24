@@ -1,5 +1,4 @@
 import { z } from "zod";
-// Bun has no canonical-path or file metadata API.
 import { realpath, lstat } from "node:fs/promises";
 
 export interface BrowserScenario {

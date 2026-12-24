@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { ConfigProvider, Deferred, Effect, Fiber, Layer, Logger, Ref } from "effect";
 import { TestClock } from "effect/testing";
+import { EffectTest } from "../../lib/effect-test";
 import { OpenMeteo } from "../open-meteo/main";
 import { Weather } from "./main";
 
@@ -21,12 +22,13 @@ test.each([
         Layer.succeed(OpenMeteo, OpenMeteo.of({ locate: () => unused, forecast: () => unused })),
       ]),
     );
-    const readings = await Effect.runPromise(
-      Effect.gen(function* () {
+    const readings = await EffectTest.run({
+      layer,
+      effect: Effect.gen(function* () {
         const weather = yield* Weather;
         return [yield* weather.read, yield* weather.read];
-      }).pipe(Effect.provide(layer)),
-    );
+      }),
+    });
     expect(readings).toEqual([{ weather: null }, { weather: null }]);
     expect(warnings).toEqual(warn ? [["Invalid ZIP_CODE; weather is disabled"]] : []);
   },
@@ -54,16 +56,14 @@ test("concurrent reads share a forecast that stays fresh for ten minutes", async
     }),
   );
   const layer = Weather.layerNoDeps.pipe(
-    Layer.provideMerge(
-      Layer.mergeAll(
-        ConfigProvider.layer(ConfigProvider.fromUnknown({ ZIP_CODE: " 02139 " })),
-        upstream,
-        TestClock.layer(),
-      ),
-    ),
+    Layer.provide([
+      ConfigProvider.layer(ConfigProvider.fromUnknown({ ZIP_CODE: " 02139 " })),
+      upstream,
+    ]),
   );
-  await Effect.runPromise(
-    Effect.gen(function* () {
+  await EffectTest.run({
+    layer,
+    effect: Effect.gen(function* () {
       const { read } = yield* Weather;
       const first = yield* Effect.forkChild(read, { startImmediately: true });
       const second = yield* Effect.forkChild(read, { startImmediately: true });
@@ -78,6 +78,6 @@ test("concurrent reads share a forecast that stays fresh for ten minutes", async
       yield* TestClock.adjust("1 millis");
       expect((yield* read).weather?.temperatureF).toBe(52);
       expect(yield* Ref.get(count)).toBe(2);
-    }).pipe(Effect.provide(layer)),
-  );
+    }),
+  });
 });

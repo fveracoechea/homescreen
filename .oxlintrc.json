@@ -143,6 +143,7 @@
     "bun-test/no-standalone-expect": "error"
   },
   "ignorePatterns": [
+    ".claude/**",
     "**/node_modules/**",
     "**/dist/**",
     "apps/tv/src/routeTree.gen.ts",

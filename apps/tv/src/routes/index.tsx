@@ -1,5 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Discovery } from "../modules/discovery/main";
+import { Page, Stack } from "../components/layout/layout";
+import { Discovery, type HomeCategories } from "../modules/discovery/main";
+import { Launcher } from "../modules/launcher/main";
+import { Welcome } from "../modules/welcome/main";
+import { HomeWallpaper } from "./-home/home-wallpaper";
 
 export const Route = createFileRoute("/")({
   validateSearch: Discovery.categories.search,
@@ -8,5 +12,25 @@ export const Route = createFileRoute("/")({
 
 function HomeRoute() {
   const search = Route.useSearch();
-  return <Discovery.UI.Home categories={Discovery.categories.resolve(search)} />;
+  const navigate = Route.useNavigate();
+
+  function selectCategory(change: Partial<HomeCategories>) {
+    navigate({ replace: true, search: (previous) => ({ ...previous, ...change }) }).catch(() => {});
+  }
+
+  return (
+    <Stack data-slot="home" space="section" className="home-screen relative">
+      <HomeWallpaper />
+      <Welcome.UI.Greeting />
+      <Page data-slot="home-shelves" className="relative pb-10">
+        <Stack space="section">
+          <Launcher.UI.Apps />
+          <Discovery.UI.Recommendations
+            categories={Discovery.categories.resolve(search)}
+            onSelectCategory={selectCategory}
+          />
+        </Stack>
+      </Page>
+    </Stack>
+  );
 }

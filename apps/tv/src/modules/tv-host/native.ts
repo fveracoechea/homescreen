@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 import { TvHostError } from "./errors";
+import type { TvHostShape } from "./main";
 
 interface ServiceBridge {
   onservicecallback: (message: string) => void;
@@ -41,9 +42,15 @@ function serviceFailure(code: unknown): TvHostError {
   }
 }
 
+interface RequestInput {
+  method: "getAppLoadStatus" | "launch";
+  parameters: object;
+}
+
 function nativeRequest(Bridge: BridgeConstructor) {
   return Effect.fnUntraced(
-    function* (method: "getAppLoadStatus" | "launch", parameters: object) {
+    function* (input: RequestInput) {
+      const { method, parameters } = input;
       const message = yield* Effect.acquireUseRelease(
         Effect.try({
           try: () => new Bridge(),
@@ -91,14 +98,15 @@ function nativeRequest(Bridge: BridgeConstructor) {
 export function nativeOperations(Bridge: BridgeConstructor) {
   const request = nativeRequest(Bridge);
   const check = Effect.fn("TvHost.check")(function* (appId: string) {
-    const reply = yield* request("getAppLoadStatus", { appId });
+    const reply = yield* request({ method: "getAppLoadStatus", parameters: { appId } });
     const installed = yield* decodeInstallation(reply.exist).pipe(
       Effect.mapError(() => new TvHostError({ reason: "InvalidInstallationStatus" })),
     );
     return installed ? "installed" : "missing";
   });
-  const launch = Effect.fn("TvHost.launch")(function* ({ appId, params }: LaunchTarget) {
-    yield* request("launch", { id: appId, params });
+  const launch = Effect.fn("TvHost.launch")(function* (target: LaunchTarget) {
+    const { appId, params } = target;
+    yield* request({ method: "launch", parameters: { id: appId, params } });
   });
-  return { check, launch };
+  return { check, launch } satisfies TvHostShape;
 }

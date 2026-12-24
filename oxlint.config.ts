@@ -16,10 +16,83 @@ export default {
       applicationRoots: ["apps/server/src", "apps/tv/src"],
       moduleRoots: ["apps/server/src/modules", "apps/tv/src/modules"],
       routesRoot: "apps/tv/src/routes",
-      libraryRoots: ["apps/tv/src/lib"],
-      toolingRoots: ["packages/tooling/src"],
+      libraryRoots: [
+        "apps/server/src/lib",
+        "apps/tv/src/lib",
+        "apps/tv/src/components",
+        "apps/tv/src/design-tokens",
+      ],
+      toolingRoots: ["packages/tooling/src", "apps/tv/src/testing", "apps/tv/src/development"],
+      allowedFiles: [
+        "apps/server/src/main.ts",
+        "apps/server/src/media-http.test-helper.ts",
+        "apps/tv/src/App.tsx",
+        "apps/tv/src/bootstrap.tsx",
+        "apps/tv/src/entry.ts",
+        "apps/tv/src/env.ts",
+        "apps/tv/src/main.tsx",
+        "apps/tv/src/router.ts",
+        "apps/tv/src/routeTree.gen.ts",
+        "apps/tv/src/runtime.ts",
+      ],
+      capabilities: ["media-api", "media-rpc", "navigation", "open-meteo", "tmdb", "tv-host"],
       aliases: {},
     },
   },
-  rules: { ...oxlintConfig.rules, ...projectConfig.rules },
+  overrides: [
+    ...projectConfig.overrides,
+    {
+      files: ["apps/server/src/modules/media-rpc/routes.ts"],
+      rules: { "operator/provide-at-entry": "off" },
+    },
+    {
+      files: [
+        "apps/tv/src/modules/discovery/ui/live-rail.tsx",
+        "apps/tv/src/modules/launcher/ui/checks.tsx",
+        "apps/tv/src/modules/launcher/ui/custom-editor.tsx",
+        "apps/tv/src/modules/movie/ui/film.tsx",
+        "apps/tv/src/modules/tv-show/ui/show.tsx",
+        "apps/tv/src/modules/weather/ui/outlook.tsx",
+      ],
+      rules: { "operator/suspending-query": "off" },
+    },
+    {
+      files: [
+        "apps/tv/src/components/portrait-card/portrait-card.tsx",
+        "apps/tv/src/modules/tv-show/ui/seasons.tsx",
+      ],
+      rules: { "operator/jsdoc-only": "off" },
+    },
+  ],
+  rules: {
+    ...oxlintConfig.rules,
+    ...projectConfig.rules,
+    "operator/no-time-zone": [
+      "error",
+      {
+        allowFiles: [
+          "apps/tv/src/lib/format.ts",
+          "apps/tv/src/modules/tv-show/ui/seasons.tsx",
+          "apps/tv/src/modules/weather/ui/hourly.tsx",
+        ],
+      },
+    ],
+    "operator/env-through-schema": [
+      "error",
+      {
+        allowFiles: [
+          "apps/tv/src/env.ts",
+          "apps/tv/src/lib/format.test.ts",
+          "packages/tooling/src/build/build.ts",
+          "packages/tooling/src/build/dev.ts",
+          "packages/tooling/src/command.ts",
+          "packages/tooling/src/runtime.ts",
+          "packages/tooling/src/testing/browser-case.ts",
+          "packages/tooling/src/testing/browser-session.ts",
+          "packages/tooling/src/testing/browser.ts",
+          "packages/tooling/src/testing/process.ts",
+        ],
+      },
+    ],
+  },
 };

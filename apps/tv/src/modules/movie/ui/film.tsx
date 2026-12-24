@@ -1,5 +1,6 @@
 import { tv } from "tailwind-variants";
 import { Match } from "effect";
+import { useQuery } from "@tanstack/react-query";
 import { NetworkFailure } from "../../../components/network-failure/network-failure";
 import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
 import { DetailFacts } from "../../../components/detail-intro/detail-facts";
@@ -11,7 +12,7 @@ import { Text } from "../../../components/typography/typography";
 import { WatchGuide } from "../../watch-guide/main";
 import { Trailers } from "../../trailers/main";
 import { Cast } from "../../cast/main";
-import { MediaCatalog, type LiveFilmDetails } from "../../media-catalog/main";
+import { queryOptions, type LiveFilmDetails } from "../query-options/main";
 import { formatLanguage, formatReleaseDate, formatUsd } from "../../../lib/format";
 
 const styles = tv({
@@ -28,7 +29,7 @@ interface FilmProps {
 
 export function Film(props: FilmProps) {
   const { id } = props;
-  const result = MediaCatalog.useFilm({ id, region: "US" });
+  const result = useQuery(queryOptions.detail({ id }));
   if (result.isPending) return <FilmSkeleton />;
   if (result.isError)
     return (
@@ -36,7 +37,7 @@ export function Film(props: FilmProps) {
         <NetworkFailure
           title={Match.value(result.error).pipe(
             Match.tag(
-              "InvalidMediaId",
+              "MediaApi.InvalidMediaId",
               "MediaNotFound",
               "MediaUnavailable",
               () => "Unable to load movie details",

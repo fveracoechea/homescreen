@@ -2,13 +2,12 @@ import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Result } from "effect";
 import { Button } from "../../../components/button/button";
-import { catalogByTarget } from "../catalog";
-import { checkOptions, installationLabel } from "../checks";
-import { favoritesFor } from "../store";
+import { PinnedApps } from "../pinned-apps/main";
+import { installationLabel } from "./checks";
 import { editFailureMessage } from "./edit-feedback";
 import { hostErrorMessage } from "./host-feedback";
-import type { TvAdapter } from "../host";
-import type { Favorite } from "../policy";
+import { queryOptions, type TvAdapter } from "../query-options/main";
+import type { Favorite } from "../schemas";
 
 interface TargetsProps {
   app: Favorite;
@@ -17,10 +16,12 @@ interface TargetsProps {
 
 export function Targets(props: TargetsProps) {
   const { app, adapter } = props;
-  const catalog = catalogByTarget.get(app.appId);
+  const catalog = PinnedApps.lookup(app.appId);
   const [error, setError] = useState("");
   const checks = useQueries({
-    queries: (catalog?.targets ?? []).map((target) => checkOptions(adapter, target.appId)),
+    queries: (catalog?.targets ?? []).map((target) =>
+      queryOptions.check({ adapter, appId: target.appId }),
+    ),
   });
   if (!catalog || catalog.targets.length < 2) return null;
   return (
@@ -37,7 +38,10 @@ export function Targets(props: TargetsProps) {
               data-nav-id={JSON.stringify([catalog.appId, target.appId, "target"])}
               data-nav-row={`targets-${catalog.appId}`}
               onClick={() => {
-                const result = favoritesFor(window).selectTarget(app.appId, target.appId);
+                const result = PinnedApps.favoritesFor(window).selectTarget(
+                  app.appId,
+                  target.appId,
+                );
                 setError(Result.isFailure(result) ? editFailureMessage(result.failure) : "");
               }}
             >

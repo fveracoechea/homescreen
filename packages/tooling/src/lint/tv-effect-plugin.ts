@@ -6,6 +6,11 @@ type Context = Parameters<CreateRule>[0];
 type Node = Parameters<Context["sourceCode"]["getScope"]>[0];
 type Variable = NonNullable<ReturnType<typeof variableFor>>;
 type Visitors = ReturnType<CreateRule>;
+type NamedToken = Extract<Node, { type: "Identifier" | "Literal" }>;
+type MemberExpression = Extract<Node, { type: "MemberExpression" }>;
+type ObjectPattern = Extract<Node, { type: "ObjectPattern" }>;
+type Identifier = Extract<Node, { type: "Identifier" }>;
+type CallExpression = Extract<Node, { type: "CallExpression" }>;
 
 const pureHelpers = new Set(["Data", "Equal", "Match", "Result"]);
 const uiMessage = "Import only Data, Equal, Match, Result, or Effect types in TV UI.";
@@ -16,10 +21,11 @@ const runnerMessage =
 const chromeMessage = "Use APIs available in Chromium 94.";
 const matchMessage = "Use exhaustive Match instead of $match.";
 const queryOptionFiles = new Set([
-  "modules/launcher/checks.tsx",
-  "modules/launcher/launch-mutation.ts",
-  "modules/media-catalog/main.ts",
-  "modules/weather/weather-query.ts",
+  "modules/launcher/query-options/main.ts",
+  "modules/discovery/query-options/main.ts",
+  "modules/movie/query-options/main.ts",
+  "modules/tv-show/query-options/main.ts",
+  "modules/weather/query-options/main.ts",
 ]);
 const runners = new Set([
   "runCallback",
@@ -43,7 +49,7 @@ function literalString(node: Node | undefined) {
   }
 }
 
-function exportName(node: Extract<Node, { type: "Identifier" | "Literal" }>) {
+function exportName(node: NamedToken) {
   return node.type === "Identifier" ? node.name : literalString(node);
 }
 
@@ -107,7 +113,7 @@ function uiVisitors(context: Context): Visitors {
   };
 }
 
-function memberName(node: Extract<Node, { type: "MemberExpression" }>) {
+function memberName(node: MemberExpression) {
   return propertyName(node.property, node.computed);
 }
 
@@ -115,7 +121,7 @@ function propertyName(key: Node, computed: boolean) {
   return !computed && key.type === "Identifier" ? key.name : literalString(key);
 }
 
-function destructuredKey(pattern: Extract<Node, { type: "ObjectPattern" }>, local: string) {
+function destructuredKey(pattern: ObjectPattern, local: string) {
   for (const prop of pattern.properties) {
     if (prop.type === "Property" && prop.value.type === "Identifier" && prop.value.name === local) {
       return propertyName(prop.key, prop.computed);
@@ -123,7 +129,7 @@ function destructuredKey(pattern: Extract<Node, { type: "ObjectPattern" }>, loca
   }
 }
 
-function variableFor(context: Context, node: Extract<Node, { type: "Identifier" }>) {
+function variableFor(context: Context, node: Identifier) {
   let scope: ReturnType<Context["sourceCode"]["getScope"]> | null =
     context.sourceCode.getScope(node);
   for (; scope; scope = scope.upper) {
@@ -132,7 +138,7 @@ function variableFor(context: Context, node: Extract<Node, { type: "Identifier" 
   }
 }
 
-function requiredSource(context: Context, node: Extract<Node, { type: "CallExpression" }>) {
+function requiredSource(context: Context, node: CallExpression) {
   if (node.callee.type === "Identifier" && node.callee.name === "require") {
     if (!variableFor(context, node.callee)?.defs.length) return literalString(node.arguments[0]);
   }
@@ -181,7 +187,7 @@ function runtimeVisitors(context: Context, tvPath: string): Visitors {
     }
   }
 
-  function identifierNamespace(node: Extract<Node, { type: "Identifier" }>, seen: Set<Variable>) {
+  function identifierNamespace(node: Identifier, seen: Set<Variable>) {
     const variable = variableFor(context, node);
     const binding = variable?.defs[0]?.node;
     if (!variable || !binding) return;
@@ -231,7 +237,7 @@ function runtimeVisitors(context: Context, tvPath: string): Visitors {
       context.report({ node, message: runtimeMessage });
       return;
     }
-    if (tvPath === "runtime.ts") return;
+    if (tvPath === "runtime.ts" || tvPath === "testing/effect-test.ts") return;
     if (source !== "effect/Effect" && source !== "tv-runtime-entry/runtime") return;
     if (runners.has(name) && !(isQueryOptionFile && isQueryCallback(node))) {
       context.report({ node, message: runnerMessage });

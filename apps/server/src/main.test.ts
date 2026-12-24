@@ -3,8 +3,6 @@ import { http, HttpResponse } from "msw/http";
 import { getResponse, type HttpHandler } from "msw";
 import { mediaHttp, readRpcSuccess } from "./media-http.test-helper";
 
-Bun.env.TMDB_API_ACCESS_TOKEN = "synthetic-test-token";
-delete Bun.env.ZIP_CODE;
 const request = mediaHttp();
 
 function post(tag: string, payload: unknown = {}) {

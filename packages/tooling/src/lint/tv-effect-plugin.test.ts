@@ -229,11 +229,11 @@ test.each([
     source: `import * as entry from "../../runtime.js"; export const options = { queryFn: () => entry.runtime.runFork(task) };`,
   },
   {
-    path: "modules/weather/weather-query.ts",
-    source: `import { runtime } from "../../runtime"; export const value = runtime.runSync(task);`,
+    path: "modules/weather/query-options/main.ts",
+    source: `import { runtime } from "../../../runtime"; export const value = runtime.runSync(task);`,
   },
   {
-    path: "modules/weather/weather-query.ts",
+    path: "modules/weather/query-options/main.ts",
     source: `import { runPromiseExit as execute } from "effect/Effect"; export const value = execute(task);`,
   },
   {
@@ -267,16 +267,16 @@ test.each([
     source: `import { Effect } from "effect"; export const value = Effect.runSync(task);`,
   },
   {
-    path: "modules/media-catalog/main.ts",
-    source: `import { runtime as tv } from "../../runtime"; export const options = { queryFn: ({ signal }) => tv.runPromise(task, { signal }) };`,
+    path: "modules/discovery/query-options/main.ts",
+    source: `import { runtime as tv } from "../../../runtime"; export const options = { queryFn: ({ signal }) => tv.runPromise(task, { signal }) };`,
   },
   {
-    path: "modules/weather/weather-query.ts",
+    path: "modules/weather/query-options/main.ts",
     source: `import { runPromiseExit as execute } from "effect/Effect"; export const options = { queryFn() { return execute(task); } };`,
   },
   {
-    path: "modules/launcher/launch-mutation.ts",
-    source: `import { runtime } from "../../runtime"; export const options = { mutationFn: () => runtime.runPromise(task) };`,
+    path: "modules/launcher/query-options/main.ts",
+    source: `import { runtime } from "../../../runtime"; export const options = { mutationFn: () => runtime.runPromise(task) };`,
   },
   {
     path: "modules/example/main.ts",

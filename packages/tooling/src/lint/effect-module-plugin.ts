@@ -155,6 +155,19 @@ function extraRuntimeExport(statement: Statement, serviceName: string): boolean 
   return runtimeExports.length > serviceExports(statement, serviceName);
 }
 
+function companionExport(statement: Statement, serviceName: string): boolean {
+  if (statement.type !== "ExportNamedDeclaration" || !serviceName.endsWith("Service")) return false;
+  const declaration = statement.declaration;
+  if (declaration?.type !== "VariableDeclaration" || declaration.kind !== "const") return false;
+  const [item] = declaration.declarations;
+  return (
+    declaration.declarations.length === 1 &&
+    item?.id.type === "Identifier" &&
+    item.id.name === serviceName.slice(0, -"Service".length) &&
+    item.init?.type === "ObjectExpression"
+  );
+}
+
 const publicServiceEntry: CreateRule = {
   create(context) {
     const filename = context.physicalFilename.replaceAll("\\", "/");
@@ -198,6 +211,7 @@ const publicServiceEntry: CreateRule = {
           return;
         }
         for (const statement of body) {
+          if (companionExport(statement, serviceName)) continue;
           if (!extraRuntimeExport(statement, serviceName)) continue;
           context.report({
             node: statement,

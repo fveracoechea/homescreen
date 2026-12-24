@@ -80,7 +80,5 @@ export function activateTheme(root: HTMLElement) {
 
   try {
     storage?.setItem(key, wallpaper.file);
-  } catch {
-    // A fixed-file browser can deny storage access.
-  }
+  } catch {}
 }

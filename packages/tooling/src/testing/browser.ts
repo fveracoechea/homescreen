@@ -1,4 +1,3 @@
-// Bun has no directory creation, temporary directory or recursive removal API.
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { buildDesktop } from "../build/build";
 import { StaticMedia } from "../build/static-media";
@@ -17,18 +16,23 @@ export function selectFixtures(paths: readonly string[], registered: readonly st
   });
 }
 
+interface ScenarioAddress {
+  module: string;
+  name: string;
+}
+
+/** Chromium requires its Unix socket path, including TMPDIR, to fit sockaddr_un. */
 export async function runCase(
   kind: string,
   url: string,
   directory: string,
   deadline = 15000,
   home = `${directory}/home`,
-  scenario?: { module: string; name: string },
+  scenario?: ScenarioAddress,
 ) {
   await mkdir(directory, { recursive: true });
   await mkdir(home, { recursive: true });
   await mkdir(`${directory}/fixture`, { recursive: true, mode: 0o700 });
-  // Chromium's Unix socket path includes TMPDIR and must fit sockaddr_un.
   const runtime = await mkdtemp("/tmp/opencode/hb-");
   const readyFile = `${directory}/ready-${crypto.randomUUID()}.json`;
   await Bun.write(

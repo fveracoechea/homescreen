@@ -1,7 +1,7 @@
-/* oxlint-disable tv-effect/boundary -- Exercise the native layer without the app runtime. */
 import { expect, mock, test } from "bun:test";
 import { Effect, Exit, Fiber } from "effect";
 import { TestClock } from "effect/testing";
+import { EffectTest } from "../../testing/effect-test";
 import { TvHost } from "./main";
 
 test.each([
@@ -23,12 +23,13 @@ test.each([
       }
     }
 
-    const status = await Effect.runPromise(
-      Effect.gen(function* () {
+    const status = await EffectTest.run({
+      layer: TvHost.layerNative(Bridge),
+      effect: Effect.gen(function* () {
         const host = yield* TvHost;
         return yield* host.check("youtube.leanback.v4");
-      }).pipe(Effect.provide(TvHost.layerNative(Bridge))),
-    );
+      }),
+    });
     expect(status).toBe(expected);
     expect(calls).toEqual([
       {
@@ -71,16 +72,17 @@ test("native launch forwards the app ID and optional content target and releases
     }
   }
 
-  await Effect.runPromise(
-    Effect.gen(function* () {
+  await EffectTest.run({
+    layer: TvHost.layerNative(Bridge),
+    effect: Effect.gen(function* () {
       const host = yield* TvHost;
       yield* host.launch({ appId: "netflix" });
       yield* host.launch({
         appId: "youtube.leanback.v4",
         params: { contentTarget: "v=X1aFkAkFASk" },
       });
-    }).pipe(Effect.provide(TvHost.layerNative(Bridge))),
-  );
+    }),
+  });
   expect(calls).toEqual([
     { uri: "luna://com.webos.applicationManager/launch", parameters: { id: "netflix" } },
     {
@@ -100,8 +102,9 @@ test.each(appRequests)(
   "a pending %s times out at five seconds and cancels its bridge",
   async (_operation, requestApp) => {
     const { Bridge, request, cancel } = pendingBridge();
-    const reason = await Effect.runPromise(
-      Effect.gen(function* () {
+    const reason = await EffectTest.run({
+      layer: TvHost.layerNative(Bridge),
+      effect: Effect.gen(function* () {
         const host = yield* TvHost;
         const fiber = yield* requestApp(host).pipe(
           Effect.mapError((error) => error.reason),
@@ -116,8 +119,8 @@ test.each(appRequests)(
         expect(cancel).toHaveBeenCalledTimes(1);
         callback('{"returnValue":true,"exist":true}');
         return result;
-      }).pipe(Effect.provide([TvHost.layerNative(Bridge), TestClock.layer()])),
-    );
+      }),
+    });
     expect(reason).toMatchObject({ _tag: "Failure", failure: "TimedOut" });
     expect(cancel).toHaveBeenCalledTimes(1);
   },
@@ -129,13 +132,14 @@ test.each(appRequests)(
     const { Bridge, request, cancel } = pendingBridge();
     const controller = new AbortController();
     Object.defineProperty(controller.signal, "throwIfAborted", { value: undefined });
-    const pending = Effect.runPromiseExit(
-      Effect.gen(function* () {
+    const pending = EffectTest.runExit({
+      layer: TvHost.layerNative(Bridge),
+      signal: controller.signal,
+      effect: Effect.gen(function* () {
         const host = yield* TvHost;
         return yield* requestApp(host);
-      }).pipe(Effect.provide(TvHost.layerNative(Bridge))),
-      { signal: controller.signal },
-    );
+      }),
+    });
     const callback = await request;
     controller.abort();
     expect(Exit.hasInterrupts(await pending)).toBe(true);
@@ -172,16 +176,17 @@ test("only a successful boolean installation status can resolve a native check",
     }
   }
 
-  await Effect.runPromise(
-    Effect.gen(function* () {
+  await EffectTest.run({
+    layer: TvHost.layerNative(Bridge),
+    effect: Effect.gen(function* () {
       const host = yield* TvHost;
       for (const [message, reason] of replies) {
         reply = message;
         const error = yield* host.check("netflix").pipe(Effect.flip);
-        expect(error).toMatchObject({ _tag: "TvHostError", reason });
+        expect(error).toMatchObject({ _tag: "TvHost.TvHostError", reason });
       }
-    }).pipe(Effect.provide(TvHost.layerNative(Bridge))),
-  );
+    }),
+  });
   expect(cancel).toHaveBeenCalledTimes(replies.length);
 });
 
@@ -208,13 +213,14 @@ test.each([
     }
   }
 
-  const failure = await Effect.runPromise(
-    Effect.gen(function* () {
+  const failure = await EffectTest.run({
+    layer: TvHost.layerNative(Bridge),
+    effect: Effect.gen(function* () {
       const host = yield* TvHost;
       return yield* host.launch({ appId: "netflix" }).pipe(Effect.flip);
-    }).pipe(Effect.provide(TvHost.layerNative(Bridge))),
-  );
-  expect(failure).toMatchObject({ _tag: "TvHostError", reason });
+    }),
+  });
+  expect(failure).toMatchObject({ _tag: "TvHost.TvHostError", reason });
   expect(cancel).toHaveBeenCalledTimes(1);
 });
 
@@ -234,12 +240,13 @@ test.each(appRequests)(
       }
     }
 
-    const failure = await Effect.runPromise(
-      Effect.gen(function* () {
+    const failure = await EffectTest.run({
+      layer: TvHost.layerNative(Bridge),
+      effect: Effect.gen(function* () {
         const host = yield* TvHost;
         return yield* requestApp(host).pipe(Effect.flip);
-      }).pipe(Effect.provide(TvHost.layerNative(Bridge))),
-    );
+      }),
+    });
     expect(failure.reason).toBe("BridgeFailed");
     expect(cancel).toHaveBeenCalledTimes(1);
   },

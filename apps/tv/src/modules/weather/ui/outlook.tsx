@@ -1,4 +1,5 @@
-import { useWeather } from "../weather-query";
+import { useQuery } from "@tanstack/react-query";
+import { queryOptions } from "../query-options/main";
 import { HourlyForecast } from "./hourly";
 
 interface ForecastProps {
@@ -7,7 +8,7 @@ interface ForecastProps {
 
 export function Forecast(props: ForecastProps) {
   const { now } = props;
-  const query = useWeather();
+  const query = useQuery(queryOptions.forecast());
   if (!query.data) return null;
   return (
     <div data-slot="weather-forecast" className="mt-8 sm:mt-12">

@@ -1,3 +1,3 @@
-import { Editor } from "./ui/editor";
+import * as UI from "./ui/main";
 
-export const Lists = { UI: { Editor } };
+export const Lists = { UI };

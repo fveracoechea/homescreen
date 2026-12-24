@@ -1,4 +1,11 @@
-import { Outlet, useRouteContext, useRouterState, useSearch } from "@tanstack/react-router";
+import {
+  Outlet,
+  useRouteContext,
+  useRouterState,
+  useSearch,
+  type RouterState,
+} from "@tanstack/react-router";
+import type { ParsedHistoryState } from "@tanstack/history";
 import { Page } from "./components/layout/layout";
 import { Icon } from "./components/icon/icon";
 import { segmentedControl } from "./components/segmented-control";
@@ -18,18 +25,26 @@ const screenNav = segmentedControl();
 const screenLink = "flex min-h-11 items-center justify-center gap-2 sm:min-w-32";
 const homeEntryFocus = { row: Launcher.appTileRow };
 
+interface TraversalContext {
+  readonly isHistoryTraversal: (state: ParsedHistoryState) => boolean;
+}
+
+function selectTraversal(context: TraversalContext) {
+  return context.isHistoryTraversal;
+}
+
+function selectCommittedLocation(state: RouterState) {
+  return state.resolvedLocation ?? state.location;
+}
+
 export function App() {
   const isHistoryTraversal = useRouteContext({
     from: "__root__",
-    select: (context) => context.isHistoryTraversal,
+    select: selectTraversal,
   });
-  const { path, historyTraversal } = useRouterState({
-    select: ({ resolvedLocation, location }) => {
-      const committed = resolvedLocation ?? location;
-      return { path: committed.pathname, historyTraversal: isHistoryTraversal(committed.state) };
-    },
-    structuralSharing: true,
-  });
+  const committed = useRouterState({ select: selectCommittedLocation });
+  const path = committed.pathname;
+  const historyTraversal = isHistoryTraversal(committed.state);
   const { returnTo } = useSearch({ strict: false });
   const mediaDetails = path.startsWith("/movies/") || path.startsWith("/tv/");
   const home = path === "/";

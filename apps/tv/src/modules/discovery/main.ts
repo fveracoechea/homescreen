@@ -1,6 +1,9 @@
-import { Home } from "./ui/home";
-import { Credits } from "./ui/credits";
-import { categories } from "./categories";
+import { categories } from "./categories/main";
+import { queryOptions } from "./query-options/main";
+import * as UI from "./ui/main";
 
-/** Live movie and TV discovery. */
-export const Discovery = { UI: { Home, Credits }, categories };
+export type { DiscoveryItem, DiscoveryQuery } from "./query-options/main";
+
+export type { CategorySearch, HomeCategories } from "./categories/main";
+
+export const Discovery = { UI, categories, queryOptions };

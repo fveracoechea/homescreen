@@ -2,21 +2,17 @@ import { expect } from "bun:test";
 import { z } from "zod";
 import { assertFocusMotion } from "./focus.scenarios";
 
-export function desktopAssertions({
-  view,
-  url,
-  directory,
-  requests,
-  scriptRequests,
-  waitFor,
-}: {
+interface DesktopAssertionsInput {
   view: Bun.WebView;
   url: string;
   directory: string;
   requests: readonly string[];
   scriptRequests: ReadonlySet<string>;
   waitFor: (expression: string) => Promise<void>;
-}) {
+}
+
+export function desktopAssertions(input: DesktopAssertionsInput) {
+  const { view, url, directory, requests, scriptRequests, waitFor } = input;
   async function heading(text: string) {
     await waitFor(`document.querySelector('h1')?.textContent===${JSON.stringify(text)}`);
   }

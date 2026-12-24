@@ -1,7 +1,7 @@
 import { Context, Effect, Layer } from "effect";
-import { Env } from "../../env";
 import { TvHostError } from "./errors";
 import { nativeOperations, type BridgeConstructor, type LaunchTarget } from "./native";
+import { demoOperations } from "./demo";
 
 export { TvHostError } from "./errors";
 
@@ -15,42 +15,37 @@ interface BrowserHost {
 
 const unsupportedHost = { kind: "unsupported", scope: "unsupported" } as const;
 
+interface SelectInput {
+  host: BrowserHost | undefined;
+  allowDemo: boolean;
+  mode?: "auto" | "demo" | "runtime";
+}
+
 export type HostSelection = ReturnType<typeof TvHost.select>;
 
-export class TvHost extends Context.Service<
-  TvHost,
-  {
-    check(appId: string): Effect.Effect<"installed" | "missing", TvHostError>;
-    launch(target: LaunchTarget): Effect.Effect<void, TvHostError>;
-  }
->()("@homescreen/tv/tv-host/main/TvHost") {
+export interface TvHostShape {
+  readonly check: (appId: string) => Effect.Effect<"installed" | "missing", TvHostError>;
+  readonly launch: (target: LaunchTarget) => Effect.Effect<void, TvHostError>;
+}
+
+export class TvHost extends Context.Service<TvHost, TvHostShape>()(
+  "homescreen/modules/tv-host/TvHost",
+) {
   static layerNative(Bridge: BridgeConstructor) {
-    return Layer.succeed(TvHost, nativeOperations(Bridge));
+    return Layer.succeed(this, nativeOperations(Bridge));
   }
 
   static layerDemo(mixed: boolean) {
-    const check = Effect.fn("TvHost.check")(function* (appId: string) {
-      if (mixed && appId === "spotify-beehive") {
-        return yield* new TvHostError({ reason: "DemoCheckFailed" });
-      }
-      return mixed && (appId === "netflix" || appId === "com.tbsniller.smarttwitchwebostv")
-        ? "missing"
-        : "installed";
-    });
-    const launch = Effect.fn("TvHost.launch")(function* ({ appId }: LaunchTarget) {
-      if (mixed && appId === "com.peacock.tv") {
-        return yield* new TvHostError({ reason: "DemoLaunchFailed" });
-      }
-    });
-    return Layer.succeed(TvHost, { check, launch });
+    return Layer.succeed(this, demoOperations(mixed));
   }
 
-  static readonly layerUnsupported = Layer.succeed(TvHost, {
+  static readonly layerUnsupported = Layer.succeed(this, {
     check: () => Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
     launch: () => Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
   });
 
-  static select(host: BrowserHost | undefined, mode: "auto" | "demo" | "runtime" = "auto") {
+  static select(input: SelectInput) {
+    const { host, allowDemo, mode = "auto" } = input;
     if (!host) return unsupportedHost;
     const { PalmSystem, PalmServiceBridge: Bridge } = host;
     if (
@@ -61,7 +56,7 @@ export class TvHost extends Context.Service<
     ) {
       return { kind: "native", scope: "webos-application-manager", Bridge } as const;
     }
-    if (Env.mode === "development" && mode !== "runtime") {
+    if (allowDemo && mode !== "runtime") {
       const mixed = new URLSearchParams(host.location?.search).get("launcherScenario") === "mixed";
       return { kind: "demo", scope: mixed ? "browser-demo-mixed" : "browser-demo", mixed } as const;
     }

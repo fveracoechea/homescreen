@@ -105,7 +105,7 @@ test("an unsupported runtime never substitutes simulation in the UI", async () =
   const rootView = createRoot(root);
   document.body.append(root);
   try {
-    const adapter = TvHost.select(browser, "runtime");
+    const adapter = TvHost.select({ host: browser, mode: "runtime", allowDemo: true });
     await act(async () => rootView.render(<Launcher.UI.Apps adapter={adapter} />));
     expect(root.textContent).toContain("App launching is unavailable on this device");
     const button = root.querySelector<HTMLButtonElement>('[aria-label="Open YouTube"]');

@@ -1,22 +1,36 @@
 import { afterAll } from "bun:test";
 import { BunHttpServer } from "@effect/platform-bun";
-import { Context, Layer, Logger, ManagedRuntime, Schema } from "effect";
+import { ConfigProvider, Context, Layer, Logger, ManagedRuntime, Schema } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
-import { MediaRoutes } from "./main";
+import { MediaRpc } from "./modules/media-rpc/main";
 
-export function mediaHttp(logger: Logger.Logger<unknown, unknown> = Logger.defaultLogger) {
+interface MediaHttpOptions {
+  token?: string;
+  zip?: string;
+  logger?: Logger.Logger<unknown, unknown>;
+}
+
+export function mediaHttp(options?: MediaHttpOptions) {
+  const { token = "synthetic-test-token", zip, logger = Logger.defaultLogger } = options ?? {};
   const send = globalThis.fetch;
   const runtime = ManagedRuntime.make(
-    HttpRouter.serve(MediaRoutes, { disableLogger: true, disableListenLog: true }).pipe(
+    HttpRouter.serve(MediaRpc.layer, { disableLogger: true, disableListenLog: true }).pipe(
       Layer.provideMerge(BunHttpServer.layerTest),
-      Layer.provide(Logger.layer([logger])),
+      Layer.provide([
+        Logger.layer([logger]),
+        ConfigProvider.layer(
+          ConfigProvider.fromUnknown({
+            TMDB_API_ACCESS_TOKEN: token,
+            ...(zip === undefined ? {} : { ZIP_CODE: zip }),
+          }),
+        ),
+      ]),
     ),
   );
   afterAll(() => runtime.dispose());
   return async (path: string, init?: RequestInit) => {
     const { address } = Context.get(await runtime.context(), HttpServer.HttpServer);
     if (address._tag !== "InetAddressV4") throw new Error("Expected an IPv4 test listener");
-    // @effect-diagnostics-next-line globalFetch:off
     return send(new URL(path, `http://127.0.0.1:${address.port}`), init);
   };
 }

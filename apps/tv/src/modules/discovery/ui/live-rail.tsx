@@ -13,7 +13,7 @@ import {
 } from "../../../components/carousel/carousel";
 import { Text } from "../../../components/typography/typography";
 import { routeHref } from "../../../lib/file-history";
-import { MediaCatalog, type DiscoveryQuery } from "../../media-catalog/main";
+import { queryOptions, type DiscoveryQuery } from "../query-options/main";
 import { Navigation } from "../../navigation/main";
 import { Trailers } from "../../trailers/main";
 import { MediaImage } from "../../../components/media-image/media-image";
@@ -49,7 +49,7 @@ export function DeferredRail(props: LiveRailProps) {
   const root = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const result = useQuery({
-    ...MediaCatalog.discovery(query),
+    ...queryOptions.rail(query),
     enabled: visible,
   });
   useLayoutEffect(
@@ -79,17 +79,21 @@ export function DeferredRail(props: LiveRailProps) {
 
 export function LiveRail(props: LiveRailProps) {
   const { label: _label, ...query } = props;
-  const result = MediaCatalog.useDiscovery(query);
+  const result = useRail(query);
   return <Rail {...props} result={result} />;
 }
 
+function useRail(input: DiscoveryQuery) {
+  return useQuery(queryOptions.rail(input));
+}
+
 interface RailQueryResult {
-  result: ReturnType<typeof MediaCatalog.useDiscovery>;
+  result: ReturnType<typeof useRail>;
 }
 
 function Rail(props: LiveRailProps & RailQueryResult) {
   const { section, category, label, result } = props;
-  const url = useLocation({ select: (location) => location.href });
+  const { href: url } = useLocation();
   const router = useRouter();
   const returnTo = Navigation.links.home({ returnTo: url });
   if (result.isPending) return <RailSkeleton section={section} label={label} />;

@@ -1,3 +1,3 @@
-import { Rail } from "./ui/rail";
+import * as UI from "./ui/main";
 
-export const Cast = { UI: { Rail } };
+export const Cast = { UI };

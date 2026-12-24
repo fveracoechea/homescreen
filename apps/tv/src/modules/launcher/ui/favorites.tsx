@@ -7,13 +7,11 @@ import { Card } from "../../../components/card/card";
 import { Field, Input } from "../../../components/form/form";
 import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
-import { favoritesFor } from "../store";
-import { Inventory, type InventoryState } from "../inventory";
-import type { Favorite } from "../policy";
+import { PinnedApps, type InventoryState } from "../pinned-apps/main";
+import type { Favorite } from "../schemas";
 import { tvHost } from "../../../runtime";
-import type { TvAdapter } from "../host";
-import { catalogByTarget } from "../catalog";
-import { Checks, scopeFor } from "../checks";
+import { scopeFor, type TvAdapter } from "../query-options/main";
+import { Checks } from "./checks";
 import { Targets } from "./targets";
 import { CustomEditor } from "./custom-editor";
 import { DeleteConfirmation } from "./delete-confirmation";
@@ -50,11 +48,18 @@ interface PickerProps {
   adapter?: TvAdapter;
 }
 
-function focusControl(input: {
+interface FocusControlInput {
   root: HTMLElement | null;
   target: FocusTarget | "add-apps" | "add-custom";
   search: HTMLInputElement | null;
-}) {
+}
+
+interface MoveInput {
+  appId: string;
+  direction: -1 | 1;
+}
+
+function focusControl(input: FocusControlInput) {
   const { root, target, search } = input;
   const control =
     typeof target === "string"
@@ -108,7 +113,7 @@ interface PinnedAppProps {
 function PinnedApp(props: PinnedAppProps) {
   const { app, index, total, adapter, move, unpin } = props;
   const [showTargets, setShowTargets] = useState(false);
-  const catalog = catalogByTarget.get(app.appId);
+  const catalog = PinnedApps.lookup(app.appId);
   const canChooseTarget = adapter && catalog && catalog.targets.length > 1;
   const targetPanel = `launch-options-${catalog?.appId}`;
   const navigation = {
@@ -276,7 +281,9 @@ export function Favorites(props: FavoritesProps) {
   return (
     <Checks key={scopeFor(adapter)} adapter={adapter}>
       <Picker
-        inventory={adapter.kind === "demo" ? Inventory.preview : Inventory.catalog}
+        inventory={
+          adapter.kind === "demo" ? PinnedApps.inventory.preview : PinnedApps.inventory.catalog
+        }
         adapter={adapter}
       />
     </Checks>
@@ -286,7 +293,7 @@ export function Favorites(props: FavoritesProps) {
 /** Inventory never reconciles or renames the user's saved shortcuts. */
 export function Picker(props: PickerProps) {
   const { inventory, adapter } = props;
-  const store = favoritesFor(window);
+  const store = PinnedApps.favoritesFor(window);
   const { favorites, customApps, warning } = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
@@ -305,7 +312,11 @@ export function Picker(props: PickerProps) {
     availability: inventory.availability === "preview" ? "preview" : "available",
     apps: [...("apps" in inventory ? inventory.apps : []), ...customApps],
   };
-  const available = Inventory.available({ inventory: pickerInventory, favorites, search });
+  const available = PinnedApps.inventory.available({
+    inventory: pickerInventory,
+    favorites,
+    search,
+  });
 
   useLayoutEffect(function restorePickerFocus() {
     let target = pendingFocus.current;
@@ -352,11 +363,13 @@ export function Picker(props: PickerProps) {
     if (!app) return;
     const next = favorites[index + 1] ?? favorites[index - 1];
     const result = store.remove(appId);
-    const visible = Inventory.available({
-      inventory: pickerInventory,
-      favorites: store.getSnapshot().favorites,
-      search,
-    }).some((item) => item.appId === appId);
+    const visible = PinnedApps.inventory
+      .available({
+        inventory: pickerInventory,
+        favorites: store.getSnapshot().favorites,
+        search,
+      })
+      .some((item) => item.appId === appId);
     pendingFocus.current = next
       ? { appId: next.appId, action: "remove" }
       : adding && visible
@@ -371,7 +384,7 @@ export function Picker(props: PickerProps) {
     setNotice(`${app.name} unpinned.`);
   }
 
-  function move(input: { appId: string; direction: -1 | 1 }) {
+  function move(input: MoveInput) {
     const { appId, direction } = input;
     const result = store.move(appId, direction);
     if (Result.isFailure(result)) {
@@ -549,7 +562,7 @@ export function Picker(props: PickerProps) {
         <ol className={classes.list()} aria-label="Pinned apps">
           {favorites.map((app, index) => (
             <PinnedApp
-              key={catalogByTarget.get(app.appId)?.appId ?? app.appId}
+              key={PinnedApps.lookup(app.appId)?.appId ?? app.appId}
               app={app}
               index={index}
               total={favorites.length}

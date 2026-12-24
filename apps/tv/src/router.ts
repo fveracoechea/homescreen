@@ -5,7 +5,6 @@ import { routeTree } from "./routeTree.gen";
 
 export function createTvRouter(queryClient: QueryClient, history: RouterHistory) {
   let traversalKey: string | undefined;
-  // Record traversal before the Router subscriber commits the new screen.
   history.subscribe(({ action, location }) => {
     traversalKey =
       action.type === "BACK" || action.type === "FORWARD" || action.type === "GO"
@@ -23,7 +22,6 @@ export function createTvRouter(queryClient: QueryClient, history: RouterHistory)
       },
     },
     notFoundMode: "root",
-    // The D-pad focus owner already restores the viewport.
     scrollRestoration: () => false,
     parseSearch: (search) => Object.fromEntries(new URLSearchParams(search)),
     stringifySearch(search) {

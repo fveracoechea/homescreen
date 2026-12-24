@@ -1,30 +1,17 @@
 import { Effect, Schema } from "effect";
 import { ShowOutput, type ShowInput } from "@homescreen/contracts/media/main";
 import type { Tmdb } from "../tmdb/main";
+import { ShowError } from "./errors";
 import { showDetail } from "./show";
 
-export class ShowError extends Schema.TaggedError<ShowError, { readonly brand: unique symbol }>()(
-  "ShowError",
-  {
-    reason: Schema.Literals([
-      "not-found",
-      "invalid-show",
-      "incomplete-details",
-      "invalid-details",
-      "invalid-response",
-      "HttpClientError",
-      "TimeoutError",
-    ]),
-  },
-) {}
-
 export function readShow(tmdb: Tmdb["Service"]) {
-  return Effect.fn("MediaCatalog.show")(function* ({ id, region = "US" }: typeof ShowInput.Type) {
+  return Effect.fn("MediaCatalog.show")(function* (input: typeof ShowInput.Type) {
+    const { id, region = "US" } = input;
     const result = yield* tmdb.show(id).pipe(
       Effect.mapError(
         (error) =>
           new ShowError({
-            reason: error._tag === "TmdbShowNotFound" ? "not-found" : error.reason,
+            reason: error._tag === "Tmdb.TmdbShowNotFound" ? "not-found" : error.reason,
           }),
       ),
     );

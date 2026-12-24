@@ -7,7 +7,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { createFileHistory } from "./lib/file-history";
 import { createTvRouter } from "./router";
-import { MediaCatalog } from "./modules/media-catalog/main";
+import { Discovery } from "./modules/discovery/main";
+import { Movie } from "./modules/movie/main";
 import { mediaResponse } from "./testing/media-fixtures";
 
 async function mount(path = "/") {
@@ -29,10 +30,10 @@ async function mount(path = "/") {
   );
   const client = new QueryClient();
   await Promise.all([
-    client.fetchQuery(MediaCatalog.discovery({ section: "trending", category: "today" })),
-    client.fetchQuery(MediaCatalog.discovery({ section: "trailers", category: "popular" })),
-    client.fetchQuery(MediaCatalog.discovery({ section: "popular", category: "streaming" })),
-    client.fetchQuery(MediaCatalog.film({ id: "693134" })),
+    client.query(Discovery.queryOptions.rail({ section: "trending", category: "today" })),
+    client.query(Discovery.queryOptions.rail({ section: "trailers", category: "popular" })),
+    client.query(Discovery.queryOptions.rail({ section: "popular", category: "streaming" })),
+    client.query(Movie.queryOptions.detail({ id: "693134" })),
   ]);
   const root = document.createElement("div");
   const rootView = createRoot(root);
