@@ -1,7 +1,7 @@
 - Read [CODE_STYLE.md](CODE_STYLE.md) before writing or reviewing code.
 - Use Operator workflows for code reviews; discover commands with `operator --help`.
 - Follow the [verification steps](CODE_STYLE.md#verification) before handing back changes.
-- Find and load matching [Intent skills](CODE_STYLE.md#intent-skills) before substantial edits.
+- Find and load matching [Intent skills](CODE_STYLE.md#upstream-references) before substantial edits.
 - Write self-documenting code with minimal inline comments.
 - Write Markdown only when requested or required by a skill.
 - Commit and push routine changes to `main`.
