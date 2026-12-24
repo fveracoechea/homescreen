@@ -1,14 +1,22 @@
 import { Context, Layer, type Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
 import type { DiscoveryReads } from "./discovery-reads";
-import type { TmdbError } from "./errors";
-import type { FilmReads } from "./film";
+import type { TmdbError, TmdbFilmNotFound, TmdbShowNotFound } from "./errors";
 import { make } from "./make";
-import type { ShowReads } from "./show";
 import type {
+  MovieCreditsResponse,
+  MovieDetailsResponse,
   MoviePopularListResponse,
+  MovieReleaseDatesResponse,
+  MovieVideosResponse,
+  MovieWatchProvidersResponse,
   TrendingAllResponse,
   TrendingMoviesResponse,
+  TvSeriesAggregateCreditsResponse,
+  TvSeriesContentRatingsResponse,
+  TvSeriesDetailsResponse,
+  TvSeriesVideosResponse,
+  TvSeriesWatchProvidersResponse,
 } from "./v3.generated";
 
 export { TmdbError, TmdbFilmNotFound, TmdbShowNotFound } from "./errors";
@@ -21,7 +29,23 @@ export type {
   MovieWatchProvidersResponse,
 } from "./v3.generated";
 
-export interface TmdbShape extends FilmReads, ShowReads {
+interface FilmResponses {
+  film: typeof MovieDetailsResponse.Type;
+  credits: typeof MovieCreditsResponse.Type;
+  videos: typeof MovieVideosResponse.Type;
+  providers: typeof MovieWatchProvidersResponse.Type;
+  releases: typeof MovieReleaseDatesResponse.Type | null;
+}
+
+interface ShowResponses {
+  show: typeof TvSeriesDetailsResponse.Type;
+  credits: typeof TvSeriesAggregateCreditsResponse.Type;
+  videos: typeof TvSeriesVideosResponse.Type;
+  providers: typeof TvSeriesWatchProvidersResponse.Type;
+  certifications: typeof TvSeriesContentRatingsResponse.Type | null;
+}
+
+export interface TmdbShape {
   readonly trendingToday: Effect.Effect<typeof TrendingAllResponse.Type, TmdbError>;
   readonly discovery: DiscoveryReads;
   readonly catalog: (
@@ -30,6 +54,8 @@ export interface TmdbShape extends FilmReads, ShowReads {
     typeof TrendingMoviesResponse.Type | typeof MoviePopularListResponse.Type,
     TmdbError
   >;
+  film(id: number): Effect.Effect<FilmResponses, TmdbError | TmdbFilmNotFound>;
+  show(id: number): Effect.Effect<ShowResponses, TmdbError | TmdbShowNotFound>;
 }
 
 export class Tmdb extends Context.Service<Tmdb, TmdbShape>()("homescreen/modules/tmdb/Tmdb") {
