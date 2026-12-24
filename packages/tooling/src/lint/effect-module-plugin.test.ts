@@ -42,7 +42,7 @@ test("lint rejects a plain interface alongside a service", async () => {
   );
   expect(result.status).toBe(1);
   expect(result.output).toContain("effect-module(public-service-entry)");
-  expect(result.output).toContain("CODE_STYLE.md#effect-service-entries");
+  expect(result.output).toContain("Export only the service and named re-exports");
 });
 
 test("lint accepts a service that re-exports its public schemas and tagged errors", async () => {

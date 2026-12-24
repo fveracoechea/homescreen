@@ -15,7 +15,7 @@ const modulePath = /^(apps\/(?:server|tv)\/src\/modules\/([^/]+))(?:\/(.*))?$/;
 const contractsPath = "packages/contracts/";
 const generated = /\.generated(?:\.[cm]?[jt]sx?)?$/;
 const hostPath = /^(?:apps\/server|packages\/tooling|native)\//;
-const doc = "See CODE_STYLE.md#module-and-runtime-boundaries.";
+const doc = "See docs/adr/0002-use-oxlint-and-oxfmt.md.";
 const projectOptions = new Map<string, ts.CompilerOptions>();
 const bundlerOptions = { moduleResolution: ts.ModuleResolutionKind.Bundler };
 

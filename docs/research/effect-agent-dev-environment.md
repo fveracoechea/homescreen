@@ -171,7 +171,7 @@ bun --no-env-file run lint -A all -D query/no-void-query-fn --format=agent "$pro
 [typecheck]: ../../packages/tooling/src/typecheck.ts
 [command]: ../../packages/tooling/src/command.ts
 [config]: ../../.oxlintrc.json
-[boundaries]: ../../CODE_STYLE.md#module-and-runtime-boundaries
+[boundaries]: ../../packages/tooling/src/lint/import-boundaries.ts
 [adr-runtime]: ../adr/0001-isolate-runtime-checks-under-bun.md#decision
 [adr-lint]: ../adr/0002-use-oxlint-and-oxfmt.md#decision
 [tsgo]: https://github.com/Effect-TS/tsgo/blob/e63816001277424d022f26f5459a5a1496b23de2/README.md

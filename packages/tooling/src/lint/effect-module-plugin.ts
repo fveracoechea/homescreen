@@ -9,7 +9,7 @@ type ImportSpecifier = Parameters<
   NonNullable<Visitor["ImportDeclaration"]>
 >[0]["specifiers"][number];
 
-const topic = " See CODE_STYLE.md#effect-service-entries.";
+const topic = " See the deep-modules skill, topic effect.md.";
 
 function factoryPath(source: "effect" | "effect/Context", specifier: ImportSpecifier) {
   const local = specifier.local.name;

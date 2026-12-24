@@ -8,13 +8,13 @@ type Variable = NonNullable<ReturnType<typeof variableFor>>;
 type Visitors = ReturnType<CreateRule>;
 
 const pureHelpers = new Set(["Data", "Equal", "Match", "Result"]);
-const guide = "See CODE_STYLE.md#tv-effect-execution.";
-const uiMessage = `Import only Data, Equal, Match, Result, or Effect types in TV UI. ${guide}`;
-const runtimeMessage = `Construct the TV managed runtime only in apps/tv/src/runtime.ts. ${guide}`;
-const singletonMessage = `Create the TV managed runtime once at module scope. ${guide}`;
-const runnerMessage = `Run Effects only in the TV runtime entry or an approved queryFn or mutationFn. ${guide}`;
-const chromeMessage = `Use APIs available in Chromium 94. ${guide}`;
-const matchMessage = `Use exhaustive Match instead of $match. ${guide}`;
+const uiMessage = "Import only Data, Equal, Match, Result, or Effect types in TV UI.";
+const runtimeMessage = "Construct the TV managed runtime only in apps/tv/src/runtime.ts.";
+const singletonMessage = "Create the TV managed runtime once at module scope.";
+const runnerMessage =
+  "Run Effects only in the TV runtime entry or an approved queryFn or mutationFn.";
+const chromeMessage = "Use APIs available in Chromium 94.";
+const matchMessage = "Use exhaustive Match instead of $match.";
 const queryOptionFiles = new Set([
   "modules/launcher/checks.tsx",
   "modules/launcher/launch-mutation.ts",

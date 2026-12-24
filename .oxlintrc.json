@@ -170,15 +170,15 @@
             "patterns": [
               {
                 "regex": "^(?:@homescreen/(?:server|tv|tooling)|@effect/platform-(?:bun|node))(?:/|$)",
-                "message": "Keep wire contracts independent of apps and host runtimes. See CODE_STYLE.md#module-and-runtime-boundaries."
+                "message": "Keep wire contracts independent of apps and host runtimes."
               },
               {
                 "regex": "^(?:hono|zod|@better-fetch/fetch|@t3-oss/env-core|effect/reactivity|@effect/atom-react)(?:/|$)",
-                "message": "Use Effect services and shared RPC contracts. See CODE_STYLE.md#module-and-runtime-boundaries."
+                "message": "Use Effect services and shared RPC contracts."
               },
               {
                 "regex": "^bun:",
-                "message": "Keep wire contracts independent of Bun. See CODE_STYLE.md#module-and-runtime-boundaries."
+                "message": "Keep wire contracts independent of Bun."
               }
             ]
           }
@@ -194,15 +194,15 @@
             "patterns": [
               {
                 "regex": "^(?:@homescreen/(?:server|tv|tooling)|@effect/platform-(?:bun|node))(?:/|$)",
-                "message": "Keep wire contracts independent of apps and host runtimes. See CODE_STYLE.md#module-and-runtime-boundaries."
+                "message": "Keep wire contracts independent of apps and host runtimes."
               },
               {
                 "regex": "^(?:hono|zod|@better-fetch/fetch|@t3-oss/env-core|effect/reactivity|@effect/atom-react)(?:/|$)",
-                "message": "Use Effect services and shared RPC contracts. See CODE_STYLE.md#module-and-runtime-boundaries."
+                "message": "Use Effect services and shared RPC contracts."
               },
               {
                 "group": ["bun:*", "!bun:test"],
-                "message": "Keep wire contracts independent of Bun. See CODE_STYLE.md#module-and-runtime-boundaries."
+                "message": "Keep wire contracts independent of Bun."
               }
             ]
           }
@@ -218,7 +218,7 @@
             "patterns": [
               {
                 "regex": "^@homescreen/server(?:/|$)",
-                "message": "Use shared wire contracts, not the server runtime. See CODE_STYLE.md#module-and-runtime-boundaries."
+                "message": "Use shared wire contracts, not the server runtime."
               },
               {
                 "regex": "^(?:preact|preact-iso|preact-render-to-string|lucide-preact|@tanstack/preact-[^/]+)(?:/|$)",
@@ -226,15 +226,15 @@
               },
               {
                 "regex": "^(?:@homescreen/tooling|@effect/platform-(?:bun|node))(?:/|$)",
-                "message": "Keep TV code independent of host runtimes. See CODE_STYLE.md#module-and-runtime-boundaries."
+                "message": "Keep TV code independent of host runtimes."
               },
               {
                 "regex": "^(?:hono|zod|@better-fetch/fetch|@t3-oss/env-core|effect/reactivity|@effect/atom-react)(?:/|$)",
-                "message": "Use Effect services and shared RPC contracts. See CODE_STYLE.md#module-and-runtime-boundaries."
+                "message": "Use Effect services and shared RPC contracts."
               },
               {
                 "group": ["bun:*", "!bun:test"],
-                "message": "Keep TV code independent of Bun. See CODE_STYLE.md#module-and-runtime-boundaries."
+                "message": "Keep TV code independent of Bun."
               }
             ]
           }
@@ -265,7 +265,7 @@
             "patterns": [
               {
                 "regex": "^(?:hono|zod|@better-fetch/fetch|@t3-oss/env-core|effect/reactivity|@effect/atom-react)(?:/|$)",
-                "message": "Use Effect services and shared RPC contracts. See CODE_STYLE.md#module-and-runtime-boundaries."
+                "message": "Use Effect services and shared RPC contracts."
               }
             ]
           }

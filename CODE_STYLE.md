@@ -14,20 +14,6 @@ Pick the guidance for your task and check the owning workspace manifest and root
 - TV previews: Keep preview data in the UI so it never crosses the app-server boundary as live data.
 - Schema ownership: See [ADR-0010](docs/adr/0010-share-effect-rpc-media-contracts.md) before generating upstream schemas or changing a shared contract.
 
-## Module and runtime boundaries
-
-The import boundary check follows literal imports and re-exports, including types. Verify bundle isolation separately when needed.
-See [ADR-0002](docs/adr/0002-use-oxlint-and-oxfmt.md) for the lint policy.
-
-### Effect service entries
-
-See the [local entry check](packages/tooling/src/lint/effect-module-plugin.ts) for the service declarations it recognizes.
-
-### TV Effect execution
-
-- When a new Query option file needs to run effects, add it to the allowlist in the [TV Effect lint rule](packages/tooling/src/lint/tv-effect-plugin.ts).
-- Use JSON RPC bodies on the TV. Chromium 94 lacks streaming uploads, `AbortSignal.any`, and `URL.canParse`, which `Schema.URLFromString` calls.
-
 ## Intent skills
 
 Use the root `intent` script for `list` and `load`. If Intent or a matching skill is unavailable, report it and continue with the installed guidance.

@@ -32,7 +32,7 @@ test("TV UI cannot import Effect as a value, even under an alias", async () => {
     `import { Effect as Fx } from "effect"; export const task = Fx.succeed(1);`,
   );
   expect(result.output).toContain("tv-effect(boundary)");
-  expect(result.output).toContain("CODE_STYLE.md#tv-effect-execution");
+  expect(result.output).toContain("Import only Data, Equal, Match, Result, or Effect types");
   expect(result.status).toBe(1);
 });
 
