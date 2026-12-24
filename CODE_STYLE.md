@@ -25,6 +25,7 @@ See the [local entry check](packages/tooling/src/lint/effect-module-plugin.ts) f
 ## Intent skills
 
 Use the root `intent` script for `list` and `load`. If Intent or a matching skill is unavailable, report it and continue with the installed guidance.
+Use [TanStack CLI](https://tanstack.com/cli/latest) `search-docs` to look up APIs, and check examples against the installed version.
 
 ## Verification
 
@@ -33,4 +34,8 @@ Use the root `intent` script for `list` and `load`. If Intent or a matching skil
 
 ## Upstream references
 
+- [Bun APIs](https://bun.com/llms.txt), [check](https://bun.com/docs/runtime/check.md), [test](https://bun.com/docs/test.md),
+  [lint](https://bun.com/docs/lint.md), and [format](https://bun.com/docs/format.md).
+- [React](https://react.dev/reference/react) and [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview).
+- [Orval](https://orval.dev/llms.txt) and [Oxc](https://oxc.rs/llms.txt).
 - [Tailwind Variants](https://www.tailwind-variants.org/llms.txt) documents v4.
