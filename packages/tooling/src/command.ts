@@ -15,15 +15,6 @@ const commands = new Map<string, readonly string[]>(
       "--write",
       ".",
     ],
-    "format:check": [
-      formatter,
-      "--ignore-path",
-      ".gitignore",
-      "--ignore-path",
-      ".oxfmtignore",
-      "--check",
-      ".",
-    ],
     lint: [
       linter,
       "--config",

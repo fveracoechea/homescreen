@@ -12,9 +12,9 @@ Install Bun 1.5.0. Run commands from the repository root:
 bun install --frozen-lockfile
 bun run dev
 bun run build
-bun run verify
-bun run quality
 ```
+
+Use `bun run verify` for static checks or `bun run quality` for the full CI suite.
 
 For live media, put `TMDB_API_ACCESS_TOKEN` in the ignored root `.env` file.
 `bun dev` starts the UI at `http://127.0.0.1:3001/` and the media API on loopback port 3004.

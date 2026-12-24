@@ -22,7 +22,9 @@ Use [TanStack CLI](https://tanstack.com/cli/latest) `search-docs` to look up API
 ## Verification
 
 - For Markdown-only changes, check formatting and whitespace. Run `operator code-style` when changing this guide.
-- For other changes, run `bun run verify`. Run `bun run quality` for code and dependency changes.
+- For code and dependency changes, run `bun run quality`.
+- For static checks only, run `bun run verify`.
+  To check the extra Operator lint rules separately, run `bun run lint:verify`.
 
 ## Upstream references
 

@@ -19,16 +19,15 @@
     "intent": "bun --no-install packages/tooling/src/command.ts intent",
     "test:browser": "bun packages/tooling/src/testing/browser.ts",
     "format": "bun --no-install packages/tooling/src/command.ts format",
-    "format:check": "bun --no-install packages/tooling/src/command.ts format:check",
+    "format:check": "bun fmt --no-script --check --ignore-path .gitignore --ignore-path .oxfmtignore --config oxfmt.config.ts",
     "lint": "bun --no-install packages/tooling/src/command.ts lint",
     "typecheck": "bun packages/tooling/src/typecheck.ts",
     "typecheck:project": "bun --no-install ./node_modules/.bin/effect-tsgo tsc@7.1.2",
     "lint:verify": "bun lint --no-script --type-aware --deny-warnings --report-unused-disable-directives --config oxlint.config.ts",
-    "fmt:check": "bun fmt --no-script --check --ignore-path .gitignore --ignore-path .oxfmtignore --config oxfmt.config.ts",
-    "verify": "bun run --parallel --no-exit-on-error typecheck lint:verify fmt:check",
+    "verify": "bun run --parallel --no-exit-on-error typecheck lint:verify format:check",
     "test": "bun test --isolate",
     "coverage": "bun run test --coverage --coverage-reporter=text --coverage-reporter=lcov",
-    "quality": "bun packages/tooling/src/runtime.ts && bun run format:check && bun run lint && bun run typecheck && bun run test && bun run build && bun run test:browser"
+    "quality": "bun packages/tooling/src/runtime.ts && bun run --parallel --no-exit-on-error typecheck lint format:check && bun run test && bun run test:browser"
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
