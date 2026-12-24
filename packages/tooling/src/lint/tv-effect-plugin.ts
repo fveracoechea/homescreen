@@ -8,7 +8,7 @@ type Variable = NonNullable<ReturnType<typeof variableFor>>;
 type Visitors = ReturnType<CreateRule>;
 
 const pureHelpers = new Set(["Data", "Equal", "Match", "Result"]);
-const guide = "See docs/agents/tv-effect-execution.md.";
+const guide = "See CODE_STYLE.md#tv-effect-execution.";
 const uiMessage = `Import only Data, Equal, Match, Result, or Effect types in TV UI. ${guide}`;
 const runtimeMessage = `Construct the TV managed runtime only in apps/tv/src/runtime.ts. ${guide}`;
 const singletonMessage = `Create the TV managed runtime once at module scope. ${guide}`;
