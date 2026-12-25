@@ -450,7 +450,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   expect(
     await view.evaluate(`(()=>{
       const welcome=document.querySelector('[data-slot="home-welcome-content"]');
-      const apps=document.querySelector('[aria-labelledby="apps-heading"]');
+      const apps=document.querySelector('section[aria-label="Your Apps"]');
       const shelfGap=parseFloat(getComputedStyle(document.querySelector('[data-slot="home"]')).rowGap);
       return Math.abs(apps.getBoundingClientRect().top-welcome.getBoundingClientRect().bottom
         -shelfGap)<1;

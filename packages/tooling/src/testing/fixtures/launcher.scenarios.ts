@@ -138,7 +138,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await waitFor(view, "document.querySelector('#add-apps')!==null");
     expect(await view.evaluate(names)).toEqual(["Netflix", "Aurora"]);
     await click(view, "nav a");
-    await waitFor(view, "document.querySelector('#apps-heading')!==null");
+    await waitFor(view, `document.querySelector('section[aria-label="Your Apps"]')!==null`);
     expect(
       await view.evaluate(
         "[...document.querySelectorAll('[aria-label=\"Your Apps\"] [aria-label^=\"Preview \"]')].map(button=>button.getAttribute('aria-label'))",
@@ -151,11 +151,11 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await click(view, '[aria-label="Preview Netflix"]');
     await waitFor(
       view,
-      "document.querySelector('[aria-labelledby=\"apps-heading\"] output')?.textContent.includes('Simulated launch')",
+      `document.querySelector('section[aria-label="Your Apps"] output')?.textContent.includes('Simulated launch')`,
     );
     expect(
       await view.evaluate(
-        "document.querySelector('[aria-labelledby=\"apps-heading\"] output').textContent",
+        `document.querySelector('section[aria-label="Your Apps"] output').textContent`,
       ),
     ).toContain("Simulated launch; no app was launched");
     await view.evaluate("history.back()");
@@ -166,7 +166,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     expect(await view.evaluate("document.activeElement.id")).toBe("add-apps");
     expect(await view.evaluate(names)).toEqual([]);
     await click(view, "nav a");
-    await waitFor(view, "document.querySelector('#apps-heading')!==null");
+    await waitFor(view, `document.querySelector('section[aria-label="Your Apps"]')!==null`);
     expect(
       await view.evaluate("document.querySelectorAll('[aria-label=\"Your Apps\"] li').length"),
     ).toBe(0);

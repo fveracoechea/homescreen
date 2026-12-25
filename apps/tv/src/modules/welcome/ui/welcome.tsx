@@ -8,7 +8,7 @@ const welcome = tv({
   slots: {
     page: "relative",
     section: [
-      "grid grid-cols-2 items-end leading-tight [text-shadow:var(--wallpaper-text-shadow)]",
+      "grid grid-cols-2 items-end gap-y-12 leading-tight [text-shadow:var(--wallpaper-text-shadow)]",
       "grid-rows-[var(--welcome-row)_var(--forecast-row)]",
     ],
     clock: "flex items-baseline gap-3 whitespace-nowrap tabular-nums",

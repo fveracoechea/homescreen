@@ -70,15 +70,23 @@ async function expectForecastFits(view: Bun.WebView) {
       const bounds = row.getBoundingClientRect();
       const welcome = document.querySelector('${clock}').getBoundingClientRect();
       const current = document.querySelector('${current}').getBoundingClientRect();
-      const items = [...row.children];
-      const first = items[0].getBoundingClientRect();
-      return items.length === 12 && items.every(item => {
-        const rect = item.getBoundingClientRect();
-        return Math.abs(rect.width - first.width) < 1 && rect.top === first.top &&
-          rect.left >= bounds.left && rect.right <= bounds.right && item.scrollWidth <= item.clientWidth;
+      const welcomeBounds = row.parentElement.getBoundingClientRect();
+      const apps = document.querySelector('section[aria-label="Your Apps"]').getBoundingClientRect();
+      const backdrop = document.querySelector('[data-slot="home-wallpapers"]').getBoundingClientRect();
+      const items = [...row.children].map(item => item.getBoundingClientRect());
+      const first = items[0];
+      const last = items.at(-1);
+      const gap = items[1].left - first.right;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      return items.length === 12 && gap > 0 && items.every((rect, index) => {
+        const previous = items[index - 1];
+        return rect.top === first.top && (!previous || Math.abs(rect.left - previous.right - gap) < 1) &&
+          row.children[index].scrollWidth <= row.children[index].clientWidth;
       }) &&
-        bounds.bottom < document.querySelector('#apps-heading').getBoundingClientRect().top &&
-        welcome.right < current.left && current.bottom < bounds.top &&
+        Math.abs(first.left - welcomeBounds.left) < 1 &&
+        Math.abs(last.right - welcomeBounds.right) < 1 &&
+        bounds.bottom < backdrop.bottom && backdrop.bottom < apps.top &&
+        welcome.right < current.left && bounds.top - current.bottom >= 3 * rem &&
         document.documentElement.scrollWidth <= innerWidth;
     })()`),
   ).toBe(true);

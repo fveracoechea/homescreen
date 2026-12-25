@@ -235,7 +235,7 @@ test("a failed save stays visible on Home even after a simulated launch", async 
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
-    const home = root.querySelector('[aria-labelledby="apps-heading"]');
+    const home = root.querySelector('section[aria-label="Your Apps"]');
     expect(home?.textContent).toContain("Changes are not saved");
     expect(home?.textContent).toContain("Netflix preview only");
   } finally {

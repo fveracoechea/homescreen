@@ -96,7 +96,6 @@
     --weather-hourly-icon: 2.75rem;
     --welcome-row: 20rem;
     --forecast-row: 12rem;
-    --wallpaper-height: 57.375rem;
     --wallpaper-text-shadow: 0 0.125rem 0.75rem rgb(0 0 0 / 85%);
     --launcher-card-radius: 0.75rem;
     --launcher-logo-width: 72%;
@@ -115,7 +114,12 @@
     --color-focus: #88c0d0;
     --color-border: #69788f;
     --color-error: #e9a5ab;
-    --color-weather-sun: #ebcb8b;
+    --color-weather-sun: #d6ba82;
+    --color-weather-moon: #8197bc;
+    --color-weather-cloud: #a6bfda;
+    --color-weather-rain: #88b8bd;
+    --color-weather-snow: #d4e3ef;
+    --color-weather-thunder: #baa6c8;
   }
 
   html {
@@ -263,8 +267,7 @@
   }
 
   [data-slot="home-wallpapers"] {
-    inset: calc(-1 * var(--header-height)) 0 auto;
-    height: var(--wallpaper-height);
+    inset: calc(-1 * var(--header-height)) 0 0;
     isolation: isolate;
     overflow: hidden;
     grid-template-columns: minmax(0, 1fr);
@@ -300,8 +303,8 @@
         180deg,
         rgba(var(--color-ink-rgb), 0.62),
         rgba(var(--color-ink-rgb), 0.05) 22%,
-        rgba(var(--color-ink-rgb), 0.68) 48%,
-        rgba(var(--color-ink-rgb), 0.88) 70%,
+        rgba(var(--color-ink-rgb), 0.56) 57%,
+        rgba(var(--color-ink-rgb), 0.88) 80%,
         var(--color-ink) 100%
       );
   }
@@ -314,7 +317,7 @@
     [data-slot="home-wallpapers"]::before {
       position: absolute;
       z-index: 1;
-      inset: 30% 0 0;
+      inset: 42% 0 0;
       content: "";
       backdrop-filter: blur(0.65rem);
       -webkit-mask-image: linear-gradient(transparent, black 36%);

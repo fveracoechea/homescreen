@@ -1,4 +1,5 @@
 import {
+  CircleHelpIcon,
   CloudDrizzleIcon,
   CloudFogIcon,
   CloudIcon,
@@ -9,34 +10,66 @@ import {
   CloudSunIcon,
   MoonIcon,
   SunIcon,
+  type LucideIcon,
 } from "lucide-react";
 
-interface NightCondition {
-  icon: typeof SunIcon;
+interface ConditionGlyph {
+  icon: LucideIcon;
+  color: string;
+}
+
+interface NightCondition extends ConditionGlyph {
   label?: string;
 }
 
-interface Condition {
+interface Condition extends ConditionGlyph {
   codes: readonly number[];
   label: string;
-  icon: typeof SunIcon;
   night?: NightCondition;
 }
 
+const cloud = "text-[var(--color-weather-cloud)]";
+const moon = "text-[var(--color-weather-moon)]";
+const rain = "text-[var(--color-weather-rain)]";
+const snow = "text-[var(--color-weather-snow)]";
+
 const conditions: readonly Condition[] = [
-  { codes: [0], label: "Clear", icon: SunIcon, night: { icon: MoonIcon, label: "Clear night" } },
-  { codes: [1], label: "Mostly clear", icon: CloudSunIcon, night: { icon: CloudMoonIcon } },
-  { codes: [2], label: "Partly cloudy", icon: CloudSunIcon, night: { icon: CloudMoonIcon } },
-  { codes: [3], label: "Overcast", icon: CloudIcon },
-  { codes: [45, 48], label: "Fog", icon: CloudFogIcon },
-  { codes: [51, 53, 55], label: "Drizzle", icon: CloudDrizzleIcon },
-  { codes: [56, 57], label: "Freezing drizzle", icon: CloudDrizzleIcon },
-  { codes: [61, 63, 65], label: "Rain", icon: CloudRainIcon },
-  { codes: [66, 67], label: "Freezing rain", icon: CloudRainIcon },
-  { codes: [71, 73, 75, 77], label: "Snow", icon: CloudSnowIcon },
-  { codes: [80, 81, 82], label: "Rain showers", icon: CloudRainIcon },
-  { codes: [85, 86], label: "Snow showers", icon: CloudSnowIcon },
-  { codes: [95, 96, 99], label: "Thunderstorms", icon: CloudLightningIcon },
+  {
+    codes: [0],
+    label: "Clear",
+    icon: SunIcon,
+    color: "text-[var(--color-weather-sun)]",
+    night: { icon: MoonIcon, color: moon, label: "Clear night" },
+  },
+  {
+    codes: [1],
+    label: "Mostly clear",
+    icon: CloudSunIcon,
+    color: cloud,
+    night: { icon: CloudMoonIcon, color: moon },
+  },
+  {
+    codes: [2],
+    label: "Partly cloudy",
+    icon: CloudSunIcon,
+    color: cloud,
+    night: { icon: CloudMoonIcon, color: moon },
+  },
+  { codes: [3], label: "Overcast", icon: CloudIcon, color: cloud },
+  { codes: [45, 48], label: "Fog", icon: CloudFogIcon, color: "text-[var(--color-muted)]" },
+  { codes: [51, 53, 55], label: "Drizzle", icon: CloudDrizzleIcon, color: rain },
+  { codes: [56, 57], label: "Freezing drizzle", icon: CloudDrizzleIcon, color: rain },
+  { codes: [61, 63, 65], label: "Rain", icon: CloudRainIcon, color: rain },
+  { codes: [66, 67], label: "Freezing rain", icon: CloudRainIcon, color: rain },
+  { codes: [71, 73, 75, 77], label: "Snow", icon: CloudSnowIcon, color: snow },
+  { codes: [80, 81, 82], label: "Rain showers", icon: CloudRainIcon, color: rain },
+  { codes: [85, 86], label: "Snow showers", icon: CloudSnowIcon, color: snow },
+  {
+    codes: [95, 96, 99],
+    label: "Thunderstorms",
+    icon: CloudLightningIcon,
+    color: "text-[var(--color-weather-thunder)]",
+  },
 ];
 
 const conditionByCode = new Map(
@@ -45,10 +78,18 @@ const conditionByCode = new Map(
 
 export function describeCondition(code: number | undefined, isDay: boolean | undefined) {
   const condition = code === undefined ? undefined : conditionByCode.get(code);
-  const night = isDay === false ? condition?.night : undefined;
-  const missingDaylight = isDay === undefined && condition?.night !== undefined;
+  if (!condition) return { icon: CircleHelpIcon, label: "Unknown conditions" };
+  if (isDay === undefined && condition.night) {
+    return { icon: CircleHelpIcon, label: condition.label };
+  }
+  const {
+    icon,
+    color,
+    label = condition.label,
+  } = isDay === false ? (condition.night ?? condition) : condition;
   return {
-    icon: missingDaylight ? undefined : (night?.icon ?? condition?.icon),
-    label: night?.label ?? condition?.label ?? "Unknown conditions",
+    icon,
+    color,
+    label,
   };
 }

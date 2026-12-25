@@ -240,7 +240,9 @@ test.each([
       await settle();
       expect(page.root.querySelector("#home-heading")?.closest("[hidden]")).toBeNull();
       expect(page.root.querySelector("time")?.getAttribute("datetime")).toBeTruthy();
-      expect(page.root.querySelector("#apps-heading")?.textContent).toBe("Your Apps");
+      const apps = page.root.querySelector('section[aria-label="Your Apps"]');
+      expect(apps).not.toBeNull();
+      expect(apps?.textContent).not.toContain("Your Apps");
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
       expect(page.root.textContent).toContain("Unable to load recommendations");
       expect(page.root.textContent).not.toContain("private upstream value");

@@ -20,8 +20,10 @@ function HomeRoute() {
 
   return (
     <Stack data-slot="home" className="relative isolate">
-      <HomeWallpaper />
-      <Welcome.UI.Greeting />
+      <div className="relative">
+        <HomeWallpaper />
+        <Welcome.UI.Greeting />
+      </div>
       <Page data-slot="home-shelves" className="relative pb-10">
         <Stack space="section">
           <Launcher.UI.Apps />

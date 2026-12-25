@@ -3,7 +3,6 @@ import { tv } from "tailwind-variants";
 import { CardButton } from "../../../components/card/card";
 import { Button } from "../../../components/button/button";
 import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
-import { Section } from "../../../components/section/section";
 import { PinnedApps } from "../pinned-apps/main";
 import { tvHost } from "../../../runtime";
 import { Checks, useAppCheck } from "./checks";
@@ -66,7 +65,7 @@ function AppTiles(props: AppTilesProps) {
   const store = PinnedApps.favoritesFor(window);
   const { favorites, warning } = useSyncExternalStore(store.subscribe, store.getSnapshot);
   return (
-    <Section title="Your Apps" headingId="apps-heading">
+    <section aria-label="Your Apps" className="min-w-0">
       {favorites.length ? (
         <Carousel
           size="apps"
@@ -84,7 +83,7 @@ function AppTiles(props: AppTilesProps) {
         <p>App launching is unavailable on this device.</p>
       )}
       {warning && <output className={classes.notice()}>{preferenceWarnings[warning]}</output>}
-    </Section>
+    </section>
   );
 }
 

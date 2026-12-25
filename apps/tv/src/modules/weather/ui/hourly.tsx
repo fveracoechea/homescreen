@@ -1,18 +1,14 @@
-import { CircleHelpIcon, SunIcon } from "lucide-react";
 import { tv } from "tailwind-variants";
 import type { WeatherReading } from "../query-options/main";
 import { describeCondition } from "./conditions";
 
 const hourly = tv({
   slots: {
-    row: "col-span-2 row-start-2 grid grid-cols-12 self-center text-center",
+    row: "col-span-2 row-start-2 flex justify-between self-center text-center text-[var(--color-muted)]",
     hour: "grid justify-items-center gap-[var(--space-tight)] whitespace-nowrap tabular-nums",
     time: "text-[length:var(--type-forecast-hour)]",
     icon: "size-[var(--weather-hourly-icon)]",
     temperature: "text-[length:var(--type-forecast-temperature)] font-semibold",
-  },
-  variants: {
-    sunny: { true: { icon: "text-[var(--color-weather-sun)]" } },
   },
 });
 const classes = hourly();
@@ -64,8 +60,7 @@ export function HourlyForecast(props: HourlyForecastProps) {
   return (
     <ul data-slot="weather-hourly" aria-label="Next twelve hours" className={classes.row()}>
       {hours.map(({ timestamp, temperatureF, conditionCode, isDay }) => {
-        const condition = describeCondition(conditionCode, isDay);
-        const Icon = condition.icon ?? CircleHelpIcon;
+        const { icon: Icon, color, label } = describeCondition(conditionCode, isDay);
         const parts = time.formatToParts(timestamp);
         const digits = parts.find(({ type }) => type === "hour")?.value;
         const period = parts.find(({ type }) => type === "dayPeriod")?.value;
@@ -76,12 +71,8 @@ export function HourlyForecast(props: HourlyForecastProps) {
               {digits} {period}
               <span className="sr-only"> {zone}</span>
             </time>
-            <Icon
-              aria-hidden="true"
-              className={classes.icon({ sunny: Icon === SunIcon })}
-              strokeWidth={1.6}
-            />
-            <span className="sr-only">{condition.label}</span>
+            <Icon aria-hidden="true" className={classes.icon({ class: color })} strokeWidth={1.6} />
+            <span className="sr-only">{label}</span>
             <span className={classes.temperature()}>{Math.round(temperatureF)}°F</span>
           </li>
         );

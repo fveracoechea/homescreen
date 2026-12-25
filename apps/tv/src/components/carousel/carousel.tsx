@@ -25,7 +25,7 @@ const item = tv({ base: "min-w-0 shrink-0 basis-[var(--rail-card-width)]" });
 const endCard = tv({
   base: [
     "grid h-full min-h-28 w-full cursor-pointer place-content-center gap-2 p-4 text-center",
-    "rounded-[var(--radius-card)] text-sm text-[var(--color-muted)] hover:text-[var(--color-text)]",
+    "rounded-[var(--radius-card)] text-[length:var(--type-caption)] text-[var(--color-muted)] hover:text-[var(--color-text)]",
   ],
 });
 const skeletonCard = tv({
@@ -74,7 +74,7 @@ export function Carousel(props: CarouselProps) {
               data-nav-row={navigationRow}
               data-nav-rail-end=""
             >
-              <RotateCcwIcon className="mx-auto size-4" aria-hidden="true" focusable="false" />
+              <RotateCcwIcon className="mx-auto size-7" aria-hidden="true" focusable="false" />
               <span>Back to start</span>
             </button>
           </CarouselItem>
