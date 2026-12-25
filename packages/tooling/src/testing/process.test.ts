@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { runIsolated } from "./process";
+
+const scratchPrefix = join(tmpdir(), "homescreen-process-");
 
 test("captures both streams and the exit status on normal completion", async () => {
   const result = await runIsolated({
@@ -18,7 +22,7 @@ test("captures both streams and the exit status on normal completion", async () 
 });
 
 test("reports an early exit before readiness without waiting on an inherited pipe", async () => {
-  const directory = await mkdtemp("/tmp/opencode/homescreen-process-");
+  const directory = await mkdtemp(scratchPrefix);
   try {
     const result = await runIsolated({
       command: ["sh", "-c", "sleep 60 & printf '%s\\n' \"$!\"; printf early >&2; exit 23"],
@@ -36,7 +40,7 @@ test("reports an early exit before readiness without waiting on an inherited pip
 });
 
 test("keeps the missing-readiness error for a zero exit", async () => {
-  const directory = await mkdtemp("/tmp/opencode/homescreen-process-");
+  const directory = await mkdtemp(scratchPrefix);
   try {
     await expect(
       runIsolated({
@@ -51,7 +55,7 @@ test("keeps the missing-readiness error for a zero exit", async () => {
 });
 
 test("startup timeout captures output and removes the group before returning", async () => {
-  const directory = await mkdtemp("/tmp/opencode/homescreen-process-");
+  const directory = await mkdtemp(scratchPrefix);
   try {
     const result = await runIsolated({
       command: ["sh", "-c", "sleep 60 & printf '%s\\n' \"$!\"; printf starting >&2; wait"],
@@ -69,7 +73,7 @@ test("startup timeout captures output and removes the group before returning", a
 });
 
 test("execution timeout starts at readiness and kills a descendant holding a pipe", async () => {
-  const directory = await mkdtemp("/tmp/opencode/homescreen-process-");
+  const directory = await mkdtemp(scratchPrefix);
   try {
     const readyFile = `${directory}/ready`;
     const result = await runIsolated({
@@ -94,7 +98,7 @@ test("execution timeout starts at readiness and kills a descendant holding a pip
 });
 
 test("interruption records output and removes the group before rejecting", async () => {
-  const directory = await mkdtemp("/tmp/opencode/homescreen-process-");
+  const directory = await mkdtemp(scratchPrefix);
   const controller = new AbortController();
   const resultFile = Bun.file(`${directory}/result`);
   const startedFile = `${directory}/started`;
@@ -148,7 +152,7 @@ test("an already interrupted caller never spawns the command", async () => {
 });
 
 test("a completed run leaves no startup observer or deadline timer keeping Bun alive", async () => {
-  const directory = await mkdtemp("/tmp/opencode/homescreen-process-");
+  const directory = await mkdtemp(scratchPrefix);
   try {
     const readyFile = `${directory}/ready`;
     const module = new URL("./process.ts", import.meta.url).pathname;
