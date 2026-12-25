@@ -1,0 +1,377 @@
+diff --git a/apps/server/src/benchmarks/discovery-upstream.ts b/apps/server/src/benchmarks/discovery-upstream.ts
+index 99697994189c311b32fb4889f6b3a172d46bd530..09854c7bd67494f167aaff42530f806e0bde661e 100644
+--- a/apps/server/src/benchmarks/discovery-upstream.ts
++++ b/apps/server/src/benchmarks/discovery-upstream.ts
+@@ -1 +1 @@
+-import { ConfigProvider, Effect, Layer, Logger } from "effect";
++import { ConfigProvider, Context, Effect, Layer, Logger, Metric, Schema } from "effect";
+@@ -195 +195,8 @@ export function discoveryUpstream(profile: DelayProfile) {
+-export function discoveryRpc(fetch: typeof globalThis.fetch) {
++const timeoutWarning = Schema.is(
++  Schema.Tuple([
++    Schema.Literals(["Discovery unavailable", "Film unavailable", "Show unavailable"]),
++    Schema.Struct({ reason: Schema.Literal("timeout") }),
++  ]),
++);
++
++export function discoveryRpc(fetch: typeof globalThis.fetch, readLimit: number) {
+@@ -197 +204,4 @@ export function discoveryRpc(fetch: typeof globalThis.fetch) {
+-    ConfigProvider.fromUnknown({ TMDB_API_ACCESS_TOKEN: "fixture-only" }),
++    ConfigProvider.fromUnknown({
++      TMDB_API_ACCESS_TOKEN: "fixture-only",
++      TMDB_EXPERIMENT_READ_LIMIT: readLimit,
++    }),
+@@ -199 +209,10 @@ export function discoveryRpc(fetch: typeof globalThis.fetch) {
+-  return HttpRouter.toWebHandler(
++  const registry: Metric.MetricRegistry = new Map();
++  const context = Context.make(Metric.MetricRegistry, registry);
++  let railTimeouts = 0;
++  let detailTimeouts = 0;
++  const logger = Logger.make(({ message }) => {
++    if (!timeoutWarning(message)) return;
++    if (message[0] === "Discovery unavailable") railTimeouts += 1;
++    else detailTimeouts += 1;
++  });
++  const rpc = HttpRouter.toWebHandler(
+@@ -201 +220,6 @@ export function discoveryRpc(fetch: typeof globalThis.fetch) {
+-      Layer.provideMerge([config, Layer.succeed(FetchHttpClient.Fetch, fetch), Logger.layer([])]),
++      Layer.provideMerge([
++        config,
++        Layer.succeed(FetchHttpClient.Fetch, fetch),
++        Layer.succeed(Metric.MetricRegistry, registry),
++        Logger.layer([logger]),
++      ]),
+@@ -204,0 +229,21 @@ export function discoveryRpc(fetch: typeof globalThis.fetch) {
++  return {
++    ...rpc,
++    collectMetrics() {
++      let readsTimedOut = 0;
++      let admission: Metric.HistogramState | undefined;
++      for (const { id, type, state } of Metric.snapshotUnsafe(context)) {
++        if (id === "tmdb_read_queue_ms" && type === "Histogram") admission = state;
++        if (id === "tmdb_read_budget_timeouts" && type === "Counter") {
++          readsTimedOut += Number(state.count);
++        }
++        if (id === "tmdb_request_outcomes" && type === "Frequency") {
++          readsTimedOut += state.occurrences.get("timeout") ?? 0;
++        }
++      }
++      const metrics = { admission, readsTimedOut, railTimeouts, detailTimeouts };
++      registry.clear();
++      railTimeouts = 0;
++      detailTimeouts = 0;
++      return metrics;
++    },
++  };
+diff --git a/apps/server/src/benchmarks/discovery.ts b/apps/server/src/benchmarks/discovery.ts
+index f632539e9aac4064d14e24e3dd74ca3ec58b236e..1f08eb693b934f06711d5b040896a8af49457bfe 100644
+--- a/apps/server/src/benchmarks/discovery.ts
++++ b/apps/server/src/benchmarks/discovery.ts
+@@ -49,0 +50,11 @@ const scenarios: readonly Scenario[] = [
++  {
++    name: "synchronized-distinct",
++    work: [
++      popularRail,
++      { tag: "Discovery", category: "tv", atMs: 0 },
++      { tag: "Film", id: 42, atMs: 40 },
++      { tag: "Show", id: 42, atMs: 40 },
++    ],
++    slowMs: 100,
++    peakStartsBudget: 32,
++  },
+@@ -108 +119 @@ async function issue(handler: Handler, work: Work, began: number) {
+-async function replay(scenario: Scenario) {
++async function replay(scenario: Scenario, readLimit: number) {
+@@ -110 +121 @@ async function replay(scenario: Scenario) {
+-  const rpc = discoveryRpc(upstream.fetch);
++  const rpc = discoveryRpc(upstream.fetch, readLimit);
+@@ -114 +125 @@ async function replay(scenario: Scenario) {
+-    return { cache, replies, traffic: upstream.collect() };
++    return { cache, replies, traffic: upstream.collect(), metrics: rpc.collectMetrics() };
+@@ -148,0 +160,25 @@ const maxLateVideoStarts = 8;
++function queueWait(samples: readonly Sample[]) {
++  const buckets = new Map<number, number>();
++  let count = 0;
++  let max = 0;
++  let sum = 0;
++  for (const {
++    metrics: { admission },
++  } of samples) {
++    if (admission === undefined) continue;
++    count += admission.count;
++    max = Math.max(max, admission.max);
++    sum += admission.sum;
++    for (const [upper, cumulative] of admission.buckets) {
++      buckets.set(upper, (buckets.get(upper) ?? 0) + cumulative);
++    }
++  }
++  const p95UpperMs = [...buckets].find(([, cumulative]) => cumulative >= Math.ceil(0.95 * count));
++  return {
++    count,
++    p95UpperMs: p95UpperMs?.[0] ?? 0,
++    maxMs: Math.round(max * 10) / 10,
++    meanMs: count === 0 ? 0 : Math.round((sum / count) * 10) / 10,
++  };
++}
++
+@@ -168,0 +205,6 @@ function aggregates(scenario: Scenario, samples: readonly Sample[]) {
++    queueWait: queueWait(samples),
++    timeouts: {
++      reads: samples.reduce((total, { metrics }) => total + metrics.readsTimedOut, 0),
++      rails: samples.reduce((total, { metrics }) => total + metrics.railTimeouts, 0),
++      details: samples.reduce((total, { metrics }) => total + metrics.detailTimeouts, 0),
++    },
+@@ -191 +233,4 @@ const selection = Bun.argv[3];
+-const selected = scenarios.filter(({ name }) => selection === undefined || name === selection);
++const readLimit = Number(Bun.argv[4] ?? "0");
++const selected = scenarios.filter(
++  ({ name }) => selection === undefined || selection === "all" || name === selection,
++);
+@@ -196 +241,3 @@ if (
+-  selected.length === 0
++  selected.length === 0 ||
++  !Number.isSafeInteger(readLimit) ||
++  readLimit < 0
+@@ -199 +246 @@ if (
+-    `Usage: bun apps/server/src/benchmarks/discovery.ts [cohorts 1–100] [${scenarios.map(({ name }) => name).join("|")}]`,
++    `Usage: bun apps/server/src/benchmarks/discovery.ts [cohorts 1–100] [all|${scenarios.map(({ name }) => name).join("|")}] [read limit; 0=uncapped]`,
+@@ -210 +257 @@ for (const scenario of selected) {
+-    const [first, second] = await replay(scenario);
++    const [first, second] = await replay(scenario, readLimit);
+@@ -218 +265 @@ for (const scenario of selected) {
+-    fixture: "discovery-v1",
++    fixture: "discovery-v2-read-limit",
+@@ -220,0 +268 @@ for (const scenario of selected) {
++    readLimit,
+diff --git a/apps/server/src/main.discovery-rails-rpc.test.ts b/apps/server/src/main.discovery-rails-rpc.test.ts
+index 60dea03ce69d89166ca85d41d4166822b1b657d0..5f75a86af85324957900f510bb1872d9a8608b30 100644
+--- a/apps/server/src/main.discovery-rails-rpc.test.ts
++++ b/apps/server/src/main.discovery-rails-rpc.test.ts
+@@ -188,0 +189 @@ async function withVirtualRail(
++  tmdbReadLimit = 0,
+@@ -194 +195,4 @@ async function withVirtualRail(
+-          ConfigProvider.fromUnknown({ TMDB_API_ACCESS_TOKEN: "discovery-rails-test-token" }),
++          ConfigProvider.fromUnknown({
++            TMDB_API_ACCESS_TOKEN: "discovery-rails-test-token",
++            TMDB_EXPERIMENT_READ_LIMIT: tmdbReadLimit,
++          }),
+@@ -221,0 +226,44 @@ async function withVirtualRail(
++test("time spent waiting for an upstream slot consumes the same five-second read budget", () =>
++  withVirtualRail(
++    (read) =>
++      Effect.gen(function* () {
++        const firstStarted = Promise.withResolvers<void>();
++        const firstMayFinish = Promise.withResolvers<void>();
++        const secondStarted = Promise.withResolvers<void>();
++        let calls = 0;
++        fixture(
++          http.get(`${tmdb}/movie/popular`, async ({ request }) => {
++            calls += 1;
++            if (calls === 1) {
++              firstStarted.resolve();
++              await firstMayFinish.promise;
++              return HttpResponse.json({ results: [] });
++            }
++            secondStarted.resolve();
++            await new Promise<void>((resolve) => {
++              request.signal.addEventListener("abort", () => resolve(), { once: true });
++            });
++            return HttpResponse.json({ results: [] });
++          }),
++        );
++        const first = yield* Effect.forkChild(read);
++        yield* Effect.promise(() => firstStarted.promise);
++        const second = yield* Effect.forkChild(
++          Effect.gen(function* () {
++            const response = yield* read;
++            return { response, endedAt: yield* Clock.currentTimeMillis };
++          }),
++        );
++        yield* TestClock.adjust("4 seconds");
++        expect(calls).toBe(1);
++        firstMayFinish.resolve();
++        yield* Fiber.join(first);
++        yield* Effect.promise(() => secondStarted.promise);
++        yield* TestClock.adjust("5 seconds");
++        const { response, endedAt } = yield* Fiber.join(second);
++        expect(endedAt).toBe(5000);
++        expect(yield* Effect.promise(() => response.json())).toEqual(unavailable);
++      }),
++    1,
++  ));
++
+diff --git a/apps/server/src/main.tmdb-read-limit-rpc.test.ts b/apps/server/src/main.tmdb-read-limit-rpc.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..debec3eec6899b71a601b011665fcb8d20f82814
+--- /dev/null
++++ b/apps/server/src/main.tmdb-read-limit-rpc.test.ts
+@@ -0,0 +1,103 @@
++import { expect, spyOn, test } from "bun:test";
++import { Tracer } from "effect";
++import { mediaHttp, readRpcSuccess, sendHttp } from "./media-http.test-helper";
++
++test.each(["interruption", "invalid body"] as const)(
++  "a cancelled queued read never starts and an active %s releases its permit",
++  async (termination) => {
++    const queuedRpcEntered = Promise.withResolvers<void>();
++    let discoveryReads = 0;
++    const request = mediaHttp({
++      tmdbReadLimit: 1,
++      tracer: Tracer.make({
++        span(options) {
++          const span = new Tracer.NativeSpan(options);
++          if (span.name === "MediaCatalog.discovery.cards" && ++discoveryReads === 2) {
++            queuedRpcEntered.resolve();
++          }
++          return span;
++        },
++      }),
++    });
++    const activeBody = Promise.withResolvers<ReadableStreamDefaultController<string>>();
++    const disconnected = Promise.withResolvers<true>();
++    const starts: string[] = [];
++    const upstream = Bun.serve({
++      hostname: "127.0.0.1",
++      port: 0,
++      fetch(incoming) {
++        if (new URL(incoming.url).pathname !== "/3/movie/popular") {
++          return Response.json({ results: [] });
++        }
++        return new Response(
++          new ReadableStream<string>({
++            start(controller) {
++              controller.enqueue("{");
++              activeBody.resolve(controller);
++            },
++            cancel() {
++              disconnected.resolve(true);
++            },
++          }),
++        );
++      },
++    });
++    const fetch = spyOn(globalThis, "fetch").mockImplementation(
++      Object.assign(
++        (input: string | URL | Request, init?: RequestInit) => {
++          const url = new URL(input instanceof Request ? input.url : input);
++          starts.push(url.pathname);
++          return sendHttp(new URL(`${url.pathname}${url.search}`, upstream.url), init);
++        },
++        { preconnect: globalThis.fetch.preconnect },
++      ),
++    );
++    const active = new AbortController();
++    const queued = new AbortController();
++    function post(category: "popular" | "theaters" | "tv", signal?: AbortSignal) {
++      return request("/media/rpc", {
++        method: "POST",
++        headers: { "content-type": "application/json" },
++        body: JSON.stringify({
++          _tag: "Request",
++          id: 0,
++          tag: "Discovery",
++          payload: { section: "trailers", category },
++          headers: [],
++        }),
++        signal: signal ?? null,
++      });
++    }
++
++    const holder = post("popular", active.signal).catch((error: unknown) => error);
++    try {
++      const body = await activeBody.promise;
++      const abandoned = post("theaters", queued.signal).catch((error: unknown) => error);
++      await queuedRpcEntered.promise;
++      expect(starts).toEqual(["/3/movie/popular"]);
++      queued.abort();
++      expect(await abandoned).toHaveProperty("name", "AbortError");
++
++      if (termination === "interruption") {
++        active.abort();
++        expect(await holder).toHaveProperty("name", "AbortError");
++        expect(await Promise.race([disconnected.promise, Bun.sleep(1_000)])).toBe(true);
++      } else {
++        body.close();
++        const failure = await holder;
++        if (!(failure instanceof Response)) throw failure;
++        expect(await failure.json()).toMatchObject([
++          { exit: { _tag: "Failure", cause: [{ error: { _tag: "MediaUnavailable" } }] } },
++        ]);
++      }
++      expect(await readRpcSuccess(await post("tv"))).toMatchObject({ items: [] });
++      expect(starts).toEqual(["/3/movie/popular", "/3/tv/on_the_air"]);
++    } finally {
++      queued.abort();
++      active.abort();
++      fetch.mockRestore();
++      await upstream.stop(true);
++    }
++  },
++  3_000,
++);
+diff --git a/apps/server/src/media-http.test-helper.ts b/apps/server/src/media-http.test-helper.ts
+index 57f55df5fe3f56a6c2d4e650c965f77962bd8385..969a347ef2f639aee6bc0bad0718232be982997c 100644
+--- a/apps/server/src/media-http.test-helper.ts
++++ b/apps/server/src/media-http.test-helper.ts
+@@ -21,0 +22 @@ interface MediaHttpOptions {
++  tmdbReadLimit?: number;
+@@ -38,0 +40 @@ export function mediaHttp(options?: MediaHttpOptions) {
++    tmdbReadLimit,
+@@ -55,0 +58 @@ export function mediaHttp(options?: MediaHttpOptions) {
++            ...(tmdbReadLimit === undefined ? {} : { TMDB_EXPERIMENT_READ_LIMIT: tmdbReadLimit }),
+diff --git a/apps/server/src/modules/tmdb/read.ts b/apps/server/src/modules/tmdb/read.ts
+index d9b89ff296c7152a2d4e79da7e2dcae5b64cd4a9..b5c4c8f738688bd05839c06761b28c3103182f56 100644
+--- a/apps/server/src/modules/tmdb/read.ts
++++ b/apps/server/src/modules/tmdb/read.ts
+@@ -1 +1 @@
+-import { Effect, type Schema } from "effect";
++import { Clock, Config, Effect, Metric, Schema, Semaphore } from "effect";
+@@ -11,0 +12,5 @@ export const englishPageOne = { ...english, page: 1 };
++const queueWait = Metric.histogram("tmdb_read_queue_ms", {
++  boundaries: [1, 5, 25, 50, 75, 100, 125, 150, 200, 300, 500, 750, 1000, 2000, 5000],
++});
++const budgetTimeouts = Metric.counter("tmdb_read_budget_timeouts", { incremental: true });
++
+@@ -49,0 +55,5 @@ export const makeRead = Effect.fnUntraced(function* (client: HttpClient.HttpClie
++  const limit = yield* Config.schema(
++    Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
++    "TMDB_EXPERIMENT_READ_LIMIT",
++  ).pipe(Config.withDefault(0));
++  const permits = limit === 0 ? null : yield* Semaphore.make(limit);
+@@ -61,2 +71,2 @@ export const makeRead = Effect.fnUntraced(function* (client: HttpClient.HttpClie
+-      request: (recordStatus) =>
+-        scopedClient.get(path, urlParams ? { urlParams } : undefined).pipe(
++      request: (recordStatus) => {
++        const send = scopedClient.get(path, urlParams ? { urlParams } : undefined).pipe(
+@@ -68 +77,0 @@ export const makeRead = Effect.fnUntraced(function* (client: HttpClient.HttpClie
+-          Effect.timeout("5 seconds"),
+@@ -70 +79,3 @@ export const makeRead = Effect.fnUntraced(function* (client: HttpClient.HttpClie
+-        ),
++        );
++        return permits === null ? send.pipe(Effect.timeout("5 seconds")) : send;
++      },
+@@ -71,0 +83,21 @@ export const makeRead = Effect.fnUntraced(function* (client: HttpClient.HttpClie
++    const readUpstream =
++      permits === null
++        ? request
++        : Effect.gen(function* () {
++            const clock = yield* Clock.Clock;
++            const queuedAt = clock.monotonicTimeNanosUnsafe();
++            return yield* Effect.gen(function* () {
++              const waitedMs = Number(clock.monotonicTimeNanosUnsafe() - queuedAt) / 1_000_000;
++              yield* Metric.update(queueWait, waitedMs);
++              yield* cooldown.check;
++              return yield* request;
++            }).pipe(
++              Semaphore.withPermit(permits),
++              Effect.timeout("5 seconds"),
++              Effect.catchTag("TimeoutError", (error) =>
++                Metric.update(budgetTimeouts, 1).pipe(
++                  Effect.andThen(Effect.fail(classifyProviderFailure(error))),
++                ),
++              ),
++            );
++          });
+@@ -73 +105 @@ export const makeRead = Effect.fnUntraced(function* (client: HttpClient.HttpClie
+-      Effect.andThen(request),
++      Effect.andThen(readUpstream),
