@@ -29,20 +29,40 @@ export interface DiscoveryReads {
 
 export function discoveryReads(read: TmdbRead): DiscoveryReads {
   return {
-    trendingWeek: read(TrendingAllResponse, "/3/trending/all/week", english),
-    onTheAir: read(TvSeriesOnTheAirListResponse, "/3/tv/on_the_air", englishPageOne),
-    popular: read(MoviePopularListResponse, "/3/movie/popular", englishPageOne),
+    trendingWeek: read(TrendingAllResponse, {
+      operation: "trending-week",
+      path: "/3/trending/all/week",
+      urlParams: english,
+    }),
+    onTheAir: read(TvSeriesOnTheAirListResponse, {
+      operation: "tv-on-the-air",
+      path: "/3/tv/on_the_air",
+      urlParams: englishPageOne,
+    }),
+    popular: read(MoviePopularListResponse, {
+      operation: "movie-popular",
+      path: "/3/movie/popular",
+      urlParams: englishPageOne,
+    }),
     inTheaters: (region) =>
-      read(MovieNowPlayingListResponse, "/3/movie/now_playing", { ...englishPageOne, region }),
-    availableMovies: (region, category) =>
-      read(DiscoverMovieResponse, "/3/discover/movie", {
-        ...englishPageOne,
-        sort_by: "popularity.desc",
-        include_adult: false,
-        watch_region: region,
-        with_watch_monetization_types: category === "rent" ? "rent" : "flatrate",
+      read(MovieNowPlayingListResponse, {
+        operation: "movies-in-theaters",
+        path: "/3/movie/now_playing",
+        urlParams: { ...englishPageOne, region },
       }),
-    movieVideos: (id) => read(MovieVideosResponse, `/3/movie/${id}/videos`, english),
-    tvVideos: (id) => read(TvSeriesVideosResponse, `/3/tv/${id}/videos`, english),
+    availableMovies: (region, category) =>
+      read(DiscoverMovieResponse, {
+        operation: "movies-available",
+        path: "/3/discover/movie",
+        urlParams: {
+          ...englishPageOne,
+          sort_by: "popularity.desc",
+          include_adult: false,
+          watch_region: region,
+          with_watch_monetization_types: category === "rent" ? "rent" : "flatrate",
+        },
+      }),
+    movieVideos: (id) => read(MovieVideosResponse, { operation: "movie-videos", id }),
+    tvVideos: (id) => read(TvSeriesVideosResponse, { operation: "tv-videos", id }),
   };
 }

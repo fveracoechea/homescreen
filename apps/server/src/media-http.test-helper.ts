@@ -1,6 +1,6 @@
 import { afterAll } from "bun:test";
 import { BunHttpServer } from "@effect/platform-bun";
-import { ConfigProvider, Context, Layer, Logger, ManagedRuntime, Schema } from "effect";
+import { ConfigProvider, Context, Layer, Logger, ManagedRuntime, Metric, Schema } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { MediaRpc } from "./modules/media-rpc/main";
 
@@ -8,20 +8,32 @@ interface MediaHttpOptions {
   token?: string;
   zip?: string;
   logger?: Logger.Logger<unknown, unknown>;
+  metrics?: Metric.MetricRegistry;
+  tmdbMetricsLogIntervalMs?: number;
 }
 
 export function mediaHttp(options?: MediaHttpOptions) {
-  const { token = "synthetic-test-token", zip, logger = Logger.defaultLogger } = options ?? {};
+  const {
+    token = "synthetic-test-token",
+    zip,
+    logger = Logger.defaultLogger,
+    metrics = new Map(),
+    tmdbMetricsLogIntervalMs,
+  } = options ?? {};
   const send = globalThis.fetch;
   const runtime = ManagedRuntime.make(
     HttpRouter.serve(MediaRpc.layer, { disableLogger: true, disableListenLog: true }).pipe(
       Layer.provideMerge(BunHttpServer.layerTest),
       Layer.provide([
         Logger.layer([logger]),
+        Layer.succeed(Metric.MetricRegistry, metrics),
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({
             TMDB_API_ACCESS_TOKEN: token,
             ...(zip === undefined ? {} : { ZIP_CODE: zip }),
+            ...(tmdbMetricsLogIntervalMs === undefined
+              ? {}
+              : { TMDB_METRICS_LOG_INTERVAL_MS: tmdbMetricsLogIntervalMs }),
           }),
         ),
       ]),

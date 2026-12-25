@@ -1,24 +1,67 @@
 import { Effect, Schema } from "effect";
-import { type HttpClient, HttpClientResponse } from "effect/http";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import { TmdbError } from "./errors";
+import { makeReadMetrics } from "./read-metrics";
 
 export const english = { language: "en-US" };
 
 export const englishPageOne = { ...english, page: 1 };
 
+type ReadOperation =
+  | "trending-today"
+  | "trending-week"
+  | "trending-movies"
+  | "tv-on-the-air"
+  | "movie-popular"
+  | "movies-in-theaters"
+  | "movies-available"
+  | "movie-details"
+  | "movie-credits"
+  | "movie-providers"
+  | "movie-release-dates"
+  | "tv-details"
+  | "tv-credits"
+  | "tv-providers"
+  | "tv-content-ratings";
+
+interface ReadInput {
+  readonly operation: ReadOperation;
+  readonly path: string;
+  readonly urlParams?: Record<string, string | number | boolean>;
+}
+
+interface VideoInput {
+  readonly operation: "movie-videos" | "tv-videos";
+  readonly id: number;
+}
+
 export interface TmdbRead {
   <S extends Schema.ConstraintDecoder<unknown, never>>(
     schema: S,
-    path: string,
-    urlParams?: Record<string, string | number | boolean>,
+    input: ReadInput | VideoInput,
   ): Effect.Effect<S["Type"], TmdbError>;
 }
 
 export function makeRead(client: HttpClient.HttpClient): TmdbRead {
-  return (schema, path, urlParams) =>
-    client.get(path, urlParams ? { urlParams } : undefined).pipe(
-      Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
-      Effect.timeout("5 seconds"),
+  const measure = makeReadMetrics();
+  return (schema, input) => {
+    const { operation } = input;
+    const kind = operation === "movie-videos" ? "movie" : "tv";
+    const path = "id" in input ? `/3/${kind}/${input.id}/videos` : input.path;
+    const urlParams = "id" in input ? english : input.urlParams;
+    const videoKey = "id" in input ? `${kind}:${input.id}:${english.language}` : undefined;
+    return measure({
+      operation,
+      videoKey,
+      request: (recordStatus) =>
+        client.get(path, urlParams ? { urlParams } : undefined).pipe(
+          Effect.tap(({ status }) => recordStatus(status)),
+          Effect.flatMap(HttpClientResponse.filterStatusOk),
+          Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
+          Effect.timeout("5 seconds"),
+          Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+        ),
+    }).pipe(
       Effect.mapError((cause) => {
         if (Schema.isSchemaError(cause)) return new TmdbError({ reason: "invalid-response" });
         if (cause._tag === "HttpClientError" && cause.reason._tag === "StatusCodeError") {
@@ -27,4 +70,5 @@ export function makeRead(client: HttpClient.HttpClient): TmdbRead {
         return new TmdbError({ reason: cause._tag });
       }),
     );
+  };
 }
