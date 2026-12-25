@@ -1,0 +1,108 @@
+body:has(.dial-home) {
+  background: linear-gradient(#243c4c, #122633 65vh, var(--color-ink) 100vh) no-repeat;
+}
+
+.dial-panel {
+  --dial-ink: #10222d;
+  --dial-enamel: #faf9ef;
+  --dial-amber: #ffcc68;
+  --dial-red: #e63722;
+  display: grid;
+  grid-template-columns: 1fr min(55vh, 35vw) 1fr;
+  align-items: center;
+  gap: 3vw;
+  padding: 0 var(--page-gutter) 3vh;
+  color: var(--dial-enamel);
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 1.85vw;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dial-display {
+  display: flex;
+  align-items: baseline;
+  gap: 0.09em;
+  margin-bottom: 0.12em;
+  font-size: 8vw;
+  line-height: 1;
+  letter-spacing: -0.075em;
+  font-weight: 500;
+}
+
+.dial-display span {
+  font-size: 0.28em;
+  letter-spacing: -0.03em;
+}
+
+.dial-face {
+  width: 100%;
+  text-anchor: middle;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -1px;
+}
+
+.dial-bezel {
+  fill: #8397a0;
+  stroke: var(--dial-ink);
+  stroke-width: 5;
+}
+
+.dial-enamel {
+  fill: var(--dial-enamel);
+  stroke: var(--dial-ink);
+  stroke-width: 3;
+}
+
+.dial-number {
+  fill: var(--dial-ink);
+  font-size: 36px;
+}
+
+.dial-next {
+  color: var(--dial-ink);
+}
+
+.dial-highlight {
+  fill: var(--dial-amber);
+}
+
+.dial-current {
+  position: relative;
+  justify-self: end;
+  text-align: right;
+}
+
+.dial-current .dial-display {
+  justify-content: end;
+}
+
+.dial-current svg {
+  align-self: center;
+  width: 0.74em;
+  height: 0.74em;
+  color: var(--dial-amber);
+}
+
+.dial-humidity {
+  position: absolute;
+  right: 0;
+  white-space: nowrap;
+  color: #bfd1dc;
+  font-size: 0.82em;
+}
+
+@media (max-aspect-ratio: 5/4) {
+  .dial-panel {
+    grid-template-columns: 1fr 1fr;
+    font-size: 3vw;
+    padding-bottom: 6vw;
+  }
+
+  .dial-face {
+    grid-area: 1 / 1 / 2 / 3;
+    justify-self: center;
+    width: min(75vw, 50vh);
+  }
+}
