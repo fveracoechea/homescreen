@@ -1,4 +1,4 @@
-import { MediaRpcs } from "@homescreen/contracts/media/main";
+import { MediaRecoveryRetry, MediaRpcs } from "@homescreen/contracts/media/main";
 import { Context, Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
 
@@ -32,7 +32,7 @@ export function withRecoveryHeader<R>(
     const recovery = { retry: false };
     const response = yield* Effect.provideService(handle, Recovery, recovery);
     return recovery.retry
-      ? HttpServerResponse.setHeader(response, MediaRpcs.recoveryHeader, "retry")
+      ? HttpServerResponse.setHeader(response, MediaRpcs.recoveryHeader, MediaRecoveryRetry)
       : response;
   });
 }

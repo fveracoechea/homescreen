@@ -1,7 +1,13 @@
-import { MediaNotFound, MediaRpcs, MediaUnavailable } from "@homescreen/contracts/media/main";
+import {
+  MediaNotFound,
+  MediaRecoveryRetry,
+  MediaRpcs,
+  MediaUnavailable,
+  WeatherUnavailable,
+} from "@homescreen/contracts/media/main";
 import { Context, Effect } from "effect";
 import { HttpClientError, type HttpClientResponse } from "effect/http";
-import type { RpcClientError } from "effect/rpc/RpcClientError";
+import { RpcClientError } from "effect/rpc/RpcClientError";
 import type { QueryState } from "@tanstack/react-query";
 import type { InvalidMediaId } from "./errors";
 
@@ -12,12 +18,13 @@ const Recovery = Context.Reference<{ retry: boolean } | undefined>(
   { defaultValue: () => undefined },
 );
 
-const recoverableErrors = new WeakSet<MediaUnavailable>();
+const recoverableErrors = new WeakSet<Error>();
 
 export function readRecoveryHeader(response: HttpClientResponse.HttpClientResponse) {
   return Effect.gen(function* () {
     const recovery = yield* Recovery;
-    if (recovery) recovery.retry = response.headers[MediaRpcs.recoveryHeader] === "retry";
+    if (recovery)
+      recovery.retry = response.headers[MediaRpcs.recoveryHeader] === MediaRecoveryRetry;
   });
 }
 
@@ -38,23 +45,38 @@ function canRecoverTransport(error: RpcClientError) {
   );
 }
 
-export function readForQuery<A, R>(
-  read: Effect.Effect<A, MediaUnavailable | MediaNotFound | RpcClientError, R>,
-) {
+interface QueryReadInput<A, E, R> {
+  read: Effect.Effect<A, E | RpcClientError, R>;
+  unavailable: () => E;
+}
+
+function queryRead<A, E extends Error, R>(input: QueryReadInput<A, E, R>) {
+  const { read, unavailable } = input;
   return Effect.suspend(() => {
     const recovery = { retry: false };
     return read.pipe(
       Effect.provideService(Recovery, recovery),
-      Effect.catch((error): Effect.Effect<never, MediaNotFound | MediaUnavailable> => {
-        if (error._tag === "MediaNotFound") return Effect.fail(error);
-        const unavailable = error._tag === "MediaUnavailable" ? error : new MediaUnavailable();
-        const retry = error._tag === "RpcClientError" ? canRecoverTransport(error) : recovery.retry;
-        if (retry) recoverableErrors.add(unavailable);
-        return Effect.fail(unavailable);
+      Effect.catch((error) => {
+        const failure = error instanceof RpcClientError ? unavailable() : error;
+        const retry = error instanceof RpcClientError ? canRecoverTransport(error) : recovery.retry;
+        if (retry && !(failure instanceof MediaNotFound)) recoverableErrors.add(failure);
+        return Effect.fail(failure);
       }),
-      Effect.catchDefect(() => Effect.fail(new MediaUnavailable())),
+      Effect.catchDefect(() => Effect.fail(unavailable())),
     );
   });
+}
+
+export function readForQuery<A, R>(
+  read: Effect.Effect<A, MediaUnavailable | MediaNotFound | RpcClientError, R>,
+) {
+  return queryRead({ read, unavailable: () => new MediaUnavailable() });
+}
+
+export function readWeatherForQuery<A, R>(
+  read: Effect.Effect<A, WeatherUnavailable | RpcClientError, R>,
+) {
+  return queryRead({ read, unavailable: () => new WeatherUnavailable() });
 }
 
 type ReadState = Pick<QueryState<unknown, unknown>, "status" | "error">;
@@ -66,9 +88,7 @@ interface RecoveryInput {
 export function canRecover(read: RecoveryInput) {
   const { state } = read;
   return (
-    state.status === "error" &&
-    state.error instanceof MediaUnavailable &&
-    recoverableErrors.has(state.error)
+    state.status === "error" && state.error instanceof Error && recoverableErrors.has(state.error)
   );
 }
 

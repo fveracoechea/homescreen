@@ -5,7 +5,12 @@ import { TestClock } from "effect/testing";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
 import { EffectTest } from "../../lib/effect-test";
-import { mediaHttp, readRpcSuccess, rpcRequest } from "../../media-http.test-helper";
+import {
+  mediaHttp,
+  mediaWebHandler,
+  readRpcSuccess,
+  rpcRequest,
+} from "../../media-http.test-helper";
 import { MediaRpc } from "./main";
 
 const diagnostics: unknown[] = [];
@@ -66,6 +71,7 @@ test("disabled Weather returns null without contacting Open-Meteo", async () => 
   const upstream = mockUpstream([]);
   try {
     const response = await disabledRequest("/media/rpc", weatherRequest());
+    expect(response.headers.has("homescreen-media-recovery")).toBe(false);
     expect(await readRpcSuccess(response)).toEqual({ weather: null });
     expect(upstream).not.toHaveBeenCalled();
   } finally {
@@ -83,6 +89,7 @@ test("provider failures do not expose the upstream error or ZIP and do not cache
     for (let read = 0; read < 2; read++) {
       const response = await readWeatherRpc();
       expect(response.status).toBe(200);
+      expect(response.headers.get("homescreen-media-recovery")).toBe("retry");
       expect(await response.json()).toEqual(unavailable);
     }
     expect(upstream).toHaveBeenCalledTimes(2);
@@ -94,6 +101,51 @@ test("provider failures do not expose the upstream error or ZIP and do not cache
     upstream.mockRestore();
   }
 });
+
+test.each([
+  ["authentication", () => new HttpResponse(null, { status: 401 })],
+  ["not-found", () => new HttpResponse(null, { status: 404 })],
+  ["invalid schema", () => HttpResponse.json({ results: "invalid" })],
+  ["no matching location", () => HttpResponse.json({ results: [] })],
+] as const)(
+  "Weather %s returns a permanent failure and can be read again",
+  async (_name, failure) => {
+    const { call, dispose } = mediaWebHandler({ zip: "00501", logger });
+    const upstream = mockUpstream([
+      http.get("https://geocoding-api.open-meteo.com/v1/search", failure, { once: true }),
+      http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
+        HttpResponse.json({ results: [{ postcodes: ["00501"], latitude: 42, longitude: -71 }] }),
+      ),
+      http.get("https://api.open-meteo.com/v1/forecast", () =>
+        HttpResponse.json({
+          timezone: "America/New_York",
+          utc_offset_seconds: -18000,
+          current: { temperature_2m: 48, weather_code: 0, is_day: 1 },
+        }),
+      ),
+    ]);
+    try {
+      const read = call({ tag: "Weather" });
+      await EffectTest.run({
+        layer: Layer.empty,
+        effect: Effect.gen(function* () {
+          const response = yield* read;
+          expect(response.status).toBe(200);
+          expect(response.headers.has("homescreen-media-recovery")).toBe(false);
+          expect(yield* Effect.promise(() => response.json())).toEqual(unavailable);
+          const recovered = yield* read;
+          expect(yield* Effect.promise(() => readRpcSuccess(recovered))).toMatchObject({
+            weather: { temperatureF: 48 },
+          });
+          expect(upstream).toHaveBeenCalledTimes(3);
+        }),
+      });
+    } finally {
+      upstream.mockRestore();
+      await dispose();
+    }
+  },
+);
 
 test("Open-Meteo reports throttling and decode errors without logging or tracing private inputs", async () => {
   const zip = "94309";

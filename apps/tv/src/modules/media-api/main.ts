@@ -4,7 +4,13 @@ import { RpcClient, RpcGroup, RpcSerialization } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 import { MediaRpcs } from "@homescreen/contracts/media/main";
 import { Env } from "../../env";
-import { canRecover, readForQuery, readRecoveryHeader, shouldRead } from "./recovery";
+import {
+  canRecover,
+  readForQuery,
+  readRecoveryHeader,
+  readWeatherForQuery,
+  shouldRead,
+} from "./recovery";
 
 export type { DetailQueryError } from "./recovery";
 
@@ -15,7 +21,7 @@ export interface MediaApiShape extends RpcClient.RpcClient<
   RpcClientError
 > {}
 
-export const MediaApi = { readForQuery, canRecover, shouldRead };
+export const MediaApi = { readForQuery, readWeatherForQuery, canRecover, shouldRead };
 
 export class MediaApiService extends Context.Service<MediaApiService, MediaApiShape>()(
   "homescreen/modules/media-api/MediaApiService",

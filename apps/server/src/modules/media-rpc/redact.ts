@@ -11,19 +11,18 @@ interface RedactInput<A, E, R, Unavailable, Known> {
   procedure: string;
   unavailable: () => Unavailable;
   knownFailure?: (error: E) => Known | undefined;
-  markRecovery?: boolean;
 }
 
 function redactRpc<A, E extends DiagnosticFailure, R, Unavailable, Known = never>(
   input: RedactInput<A, E, R, Unavailable, Known>,
 ) {
-  const { read, procedure, unavailable, knownFailure, markRecovery } = input;
+  const { read, procedure, unavailable, knownFailure } = input;
   return read.pipe(
     Effect.catch(
       Effect.fnUntraced(function* (error: E) {
         const known = knownFailure?.(error);
         if (known !== undefined) return yield* Effect.fail(known);
-        if (markRecovery) yield* markRecoverable(error);
+        yield* markRecoverable(error);
         const { reason, status } = error;
         yield* Effect.logWarning(
           `${procedure} unavailable`,
@@ -47,7 +46,7 @@ interface MediaReadInput<A, E, R> {
 }
 
 export function redactMedia<A, E extends DiagnosticFailure, R>(input: MediaReadInput<A, E, R>) {
-  return redactRpc({ ...input, unavailable: () => new MediaUnavailable(), markRecovery: true });
+  return redactRpc({ ...input, unavailable: () => new MediaUnavailable() });
 }
 
 interface DetailReadInput<A, E, R> extends MediaReadInput<A, E, R> {
@@ -59,7 +58,6 @@ export function redactDetail<A, E extends DiagnosticFailure, R>(input: DetailRea
   return redactRpc({
     ...input,
     unavailable: () => new MediaUnavailable(),
-    markRecovery: true,
     knownFailure: (error: E) =>
       error.reason === "not-found" ? new MediaNotFound({ id: input.id }) : undefined,
   });
