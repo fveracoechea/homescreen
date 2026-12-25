@@ -26,13 +26,12 @@ export const make = Effect.gen(function* () {
       if (!weather) return yield* new WeatherError({ reason: "incomplete-current" });
       return yield* Schema.decodeEffect(WeatherOutput)({ weather });
     },
-    Effect.mapError((error) =>
-      error instanceof WeatherError
-        ? error
-        : new WeatherError({
-            reason: error._tag === "OpenMeteo.OpenMeteoError" ? error.reason : "invalid-response",
-          }),
-    ),
+    Effect.mapError((error) => {
+      if (error._tag === "Weather.WeatherError") return error;
+      if (error._tag === "OpenMeteo.OpenMeteoError")
+        return new WeatherError({ reason: error.reason, status: error.status });
+      return new WeatherError({ reason: "invalid-response" });
+    }),
   );
   const readings = yield* Cache.makeWith(lookup, {
     capacity: 1,
