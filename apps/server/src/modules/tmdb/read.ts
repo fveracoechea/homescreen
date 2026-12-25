@@ -1,5 +1,5 @@
 import { Effect, type Schema } from "effect";
-import { type HttpClient, HttpClientResponse } from "effect/http";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import { classifyProviderFailure } from "../../lib/provider-failure";
 import { TmdbError } from "./errors";
 
@@ -16,9 +16,11 @@ export interface TmdbRead {
 }
 
 export function makeRead(client: HttpClient.HttpClient): TmdbRead {
+  const scopedClient = client.pipe(HttpClient.withScope, HttpClient.filterStatusOk);
   return (schema, path, urlParams) =>
-    client.get(path, urlParams ? { urlParams } : undefined).pipe(
+    scopedClient.get(path, urlParams ? { urlParams } : undefined).pipe(
       Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
+      Effect.scoped,
       Effect.timeout("5 seconds"),
       Effect.mapError((cause) => new TmdbError(classifyProviderFailure(cause))),
     );

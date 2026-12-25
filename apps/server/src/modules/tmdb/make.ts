@@ -31,7 +31,6 @@ export const make = Effect.gen(function* () {
         HttpClientRequest.bearerToken(token),
       ),
     ),
-    HttpClient.filterStatusOk,
   );
   const read = makeRead(client);
   const discovery = discoveryReads(read);
