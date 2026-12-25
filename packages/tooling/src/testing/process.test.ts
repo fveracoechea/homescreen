@@ -141,6 +141,15 @@ test("interruption records output and removes the group before rejecting", async
   }
 });
 
+test("an already interrupted caller never spawns the command", async () => {
+  const cancellation = new Error("Already canceled");
+  await expect(
+    runIsolated(["/nonexistent-browser-command"], 1000, undefined, undefined, {
+      signal: AbortSignal.abort(cancellation),
+    }),
+  ).rejects.toThrow(cancellation);
+});
+
 test("a completed run leaves no startup observer or deadline timer keeping Bun alive", async () => {
   const directory = await mkdtemp("/tmp/opencode/homescreen-process-");
   try {

@@ -58,6 +58,8 @@ export async function runIsolated(
   startup?: Startup,
   options: RunOptions = {},
 ) {
+  const { signal, recordResult } = options;
+  signal?.throwIfAborted();
   if (process.platform !== "linux")
     throw new Error("Browser process cleanup currently requires Linux process groups");
   if (
@@ -108,10 +110,7 @@ export async function runIsolated(
             pid,
             timeoutPhase,
           };
-          if (options.recordResult) {
-            const recordResult = options.recordResult;
-            yield* Effect.promise(() => recordResult(result));
-          }
+          if (recordResult) yield* Effect.promise(() => recordResult(result));
           if (Exit.isFailure(outcome)) return yield* Effect.failCause(outcome.cause);
           if (phase === "early-exit" && exit === 0)
             return yield* Effect.fail(new Error("Child exited before startup readiness"));
@@ -119,12 +118,10 @@ export async function runIsolated(
         }),
       ),
     ),
-    options.signal ? { signal: options.signal } : undefined,
+    signal ? { signal } : undefined,
   );
   if (Exit.isSuccess(outcome)) return outcome.value;
-  if (options.signal?.aborted && Cause.hasInterruptsOnly(outcome.cause)) {
-    options.signal.throwIfAborted();
-  }
+  if (Cause.hasInterruptsOnly(outcome.cause)) signal?.throwIfAborted();
   throw Cause.squash(outcome.cause);
 }
 
