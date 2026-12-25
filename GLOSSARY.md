@@ -1,8 +1,20 @@
 # Homescreen
 
-Homescreen presents movie and TV show information for choosing what to watch.
+Homescreen is a TV app for choosing what to watch and opening apps and inputs.
 
 ## Language
+
+**Home**:
+The main screen inside Homescreen.
+
+**Default Home**:
+The app the TV opens when someone presses the Home button on the remote.
+
+**LG Home**:
+The original **Default Home** supplied by LG.
+
+**TV Profile**:
+The desired configuration of a managed TV.
 
 **Welcome**:
 The greeting, local clock, date, and optional current weather at the top of Home.
@@ -24,7 +36,7 @@ Recommendations grouped by what is trending, what has trailers, or what is popul
 The collection of movies and TV shows from which Homescreen draws title details and recommendations.
 
 **Launcher**:
-The Home section and editor for pinned apps and launching them on the TV.
+The section of **Home** and its editor for finding, pinning and opening TV apps.
 
 **Cast**:
 The credited performers and characters for a **Movie** or **TV show**.
