@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { Clock, type Context, Effect, Fiber, Layer, Option, Tracer } from "effect";
+import { Clock, Effect, Fiber, Layer, Option, Queue, type Scope, Stream, Tracer } from "effect";
 import { TestClock } from "effect/testing";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
@@ -174,20 +174,18 @@ const unavailable = [
 async function withVirtualRail(
   check: (
     read: Effect.Effect<Response>,
-    context: Context.Context<never>,
-  ) => Effect.Effect<void, unknown, TestClock.TestClock>,
+  ) => Effect.Effect<void, unknown, TestClock.TestClock | Scope.Scope>,
 ) {
   const { call, dispose } = mediaWebHandler({ token: "discovery-rails-test-token" });
   try {
     await EffectTest.run({
       layer: Layer.empty,
       effect: Effect.gen(function* () {
-        const context = yield* Effect.context<never>();
         const read = call({
           tag: "Discovery",
           payload: { section: "trailers", category: "popular" },
         });
-        yield* check(read, context);
+        yield* check(read);
       }),
     });
   } finally {
@@ -316,6 +314,11 @@ test.each(["12", "Thu, 01 Jan 1970 00:00:12 GMT"])(
       }),
     ),
 );
+
+interface VideoDelay {
+  ms: number;
+  release: () => void;
+}
 
 test.each([
   { outcome: "transient 503", status: 503, failedReads: 1 },
@@ -464,9 +467,26 @@ test.each([
   { workload: "skewed", slowMs: 1000, elapsedMs: 5000, starts: 20, late429: false },
   { workload: "delayed 429", slowMs: 950, elapsedMs: 950, starts: 4, late429: true },
 ])("$workload Trailer rail: $elapsedMs virtual ms and $starts video starts", (scenario) =>
-  withVirtualRail((read, context) =>
+  withVirtualRail((read) =>
     Effect.gen(function* () {
-      const videoStarted = Promise.withResolvers<void>();
+      const started = yield* Queue.unbounded<void>();
+      const delays = yield* Queue.unbounded<VideoDelay>();
+      yield* Stream.fromQueue(delays).pipe(
+        Stream.mapEffect(
+          (delay) =>
+            Effect.gen(function* () {
+              const timer = yield* Effect.forkChild(Effect.sleep(delay.ms), {
+                startImmediately: true,
+              });
+              yield* Queue.offer(started, undefined);
+              yield* Fiber.join(timer);
+              delay.release();
+            }),
+          { concurrency: "unbounded", unordered: true },
+        ),
+        Stream.runDrain,
+        Effect.forkScoped,
+      );
       let starts = 0;
       fixture(
         http.get(`${tmdb}/movie/popular`, () =>
@@ -477,11 +497,17 @@ test.each([
         http.get(`${tmdb}/movie/:id/videos`, async ({ params, request }) => {
           const id = Number(params.id);
           const slow = scenario.late429 ? id === 1 : id % 4 === 1;
-          const delay = Effect.sleep(slow ? scenario.slowMs : 100);
-          const waited = Effect.runPromiseWith(context)(delay, { signal: request.signal });
+          request.signal.throwIfAborted();
+          const pending = Promise.withResolvers<void>();
+          const abort = () => pending.reject(request.signal.reason);
+          request.signal.addEventListener("abort", abort, { once: true });
           starts++;
-          videoStarted.resolve();
-          await waited;
+          Queue.offerUnsafe(delays, { ms: slow ? scenario.slowMs : 100, release: pending.resolve });
+          try {
+            await pending.promise;
+          } finally {
+            request.signal.removeEventListener("abort", abort);
+          }
           return scenario.late429 && id === 1
             ? new HttpResponse("private", { status: 429 })
             : HttpResponse.json({ results: [trailer] });
@@ -495,8 +521,10 @@ test.each([
           return { response, elapsedMs: finishedAt - startedAt };
         }),
       );
-      yield* Effect.promise(() => videoStarted.promise);
-      yield* TestClock.adjust("8 seconds");
+      for (let batch = 0; batch < scenario.starts / 4; batch++) {
+        yield* Queue.takeN(started, 4);
+        yield* TestClock.adjust(scenario.slowMs);
+      }
       const { response, elapsedMs } = yield* Fiber.join(rail);
       expect(starts).toBe(scenario.starts);
       expect(elapsedMs).toBe(scenario.elapsedMs);
