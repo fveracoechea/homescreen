@@ -10,14 +10,18 @@ export function readFilm(tmdb: Tmdb["Service"]) {
   return Effect.fn("MediaCatalog.film")(function* (input: typeof FilmInput.Type) {
     const { region = "US" } = input;
     const id = Number(input.id);
-    const result = yield* tmdb.film(id).pipe(
-      Effect.mapError(
-        (error) =>
-          new FilmError({
-            reason: error._tag === "Tmdb.TmdbFilmNotFound" ? "not-found" : error.reason,
-          }),
-      ),
-    );
+    const result = yield* tmdb
+      .film(id)
+      .pipe(
+        Effect.mapError(
+          (error) =>
+            new FilmError(
+              error._tag === "Tmdb.TmdbFilmNotFound"
+                ? { reason: "not-found" }
+                : { reason: error.reason, status: error.status },
+            ),
+        ),
+      );
     const { film, credits, videos, providers } = result;
     if (film.id !== id || film.adult === true)
       return yield* new FilmError({ reason: "invalid-details" });
