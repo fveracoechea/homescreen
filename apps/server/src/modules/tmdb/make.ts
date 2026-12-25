@@ -31,7 +31,7 @@ export const make = Effect.gen(function* () {
     ),
   );
   const read = yield* makeRead(client);
-  const discovery = discoveryReads(read);
+  const discovery = yield* discoveryReads(read);
   const trendingToday = read(TrendingAllResponse, {
     operation: "trending-today",
     path: "/3/trending/all/day",

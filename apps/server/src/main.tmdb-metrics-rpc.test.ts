@@ -127,7 +127,7 @@ function titleResponse(path: string) {
   }
 }
 
-test("overlapping Discovery and detail reads count only identical video work and clear active counts on disconnect", async () => {
+test("overlapping Discovery and detail reads count only the shared upstream work", async () => {
   const railVideo = Promise.withResolvers<AbortSignal>();
   const detailsStarted = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
@@ -138,7 +138,7 @@ test("overlapping Discovery and detail reads count only identical video work and
       return Response.json({ results: [{ id: movieId, title: "sentinel-movie-title" }] });
     arrived += 1;
     if (arrived === 1) railVideo.resolve(request.signal);
-    if (arrived === 11) detailsStarted.resolve();
+    if (arrived === 10) detailsStarted.resolve();
     await release.promise;
     return titleResponse(pathname);
   });
@@ -149,17 +149,14 @@ test("overlapping Discovery and detail reads count only identical video work and
   const series = post("Show", { id: movieId });
   try {
     await detailsStarted.promise;
-    expect(metric("requests_started", "movie-videos")?.state).toMatchObject({ count: 2 });
+    expect(metric("requests_started", "movie-videos")?.state).toMatchObject({ count: 1 });
     expect(metric("requests_started", "tv-videos")?.state).toMatchObject({ count: 1 });
-    expect(metric("video_overlaps", "movie-videos")?.state).toMatchObject({ count: 1 });
+    expect(metric("video_overlaps", "movie-videos")).toBeUndefined();
     expect(metric("video_overlaps", "tv-videos")).toBeUndefined();
-    expect(metric("requests_active", "total")?.state).toEqual({ value: 11 });
-    const aborted = new Promise<void>((resolve) =>
-      upstreamSignal.addEventListener("abort", () => resolve(), { once: true }),
-    );
+    expect(metric("requests_active", "total")?.state).toEqual({ value: 10 });
     controller.abort();
     expect(await rail).toHaveProperty("name", "AbortError");
-    await aborted;
+    expect(upstreamSignal.aborted).toBe(false);
   } finally {
     controller.abort();
     release.resolve();
@@ -170,10 +167,10 @@ test("overlapping Discovery and detail reads count only identical video work and
   expect(metric("requests_active", "movie-videos")?.state).toEqual({ value: 0 });
   expect(metric("requests_active", "tv-videos")?.state).toEqual({ value: 0 });
   expect(metric("requests_active", "total")?.state).toEqual({ value: 0 });
-  expect(metric("requests_peak_active", "total")?.state).toEqual({ value: 11 });
-  expect(frequencies("request_outcomes", "movie-videos")).toEqual({ success: 1, interrupted: 1 });
+  expect(metric("requests_peak_active", "total")?.state).toEqual({ value: 10 });
+  expect(frequencies("request_outcomes", "movie-videos")).toEqual({ success: 1 });
   expect(await readRpcSuccess(await post("Discovery", trailers))).toMatchObject({ items: [] });
-  expect(metric("video_overlaps", "movie-videos")?.state).toMatchObject({ count: 1 });
+  expect(metric("requests_started", "movie-videos")?.state).toMatchObject({ count: 2 });
 });
 
 test("provider failures are counted by bounded reason and status class with redacted diagnostics", async () => {
