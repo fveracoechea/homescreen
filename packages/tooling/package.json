@@ -17,6 +17,7 @@
     "@tanstack/intent": "0.5.7",
     "@tanstack/router-plugin": "catalog:",
     "@types/bun": "catalog:",
+    "effect": "catalog:",
     "eslint-plugin-jest": "29.18.3",
     "orval": "8.55.0",
     "oxfmt": "0.84.0",
