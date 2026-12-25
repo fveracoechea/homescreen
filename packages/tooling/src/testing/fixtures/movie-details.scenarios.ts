@@ -40,7 +40,7 @@ export async function assertDetails(input: AssertDetailsInput) {
     await view.evaluate(
       "(()=>{const v=document.querySelector('#videos-heading').closest('section').getBoundingClientRect(),w=document.querySelector('#watch-heading').closest('section').getBoundingClientRect();return Math.abs(v.top-w.top)<1&&v.right<w.left})()",
     ),
-  ).toBe(width >= 1024);
+  ).toBe(true);
   expect(
     await view.evaluate(
       `(()=>{
@@ -60,26 +60,22 @@ export async function assertDetails(input: AssertDetailsInput) {
       "parseFloat(getComputedStyle(document.querySelector('[aria-labelledby=watch-flatrate] span')).fontSize)>=16",
     ),
   ).toBe(true);
-  if (width >= 640) {
-    expect(
-      await view.evaluate(
-        "Array.from(document.querySelectorAll('ul[aria-labelledby^=watch-]')).every(list=>new Set(Array.from(list.children).map(item=>Math.round(item.getBoundingClientRect().left))).size===3&&getComputedStyle(list).gridAutoFlow==='row')",
-      ),
-    ).toBe(true);
-  }
-  if (width >= 2560) {
-    expect(
-      await view.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)"),
-    ).toBe(width / 128);
-    expect(
-      await view.evaluate("document.querySelector('header').getBoundingClientRect().width"),
-    ).toBeGreaterThan(width * 0.85);
-    expect(
-      await view.evaluate(
-        "(()=>{const p=document.querySelector('img[alt$=\"poster\"]').getBoundingClientRect(),t=document.querySelector('h1').getBoundingClientRect();return p.right<t.left&&p.width>=360&&Math.abs(p.height/p.width-1.5)<0.01})()",
-      ),
-    ).toBe(true);
-  }
+  expect(
+    await view.evaluate(
+      "Array.from(document.querySelectorAll('ul[aria-labelledby^=watch-]')).every(list=>new Set(Array.from(list.children).map(item=>Math.round(item.getBoundingClientRect().left))).size===3&&getComputedStyle(list).gridAutoFlow==='row')",
+    ),
+  ).toBe(true);
+  expect(
+    await view.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)"),
+  ).toBeCloseTo(width / 120, 3);
+  expect(
+    await view.evaluate("document.querySelector('header').getBoundingClientRect().width"),
+  ).toBeGreaterThan(width * 0.85);
+  expect(
+    await view.evaluate(
+      "(()=>{const p=document.querySelector('img[alt$=\"poster\"]').getBoundingClientRect(),t=document.querySelector('h1').getBoundingClientRect();return p.right<t.left&&Math.abs(p.width/innerWidth-0.15)<0.001&&Math.abs(p.height/p.width-1.5)<0.01})()",
+    ),
+  ).toBe(true);
   await view.scrollTo("#watch-heading");
   expect(
     await view.evaluate(
@@ -148,6 +144,7 @@ export async function assertDetails(input: AssertDetailsInput) {
   await Bun.write(`${artifacts}/home-rail.png`, await view.screenshot());
   await view.press("Enter");
   await waitFor(view, "document.querySelector('#show-title')!==null");
+  await Bun.write(`${artifacts}/show-details.png`, await view.screenshot());
   await view.evaluate("history.back()");
   await waitFor(view, "document.activeElement.dataset.navId==='trending-tv-291507'");
   await Bun.write(
@@ -167,7 +164,7 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
   const popularVisible =
     "(()=>{const r=document.querySelector('#popular-heading').closest('section').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()";
   await waitFor(view, "document.querySelector('#popular-panel')!==null");
-  await view.resize(1280, 800);
+  await view.resize(1920, 1080);
   await view.cdp("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: "reduce" }],
   });

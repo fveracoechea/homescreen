@@ -9,8 +9,8 @@ export const scenarios = [
       return {
         url: fileUrl,
         async run(view) {
-          for (const width of [420, 1280, 1920, 3840]) {
-            await view.resize(width, width === 3840 ? 2160 : 780);
+          for (const width of [1920, 2560, 3840]) {
+            await view.resize(width, (width * 9) / 16);
             await view.evaluate(`new Promise((resolve,reject)=>{
               const end=Date.now()+2500;
               function check(){
@@ -48,9 +48,10 @@ export const scenarios = [
                   const section=document.querySelector('section').getBoundingClientRect();
                   const expected=getComputedStyle(document.documentElement)
                     .backgroundColor.match(/\\d+/g).map(Number);
+                  const scale = innerWidth / 1920;
                   const bottomBlends=[4,16,32].every(offset=>{
                     const pixel=context.getImageData(
-                      Math.floor(innerWidth*0.8),Math.floor(section.bottom-offset),1,1
+                      Math.floor(innerWidth*0.8),Math.floor(section.bottom-offset*scale),1,1
                     ).data;
                     return expected.every((channel,index)=>pixel[index]===channel);
                   });

@@ -8,11 +8,11 @@ import { MediaImage } from "../media-image/media-image";
 const styles = tv({
   slots: {
     page: "pb-24 pt-5",
-    layout: "mt-8 flex flex-col items-start gap-10 lg:flex-row lg:gap-14",
+    layout: "mt-8 flex items-start gap-14",
     copy: "min-w-0 max-w-[75ch] flex-1",
     loading: "min-h-[38rem]",
     poster: [
-      "hidden aspect-[2/3] w-[18rem] shrink-0 object-cover lg:block",
+      "aspect-[2/3] w-[18rem] shrink-0 object-cover",
       "rounded-[var(--radius-card)] shadow-2xl",
       "bg-[var(--color-panel)]",
     ],
@@ -41,9 +41,7 @@ export function DetailIntro(props: DetailIntroProps) {
             <MediaImage
               src={poster}
               kind="poster"
-              sizes={["(min-width: 3840px) 540px", "(min-width: 2048px) 14.0625vw", "288px"].join(
-                ", ",
-              )}
+              sizes="15vw"
               alt={`${title} poster`}
               data-slot="detail-poster"
               className={classes.poster()}

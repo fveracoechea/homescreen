@@ -6,7 +6,7 @@ import { Text } from "../typography/typography";
 
 const styles = tv({
   slots: {
-    panel: "py-16 lg:py-24",
+    panel: "py-24",
     copy: "max-w-[42ch]",
     icon: "mb-2 h-9 w-9 text-[var(--color-muted)]",
   },
@@ -42,7 +42,7 @@ export function NetworkFailure(props: NetworkFailureProps) {
             data-nav-row="detail-recovery"
             data-nav-fallback="content"
           >
-            <RefreshCwIcon aria-hidden="true" size={18} /> Try again
+            <RefreshCwIcon aria-hidden="true" className="size-5" /> Try again
           </Button>
         </div>
       </Stack>

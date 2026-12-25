@@ -1,4 +1,4 @@
-import { Suspense, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { tv } from "tailwind-variants";
 import { Page } from "../../../components/layout/layout";
 import { Text } from "../../../components/typography/typography";
@@ -6,12 +6,15 @@ import { Weather } from "../../weather/main";
 
 const welcome = tv({
   slots: {
-    page: ["relative min-h-[var(--home-welcome-height)] pb-6 pt-2", "lg:grid lg:grid-cols-2"],
-    section: "min-w-0 lg:pr-6",
-    clock: "mt-2 flex items-baseline gap-2 whitespace-nowrap font-medium tabular-nums",
-    digits: "text-[length:var(--type-clock)] leading-none tracking-[-0.045em]",
-    period: "text-[length:var(--type-clock-period)] text-[var(--color-muted)]",
-    date: "mt-1",
+    page: "relative",
+    section: [
+      "grid grid-cols-2 items-end leading-tight [text-shadow:var(--wallpaper-text-shadow)]",
+      "grid-rows-[var(--welcome-row)_var(--forecast-row)]",
+    ],
+    clock: "flex items-baseline gap-3 whitespace-nowrap tabular-nums",
+    digits: "text-[length:var(--type-clock)] font-light leading-none tracking-[-0.055em]",
+    period: "text-[length:var(--type-clock-period)] font-medium",
+    date: "mt-2 text-[length:var(--type-welcome-caption)]",
   },
 });
 const classes = welcome();
@@ -72,13 +75,11 @@ export function Greeting() {
             <span className={classes.digits()}>{digits}</span>{" "}
             <span className={classes.period()}>{period}</span>
           </time>
-          <Text as="p" size="caption" tone="muted" className={classes.date()} data-slot="home-date">
+          <Text as="p" className={classes.date()} data-slot="home-date">
             {dateFormat.format(now)}
           </Text>
         </div>
-        <Suspense fallback={null}>
-          <Weather.UI.Forecast now={timestamp} />
-        </Suspense>
+        <Weather.UI.Forecast now={timestamp} />
       </section>
     </Page>
   );

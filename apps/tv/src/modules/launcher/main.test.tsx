@@ -52,6 +52,13 @@ test("fresh launcher shows the owner's ordered favorites without writing prefere
       "Twitch",
     ]);
     expect(browser.localStorage.length).toBe(0);
+    const tile = root.querySelector('[aria-label="Preview Netflix"]');
+    expect(tile?.parentElement?.textContent).toBe("");
+    const logo = tile?.querySelector("img");
+    if (!logo) throw new Error("Netflix logo is missing");
+    await act(async () => logo.dispatchEvent(new window.Event("error")));
+    expect(tile?.textContent).toBe("Netflix");
+    expect(tile?.getAttribute("aria-label")).toBe("Preview Netflix");
   } finally {
     await act(async () => rootView.unmount());
     await browser.happyDOM.close();
@@ -73,7 +80,16 @@ test("the finished picker preserves configured text and pins a preview without l
     launches += 1;
   });
   try {
-    await act(async () => rootView.render(<Launcher.UI.Favorites />));
+    await act(async () =>
+      rootView.render(
+        <>
+          <Launcher.UI.Apps />
+          <Launcher.UI.Favorites />
+        </>,
+      ),
+    );
+    const customTile = root.querySelector('[aria-label="Preview <b>My app</b>"]');
+    expect(customTile?.textContent).toBe("<b>My app</b>");
     await act(async () => root.querySelector<HTMLButtonElement>("#add-apps")?.click());
     expect(root.querySelector('label[for="app-search"]')?.textContent).toBe(
       "Search available apps",

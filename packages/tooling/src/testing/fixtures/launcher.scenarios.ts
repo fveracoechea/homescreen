@@ -125,10 +125,10 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     );
     await assertStackedLists(view);
     await Bun.write(`${artifacts}/picker-1920x1080.png`, await view.screenshot());
-    await view.resize(1280, 720);
+    await view.resize(2560, 1440);
     await view.scrollTo("#app-search");
     await assertStackedLists(view);
-    await Bun.write(`${artifacts}/picker-1280x720.png`, await view.screenshot());
+    await Bun.write(`${artifacts}/picker-2560x1440.png`, await view.screenshot());
     await view.reload();
     await waitFor(view, `${names}.length===2`);
     expect(await view.evaluate(names)).toEqual(["Netflix", "Aurora"]);
@@ -173,16 +173,16 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await view.evaluate("history.back()");
     await waitFor(view, "document.querySelector('#add-apps')!==null");
     await click(view, "#add-apps");
-    await view.resize(390, 844);
+    await view.resize(3840, 2160);
     await pin(view, "Peacock");
     expect(await view.evaluate("document.documentElement.scrollWidth<=innerWidth")).toBe(true);
     expect(
       await view.evaluate(
-        "(()=>{const name=document.querySelector('[aria-label=\"Pinned apps\"] h3').getBoundingClientRect();return name.width>=80&&name.height<60})()",
+        "(()=>{const name=document.querySelector('[aria-label=\"Pinned apps\"] h3');return name.getBoundingClientRect().height <= parseFloat(getComputedStyle(name).lineHeight) + 1})()",
       ),
     ).toBe(true);
     await view.scrollTo('[aria-label="Unpin Peacock"]');
-    await Bun.write(`${artifacts}/picker-phone-390.png`, await view.screenshot());
+    await Bun.write(`${artifacts}/picker-3840x2160.png`, await view.screenshot());
     await view.evaluate(
       `localStorage.setItem(${JSON.stringify(key)},${JSON.stringify(JSON.stringify({ version: 1, favorites: [{ name: "Living room", appId: "netflix" }] }))})`,
     );

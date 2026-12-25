@@ -43,11 +43,12 @@ const conditionByCode = new Map(
   conditions.flatMap((condition) => condition.codes.map((code) => [code, condition] as const)),
 );
 
-export function describeCondition(code: number, isDay: boolean) {
-  const condition = conditionByCode.get(code);
-  const night = isDay ? undefined : condition?.night;
+export function describeCondition(code: number | undefined, isDay: boolean | undefined) {
+  const condition = code === undefined ? undefined : conditionByCode.get(code);
+  const night = isDay === false ? condition?.night : undefined;
+  const missingDaylight = isDay === undefined && condition?.night !== undefined;
   return {
-    icon: night?.icon ?? condition?.icon,
+    icon: missingDaylight ? undefined : (night?.icon ?? condition?.icon),
     label: night?.label ?? condition?.label ?? "Unknown conditions",
   };
 }

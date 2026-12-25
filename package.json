@@ -59,7 +59,6 @@
   },
   "intent": {
     "skills": [
-      "@tanstack/charts",
       "@tanstack/react-store",
       "@tanstack/react-form",
       "@tanstack/react-query",

@@ -43,7 +43,7 @@ let
     '';
     outputHashMode = "recursive";
     outputHashAlgo = "sha256";
-    outputHash = "sha256-/HlvnZSLdW2l5Ov28M6/ch55PyoMZhhmDR76ZtN51wQ=";
+    outputHash = "sha256-L/r1DGMmEg9auWBr9ZumuARyXg/pitIsY/hZ3bmYXQQ=";
   };
   src = lib.fileset.toSource {
     inherit root;

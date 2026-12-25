@@ -85,7 +85,7 @@ function AppIdentity(props: AppIdentityProps) {
   return (
     <div className={classes.identity()}>
       <span className={classes.icon()} aria-hidden="true">
-        <AppLogo appId={app.appId} />
+        <AppLogo appId={app.appId} fallback={app.name.slice(0, 1).toLocaleUpperCase()} />
       </span>
       <div className={classes.name()}>
         <Text as="h3" size="body">
@@ -138,7 +138,7 @@ function PinnedApp(props: PinnedAppProps) {
             aria-label={`Move ${app.name} earlier`}
             onClick={() => move({ appId: app.appId, direction: -1 })}
           >
-            <ArrowUpIcon aria-hidden="true" size={24} />
+            <ArrowUpIcon aria-hidden="true" className="size-6" />
           </Button>
           <Button
             {...navigation}
@@ -151,7 +151,7 @@ function PinnedApp(props: PinnedAppProps) {
             aria-label={`Move ${app.name} later`}
             onClick={() => move({ appId: app.appId, direction: 1 })}
           >
-            <ArrowDownIcon aria-hidden="true" size={24} />
+            <ArrowDownIcon aria-hidden="true" className="size-6" />
           </Button>
           <Button
             {...navigation}
@@ -162,7 +162,7 @@ function PinnedApp(props: PinnedAppProps) {
             aria-label={`Unpin ${app.name}`}
             onClick={() => unpin(app.appId)}
           >
-            <XIcon aria-hidden="true" size={24} />
+            <XIcon aria-hidden="true" className="size-6" />
             Unpin
           </Button>
           {canChooseTarget && (
@@ -536,7 +536,7 @@ export function Picker(props: PickerProps) {
                       aria-label={`Pin ${app.name}`}
                       onClick={() => pin(app)}
                     >
-                      <PinIcon aria-hidden="true" size={24} />
+                      <PinIcon aria-hidden="true" className="size-6" />
                       Pin
                     </Button>
                   </Card>

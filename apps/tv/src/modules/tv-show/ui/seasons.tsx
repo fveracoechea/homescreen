@@ -15,9 +15,9 @@ const styles = tv({
       "font-medium text-[var(--color-text)]",
     ],
     card: [
-      "grid h-full grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-5",
+      "grid h-full grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-6",
       "scroll-m-0 scroll-mb-16 rounded-[var(--radius-card)]",
-      "bg-[var(--color-panel)] p-4 sm:gap-6",
+      "bg-[var(--color-panel)] p-4",
     ],
     poster: [
       "relative flex aspect-[2/3] items-center justify-center self-start",
@@ -91,7 +91,7 @@ export function Seasons(props: SeasonsProps) {
                       className={classes.image()}
                       src={season.poster}
                       kind="poster"
-                      sizes="(min-width: 1024px) 10vw, 30vw"
+                      sizes="10vw"
                       alt=""
                       onError={(event) => {
                         event.currentTarget.hidden = true;

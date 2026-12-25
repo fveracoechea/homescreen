@@ -5,10 +5,9 @@ import { Text } from "../typography/typography";
 const styles = tv({
   slots: {
     root: [
-      "flex min-h-[12rem] flex-col items-start gap-5 sm:flex-row",
-      "sm:items-center",
+      "flex min-h-[12rem] items-center gap-5",
       "rounded-[var(--radius-card)] bg-[var(--color-panel)]",
-      "px-6 py-8 sm:px-8",
+      "p-8",
     ],
     icon: "shrink-0 text-[var(--color-muted)] [&>svg]:size-10",
     copy: "min-w-0 max-w-[44ch] space-y-2",

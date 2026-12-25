@@ -61,14 +61,15 @@ export async function runBrowserSession(input: RunBrowserSessionInput) {
         ...(process.env.BUN_CHROME_PATH ? { path: process.env.BUN_CHROME_PATH } : {}),
       },
       dataStore: { directory: `${directory}/profile` },
-      width: 1280,
-      height: 800,
+      width: 1920,
+      height: 1080,
       console: (type, ...args) => {
         if (type === "error") errors.push(args.map(String).join(" "));
       },
     });
     await recordStage("browser-created");
     await view.navigate("about:blank");
+    await view.resize(1920, 1080);
     await recordStage("browser-ready");
     if (process.env.HOMESCREEN_BROWSER_READY_FILE)
       await Bun.write(

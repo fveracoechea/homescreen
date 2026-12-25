@@ -118,7 +118,9 @@ test("a custom definition can be saved, pinned, launched and restored without ma
     await ui.click("Save custom app");
     expect(ui.root.querySelector("b") === null).toBe(true);
     await ui.click("Pin <b>My player</b>");
-    expect(ui.root.querySelector('[aria-label="Your Apps"] svg') !== null).toBe(true);
+    expect(ui.root.querySelector('[aria-label="Preview <b>My player</b>"]')?.textContent).toBe(
+      "<b>My player</b>",
+    );
     await ui.click("Preview <b>My player</b>");
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 10));

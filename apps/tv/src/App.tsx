@@ -24,7 +24,7 @@ const shell = tv({
 const classes = shell();
 const screenNav = segmentedControl();
 const screenLink =
-  "flex min-h-11 items-center justify-center gap-2 focus:underline focus:underline-offset-4 sm:min-w-32";
+  "flex min-h-11 min-w-32 items-center justify-center gap-2 focus:underline focus:underline-offset-4";
 const homeEntryFocus = { row: Launcher.appTileRow };
 
 interface TraversalContext {

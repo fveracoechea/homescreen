@@ -84,43 +84,12 @@ function checkWelcomeLayout(welcome: Element) {
     "Saturday, November 28",
   );
   const timeAndDate = welcome.querySelector('[data-slot="home-time-and-date"]');
-  const forecast = timeAndDate?.nextElementSibling;
-  expect(forecast?.getAttribute("data-slot")).toBe("weather-forecast");
+  const conditions = timeAndDate?.nextElementSibling;
+  expect(conditions?.getAttribute("data-slot")).toBe("weather-current");
   expect(welcome.querySelectorAll('[data-slot="weather-current"]')).toHaveLength(1);
-  const conditions = forecast?.querySelector('h2[data-slot="weather-current"]');
-  expect(conditions?.textContent).toBe("51°F Partly cloudy");
-  expect(conditions?.nextElementSibling?.getAttribute("data-slot")).toBe("weather-chart");
-  expect(conditions?.querySelector("a")).toBeNull();
-}
-
-function checkForecastGuides(hourly: Element) {
-  const axisLabels = [...hourly.querySelectorAll("svg text")].filter(
-    (node) => node.textContent !== "Now",
-  );
-  expect(axisLabels.every((label) => label.getAttribute("opacity") === "1")).toBe(true);
-  expect(axisLabels.every((label) => Number(label.getAttribute("font-size")) >= 16)).toBe(true);
-
-  const gridLines = [...hourly.querySelectorAll(".ts-chart__grid line")];
-  const vertical = gridLines.filter((line) => line.getAttribute("x1") === line.getAttribute("x2"));
-  const horizontal = gridLines.filter(
-    (line) => line.getAttribute("y1") === line.getAttribute("y2"),
-  );
-  expect(vertical).toHaveLength(9);
-  expect(horizontal).toHaveLength(5);
-  expect(
-    axisLabels.map((label) => label.textContent).filter((label) => label?.endsWith("%")),
-  ).toEqual(["0%", "25%", "50%", "75%", "100%"]);
-  expect(gridLines.every((line) => line.getAttribute("stroke-dasharray") === "1 4")).toBe(true);
-  expect(gridLines.every((line) => line.getAttribute("stroke-linecap") === "round")).toBe(true);
-}
-
-function checkForecastLegend(hourly: Element) {
-  const conditionRow = hourly.querySelector('[data-slot="weather-chart"]')?.nextElementSibling;
-  expect(conditionRow?.getAttribute("data-slot")).toBe("weather-hourly-conditions");
-  const legend = conditionRow?.nextElementSibling;
-  expect(legend?.getAttribute("data-slot")).toBe("weather-chart-legend");
-  expect(legend?.textContent).toContain("Temperature °F");
-  expect(legend?.textContent).toContain("Humidity %");
+  expect(conditions?.textContent).toContain("51°F");
+  expect(conditions?.textContent).toContain("Partly cloudy");
+  expect(conditions?.nextElementSibling?.getAttribute("data-slot")).toBe("weather-hourly");
 }
 
 test("Home shows the rolling forecast below the clock and date", async () => {
@@ -140,11 +109,11 @@ test("Home shows the rolling forecast below the clock and date", async () => {
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           hourly: Array.from({ length: 19 }, (_, index) => ({
             timestamp: firstHour + index * hour,
-            temperatureF: 42 + index,
+            temperatureF: 42.6 + index,
             humidityPercent: index === 2 ? null : 80 - index,
-            conditionCode: [undefined, 0, 3, 61, undefined, 2, undefined, 0][index],
-            isDay: index >= 5,
-          })),
+            conditionCode: index === 6 || index === 7 ? 0 : 999,
+            isDay: index >= 7,
+          })).reverse(),
           nextDays: [{ date: "2026-11-29", highF: 58, lowF: 42, conditionCode: 61 }],
         },
       },
@@ -161,34 +130,36 @@ test("Home shows the rolling forecast below the clock and date", async () => {
     expect(welcome.querySelector('[data-slot="weather-next-days"]')).toBeNull();
     const hourly = welcome.querySelector('[data-slot="weather-hourly"]');
     if (!hourly) throw new Error("Hourly forecast is missing");
-    const labels = () => [...hourly.querySelectorAll("svg text")].map((node) => node.textContent);
-    const hours = () => labels().filter((label) => /^\d{1,2}[ap]m$/.test(label ?? ""));
-    expect(hours()).toEqual(["2am", "4am", "6am", "8am", "10am", "12pm", "2pm", "4pm", "6pm"]);
-    expect(labels()).toContain("Now");
-    expect(labels()).toContain("100%");
-    checkForecastGuides(hourly);
-    const conditions = () =>
-      [...hourly.querySelectorAll('[data-slot="weather-hourly-conditions"] svg')].map((icon) =>
-        icon.parentElement?.getAttribute("title"),
+    const hours = () =>
+      [...hourly.querySelectorAll("time")].map(
+        (time) => time.textContent?.match(/^\d+ [AP]M/)?.[0],
       );
-    expect(conditions()).toEqual(["Clear night", "Rain", "Partly cloudy", "Clear"]);
-    checkForecastLegend(hourly);
+    expect(hours()).toEqual([
+      "7 AM",
+      "8 AM",
+      "9 AM",
+      "10 AM",
+      "11 AM",
+      "12 PM",
+      "1 PM",
+      "2 PM",
+      "3 PM",
+      "4 PM",
+      "5 PM",
+      "6 PM",
+    ]);
     const readings = hourly.querySelectorAll("li");
-    expect(readings).toHaveLength(17);
-    expect(readings[1]?.textContent).not.toContain("% humidity");
-    expect(readings[1]?.textContent).toContain("Overcast");
-    expect(readings[4]?.textContent).toContain("current hour: 47°F, 75% humidity, Partly cloudy");
+    expect(readings[0]?.querySelector("svg + span")?.textContent).toBe("Clear night");
+    expect(readings[1]?.querySelector("svg + span")?.textContent).toBe("Clear");
+    expect(readings[2]?.querySelector("svg + span")?.textContent).toBe("Unknown conditions");
+    expect(readings[0]?.textContent).toContain("49°F");
     expect(welcome.querySelector("[data-nav-id]")).toBeNull();
-    clock.mockReturnValue(now + hour);
+    clock.mockReturnValue(new Date(2026, 10, 28, 7).getTime());
     await act(async () => {
       document.dispatchEvent(new window.Event("visibilitychange"));
     });
-    expect(hours().at(0)).toBe("3am");
-    expect(hours().at(-1)).toBe("7pm");
-    expect(conditions()).toEqual(["Overcast"]);
-    expect(hourly.querySelectorAll("li")[4]?.textContent).toContain(
-      "current hour: 48°F, 74% humidity",
-    );
+    expect(hours().at(0)).toBe("8 AM");
+    expect(hours().at(-1)).toBe("7 PM");
     expect(requests).toBe(1);
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
   } finally {
@@ -215,11 +186,10 @@ test("Home shows current conditions below the date when hourly data is unavailab
   });
   try {
     await settle();
-    const forecast = page.root.querySelector(
-      '[data-slot="home-time-and-date"]',
-    )?.nextElementSibling;
-    expect(forecast?.querySelector('[data-slot="weather-current"]')?.textContent).toBe("48°F Rain");
-    expect(forecast?.querySelector('[data-slot="weather-chart"]')).toBeNull();
+    const current = page.root.querySelector('[data-slot="weather-current"]');
+    expect(current?.textContent).toContain("48°F");
+    expect(current?.textContent).toContain("Rain");
+    expect(page.root.querySelector('[data-slot="weather-hourly"]')).toBeNull();
   } finally {
     await page.dispose();
   }
@@ -274,7 +244,8 @@ test.each([
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
       expect(page.root.textContent).toContain("Unable to load recommendations");
       expect(page.root.textContent).not.toContain("private upstream value");
-      expect(page.root.querySelector('[data-slot="weather-forecast"]')).toBeNull();
+      expect(page.root.querySelector('[data-slot="weather-current"]')).toBeNull();
+      expect(page.root.querySelector('[data-slot="weather-hourly"]')).toBeNull();
       expect(requests).toBe(1);
     } finally {
       await page.dispose();

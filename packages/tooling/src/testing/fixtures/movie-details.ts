@@ -28,7 +28,7 @@ export const scenarios = [
         url: url.href,
         stop: () => fixture.stop(),
         async run(view) {
-          await view.resize(1280, 720);
+          await view.resize(1920, 1080);
           await view.evaluate(
             "new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(document.querySelector('#film-title'))resolve(true);else if(Date.now()>end)reject(new Error('Missing film'));else requestAnimationFrame(check)}check()})",
           );
@@ -48,7 +48,7 @@ export const scenarios = [
           ).toBe(true);
           await view.scrollTo(`#${empty.headingId}`);
           await Bun.write(`${artifacts}/empty-desktop.png`, await view.screenshot());
-          await view.resize(420, 780);
+          await view.resize(2560, 1440);
           await view.evaluate(
             "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
           );
@@ -56,7 +56,7 @@ export const scenarios = [
             true,
           );
           await view.scrollTo(`#${empty.headingId}`);
-          await Bun.write(`${artifacts}/empty-narrow.png`, await view.screenshot());
+          await Bun.write(`${artifacts}/empty-2560.png`, await view.screenshot());
         },
       };
     },
@@ -65,8 +65,6 @@ export const scenarios = [
     { name: "movie-details-1920", width: 1920, height: 1080 },
     { name: "movie-details-2560", width: 2560, height: 1440 },
     { name: "movie-details-3840", width: 3840, height: 2160 },
-    { name: "movie-details-1280", width: 1280, height: 720 },
-    { name: "movie-details-narrow", width: 420, height: 780 },
   ].map((viewport): BrowserScenario => ({
     name: viewport.name,
     source: "apps/tv/src/testing/navigation.browser.tsx",

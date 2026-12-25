@@ -102,8 +102,8 @@ export async function assertWallpaperRotation(view: Bun.WebView, artifacts: stri
       const next = ${wallpaperElement};
       if (next === original) return requestAnimationFrame(check);
       clearTimeout(timeout);
-      const incoming = next.parentElement;
-      const outgoing = original.parentElement;
+      const incoming = next;
+      const outgoing = original;
       const [fade] = incoming.getAnimations();
       fade.pause();
       fade.currentTime = 400;
@@ -131,17 +131,20 @@ export async function assertWallpaperRotation(view: Bun.WebView, artifacts: stri
   });
   expect(
     await view.evaluate(
-      `parseFloat(getComputedStyle(${wallpaperElement}.parentElement).animationDuration) < 0.001`,
+      `parseFloat(getComputedStyle(${wallpaperElement}).animationDuration) < 0.001`,
     ),
   ).toBe(true);
-  await view.evaluate(`${wallpaperElement}.parentElement.getAnimations()[0]?.finish()`);
-  await waitFor(view, "document.querySelectorAll('.home-wallpaper-frame').length === 1");
+  await view.evaluate(`${wallpaperElement}.getAnimations()[0]?.finish()`);
+  await waitFor(
+    view,
+    "document.querySelector('[data-slot=\"home-wallpapers\"]').children.length === 1",
+  );
 }
 
 export async function assertCarouselSnapping(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('[data-nav-id=trending-movie-1368337]')!==null");
-  for (const width of [420, 1280, 1920]) {
-    await view.resize(width, 1080);
+  for (const width of [1920, 2560, 3840]) {
+    await view.resize(width, (width * 9) / 16);
     await waitFor(view, `innerWidth===${width}`);
     for (const label of ["Trending titles", "Your Apps"]) {
       const selector = `ol[aria-label=${JSON.stringify(label)}]`;
@@ -176,7 +179,7 @@ export async function assertCarouselSnapping(view: Bun.WebView, artifacts: strin
           })()`),
         ).toBe(true);
       }
-      if (width === 420 && label === "Trending titles") {
+      if (width === 2560 && label === "Trending titles") {
         await waitFor(view, `${rail}.getAnimations().length===0`);
         expect(
           await view.evaluate(`new Promise((resolve,reject)=>{
@@ -325,8 +328,8 @@ export async function assertCarouselEdges(view: Bun.WebView, artifacts: string) 
     await view.cdp("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: motion }],
     });
-    for (const width of [420, 1920]) {
-      await view.resize(width, 1080);
+    for (const width of [1920, 3840]) {
+      await view.resize(width, (width * 9) / 16);
       await waitFor(view, `innerWidth===${width}`);
       await view.evaluate(
         "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
@@ -430,10 +433,9 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
     await view.evaluate(`new Promise(resolve=>{
       const image=new Image();
       image.onload=()=>{
-        const {left, width, height}=${wallpaperElement}.getBoundingClientRect();
-        const expectedHeight=width*image.naturalHeight/image.naturalWidth;
-        const expectedLeft=document.documentElement.clientWidth*0.42;
-        resolve(Math.abs(left-expectedLeft)<1 && Math.abs(height-expectedHeight)<1);
+        const {left, width, top}=${wallpaperElement}.getBoundingClientRect();
+        resolve(left===0 && top===0 && width===document.documentElement.clientWidth &&
+          getComputedStyle(${wallpaperElement}).backgroundSize==='cover');
       };
       image.onerror=()=>resolve(false);
       image.src=${wallpaper}.slice(5,-2);
@@ -441,16 +443,15 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   ).toBe(true);
   expect(
     await view.evaluate(`(()=>{
-      if (!matchMedia('(min-width: 1024px)').matches) return true;
       const welcome=document.querySelector('[data-slot="home-welcome"]');
-      return welcome.getBoundingClientRect().right===document.documentElement.clientWidth/2;
+      return welcome.getBoundingClientRect().width>document.documentElement.clientWidth*0.9;
     })()`),
   ).toBe(true);
   expect(
     await view.evaluate(`(()=>{
       const welcome=document.querySelector('[data-slot="home-welcome-content"]');
       const apps=document.querySelector('[aria-labelledby="apps-heading"]');
-      const shelfGap=parseFloat(getComputedStyle(apps.parentElement).rowGap);
+      const shelfGap=parseFloat(getComputedStyle(document.querySelector('[data-slot="home"]')).rowGap);
       return Math.abs(apps.getBoundingClientRect().top-welcome.getBoundingClientRect().bottom
         -shelfGap)<1;
     })()`),
@@ -584,7 +585,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
 
 export async function assertLongList(view: Bun.WebView, artifacts: string) {
   await seed(view, 32);
-  await view.resize(420, 600);
+  await view.resize(1920, 1080);
   const requests: string[] = [];
   function request(event: Event) {
     const parsed = decodeRequest(event);
@@ -609,7 +610,8 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
         "(()=>{const row=document.querySelector('[aria-label=\"Pinned apps\"] li');return row.getBoundingClientRect().width<=innerWidth&&[...row.querySelectorAll('button')].every(node=>node.getBoundingClientRect().width>=56)})()",
       ),
     ).toBe(true);
-    await view.click('[aria-label="Unpin Favorite 0"]');
+    await view.evaluate("document.querySelector('[aria-label=\"Unpin Favorite 0\"]').focus()");
+    await view.press("Enter");
     await focused(view, favorite(1));
     await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 30, y: 30 });
     await focused(view, favorite(1));
@@ -650,7 +652,7 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     expect(await view.evaluate("getComputedStyle(document.activeElement).outlineWidth")).toBe(
       "3px",
     );
-    await Bun.write(`${artifacts}/navigation-narrow-scrolled.png`, await view.screenshot());
+    await Bun.write(`${artifacts}/navigation-list-scrolled.png`, await view.screenshot());
     await view.evaluate(
       `Array.from(document.querySelectorAll('[data-nav-id]')).find(node=>node.dataset.navId===${JSON.stringify(favorite(31))}).focus({preventScroll:true})`,
     );

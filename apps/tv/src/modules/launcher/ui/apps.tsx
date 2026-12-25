@@ -16,10 +16,14 @@ import { hostErrorMessage } from "./host-feedback";
 
 const styles = tv({
   slots: {
-    rail: "sm:[--rail-columns:4] lg:[--rail-columns:6] 2xl:[--rail-columns:8]",
-    tile: "flex aspect-[1.85] items-center justify-center p-4",
-    logo: "flex h-[72%] w-4/5 max-w-40 items-center justify-center",
-    name: "mt-3 block text-[length:var(--type-card-title)]",
+    tile: [
+      "relative grid aspect-[1.85] place-items-center rounded-[var(--launcher-card-radius)]",
+      "text-center",
+    ],
+    logo: [
+      "absolute inset-0 m-auto flex items-center justify-center",
+      "h-[72%] w-[var(--launcher-logo-width)]",
+    ],
     notice: "min-h-[1.5em] text-[length:var(--type-caption)]",
   },
   variants: {
@@ -65,8 +69,7 @@ function AppTiles(props: AppTilesProps) {
     <Section title="Your Apps" headingId="apps-heading">
       {favorites.length ? (
         <Carousel
-          size="compact"
-          className={classes.rail()}
+          size="apps"
           aria-label="Your Apps"
           navigationRow={adapter.kind === "unsupported" ? undefined : appTileRow}
         >
@@ -115,10 +118,9 @@ function AppTile(props: AppTileProps) {
         onClick={() => start()}
       >
         <span className={classes.logo()}>
-          <AppLogo appId={app.appId} />
+          <AppLogo appId={app.appId} fallback={app.name} />
         </span>
       </CardButton>
-      <span className={classes.name()}>{app.name}</span>
       {missing && <p className={classes.notice()}>Not installed</p>}
       {check.isError && (
         <p className={classes.notice()} role="alert">

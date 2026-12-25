@@ -4,18 +4,8 @@ import { tv, type VariantProps } from "tailwind-variants";
 import { Skeleton } from "../skeleton/skeleton";
 
 export const carouselImageSizes = {
-  wide: [
-    "(min-width: 1536px) 25vw",
-    "(min-width: 1024px) 33vw",
-    "(min-width: 640px) 50vw",
-    "100vw",
-  ].join(", "),
-  compact: [
-    "(min-width: 1536px) 17vw",
-    "(min-width: 1024px) 20vw",
-    "(min-width: 640px) 33vw",
-    "50vw",
-  ].join(", "),
+  wide: "25vw",
+  compact: "17vw",
 };
 
 const carousel = tv({
@@ -23,12 +13,10 @@ const carousel = tv({
   variants: {
     size: {
       pair: "[--rail-columns:2]",
-      seasons: "[--rail-columns:1] lg:[--rail-columns:3]",
-      wide: "[--rail-columns:1] sm:[--rail-columns:2] lg:[--rail-columns:3] 2xl:[--rail-columns:4]",
-      compact: [
-        "[--rail-columns:2] sm:[--rail-columns:3]",
-        "lg:[--rail-columns:5] 2xl:[--rail-columns:6]",
-      ],
+      seasons: "[--rail-columns:3]",
+      wide: "[--rail-columns:4]",
+      compact: "[--rail-columns:6]",
+      apps: "[--rail-columns:8]",
     },
   },
   defaultVariants: { size: "wide" },

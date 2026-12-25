@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { AppWindowIcon } from "lucide-react";
 import { PinnedApps } from "../pinned-apps/main";
 
 interface AppLogoProps {
   appId: string;
+  fallback: string;
 }
 
 export function AppLogo(props: AppLogoProps) {
-  const { appId } = props;
+  const { appId, fallback } = props;
   const logo = PinnedApps.lookup(appId)?.logo;
   const [failedLogo, setFailedLogo] = useState("");
   return logo && logo !== failedLogo ? (
@@ -19,6 +19,11 @@ export function AppLogo(props: AppLogoProps) {
       onError={() => setFailedLogo(logo)}
     />
   ) : (
-    <AppWindowIcon aria-hidden="true" className="h-full max-h-14 w-full max-w-14" />
+    <span
+      aria-hidden="true"
+      className="line-clamp-2 min-w-0 break-words text-center text-[length:var(--type-card-title)] font-semibold leading-tight"
+    >
+      {fallback}
+    </span>
   );
 }

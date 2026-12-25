@@ -59,27 +59,24 @@ export function HomeWallpaper() {
   );
 
   return (
-    <div className="home-wallpapers pointer-events-none absolute grid" aria-hidden="true">
+    <div
+      data-slot="home-wallpapers"
+      className="pointer-events-none absolute grid"
+      aria-hidden="true"
+    >
       {(previous === undefined ? [current] : [previous, current]).map((index) => {
-        const { file, width, height } = nordWallpapers[index] ?? nordWallpapers[0];
+        const { file } = nordWallpapers[index] ?? nordWallpapers[0];
         const entering = index === current && previous !== undefined;
 
         return (
           <div
             key={file}
-            className="home-wallpaper-frame"
+            data-slot={index === current ? "home-wallpaper" : undefined}
+            className="col-start-1 row-start-1 bg-cover [background-position:center_44%]"
             data-entering={entering ? "" : undefined}
             onAnimationEnd={entering ? () => setFrame({ current }) : undefined}
-          >
-            <div
-              data-slot={index === current ? "home-wallpaper" : undefined}
-              className="home-wallpaper relative"
-              style={{
-                aspectRatio: `${width} / ${height}`,
-                backgroundImage: `url("${wallpaperUrl(file)}")`,
-              }}
-            />
-          </div>
+            style={{ backgroundImage: `url("${wallpaperUrl(file)}")` }}
+          />
         );
       })}
     </div>

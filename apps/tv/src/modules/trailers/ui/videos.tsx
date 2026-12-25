@@ -15,7 +15,7 @@ export function Videos(props: VideosProps) {
   const { title, artwork, videos } = props;
   return (
     <Section title="Videos" headingId="videos-heading">
-      <Stack className="lg:[--rail-inset:var(--space-stack)]">
+      <Stack className="[--rail-inset:var(--space-stack)]">
         {videos.length === 0 ? (
           <EmptyState
             icon={<ClapperboardIcon strokeWidth={1.5} />}

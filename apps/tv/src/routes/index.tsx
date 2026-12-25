@@ -19,7 +19,7 @@ function HomeRoute() {
   }
 
   return (
-    <Stack data-slot="home" space="section" className="home-screen relative">
+    <Stack data-slot="home" className="relative isolate">
       <HomeWallpaper />
       <Welcome.UI.Greeting />
       <Page data-slot="home-shelves" className="relative pb-10">

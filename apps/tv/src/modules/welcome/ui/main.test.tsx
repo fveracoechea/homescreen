@@ -20,7 +20,7 @@ test("Welcome renders a local clock and date without a forecast", async () => {
     );
     expect(element.querySelector("[data-slot=home-clock]")?.getAttribute("datetime")).toBeTruthy();
     expect(element.querySelector("[data-slot=home-date]")?.textContent).toBeTruthy();
-    expect(element.querySelector("[data-slot=weather-forecast]")).toBeNull();
+    expect(element.querySelector("[data-slot=weather-hourly]")).toBeNull();
   } finally {
     await act(async () => root.unmount());
     client.clear();

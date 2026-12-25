@@ -14,7 +14,7 @@ async function waitFor(view: Bun.WebView, expression: string) {
   );
 }
 
-export const scenarios = [1280, 420].map((width): BrowserScenario => ({
+export const scenarios = [1920, 2560].map((width): BrowserScenario => ({
   name: `loading-layout-${width}`,
   source: "apps/tv/src/testing/navigation.browser.tsx",
   async setup({ fileUrl, artifacts }) {
@@ -81,7 +81,7 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
         await server.stop(true);
       },
       async run(view) {
-        await view.resize(width, 800);
+        await view.resize(width, (width * 9) / 16);
         await waitFor(
           view,
           "document.querySelector('#home-heading') && document.querySelector('#trending-panel output')",
@@ -89,9 +89,8 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
         const shelves =
           "document.querySelector('#trending-heading').getBoundingClientRect().top+scrollY";
         const posterSize = `(()=>{
-          const {width,height}=document.querySelector('#trending-panel li > :first-child')
-            .getBoundingClientRect();
-          return {width,height};
+          const poster=document.querySelector('#trending-panel li > :first-child');
+          return {width:poster.offsetWidth,height:poster.offsetHeight};
         })()`;
         const initialTop = await view.evaluate(shelves);
         const initialPosterSize = await view.evaluate(posterSize);
@@ -126,7 +125,7 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
           await view.evaluate(
             "document.querySelector('img[alt$=\"poster\"]').getBoundingClientRect().width",
           ),
-        ).toBe(width >= 1024 ? 288 : 0);
+        ).toBeCloseTo(width * 0.15, 0);
         expect(await view.evaluate(footer)).toBeGreaterThan(0);
         expect(pendingFooter).toBeGreaterThan(800);
         const imageTop = await view.evaluate(footer);

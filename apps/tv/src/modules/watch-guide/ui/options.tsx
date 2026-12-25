@@ -9,7 +9,7 @@ import { logo } from "./logo";
 const styles = tv({
   slots: {
     groups: "grid gap-6",
-    providers: "grid list-none gap-x-6 gap-y-4 sm:grid-cols-3",
+    providers: "grid list-none grid-cols-3 gap-x-6 gap-y-4",
     provider: ["flex min-w-0 items-center gap-4", "[&>span]:min-w-0 [&>span]:break-words"],
     logo: "h-14 w-14 shrink-0 rounded-[var(--radius-card)] object-cover",
   },

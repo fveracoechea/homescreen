@@ -16,7 +16,7 @@ export const scenarios = [
         url: fileUrl,
         stop() {},
         async run(view) {
-          await view.resize(1280, 720);
+          await view.resize(1920, 1080);
           await waitFor(view, "document.querySelector('#official-trailers')!==null");
           await view.cdp("Emulation.setEmulatedMedia", {
             features: [{ name: "prefers-reduced-motion", value: "reduce" }],
@@ -41,8 +41,11 @@ export const scenarios = [
           await Bun.write(`${artifacts}/videos-keyboard.png`, await view.screenshot());
           for (let index = 0; index < 4; index += 1) await view.press("ArrowLeft");
           await waitFor(view, "document.activeElement.dataset.navId==='video-X1aFkAkFASk'");
-          await view.resize(420, 780);
-          await waitFor(view, "innerWidth===420&&document.documentElement.scrollWidth<=innerWidth");
+          await view.resize(2560, 1440);
+          await waitFor(
+            view,
+            "innerWidth===2560&&document.documentElement.scrollWidth<=innerWidth",
+          );
           expect(await view.evaluate("document.documentElement.scrollWidth<=innerWidth")).toBe(
             true,
           );
@@ -63,7 +66,7 @@ export const scenarios = [
                  Math.abs(track.getBoundingClientRect().left-track.parentElement.getBoundingClientRect().left)<1;
              })()`),
           ).toBe(true);
-          await Bun.write(`${artifacts}/videos-narrow.png`, await view.screenshot());
+          await Bun.write(`${artifacts}/videos-2560.png`, await view.screenshot());
         },
       };
     },
