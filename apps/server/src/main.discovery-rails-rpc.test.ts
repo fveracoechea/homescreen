@@ -1,12 +1,26 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { Option, Tracer } from "effect";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
 import { mediaHttp } from "./media-http.test-helper";
 
-const request = mediaHttp({ token: "discovery-rails-test-token" });
+const spans: { name: string; parent: string | undefined }[] = [];
+const request = mediaHttp({
+  token: "discovery-rails-test-token",
+  tracer: Tracer.make({
+    span(options) {
+      const parent = Option.getOrUndefined(options.parent);
+      spans.push({ name: options.name, parent: parent?._tag === "Span" ? parent.name : undefined });
+      return new Tracer.NativeSpan(options);
+    },
+  }),
+});
 const tmdb = "https://api.themoviedb.org/3";
 
-afterEach(() => mock.restore());
+afterEach(() => {
+  spans.length = 0;
+  mock.restore();
+});
 
 function fixture(...handlers: HttpHandler[]) {
   spyOn(globalThis, "fetch").mockImplementation(
@@ -64,6 +78,10 @@ test("the streaming rail defaults to US and preserves regional results", async (
   expect(await implicit.json()).toEqual(wire);
   expect(await explicit.json()).toEqual(wire);
   expect(regions).toEqual(["US", "GB"]);
+  expect(spans).toContainEqual({
+    name: "Tmdb.discovery.availableMovies",
+    parent: "MediaCatalog.discovery.cards",
+  });
 });
 
 test.each([

@@ -1,4 +1,4 @@
-import type { Effect } from "effect";
+import { Effect } from "effect";
 import type { DiscoveryInput } from "@homescreen/contracts/media/main";
 import {
   DiscoverMovieResponse,
@@ -29,20 +29,33 @@ export interface DiscoveryReads {
 
 export function discoveryReads(read: TmdbRead): DiscoveryReads {
   return {
-    trendingWeek: read(TrendingAllResponse, "/3/trending/all/week", english),
-    onTheAir: read(TvSeriesOnTheAirListResponse, "/3/tv/on_the_air", englishPageOne),
-    popular: read(MoviePopularListResponse, "/3/movie/popular", englishPageOne),
-    inTheaters: (region) =>
+    trendingWeek: read(TrendingAllResponse, "/3/trending/all/week", english).pipe(
+      Effect.withSpan("Tmdb.discovery.trendingWeek"),
+    ),
+    onTheAir: read(TvSeriesOnTheAirListResponse, "/3/tv/on_the_air", englishPageOne).pipe(
+      Effect.withSpan("Tmdb.discovery.onTheAir"),
+    ),
+    popular: read(MoviePopularListResponse, "/3/movie/popular", englishPageOne).pipe(
+      Effect.withSpan("Tmdb.discovery.popular"),
+    ),
+    inTheaters: Effect.fn("Tmdb.discovery.inTheaters")((region: Region) =>
       read(MovieNowPlayingListResponse, "/3/movie/now_playing", { ...englishPageOne, region }),
-    availableMovies: (region, category) =>
-      read(DiscoverMovieResponse, "/3/discover/movie", {
-        ...englishPageOne,
-        sort_by: "popularity.desc",
-        include_adult: false,
-        watch_region: region,
-        with_watch_monetization_types: category === "rent" ? "rent" : "flatrate",
-      }),
-    movieVideos: (id) => read(MovieVideosResponse, `/3/movie/${id}/videos`, english),
-    tvVideos: (id) => read(TvSeriesVideosResponse, `/3/tv/${id}/videos`, english),
+    ),
+    availableMovies: Effect.fn("Tmdb.discovery.availableMovies")(
+      (region: Region, category: "rent" | "streaming") =>
+        read(DiscoverMovieResponse, "/3/discover/movie", {
+          ...englishPageOne,
+          sort_by: "popularity.desc",
+          include_adult: false,
+          watch_region: region,
+          with_watch_monetization_types: category === "rent" ? "rent" : "flatrate",
+        }),
+    ),
+    movieVideos: Effect.fn("Tmdb.discovery.movieVideos")((id: number) =>
+      read(MovieVideosResponse, `/3/movie/${id}/videos`, english),
+    ),
+    tvVideos: Effect.fn("Tmdb.discovery.tvVideos")((id: number) =>
+      read(TvSeriesVideosResponse, `/3/tv/${id}/videos`, english),
+    ),
   };
 }
