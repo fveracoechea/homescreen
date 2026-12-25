@@ -1,5 +1,6 @@
 import { Effect, type Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
+import { makeProviderCooldown } from "../../lib/provider-cooldown";
 import { classifyProviderFailure } from "../../lib/provider-failure";
 import { TmdbError } from "./errors";
 import { makeReadMetrics } from "./read-metrics";
@@ -45,6 +46,7 @@ export interface TmdbRead {
 
 export const makeRead = Effect.fnUntraced(function* (client: HttpClient.HttpClient) {
   const scopedClient = HttpClient.withScope(client);
+  const cooldown = makeProviderCooldown();
   const { measure, startReporting } = makeReadMetrics();
   yield* startReporting;
   const read: TmdbRead = (schema, input) => {
@@ -53,19 +55,24 @@ export const makeRead = Effect.fnUntraced(function* (client: HttpClient.HttpClie
     const path = "id" in input ? `/3/${kind}/${input.id}/videos` : input.path;
     const urlParams = "id" in input ? english : input.urlParams;
     const videoKey = "id" in input ? `${kind}:${input.id}:${english.language}` : undefined;
-    return measure({
+    const request = measure({
       operation,
       videoKey,
       request: (recordStatus) =>
         scopedClient.get(path, urlParams ? { urlParams } : undefined).pipe(
           Effect.tap(({ status }) => recordStatus(status)),
+          Effect.tap(cooldown.observe),
           Effect.flatMap(HttpClientResponse.filterStatusOk),
           Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
           Effect.scoped,
           Effect.timeout("5 seconds"),
           Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
         ),
-    }).pipe(Effect.mapError((cause) => new TmdbError(classifyProviderFailure(cause))));
+    }).pipe(Effect.mapError(classifyProviderFailure));
+    return cooldown.check.pipe(
+      Effect.andThen(request),
+      Effect.mapError((cause) => new TmdbError(cause)),
+    );
   };
   return read;
 });
