@@ -6,7 +6,7 @@ import { Weather } from "../../weather/main";
 
 const welcome = tv({
   slots: {
-    page: "relative",
+    page: "relative pt-8",
     section: [
       "grid grid-cols-2 items-end gap-y-12 leading-tight [text-shadow:var(--wallpaper-text-shadow)]",
       "grid-rows-[var(--welcome-row)_var(--forecast-row)]",

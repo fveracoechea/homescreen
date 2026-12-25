@@ -89,13 +89,13 @@
     --type-clock: 8rem;
     --type-clock-period: 2.5rem;
     --type-welcome-caption: 1.8rem;
-    --type-weather-current: 5.75rem;
+    --type-weather-current: 5rem;
     --type-forecast-hour: 1.4rem;
     --type-forecast-temperature: 1.8rem;
     --weather-current-icon: 5.5rem;
     --weather-hourly-icon: 2.75rem;
     --welcome-row: 20rem;
-    --forecast-row: 12rem;
+    --forecast-row: 15rem;
     --wallpaper-text-shadow: 0 0.125rem 0.75rem rgb(0 0 0 / 85%);
     --launcher-card-radius: 0.75rem;
     --launcher-logo-width: 72%;
@@ -240,6 +240,14 @@
 
   .carousel-track:focus-within > li:not(:focus-within) {
     opacity: 0.75;
+  }
+
+  .carousel-track [data-nav-rail-end] {
+    visibility: hidden;
+  }
+
+  .carousel-track[data-nav-at-end]:focus-within [data-nav-rail-end] {
+    visibility: visible;
   }
 
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {

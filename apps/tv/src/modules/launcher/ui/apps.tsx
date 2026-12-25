@@ -16,7 +16,7 @@ import { hostErrorMessage } from "./host-feedback";
 const styles = tv({
   slots: {
     tile: [
-      "relative grid aspect-[1.85] place-items-center rounded-[var(--launcher-card-radius)]",
+      "relative grid aspect-[1.75] place-items-center rounded-[var(--launcher-card-radius)]",
       "text-center",
     ],
     logo: [

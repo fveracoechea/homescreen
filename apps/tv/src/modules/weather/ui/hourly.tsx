@@ -8,7 +8,7 @@ const hourly = tv({
     hour: "grid justify-items-center gap-[var(--space-tight)] whitespace-nowrap tabular-nums",
     time: "text-[length:var(--type-forecast-hour)]",
     icon: "size-[var(--weather-hourly-icon)]",
-    temperature: "text-[length:var(--type-forecast-temperature)] font-semibold",
+    temperature: "text-[length:var(--type-forecast-temperature)] font-medium opacity-90",
   },
 });
 const classes = hourly();

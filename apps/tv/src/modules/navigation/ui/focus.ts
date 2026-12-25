@@ -89,6 +89,24 @@ function selectCarouselItem(rail: HTMLElement, node: HTMLElement, slide: boolean
   rail.style.setProperty("--rail-index", String(index));
 }
 
+function updateRailEnd(
+  previous: HTMLElement | undefined,
+  active: Control | undefined,
+  targets: readonly Control[],
+) {
+  const previousRail = previous?.closest(carousel);
+  const rail = active?.node.closest(carousel);
+  if (previousRail !== rail) previousRail?.removeAttribute("data-nav-at-end");
+  if (!rail || !active) return;
+  const last = targets
+    .filter(
+      (target) =>
+        target.row === active.row && rail.contains(target.node) && !target.node.matches(railEnd),
+    )
+    .at(-1);
+  rail.toggleAttribute("data-nav-at-end", active === last);
+}
+
 function revealCarousel(
   node: HTMLElement,
   section: HTMLElement | null,
@@ -235,6 +253,7 @@ export function ownFocus(root: HTMLElement) {
     const targets = controls(root);
     const active = targets.find((target) => target.node === doc.activeElement);
     if (active?.node.matches(railEnd) && wrapRail(active.node, targets)) return;
+    updateRailEnd(focusedControl, active, targets);
     focusedControl = active?.node;
     const section = focusedControl?.closest("section") ?? null;
     if (section !== observedSection) {

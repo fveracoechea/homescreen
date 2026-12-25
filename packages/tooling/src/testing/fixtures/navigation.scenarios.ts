@@ -339,17 +339,21 @@ export async function assertCarouselEdges(view: Bun.WebView, artifacts: string) 
         const rail = `document.querySelector(${JSON.stringify(selector)})`;
         const content = `${rail}.lastElementChild.previousElementSibling`;
         const first = `${rail}.firstElementChild`;
+        const endVisibility = `getComputedStyle(${rail}.querySelector('[data-nav-rail-end]')).visibility`;
         const left = (item: string) => `${rail}.getBoundingClientRect().left+${item}.offsetLeft`;
         const anchor = `(${rail}.parentElement.getBoundingClientRect().left+parseFloat(getComputedStyle(${rail}).paddingLeft))`;
+        expect(await view.evaluate(endVisibility)).toBe("hidden");
         await view.evaluate(
           `${content}.querySelector('[data-nav-id]').focus({preventScroll:true})`,
         );
+        expect(await view.evaluate(endVisibility)).toBe("visible");
         expect(await view.evaluate(`Math.abs(${left(content)}-${anchor})<=1`)).toBe(true);
         await view.press("ArrowRight");
         await waitFor(
           view,
           `document.activeElement===${first}.querySelector('[data-nav-id]')&&Math.abs(${left(first)}-${anchor})<=1`,
         );
+        expect(await view.evaluate(endVisibility)).toBe("hidden");
         await focusVisible(view);
       }
       await Bun.write(`${artifacts}/start-${motion}-${width}.png`, await view.screenshot());
