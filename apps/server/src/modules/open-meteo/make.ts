@@ -32,7 +32,10 @@ function classifyError(cause: RequestFailure) {
 }
 
 export const make = Effect.gen(function* () {
-  const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
+  const client = (yield* HttpClient.HttpClient).pipe(
+    HttpClient.withScope,
+    HttpClient.filterStatusOk,
+  );
   const locate = Effect.fn("OpenMeteo.locate")(function* (zip: string) {
     const { results } = yield* client
       .get("https://geocoding-api.open-meteo.com/v1/search", {
@@ -40,6 +43,7 @@ export const make = Effect.gen(function* () {
       })
       .pipe(
         Effect.flatMap(HttpClientResponse.schemaBodyJson(SearchLocationsResponse)),
+        Effect.scoped,
         Effect.timeout("4 seconds"),
         Effect.mapError(classifyError),
       );
@@ -68,6 +72,7 @@ export const make = Effect.gen(function* () {
       });
     },
     Effect.flatMap(HttpClientResponse.schemaBodyJson(GetV1ForecastResponse)),
+    Effect.scoped,
     Effect.timeout("4 seconds"),
     Effect.mapError(classifyError),
   );

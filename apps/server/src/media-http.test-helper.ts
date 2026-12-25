@@ -10,9 +10,14 @@ interface MediaHttpOptions {
   logger?: Logger.Logger<unknown, unknown>;
 }
 
+const send = globalThis.fetch;
+
+export function sendHttp(input: string | URL | Request, init?: RequestInit) {
+  return send(input, init);
+}
+
 export function mediaHttp(options?: MediaHttpOptions) {
   const { token = "synthetic-test-token", zip, logger = Logger.defaultLogger } = options ?? {};
-  const send = globalThis.fetch;
   const runtime = ManagedRuntime.make(
     HttpRouter.serve(MediaRpc.layer, { disableLogger: true, disableListenLog: true }).pipe(
       Layer.provideMerge(BunHttpServer.layerTest),
@@ -31,7 +36,7 @@ export function mediaHttp(options?: MediaHttpOptions) {
   return async (path: string, init?: RequestInit) => {
     const { address } = Context.get(await runtime.context(), HttpServer.HttpServer);
     if (address._tag !== "InetAddressV4") throw new Error("Expected an IPv4 test listener");
-    return send(new URL(path, `http://127.0.0.1:${address.port}`), init);
+    return sendHttp(new URL(path, `http://127.0.0.1:${address.port}`), init);
   };
 }
 
