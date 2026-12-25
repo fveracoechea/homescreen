@@ -1,5 +1,6 @@
-import { Effect, Schema } from "effect";
+import { Effect, type Schema } from "effect";
 import { type HttpClient, HttpClientResponse } from "effect/http";
+import { classifyProviderFailure } from "../../lib/provider-failure";
 import { TmdbError } from "./errors";
 
 export const english = { language: "en-US" };
@@ -19,12 +20,6 @@ export function makeRead(client: HttpClient.HttpClient): TmdbRead {
     client.get(path, urlParams ? { urlParams } : undefined).pipe(
       Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
       Effect.timeout("5 seconds"),
-      Effect.mapError((cause) => {
-        if (Schema.isSchemaError(cause)) return new TmdbError({ reason: "invalid-response" });
-        if (cause._tag === "HttpClientError" && cause.reason._tag === "StatusCodeError") {
-          return new TmdbError({ reason: cause._tag, status: cause.reason.response.status });
-        }
-        return new TmdbError({ reason: cause._tag });
-      }),
+      Effect.mapError((cause) => new TmdbError(classifyProviderFailure(cause))),
     );
 }

@@ -1,16 +1,40 @@
-import { expect, spyOn, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
+import { ConfigProvider, Effect, Fiber, Layer, Logger } from "effect";
+import { HttpRouter } from "effect/http";
+import { TestClock } from "effect/testing";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
+import { EffectTest } from "../../lib/effect-test";
 import { mediaHttp, readRpcSuccess } from "../../media-http.test-helper";
+import { MediaRpc } from "./main";
 
-const request = mediaHttp({ zip: "02139" });
+const diagnostics: unknown[] = [];
+const logger = Logger.make(({ logLevel, message }) => {
+  if (logLevel === "Warn" || logLevel === "Error") diagnostics.push(message);
+});
+const request = mediaHttp({ zip: "02139", logger });
+const unavailable = [
+  {
+    _tag: "Exit",
+    requestId: 0,
+    exit: { _tag: "Failure", cause: [{ _tag: "Fail", error: { _tag: "WeatherUnavailable" } }] },
+  },
+];
 
-function readWeatherRpc(payload: unknown = {}) {
-  return request("/media/rpc", {
+afterEach(() => {
+  diagnostics.length = 0;
+});
+
+function weatherRequest(payload: unknown = {}): RequestInit {
+  return {
     method: "POST",
     headers: { "content-type": "application/json", origin: "null" },
     body: JSON.stringify({ _tag: "Request", id: 0, tag: "Weather", payload, headers: [] }),
-  });
+  };
+}
+
+function readWeatherRpc(payload?: unknown) {
+  return request("/media/rpc", weatherRequest(payload));
 }
 
 function mockUpstream(handlers: HttpHandler[]) {
@@ -35,21 +59,87 @@ test("provider failures do not expose the upstream error or ZIP and do not cache
     ),
   ]);
   try {
-    const expected = [
-      {
-        _tag: "Exit",
-        requestId: 0,
-        exit: { _tag: "Failure", cause: [{ _tag: "Fail", error: { _tag: "WeatherUnavailable" } }] },
-      },
-    ];
     for (let read = 0; read < 2; read++) {
       const response = await readWeatherRpc();
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual(expected);
+      expect(await response.json()).toEqual(unavailable);
     }
     expect(upstream).toHaveBeenCalledTimes(2);
+    expect(diagnostics).toEqual([
+      ["Weather unavailable", { reason: "provider-rejection", status: 503 }],
+      ["Weather unavailable", { reason: "provider-rejection", status: 503 }],
+    ]);
   } finally {
     upstream.mockRestore();
+  }
+});
+
+test("Weather reports a provider timeout once and the next refresh succeeds", async () => {
+  const forecastStarted = Promise.withResolvers<AbortSignal>();
+  const forecastAborted = Promise.withResolvers<void>();
+  const releaseForecast = Promise.withResolvers<void>();
+  const forecast = HttpResponse.json({
+    timezone: "America/New_York",
+    utc_offset_seconds: -18000,
+    current: { temperature_2m: 48, weather_code: 0, is_day: 1 },
+  });
+  const upstream = mockUpstream([
+    http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
+      HttpResponse.json({ results: [{ postcodes: ["02139"], latitude: 42, longitude: -71 }] }),
+    ),
+    http.get(
+      "https://api.open-meteo.com/v1/forecast",
+      async ({ request }) => {
+        request.signal.addEventListener("abort", () => forecastAborted.resolve(), { once: true });
+        forecastStarted.resolve(request.signal);
+        await releaseForecast.promise;
+        return HttpResponse.json({ private: "abandoned forecast" });
+      },
+      { once: true },
+    ),
+    http.get("https://api.open-meteo.com/v1/forecast", () => forecast),
+  ]);
+  const { handler, dispose } = HttpRouter.toWebHandler(
+    MediaRpc.layer.pipe(
+      Layer.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromUnknown({
+            TMDB_API_ACCESS_TOKEN: "weather-test-token",
+            ZIP_CODE: "02139",
+          }),
+        ),
+      ),
+    ),
+    { disableLogger: true },
+  );
+  try {
+    await EffectTest.run({
+      layer: Logger.layer([logger]),
+      effect: Effect.gen(function* () {
+        const context = yield* Effect.context<never>();
+        const refresh = Effect.promise(() =>
+          handler(new Request("http://localhost/media/rpc", weatherRequest()), context),
+        );
+        const stalled = yield* Effect.forkChild(refresh);
+        const signal = yield* Effect.promise(() => forecastStarted.promise);
+        yield* TestClock.adjust("3999 millis");
+        expect(signal.aborted).toBe(false);
+        yield* TestClock.adjust("1 millis");
+        const response = yield* Fiber.join(stalled);
+        yield* Effect.promise(() => forecastAborted.promise);
+        expect(response.status).toBe(200);
+        expect(yield* Effect.promise(() => response.json())).toEqual(unavailable);
+        const next = yield* refresh;
+        expect(yield* Effect.promise(() => readRpcSuccess(next))).toMatchObject({
+          weather: { temperatureF: 48 },
+        });
+        expect(diagnostics).toEqual([["Weather unavailable", { reason: "timeout" }]]);
+      }),
+    });
+  } finally {
+    releaseForecast.resolve();
+    upstream.mockRestore();
+    await dispose();
   }
 });
 
@@ -71,16 +161,8 @@ test.each([{ hourly: { weather_code: [1.5] } }, { current: { time: 1.5 } }])(
     ]);
     try {
       const response = await readWeatherRpc();
-      expect(await response.json()).toEqual([
-        {
-          _tag: "Exit",
-          requestId: 0,
-          exit: {
-            _tag: "Failure",
-            cause: [{ _tag: "Fail", error: { _tag: "WeatherUnavailable" } }],
-          },
-        },
-      ]);
+      expect(await response.json()).toEqual(unavailable);
+      expect(diagnostics).toEqual([["Weather unavailable", { reason: "invalid-response" }]]);
     } finally {
       upstream.mockRestore();
     }
