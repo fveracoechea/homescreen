@@ -45,7 +45,13 @@ Recommendations grouped by what is trending, what has trailers, or what is popul
 The collection of movies and TV shows from which Homescreen draws title details and recommendations.
 
 **Launcher**:
-The section of **Home** and its editor for finding, pinning and opening TV apps.
+The section of **Home** and its editor for finding, pinning and opening TV apps and HDMI inputs.
+
+**Favorite**:
+An app or HDMI input pinned to the **Launcher**. Its position reflects the owner's chosen order.
+
+**HDMI input**:
+A selectable source on the TV corresponding to an HDMI port.
 
 **Cast**:
 The credited performers and characters for a **Movie** or **TV show**.
