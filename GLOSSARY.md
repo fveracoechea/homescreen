@@ -14,7 +14,16 @@ The app the TV opens when someone presses the Home button on the remote.
 The original **Default Home** supplied by LG.
 
 **TV Profile**:
-The desired configuration of a managed TV.
+The desired configuration of a managed TV. Settings omitted from the profile are unmanaged.
+
+**Plan**:
+The proposed changes to bring one TV's observed settings in line with a **TV Profile**.
+
+**Drift**:
+The difference between a managed setting's current value and the value last verified after applying a **TV Profile**.
+
+**Recovery Journal**:
+The history of managed changes for one TV, including original settings and changes that still need verification.
 
 **Welcome**:
 The greeting, local clock, date, and optional current weather at the top of Home.
