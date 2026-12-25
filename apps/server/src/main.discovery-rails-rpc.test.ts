@@ -296,6 +296,125 @@ test("a failed TV trailer read returns only a client-safe failure, and the next 
   ]);
 });
 
+test.each(["12", "Thu, 01 Jan 1970 00:00:12 GMT"])(
+  "Retry-After %s stops fresh Trailer requests without extending the rail deadline",
+  (retryAfter) =>
+    withVirtualRail((read) =>
+      Effect.gen(function* () {
+        let lists = 0;
+        let videos = 0;
+        fixture(
+          http.get(`${tmdb}/movie/popular`, () => {
+            lists++;
+            return HttpResponse.json({ results: films.slice(0, 1) });
+          }),
+          http.get(`${tmdb}/movie/1/videos`, () => {
+            videos++;
+            return videos === 1
+              ? new HttpResponse(null, { status: 429, headers: { "Retry-After": retryAfter } })
+              : HttpResponse.json({ results: [trailer] });
+          }),
+        );
+
+        const started = yield* Clock.currentTimeMillis;
+        const failed = yield* read;
+        expect(failed.headers.get("Retry-After")).toBeNull();
+        expect(yield* Effect.promise(() => failed.json())).toEqual(unavailable);
+        expect((yield* Clock.currentTimeMillis) - started).toBe(0);
+        expect([lists, videos]).toEqual([1, 1]);
+
+        for (const delay of [8000, 3999]) {
+          yield* TestClock.adjust(delay);
+          const blocked = yield* read;
+          expect(yield* Effect.promise(() => blocked.json())).toEqual(unavailable);
+          expect([lists, videos]).toEqual([1, 1]);
+        }
+
+        yield* TestClock.adjust("1 millis");
+        expect([lists, videos]).toEqual([1, 1]);
+        const readable = yield* read;
+        expect(yield* Effect.promise(() => readRpcSuccess(readable))).toMatchObject({
+          items: [{ id: 1, trailer: { key: trailer.key } }],
+        });
+        expect([lists, videos]).toEqual([2, 2]);
+      }),
+    ),
+);
+
+test.each([
+  { outcome: "transient 503", status: 503, failedReads: 1 },
+  { outcome: "persistent 503", status: 503, failedReads: 2 },
+  { outcome: "429 with a malformed Retry-After", status: 429, failedReads: 1 },
+  { outcome: "invalid payload", status: 200, failedReads: 1 },
+  { outcome: "401", status: 401, failedReads: 1 },
+  { outcome: "404", status: 404, failedReads: 1 },
+])("a Trailer $outcome is attempted once per RPC", ({ status, failedReads }) =>
+  withVirtualRail((read) =>
+    Effect.gen(function* () {
+      let videos = 0;
+      fixture(
+        http.get(`${tmdb}/movie/popular`, () => HttpResponse.json({ results: films.slice(0, 1) })),
+        http.get(`${tmdb}/movie/1/videos`, () => {
+          videos++;
+          return videos <= failedReads
+            ? new HttpResponse("invalid upstream payload", {
+                status,
+                headers: status === 429 ? { "Retry-After": "-12" } : {},
+              })
+            : HttpResponse.json({ results: [trailer] });
+        }),
+      );
+
+      for (let attempt = 1; attempt <= failedReads; attempt++) {
+        const failed = yield* read;
+        expect(yield* Effect.promise(() => failed.json())).toEqual(unavailable);
+        expect(videos).toBe(attempt);
+      }
+
+      const fresh = yield* read;
+      expect(yield* Effect.promise(() => readRpcSuccess(fresh))).toMatchObject({
+        items: [{ id: 1, trailer: { key: trailer.key } }],
+      });
+      expect(videos).toBe(failedReads + 1);
+    }),
+  ),
+);
+
+test("cancelling a Trailer RPC during a provider delay leaves no retry pending", () =>
+  withVirtualRail((read) =>
+    Effect.gen(function* () {
+      const started = Promise.withResolvers<void>();
+      const aborted = Promise.withResolvers<void>();
+      let videos = 0;
+      fixture(
+        http.get(`${tmdb}/movie/popular`, () => HttpResponse.json({ results: films.slice(0, 1) })),
+        http.get(`${tmdb}/movie/1/videos`, async ({ request }) => {
+          videos++;
+          if (videos === 1) {
+            request.signal.addEventListener("abort", () => aborted.resolve(), { once: true });
+            started.resolve();
+            await aborted.promise;
+          }
+          return HttpResponse.json({ results: [trailer] });
+        }),
+      );
+
+      const pending = yield* Effect.forkChild(read);
+      yield* Effect.promise(() => started.promise);
+      yield* TestClock.adjust("1 second");
+      yield* Fiber.interrupt(pending);
+      yield* Effect.promise(() => aborted.promise);
+      yield* TestClock.adjust("30 seconds");
+      expect(videos).toBe(1);
+
+      const fresh = yield* read;
+      expect(yield* Effect.promise(() => readRpcSuccess(fresh))).toMatchObject({
+        items: [{ id: 1, trailer: { key: trailer.key } }],
+      });
+      expect(videos).toBe(2);
+    }),
+  ));
+
 test("the Trailer rail deadline includes the list, aborts active reads, and permits recovery", async () => {
   const listStarted = Promise.withResolvers<void>();
   const releaseList = Promise.withResolvers<void>();

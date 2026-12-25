@@ -164,6 +164,75 @@ test("Open-Meteo reports throttling and decode errors without logging or tracing
   }
 });
 
+test("Weather honors a provider cooldown without waiting or counting a blocked upstream send", async () => {
+  const forecastUrl = "https://api.open-meteo.com/v1/forecast";
+  const upstream = mockUpstream([
+    http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
+      HttpResponse.json({ results: [{ postcodes: ["02139"], latitude: 42, longitude: -71 }] }),
+    ),
+    http.get(
+      forecastUrl,
+      () => new HttpResponse(null, { status: 503, headers: { "Retry-After": "12" } }),
+      { once: true },
+    ),
+    http.get(forecastUrl, () =>
+      HttpResponse.json({
+        timezone: "America/New_York",
+        utc_offset_seconds: -18000,
+        current: { temperature_2m: 48, weather_code: 0, is_day: 1 },
+      }),
+    ),
+  ]);
+  const { handler, dispose } = HttpRouter.toWebHandler(
+    MediaRpc.layer.pipe(
+      Layer.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromUnknown({
+            TMDB_API_ACCESS_TOKEN: "weather-test-token",
+            ZIP_CODE: "02139",
+          }),
+        ),
+      ),
+    ),
+    { disableLogger: true },
+  );
+  const metrics: Metric.MetricRegistry = new Map();
+  try {
+    await EffectTest.run({
+      layer: Layer.merge(Logger.layer([logger]), Layer.succeed(Metric.MetricRegistry, metrics)),
+      effect: Effect.gen(function* () {
+        const context = yield* Effect.context<never>();
+        const refresh = Effect.promise(() =>
+          handler(new Request("http://localhost/media/rpc", weatherRequest()), context),
+        );
+        const failed = yield* refresh;
+        expect(yield* Effect.promise(() => failed.json())).toEqual(unavailable);
+        expect(upstream).toHaveBeenCalledTimes(2);
+
+        yield* TestClock.adjust("11999 millis");
+        const blocked = yield* refresh;
+        expect(yield* Effect.promise(() => blocked.json())).toEqual(unavailable);
+        expect(upstream).toHaveBeenCalledTimes(3);
+        expect(metricState(metrics, "requests_started", "forecast")).toMatchObject({ count: 1 });
+        expect(diagnostics).toEqual([
+          ["Weather unavailable", { reason: "provider-rejection", status: 503 }],
+          ["Weather unavailable", { reason: "provider-cooldown", status: 503 }],
+        ]);
+
+        yield* TestClock.adjust("1 millis");
+        const recovered = yield* refresh;
+        expect(yield* Effect.promise(() => readRpcSuccess(recovered))).toMatchObject({
+          weather: { temperatureF: 48 },
+        });
+        expect(upstream).toHaveBeenCalledTimes(5);
+      }),
+    });
+  } finally {
+    upstream.mockRestore();
+    await dispose();
+  }
+});
+
 test("Weather skips upstream until ten minutes elapse, then recovers from a failed refresh", async () => {
   const forecastStarted = Promise.withResolvers<AbortSignal>();
   const forecastAborted = Promise.withResolvers<void>();

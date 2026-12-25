@@ -1,5 +1,6 @@
 import { Effect, type Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
+import { makeProviderCooldown } from "../../lib/provider-cooldown";
 import { classifyProviderFailure } from "../../lib/provider-failure";
 import { ProviderReadMetrics } from "../../lib/provider-read-metrics";
 import { OpenMeteoError } from "./errors";
@@ -21,6 +22,7 @@ export interface ForecastInput {
 
 export const make = Effect.gen(function* () {
   const client = HttpClient.withScope(yield* HttpClient.HttpClient);
+  const cooldowns = { locate: makeProviderCooldown(), forecast: makeProviderCooldown() };
   const { measure, startReporting } = ProviderReadMetrics.make<"locate" | "forecast">({
     prefix: "open_meteo",
     report: "Open-Meteo metrics",
@@ -33,18 +35,24 @@ export const make = Effect.gen(function* () {
     schema: S,
     request: ReturnType<typeof client.get>,
   ): Effect.Effect<S["Type"], OpenMeteoError> {
-    return measure({
+    const cooldown = cooldowns[operation];
+    const measured = measure({
       operation,
       request: (recordStatus) =>
         request.pipe(
           Effect.tap(({ status }) => recordStatus(status)),
+          Effect.tap(cooldown.observe),
           Effect.flatMap(HttpClientResponse.filterStatusOk),
           Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
           Effect.scoped,
           Effect.timeout("4 seconds"),
           Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
         ),
-    }).pipe(Effect.mapError((cause) => new OpenMeteoError(classifyProviderFailure(cause))));
+    }).pipe(Effect.mapError(classifyProviderFailure));
+    return cooldown.check.pipe(
+      Effect.andThen(measured),
+      Effect.mapError((cause) => new OpenMeteoError(cause)),
+    );
   }
 
   const locate = Effect.fn("OpenMeteo.locate")(function* (zip: string) {

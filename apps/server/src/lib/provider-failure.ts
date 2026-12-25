@@ -6,12 +6,13 @@ export const providerFailureReasons = [
   "provider-rejection",
   "http-client",
   "timeout",
+  "provider-cooldown",
 ] as const;
 
 export const providerStatus = Schema.optional(Schema.Int);
 
 interface ProviderFailure {
-  readonly reason: (typeof providerFailureReasons)[number];
+  readonly reason: Exclude<(typeof providerFailureReasons)[number], "provider-cooldown">;
   readonly status?: number;
 }
 
