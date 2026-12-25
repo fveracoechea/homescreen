@@ -1,4 +1,4 @@
-import { ConfigProvider, Effect, Layer, Logger } from "effect";
+import { ConfigProvider, Context, Effect, Layer, Logger, Metric, Schema } from "effect";
 import { FetchHttpClient, HttpRouter } from "effect/http";
 import { MediaRpc } from "../modules/media-rpc/main";
 
@@ -192,14 +192,51 @@ export function discoveryUpstream(profile: DelayProfile) {
   return { fetch, collect };
 }
 
+const timeoutWarning = Schema.is(
+  Schema.Tuple([
+    Schema.Literals(["Discovery unavailable", "Film unavailable", "Show unavailable"]),
+    Schema.Struct({ reason: Schema.Literal("timeout") }),
+  ]),
+);
+
 export function discoveryRpc(fetch: typeof globalThis.fetch) {
   const config = ConfigProvider.layer(
     ConfigProvider.fromUnknown({ TMDB_API_ACCESS_TOKEN: "fixture-only" }),
   );
-  return HttpRouter.toWebHandler(
+  const registry: Metric.MetricRegistry = new Map();
+  const context = Context.make(Metric.MetricRegistry, registry);
+  let railTimeouts = 0;
+  let detailTimeouts = 0;
+  const logger = Logger.make(({ message }) => {
+    if (!timeoutWarning(message)) return;
+    if (message[0] === "Discovery unavailable") railTimeouts += 1;
+    else detailTimeouts += 1;
+  });
+  const rpc = HttpRouter.toWebHandler(
     MediaRpc.layer.pipe(
-      Layer.provideMerge([config, Layer.succeed(FetchHttpClient.Fetch, fetch), Logger.layer([])]),
+      Layer.provideMerge([
+        config,
+        Layer.succeed(FetchHttpClient.Fetch, fetch),
+        Layer.succeed(Metric.MetricRegistry, registry),
+        Logger.layer([logger]),
+      ]),
     ),
     { disableLogger: true },
   );
+  return {
+    ...rpc,
+    collectTimeouts() {
+      let reads = 0;
+      for (const { id, type, state } of Metric.snapshotUnsafe(context)) {
+        if (id === "tmdb_request_outcomes" && type === "Frequency") {
+          reads += state.occurrences.get("timeout") ?? 0;
+        }
+      }
+      const timeouts = { reads, rails: railTimeouts, details: detailTimeouts };
+      registry.clear();
+      railTimeouts = 0;
+      detailTimeouts = 0;
+      return timeouts;
+    },
+  };
 }

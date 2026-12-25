@@ -49,6 +49,13 @@ const scenarios: readonly Scenario[] = [
   },
   { name: "detail-overlap", work: overlap, slowMs: 100, replay: true, peakStartsBudget: 31 },
   { name: "delayed-429", work: [popularRail], slowMs: 100, late429: true, peakStartsBudget: 21 },
+  {
+    name: "delayed-429-overlap",
+    work: [popularRail, { tag: "Film", id: 42, atMs: 40 }, { tag: "Show", id: 1, atMs: 60 }],
+    slowMs: 100,
+    late429: true,
+    peakStartsBudget: 31,
+  },
 ];
 
 const decodeExit = Schema.decodeUnknownSync(
@@ -111,7 +118,7 @@ async function replay(scenario: Scenario) {
   async function cohort(cache: "cold" | "warm") {
     const began = performance.now();
     const replies = await Promise.all(scenario.work.map((work) => issue(rpc.handler, work, began)));
-    return { cache, replies, traffic: upstream.collect() };
+    return { cache, replies, traffic: upstream.collect(), timeouts: rpc.collectTimeouts() };
   }
 
   try {
@@ -133,7 +140,7 @@ function p95(values: readonly number[]) {
   return nearestRank === undefined ? null : Math.round(nearestRank * 10) / 10;
 }
 
-function latency(replies: Sample["replies"]) {
+function latency(replies: Sample["replies"], timeouts: number) {
   const succeeded = replies.filter(({ success }) => success);
   const failed = replies.filter(({ success }) => !success);
   return {
@@ -141,6 +148,8 @@ function latency(replies: Sample["replies"]) {
     failedReplies: failed.length,
     successP95Ms: p95(succeeded.map(({ elapsedMs }) => elapsedMs)),
     failureP95Ms: p95(failed.map(({ elapsedMs }) => elapsedMs)),
+    timeouts,
+    timeoutRate: replies.length > 0 ? timeouts / replies.length : null,
   };
 }
 
@@ -160,14 +169,29 @@ function aggregates(scenario: Scenario, samples: readonly Sample[]) {
   const peakStartsPerSecond = maximum(({ peakStartsPerSecond }) => peakStartsPerSecond);
   const lateVideoStarts = maximum(({ videoStartsAtFirst429 }) => videoStartsAtFirst429 ?? 0);
   const throttles = sum(({ throttles }) => throttles);
+  const timeouts = samples.reduce(
+    (totals, { timeouts }) => ({
+      reads: totals.reads + timeouts.reads,
+      rails: totals.rails + timeouts.rails,
+      details: totals.details + timeouts.details,
+    }),
+    { reads: 0, rails: 0, details: 0 },
+  );
+  const starts = sum(({ starts }) => starts);
   return {
     cohorts: samples.length,
     firstRenderableRailP95Ms: p95(firstRails),
     cohortsWithARail: firstRails.length,
-    rail: latency(replies.filter(({ tag }) => tag === "Discovery")),
-    detail: latency(replies.filter(({ tag }) => tag !== "Discovery")),
+    rail: latency(
+      replies.filter(({ tag }) => tag === "Discovery"),
+      timeouts.rails,
+    ),
+    detail: latency(
+      replies.filter(({ tag }) => tag !== "Discovery"),
+      timeouts.details,
+    ),
     upstream: {
-      sumStarts: sum(({ starts }) => starts),
+      sumStarts: starts,
       sumVideoStarts: sum(({ videoStarts }) => videoStarts),
       peakStartsPerSecond,
       peakActive: maximum(({ peakActive }) => peakActive),
@@ -178,6 +202,8 @@ function aggregates(scenario: Scenario, samples: readonly Sample[]) {
       maxVideoStartsAtFirst429: lateVideoStarts,
       sum429s: throttles,
       sumAborted: sum(({ aborted }) => aborted),
+      timeouts: timeouts.reads,
+      timeoutRate: starts > 0 ? timeouts.reads / starts : null,
     },
     withinTrafficBudget:
       peakStartsPerSecond <= scenario.peakStartsBudget &&
@@ -215,7 +241,7 @@ for (const scenario of selected) {
     revision: revision.stdout.toString().trim(),
     dirty: status.stdout.length > 0,
     runtime: `Bun ${Bun.version}; ${process.platform}/${process.arch}`,
-    fixture: "discovery-v1",
+    fixture: "discovery-v2",
     boundary: "in-process Media RPC with fake upstream fetch; wall clock",
     percentile: "nearest rank ceil(0.95*n); success and failure separate",
     scenario,
