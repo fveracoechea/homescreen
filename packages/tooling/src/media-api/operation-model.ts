@@ -1,18 +1,20 @@
-import { z } from "zod";
+import { Schema } from "effect";
 import { defineTransformer } from "orval";
 
-const zObjectRecord = z.record(z.string(), z.unknown());
+const Fields = Schema.Record(Schema.String, Schema.mutableKey(Schema.Unknown));
+const decodeFields = Schema.decodeUnknownSync(Fields);
+const decodeParameters = Schema.decodeUnknownSync(Schema.Array(Fields));
+const decodeString = Schema.decodeUnknownSync(Schema.String);
+const decodeDocument = Schema.decodeUnknownSync(
+  Schema.StructWithRest(Schema.Struct({ paths: Schema.Record(Schema.String, Fields) }), [Fields]),
+);
 
 export const transformDocument = defineTransformer((spec) => {
-  const document = z
-    .looseObject({
-      paths: z.record(z.string(), z.record(z.string(), z.unknown())),
-    })
-    .parse(spec);
+  const document = decodeDocument(spec);
   for (const methods of Object.values(document.paths)) {
     for (const [method, raw] of Object.entries(methods)) {
       if (!["get", "post", "put", "patch", "delete"].includes(method)) continue;
-      const operation = zObjectRecord.parse(raw);
+      const operation = decodeFields(raw);
       if (typeof operation.operationId === "string") methods[method] = correctOperation(operation);
     }
   }
@@ -29,7 +31,7 @@ function numericBounds(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(numericBounds);
   if (value === null || typeof value !== "object") return value;
   const result = Object.fromEntries(
-    Object.entries(zObjectRecord.parse(value)).map(([key, child]) => [key, numericBounds(child)]),
+    Object.entries(decodeFields(value)).map(([key, child]) => [key, numericBounds(child)]),
   );
   if (result.type === "integer") {
     result.multipleOf ??= 1;
@@ -69,7 +71,7 @@ function responseModel(value: unknown, catalog: boolean): unknown {
   if (Array.isArray(value)) return value.map((child) => responseModel(child, catalog));
   if (value === null || typeof value !== "object") return value;
   const result: Record<string, unknown> = {};
-  for (const [key, child] of Object.entries(zObjectRecord.parse(value))) {
+  for (const [key, child] of Object.entries(decodeFields(value))) {
     if (!["default", "example", "examples"].includes(key))
       result[key] = responseModel(child, catalog);
   }
@@ -79,7 +81,7 @@ function responseModel(value: unknown, catalog: boolean): unknown {
 
 /** TMDB read examples allow fractional ratings and null artwork. */
 function correctProperties(result: Record<string, unknown>, catalog: boolean) {
-  const properties = zObjectRecord.parse(result.properties);
+  const properties = decodeFields(result.properties);
   for (const [key, child] of Object.entries(properties)) {
     if (key === "vote_average") properties[key] = { type: "number" };
     else if (nullable.has(key)) properties[key] = { anyOf: [child, { type: "null" }] };
@@ -103,7 +105,7 @@ function correctProperties(result: Record<string, unknown>, catalog: boolean) {
 function providerCountry(properties: Record<string, unknown>) {
   const country: Record<string, unknown> = {};
   for (const value of Object.values(properties))
-    Object.assign(country, zObjectRecord.parse(zObjectRecord.parse(value).properties));
+    Object.assign(country, decodeFields(decodeFields(value).properties));
   for (const category of ["rent", "buy", "free", "ads"]) country[category] ??= country.flatrate;
   return country;
 }
@@ -117,12 +119,12 @@ function body(properties: Record<string, unknown>) {
  * @see https://developer.themoviedb.org/v4/reference/list-add-items
  */
 export function correctOperation(operation: Record<string, unknown>) {
-  const id = z.string().parse(operation.operationId);
-  const parameters = z.array(zObjectRecord).parse(operation.parameters ?? []);
+  const id = decodeString(operation.operationId);
+  const parameters = decodeParameters(operation.parameters ?? []);
   for (const parameter of parameters) {
-    if (parameter.in === "header") parameter.name = z.string().parse(parameter.name).toLowerCase();
+    if (parameter.in === "header") parameter.name = decodeString(parameter.name).toLowerCase();
     if (parameter.in === "path") {
-      const schema = zObjectRecord.parse(parameter.schema);
+      const schema = decodeFields(parameter.schema);
       delete schema.default;
       parameter.schema = schema;
     }
@@ -175,7 +177,7 @@ function nullableSeriesFields(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(nullableSeriesFields);
   if (value === null || typeof value !== "object") return value;
   const result: Record<string, unknown> = {};
-  for (const [key, child] of Object.entries(zObjectRecord.parse(value))) {
+  for (const [key, child] of Object.entries(decodeFields(value))) {
     const corrected = nullableSeriesFields(child);
     result[key] = nullableSeries.has(key) ? { anyOf: [corrected, { type: "null" }] } : corrected;
   }
