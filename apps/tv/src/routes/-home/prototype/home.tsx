@@ -9,13 +9,15 @@ import { Brief } from "./brief";
 import { Atlas } from "./atlas";
 import { Dial } from "./dial";
 import { Cinema } from "./cinema";
+import { Horizon } from "./horizon";
 
 const designs = {
-  A: { View: Sky, name: "Sky", previous: "E", next: "B" },
+  A: { View: Sky, name: "Sky", previous: "F", next: "B" },
   B: { View: Brief, name: "Brief", previous: "A", next: "C" },
   C: { View: Atlas, name: "Atlas", previous: "B", next: "D" },
   D: { View: Dial, name: "Dial", previous: "C", next: "E" },
-  E: { View: Cinema, name: "Cinema", previous: "D", next: "A" },
+  E: { View: Cinema, name: "Cinema", previous: "D", next: "F" },
+  F: { View: Horizon, name: "Horizon", previous: "E", next: "A" },
 } as const;
 
 type Variant = keyof typeof designs;

@@ -150,17 +150,23 @@ export function Sky(props: PrototypeProps) {
             {current.label}
           </div>
         </div>
-        <ol className="sky-hours" aria-label="Hourly forecast">
-          {hours.map(({ time, temp, Icon, label }) => (
-            <li key={time}>
-              {time}
-              <Icon aria-label={label} strokeWidth={1.8} />
-              <strong>{temp}°</strong>
-            </li>
-          ))}
-        </ol>
+        <SkyHours hours={hours} />
       </section>
       {children}
     </>
+  );
+}
+
+export function SkyHours({ hours }: Pick<PrototypeProps, "hours">) {
+  return (
+    <ol className="sky-hours" aria-label="Hourly forecast">
+      {hours.map(({ time, temp, Icon, label }) => (
+        <li key={time}>
+          {time}
+          <Icon aria-label={label} strokeWidth={1.8} />
+          <strong>{temp}°</strong>
+        </li>
+      ))}
+    </ol>
   );
 }

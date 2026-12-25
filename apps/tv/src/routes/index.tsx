@@ -12,7 +12,7 @@ export const Route = createFileRoute("/")({
   validateSearch: Schema.toStandardSchemaV1(
     Schema.Struct({
       ...Discovery.categories.fields,
-      variant: Schema.optional(Schema.Literals(["A", "B", "C", "D", "E"])).pipe(
+      variant: Schema.optional(Schema.Literals(["A", "B", "C", "D", "E", "F"])).pipe(
         Schema.catchDecoding(() => Effect.succeedSome(undefined)),
       ),
     }),

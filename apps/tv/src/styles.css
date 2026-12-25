@@ -3,6 +3,7 @@
 @import "./routes/-home/prototype/atlas.css";
 @import "./routes/-home/prototype/dial.css";
 @import "./routes/-home/prototype/cinema.css";
+@import "./routes/-home/prototype/horizon.css";
 
 @tailwind base;
 @tailwind components;
