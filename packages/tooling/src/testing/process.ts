@@ -1,9 +1,13 @@
-import { Cause, Effect, Exit, Fiber, Option, Schedule, Stream } from "effect";
+import { Cause, Effect, Exit, Fiber, Option, Schedule, Schema, Stream } from "effect";
 
-interface Startup {
-  deadline: number;
-  readyFile: string;
-}
+const Deadline = Schema.Int.check(Schema.isGreaterThan(0));
+const Startup = Schema.Struct({
+  deadline: Deadline.check(Schema.isLessThanOrEqualTo(30000)),
+  readyFile: Schema.NonEmptyString,
+});
+const decodeSettings = Schema.decodeUnknownSync(
+  Schema.Struct({ deadline: Deadline, startup: Schema.optional(Startup) }),
+);
 
 interface ProcessResult {
   exit: number;
@@ -13,19 +17,31 @@ interface ProcessResult {
   timeoutPhase: "startup" | "running" | null;
 }
 
-interface RunOptions {
+interface RunInput {
+  command: string[];
+  deadline: number;
+  env?: typeof process.env;
+  startup?: typeof Startup.Type;
   signal?: AbortSignal | undefined;
   recordResult?: (result: ProcessResult) => Promise<void>;
 }
 
-const waitForOutcome = Effect.fn("waitForBrowserProcessOutcome")(function* (
-  deadline: number,
-  startup: Startup | undefined,
-  exit: Effect.Effect<number>,
-  completion: Effect.Effect<unknown, Error>,
-) {
+interface ReadinessInput {
+  startup: typeof Startup.Type;
+  exit: Effect.Effect<number>;
+}
+
+interface OutcomeInput {
+  deadline: number;
+  startup?: typeof Startup.Type | undefined;
+  exit: Effect.Effect<number>;
+  completion: Effect.Effect<unknown, Error>;
+}
+
+const waitForOutcome = Effect.fn("waitForBrowserProcessOutcome")(function* (input: OutcomeInput) {
+  const { deadline, startup, exit, completion } = input;
   if (startup) {
-    const readiness = yield* waitForReadiness(startup, exit);
+    const readiness = yield* waitForReadiness({ startup, exit });
     if (Option.isNone(readiness)) return "startup";
     if (!readiness.value) return "early-exit";
   }
@@ -33,7 +49,8 @@ const waitForOutcome = Effect.fn("waitForBrowserProcessOutcome")(function* (
   return Option.isNone(result) ? "running" : null;
 });
 
-function waitForReadiness(startup: Startup, exit: Effect.Effect<number>) {
+function waitForReadiness(input: ReadinessInput) {
+  const { startup, exit } = input;
   const ready = Effect.promise(() => Bun.file(startup.readyFile).exists());
   const poll = ready.pipe(
     Effect.repeat({ schedule: Schedule.spaced(10), until: (exists) => exists }),
@@ -51,22 +68,12 @@ function readOutput(stream: ReadableStream<Uint8Array>) {
   }).pipe(Stream.decodeText(), Stream.mkString);
 }
 
-export async function runIsolated(
-  command: string[],
-  deadline: number,
-  env = process.env,
-  startup?: Startup,
-  options: RunOptions = {},
-) {
-  const { signal, recordResult } = options;
+export async function runIsolated(input: RunInput) {
+  const { command, env = process.env, signal, recordResult } = input;
   signal?.throwIfAborted();
   if (process.platform !== "linux")
     throw new Error("Browser process cleanup currently requires Linux process groups");
-  if (
-    startup &&
-    (!Number.isSafeInteger(startup.deadline) || startup.deadline <= 0 || startup.deadline > 30000)
-  )
-    throw new Error("Invalid startup deadline");
+  const { deadline, startup } = decodeSettings(input);
 
   const outcome = await Effect.runPromiseExit(
     Effect.scoped(
@@ -87,7 +94,9 @@ export async function runIsolated(
                 { concurrency: "unbounded" },
               ).pipe(Effect.forkIn(outputScope, { startImmediately: true }));
               const outcome = yield* Effect.exit(
-                restore(waitForOutcome(deadline, startup, exit, Fiber.join(completion))),
+                restore(
+                  waitForOutcome({ deadline, startup, exit, completion: Fiber.join(completion) }),
+                ),
               );
               return { pid: child.pid, completion, outcome };
             }),

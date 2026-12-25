@@ -76,7 +76,14 @@ const decodeFilm = Schema.decodeUnknownSync(FilmOutput);
 const decodeShow = Schema.decodeUnknownSync(ShowOutput);
 type Handler = ReturnType<typeof discoveryRpc>["handler"];
 
-async function issue(handler: Handler, work: Work, began: number) {
+interface IssueInput {
+  handler: Handler;
+  work: Work;
+  began: number;
+}
+
+async function issue(input: IssueInput) {
+  const { handler, work, began } = input;
   if (work.atMs > 0) await Bun.sleep(work.atMs);
   const { tag } = work;
   const payload =
@@ -117,7 +124,9 @@ async function replay(scenario: Scenario) {
   const rpc = discoveryRpc(upstream.fetch);
   async function cohort(cache: "cold" | "warm") {
     const began = performance.now();
-    const replies = await Promise.all(scenario.work.map((work) => issue(rpc.handler, work, began)));
+    const replies = await Promise.all(
+      scenario.work.map((work) => issue({ handler: rpc.handler, work, began })),
+    );
     return { cache, replies, traffic: upstream.collect(), timeouts: rpc.collectTimeouts() };
   }
 
@@ -140,7 +149,13 @@ function p95(values: readonly number[]) {
   return nearestRank === undefined ? null : Math.round(nearestRank * 10) / 10;
 }
 
-function latency(replies: Sample["replies"], timeouts: number) {
+interface LatencyInput {
+  replies: Sample["replies"];
+  timeouts: number;
+}
+
+function latency(input: LatencyInput) {
+  const { replies, timeouts } = input;
   const succeeded = replies.filter(({ success }) => success);
   const failed = replies.filter(({ success }) => !success);
   return {
@@ -155,7 +170,13 @@ function latency(replies: Sample["replies"], timeouts: number) {
 
 const maxLateVideoStarts = 8;
 
-function aggregates(scenario: Scenario, samples: readonly Sample[]) {
+interface AggregateInput {
+  scenario: Scenario;
+  samples: readonly Sample[];
+}
+
+function aggregates(input: AggregateInput) {
+  const { scenario, samples } = input;
   const replies = samples.flatMap((sample) => sample.replies);
   const traffic = samples.map((sample) => sample.traffic);
   const maximum = (metric: (entry: Sample["traffic"]) => number) =>
@@ -182,14 +203,14 @@ function aggregates(scenario: Scenario, samples: readonly Sample[]) {
     cohorts: samples.length,
     firstRenderableRailP95Ms: p95(firstRails),
     cohortsWithARail: firstRails.length,
-    rail: latency(
-      replies.filter(({ tag }) => tag === "Discovery"),
-      timeouts.rails,
-    ),
-    detail: latency(
-      replies.filter(({ tag }) => tag !== "Discovery"),
-      timeouts.details,
-    ),
+    rail: latency({
+      replies: replies.filter(({ tag }) => tag === "Discovery"),
+      timeouts: timeouts.rails,
+    }),
+    detail: latency({
+      replies: replies.filter(({ tag }) => tag !== "Discovery"),
+      timeouts: timeouts.details,
+    }),
     upstream: {
       sumStarts: starts,
       sumVideoStarts: sum(({ videoStarts }) => videoStarts),
@@ -212,18 +233,20 @@ function aggregates(scenario: Scenario, samples: readonly Sample[]) {
   };
 }
 
-const cohortCount = Number(Bun.argv[2] ?? "20");
-const selection = Bun.argv[3];
-const selected = scenarios.filter(({ name }) => selection === undefined || name === selection);
-if (
-  !Number.isSafeInteger(cohortCount) ||
-  cohortCount < 1 ||
-  cohortCount > 100 ||
-  selected.length === 0
-)
+const names = scenarios.map(({ name }) => name);
+const Args = Schema.Tuple([
+  Schema.optionalKey(
+    Schema.NumberFromString.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 100 })),
+  ),
+  Schema.optionalKey(Schema.Literals(names)),
+]);
+const parsed = Schema.decodeUnknownOption(Args)(Bun.argv.slice(2));
+if (parsed._tag === "None")
   throw new Error(
-    `Usage: bun apps/server/src/benchmarks/discovery.ts [cohorts 1–100] [${scenarios.map(({ name }) => name).join("|")}]`,
+    `Usage: bun apps/server/src/benchmarks/discovery.ts [cohorts 1–100] [${names.join("|")}]`,
   );
+const [cohortCount = 20, selection] = parsed.value;
+const selected = scenarios.filter(({ name }) => selection === undefined || name === selection);
 
 const revision = Bun.spawnSync(["git", "rev-parse", "HEAD"]);
 const status = Bun.spawnSync(["git", "status", "--porcelain"]);
@@ -249,8 +272,8 @@ for (const scenario of selected) {
       maxStartsInAny1000ms: scenario.peakStartsBudget,
       maxVideoStartsAtFirst429: maxLateVideoStarts,
     },
-    cold: aggregates(scenario, cold),
-    warm: warm.length > 0 ? aggregates(scenario, warm) : null,
+    cold: aggregates({ scenario, samples: cold }),
+    warm: warm.length > 0 ? aggregates({ scenario, samples: warm }) : null,
   };
   await Bun.write(Bun.stdout, `${JSON.stringify(row)}\n`);
 }

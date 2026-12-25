@@ -21,7 +21,7 @@ export const scenarios = [
     name: empty.name,
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup({ fileUrl, artifacts }) {
-      const fixture = serveMediaFixture(fileUrl);
+      const fixture = serveMediaFixture({ fileUrl });
       const url = new URL(fixture.url);
       url.searchParams.set("route", empty.route);
       return {
@@ -72,7 +72,7 @@ export const scenarios = [
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup(input) {
       return {
-        ...serveMediaFixture(input.fileUrl),
+        ...serveMediaFixture({ fileUrl: input.fileUrl }),
         run: (view) => assertDetails({ view, artifacts: input.artifacts, ...viewport }),
       };
     },
@@ -82,7 +82,7 @@ export const scenarios = [
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup(input) {
       return {
-        ...serveMediaFixture(input.fileUrl),
+        ...serveMediaFixture({ fileUrl: input.fileUrl }),
         run: (view) => assertCollections(view, input.artifacts),
       };
     },

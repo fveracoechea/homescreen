@@ -25,7 +25,10 @@ interface ScenarioAddress {
   name: string;
 }
 
-interface CaseOptions {
+interface CaseInput {
+  kind: string;
+  url: string;
+  directory: string;
   deadline?: number;
   home?: string;
   scenario?: ScenarioAddress | undefined;
@@ -33,13 +36,9 @@ interface CaseOptions {
 }
 
 /** Chromium requires its Unix socket path, including TMPDIR, to fit sockaddr_un. */
-export async function runCase(
-  kind: string,
-  url: string,
-  directory: string,
-  options: CaseOptions = {},
-) {
-  const { deadline = 15000, home = `${directory}/home`, scenario, signal } = options;
+export async function runCase(input: CaseInput) {
+  const { kind, url, directory, scenario, signal } = input;
+  const { deadline = 15000, home = `${directory}/home` } = input;
   signal?.throwIfAborted();
   await mkdir(directory, { recursive: true });
   await mkdir(home, { recursive: true });
@@ -61,8 +60,8 @@ export async function runCase(
       `${runtime}/dbus.conf`,
       `<busconfig><type>session</type><listen>unix:path=${runtime}/bus</listen><auth>EXTERNAL</auth><policy context="default"><allow user="*"/><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>`,
     );
-    const result = await runIsolated(
-      [
+    const result = await runIsolated({
+      command: [
         "dbus-run-session",
         `--config-file=${runtime}/dbus.conf`,
         "--",
@@ -75,15 +74,13 @@ export async function runCase(
       ],
       deadline,
       env,
-      { deadline: 30000, readyFile },
-      {
-        signal,
-        recordResult: async (result) => {
-          await Bun.write(`${directory}/process.log`, result.output);
-          await Bun.write(`${directory}/result.json`, JSON.stringify(result, null, 2));
-        },
+      startup: { deadline: 30000, readyFile },
+      signal,
+      recordResult: async (result) => {
+        await Bun.write(`${directory}/process.log`, result.output);
+        await Bun.write(`${directory}/result.json`, JSON.stringify(result, null, 2));
       },
-    );
+    });
     const processesFile = Bun.file(`${directory}/processes.json`);
     if (await processesFile.exists()) {
       const processes = await processesFile
@@ -132,7 +129,12 @@ export async function runBrowserSuite(signal?: AbortSignal) {
     ["settings", "?route=%2Fsettings"],
     ["unknown", "?route=%2Fmissing"],
   ]) {
-    const result = await runCase("product", file + suffix, `${directory}/${name}`, { signal });
+    const result = await runCase({
+      kind: "product",
+      url: file + suffix,
+      directory: `${directory}/${name}`,
+      signal,
+    });
     if (result.exit !== 0 || result.timedOut)
       throw new Error(`Product browser scenario failed. See ${directory}/${name}`);
   }
@@ -159,18 +161,16 @@ export async function runBrowserSuite(signal?: AbortSignal) {
         ? declarations.filter(({ scenario }) => scenario.source === fixture.source)
         : [{ module: "", scenario: { name: fixture.kind } }];
     for (const entry of registered) {
-      const scenario = await runCase(
-        fixture.kind,
-        Bun.pathToFileURL(`${output}/index.html`).href,
-        `${directory}/${entry.scenario.name}/run`,
-        {
-          scenario:
-            fixture.kind === "scenario"
-              ? { module: entry.module, name: entry.scenario.name }
-              : undefined,
-          signal,
-        },
-      );
+      const scenario = await runCase({
+        kind: fixture.kind,
+        url: Bun.pathToFileURL(`${output}/index.html`).href,
+        directory: `${directory}/${entry.scenario.name}/run`,
+        scenario:
+          fixture.kind === "scenario"
+            ? { module: entry.module, name: entry.scenario.name }
+            : undefined,
+        signal,
+      });
       if (scenario.exit !== 0 || scenario.timedOut)
         throw new Error(`Browser fixture failed. See ${directory}/${entry.scenario.name}`);
     }

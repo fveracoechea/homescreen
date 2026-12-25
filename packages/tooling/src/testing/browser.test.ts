@@ -7,7 +7,7 @@ test("a malformed browser process report identifies the artifact and invalid fie
   const directory = await mkdtemp("/tmp/opencode/homescreen-browser-report-");
   try {
     await Bun.write(`${directory}/processes.json`, JSON.stringify({ processInfo: [{ id: "7" }] }));
-    await expect(runCase("invalid-kind", "about:blank", directory)).rejects.toThrow(
+    await expect(runCase({ kind: "invalid-kind", url: "about:blank", directory })).rejects.toThrow(
       /processes\.json[\s\S]*processInfo[\s\S]*id/,
     );
   } finally {

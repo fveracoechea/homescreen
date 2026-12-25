@@ -3,10 +3,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { runIsolated } from "./process";
 
 test("captures both streams and the exit status on normal completion", async () => {
-  const result = await runIsolated(
-    ["sh", "-c", "head -c 131072 /dev/zero | tr '\\000' x >&2; printf stdout"],
-    1000,
-  );
+  const result = await runIsolated({
+    command: ["sh", "-c", "head -c 131072 /dev/zero | tr '\\000' x >&2; printf stdout"],
+    deadline: 1000,
+  });
 
   expect(result).toMatchObject({
     exit: 0,
@@ -20,12 +20,11 @@ test("captures both streams and the exit status on normal completion", async () 
 test("reports an early exit before readiness without waiting on an inherited pipe", async () => {
   const directory = await mkdtemp("/tmp/opencode/homescreen-process-");
   try {
-    const result = await runIsolated(
-      ["sh", "-c", "sleep 60 & printf '%s\\n' \"$!\"; printf early >&2; exit 23"],
-      1000,
-      undefined,
-      { deadline: 250, readyFile: `${directory}/ready` },
-    );
+    const result = await runIsolated({
+      command: ["sh", "-c", "sleep 60 & printf '%s\\n' \"$!\"; printf early >&2; exit 23"],
+      deadline: 1000,
+      startup: { deadline: 250, readyFile: `${directory}/ready` },
+    });
 
     expect(result).toMatchObject({ exit: 23, timedOut: false, timeoutPhase: null });
     expect(result.output).toMatch(/^\d+\nearly$/);
@@ -40,9 +39,10 @@ test("keeps the missing-readiness error for a zero exit", async () => {
   const directory = await mkdtemp("/tmp/opencode/homescreen-process-");
   try {
     await expect(
-      runIsolated(["sh", "-c", "exit 0"], 1000, undefined, {
-        deadline: 30000,
-        readyFile: `${directory}/ready`,
+      runIsolated({
+        command: ["sh", "-c", "exit 0"],
+        deadline: 1000,
+        startup: { deadline: 30000, readyFile: `${directory}/ready` },
       }),
     ).rejects.toThrow("Child exited before startup readiness");
   } finally {
@@ -53,12 +53,11 @@ test("keeps the missing-readiness error for a zero exit", async () => {
 test("startup timeout captures output and removes the group before returning", async () => {
   const directory = await mkdtemp("/tmp/opencode/homescreen-process-");
   try {
-    const result = await runIsolated(
-      ["sh", "-c", "sleep 60 & printf '%s\\n' \"$!\"; printf starting >&2; wait"],
-      30000,
-      undefined,
-      { deadline: 500, readyFile: `${directory}/ready` },
-    );
+    const result = await runIsolated({
+      command: ["sh", "-c", "sleep 60 & printf '%s\\n' \"$!\"; printf starting >&2; wait"],
+      deadline: 30000,
+      startup: { deadline: 500, readyFile: `${directory}/ready` },
+    });
 
     expect(result).toMatchObject({ exit: 137, timedOut: true, timeoutPhase: "startup" });
     expect(result.output).toMatch(/^\d+\nstarting$/);
@@ -73,18 +72,17 @@ test("execution timeout starts at readiness and kills a descendant holding a pip
   const directory = await mkdtemp("/tmp/opencode/homescreen-process-");
   try {
     const readyFile = `${directory}/ready`;
-    const result = await runIsolated(
-      [
+    const result = await runIsolated({
+      command: [
         "sh",
         "-c",
         'sleep 0.25; sleep 60 & printf \'%s\\n\' "$!"; printf ready >&2; touch "$1"; exit 0',
         "child",
         readyFile,
       ],
-      150,
-      undefined,
-      { deadline: 30000, readyFile },
-    );
+      deadline: 150,
+      startup: { deadline: 30000, readyFile },
+    });
 
     expect(result).toMatchObject({ exit: 0, timedOut: true, timeoutPhase: "running" });
     expect(result.output).toMatch(/^\d+\nready$/);
@@ -100,24 +98,21 @@ test("interruption records output and removes the group before rejecting", async
   const controller = new AbortController();
   const resultFile = Bun.file(`${directory}/result`);
   const startedFile = `${directory}/started`;
-  const run = runIsolated(
-    [
+  const run = runIsolated({
+    command: [
       "sh",
       "-c",
       'sleep 60 & printf \'%s %s\\n\' "$$" "$!"; printf waiting >&2; touch "$1"; wait',
       "child",
       startedFile,
     ],
-    30000,
-    undefined,
-    { deadline: 30000, readyFile: `${directory}/unreached` },
-    {
-      signal: controller.signal,
-      recordResult: async ({ output }) => {
-        await Bun.write(resultFile, output);
-      },
+    deadline: 30000,
+    startup: { deadline: 30000, readyFile: `${directory}/unreached` },
+    signal: controller.signal,
+    recordResult: async ({ output }) => {
+      await Bun.write(resultFile, output);
     },
-  ).then(
+  }).then(
     () => null,
     (error: unknown) => error,
   );
@@ -144,7 +139,9 @@ test("interruption records output and removes the group before rejecting", async
 test("an already interrupted caller never spawns the command", async () => {
   const cancellation = new Error("Already canceled");
   await expect(
-    runIsolated(["/nonexistent-browser-command"], 1000, undefined, undefined, {
+    runIsolated({
+      command: ["/nonexistent-browser-command"],
+      deadline: 1000,
       signal: AbortSignal.abort(cancellation),
     }),
   ).rejects.toThrow(cancellation);
@@ -162,8 +159,10 @@ test("a completed run leaves no startup observer or deadline timer keeping Bun a
         `
           import { runIsolated } from ${JSON.stringify(module)};
           const readyFile = ${JSON.stringify(readyFile)};
-          const result = await runIsolated(["touch", readyFile], 30000, undefined, {
-            deadline: 30000, readyFile,
+          const result = await runIsolated({
+            command: ["touch", readyFile],
+            deadline: 30000,
+            startup: { deadline: 30000, readyFile },
           });
           console.log(result.exit, result.timedOut, result.timeoutPhase);
         `,

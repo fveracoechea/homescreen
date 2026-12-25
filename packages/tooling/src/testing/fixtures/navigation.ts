@@ -17,7 +17,7 @@ export const scenarios = [
     name: "detail-prefetch",
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup({ fileUrl }) {
-      return { ...serveMediaFixture(fileUrl), run: assertDetailPrefetch };
+      return { ...serveMediaFixture({ fileUrl }), run: assertDetailPrefetch };
     },
   },
   {
@@ -25,7 +25,7 @@ export const scenarios = [
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup({ fileUrl, artifacts }) {
       return {
-        ...serveMediaFixture(fileUrl),
+        ...serveMediaFixture({ fileUrl }),
         run: (view) => assertWallpaperRotation(view, artifacts),
       };
     },
@@ -35,7 +35,7 @@ export const scenarios = [
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup({ fileUrl, artifacts }) {
       return {
-        ...serveMediaFixture(fileUrl),
+        ...serveMediaFixture({ fileUrl }),
         run: (view) => assertCarouselReturn(view, artifacts),
       };
     },
@@ -45,7 +45,7 @@ export const scenarios = [
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup({ fileUrl, artifacts }) {
       return {
-        ...serveMediaFixture(fileUrl),
+        ...serveMediaFixture({ fileUrl }),
         run: (view) => assertCarouselEdges(view, artifacts),
       };
     },
@@ -55,7 +55,7 @@ export const scenarios = [
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup({ fileUrl, artifacts }) {
       return {
-        ...serveMediaFixture(fileUrl),
+        ...serveMediaFixture({ fileUrl }),
         run: (view) => assertCarouselSnapping(view, artifacts),
       };
     },
@@ -64,28 +64,31 @@ export const scenarios = [
     name: "navigation-scrolling",
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup({ fileUrl, artifacts }) {
-      return { ...serveMediaFixture(fileUrl), run: (view) => assertScrolling(view, artifacts) };
+      return { ...serveMediaFixture({ fileUrl }), run: (view) => assertScrolling(view, artifacts) };
     },
   },
   {
     name: "navigation-desktop",
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup({ fileUrl, artifacts }) {
-      return { ...serveMediaFixture(fileUrl), run: (view) => assertNavigation(view, artifacts) };
+      return {
+        ...serveMediaFixture({ fileUrl }),
+        run: (view) => assertNavigation(view, artifacts),
+      };
     },
   },
   {
     name: "navigation-long-list",
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup({ fileUrl, artifacts }) {
-      return { ...serveMediaFixture(fileUrl), run: (view) => assertLongList(view, artifacts) };
+      return { ...serveMediaFixture({ fileUrl }), run: (view) => assertLongList(view, artifacts) };
     },
   },
   {
     name: "navigation-history",
     source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
     async setup({ fileUrl, artifacts }) {
-      return { ...serveMediaFixture(fileUrl), run: (view) => assertHistory(view, artifacts) };
+      return { ...serveMediaFixture({ fileUrl }), run: (view) => assertHistory(view, artifacts) };
     },
   },
 ] satisfies readonly BrowserScenario[];

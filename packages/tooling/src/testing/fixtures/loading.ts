@@ -67,7 +67,7 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
         }
         if (url.pathname === "/main.js" || url.pathname === "/styles.css")
           return new Response(Bun.file(new URL(`.${url.pathname}`, fileUrl)));
-        const media = await fixtureMedia(url.pathname, fileUrl);
+        const media = await fixtureMedia({ path: url.pathname, fileUrl });
         if (media) return media;
         return new Response(index, { headers: { "content-type": "text/html" } });
       },

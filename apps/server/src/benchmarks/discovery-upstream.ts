@@ -39,7 +39,14 @@ function listResponse(path: string) {
   }
 }
 
-function detailResponse(kind: string, id: number, part: string | undefined) {
+interface DetailResponseInput {
+  kind: string;
+  id: number;
+  part: string | undefined;
+}
+
+function detailResponse(input: DetailResponseInput) {
+  const { kind, id, part } = input;
   switch (part) {
     case undefined:
       return Response.json(
@@ -58,7 +65,16 @@ function detailResponse(kind: string, id: number, part: string | undefined) {
   }
 }
 
-function call(url: URL, { slowMs, late429 }: DelayProfile): UpstreamCall {
+interface CallInput {
+  url: URL;
+  profile: DelayProfile;
+}
+
+function call(input: CallInput): UpstreamCall {
+  const {
+    url,
+    profile: { slowMs, late429 },
+  } = input;
   if (url.hostname !== "api.themoviedb.org") throw new Error("Unexpected upstream provider");
   const { pathname } = url;
   const [, kind, rawId, part] = /^\/3\/(movie|tv)\/(\d+)(?:\/(.+))?$/.exec(pathname) ?? [];
@@ -73,7 +89,7 @@ function call(url: URL, { slowMs, late429 }: DelayProfile): UpstreamCall {
       key: pathname,
       delayMs: 100,
       videos: false,
-      respond: () => detailResponse(kind, id, part),
+      respond: () => detailResponse({ kind, id, part }),
     };
   }
   if (url.searchParams.get("language") !== "en-US") throw new Error("Expected English videos");
@@ -87,7 +103,13 @@ function call(url: URL, { slowMs, late429 }: DelayProfile): UpstreamCall {
   };
 }
 
-async function wait(ms: number, signal: AbortSignal | null | undefined) {
+interface WaitInput {
+  ms: number;
+  signal: AbortSignal | null | undefined;
+}
+
+async function wait(input: WaitInput) {
+  const { ms, signal } = input;
   signal?.throwIfAborted();
   if (ms === 0) return;
   await Effect.runPromise(Effect.sleep(ms), signal ? { signal } : undefined);
@@ -135,13 +157,13 @@ export function discoveryUpstream(profile: DelayProfile) {
     async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : input);
       const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
-      const work = call(url, profile);
+      const work = call({ url, profile });
       starts.push(performance.now());
       active += 1;
       peakActive = Math.max(peakActive, active);
       if (work.videos) startVideo(work.key);
       try {
-        await wait(work.delayMs, signal);
+        await wait({ ms: work.delayMs, signal });
         const response = work.respond();
         if (response.status === 429) {
           throttles += 1;

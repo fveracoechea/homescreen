@@ -2,7 +2,7 @@ import { expect } from "bun:test";
 import { ConfigProvider, Layer, Logger } from "effect";
 import { FetchHttpClient, HttpRouter } from "effect/http";
 import { MediaRpc } from "../../../../../apps/server/src/modules/media-rpc/main";
-import { serveMediaFixture } from "../media-server";
+import { serveMediaFixture, setupMediaFixture } from "../media-server";
 import type { BrowserScenario } from "../scenario";
 
 const id = 42;
@@ -28,13 +28,38 @@ const titles = [
 ] as const;
 
 type Title = (typeof titles)[number];
-type Outcome = "leave" | "shared" | "outage" | "not-found";
+const failures = {
+  outage: {
+    response: () => new Response(null, { status: 503 }),
+    reason: "provider-rejection",
+    status: 503,
+  },
+  "not-found": { response: () => new Response(null, { status: 404 }) },
+  auth: {
+    response: () => new Response(null, { status: 401 }),
+    reason: "provider-rejection",
+    status: 401,
+  },
+  invalid: {
+    response: () => Response.json({ id: "private-payload" }),
+    reason: "invalid-response",
+    status: undefined,
+  },
+} as const;
+type Failure = keyof typeof failures;
+type Outcome = "leave" | "shared" | Failure;
 
-function movieOrShow(title: Title) {
+function titlePayload(title: Title) {
   return title.kind === "movie" ? { id, title: title.name } : { id, name: title.name };
 }
 
-function titleUpstream(title: Title, outcome: Outcome) {
+interface TitleUpstreamInput {
+  title: Title;
+  outcome: Outcome;
+}
+
+function titleUpstream(input: TitleUpstreamInput) {
+  const { title, outcome } = input;
   const started = Promise.withResolvers<void>();
   const disconnected = Promise.withResolvers<number>();
   const path = `/3/${title.kind}/${id}`;
@@ -48,15 +73,14 @@ function titleUpstream(title: Title, outcome: Outcome) {
       switch (new URL(request.url).pathname) {
         case path: {
           events.starts += 1;
-          if (events.starts > 1) return Response.json(movieOrShow(title));
-          if (outcome === "outage") return new Response(null, { status: 503 });
-          if (outcome === "not-found") return new Response(null, { status: 404 });
+          if (events.starts > 1) return Response.json(titlePayload(title));
+          if (outcome !== "leave" && outcome !== "shared") return failures[outcome].response();
           return new Response(
             new ReadableStream({
               start(controller) {
                 controller.enqueue(encode.encode("{"));
                 complete = () => {
-                  controller.enqueue(encode.encode(JSON.stringify(movieOrShow(title)).slice(1)));
+                  controller.enqueue(encode.encode(JSON.stringify(titlePayload(title)).slice(1)));
                   controller.close();
                 };
                 started.resolve();
@@ -97,18 +121,19 @@ function titleUpstream(title: Title, outcome: Outcome) {
   };
 }
 
-async function waitFor(view: Bun.WebView, expression: string) {
-  await view.evaluate(
-    `new Promise((resolve, reject) => {
-      const end = Date.now() + 2500;
-      function check() {
-        if (${expression}) resolve(true);
-        else if (Date.now() > end) reject(new Error(${JSON.stringify(expression)}));
-        else requestAnimationFrame(check);
-      }
-      check();
-    })`,
-  );
+interface WaitForInput {
+  view: Bun.WebView;
+  expression: string;
+}
+
+async function waitFor(input: WaitForInput) {
+  const { view, expression } = input;
+  const deadline = performance.now() + 2500;
+  while (performance.now() < deadline) {
+    if (await view.evaluate(`Boolean(${expression})`)) return;
+    await Bun.sleep(10);
+  }
+  throw new Error(`Timed out waiting for ${expression}`);
 }
 
 async function passRecoveryInterval(view: Bun.WebView) {
@@ -127,11 +152,23 @@ async function passRecoveryInterval(view: Bun.WebView) {
   }
 }
 
-function fitsRoute(title: Title, container = "main") {
+interface FitsRouteInput {
+  title: Title;
+  container?: string;
+}
+
+function fitsRoute(input: FitsRouteInput) {
+  const { title, container = "main" } = input;
   return `document.querySelector('${container} ${title.detail}')?.textContent === ${JSON.stringify(title.name)}`;
 }
 
-function inspectErrors(view: Bun.WebView, retry: string) {
+interface InspectErrorsInput {
+  view: Bun.WebView;
+  retry: string;
+}
+
+function inspectErrors(input: InspectErrorsInput) {
+  const { view, retry } = input;
   return view.evaluate(`(() => {
     const selector = '[data-nav-id=${retry}]';
     const probe = { seen: Boolean(document.querySelector(selector)) };
@@ -141,26 +178,32 @@ function inspectErrors(view: Bun.WebView, retry: string) {
   })()`);
 }
 
-async function assertLeaving(
-  view: Bun.WebView,
-  title: Title,
-  outcome: "leave" | "shared",
-  upstream: ReturnType<typeof titleUpstream>,
-) {
+interface DetailCheckInput<O> {
+  view: Bun.WebView;
+  title: Title;
+  upstream: ReturnType<typeof titleUpstream>;
+  outcome: O;
+}
+
+async function assertLeaving(input: DetailCheckInput<"leave" | "shared">) {
+  const { view, title, outcome, upstream } = input;
   const loading = `[aria-label="${title.loading}"]`;
-  await Promise.all([upstream.started, waitFor(view, `document.querySelector('main ${loading}')`)]);
+  await Promise.all([
+    upstream.started,
+    waitFor({ view, expression: `document.querySelector('main ${loading}')` }),
+  ]);
   if (outcome === "shared")
-    await waitFor(view, `document.querySelector('#detail-observer ${loading}')`);
-  await inspectErrors(view, title.retry);
+    await waitFor({ view, expression: `document.querySelector('#detail-observer ${loading}')` });
+  await inspectErrors({ view, retry: title.retry });
   const leaving = performance.now();
   await view.evaluate("document.querySelector('[data-nav-id=overview]').click()");
-  await waitFor(
+  await waitFor({
     view,
-    `document.querySelector('#home-heading') && !document.querySelector('main ${loading}')`,
-  );
+    expression: `document.querySelector('#home-heading') && !document.querySelector('main ${loading}')`,
+  });
   if (outcome === "shared") {
     upstream.complete();
-    await waitFor(view, fitsRoute(title, "#detail-observer"));
+    await waitFor({ view, expression: fitsRoute({ title, container: "#detail-observer" }) });
     expect(upstream.events).toEqual({ starts: 1, disconnects: 0 });
     expect(await view.evaluate("window.detailErrorProbe.seen")).toBe(false);
     return {};
@@ -172,80 +215,90 @@ async function assertLeaving(
   expect(upstream.events).toEqual({ starts: 1, disconnects: 1 });
   expect(await view.evaluate("window.detailErrorProbe.seen")).toBe(false);
   await view.evaluate("history.back()");
-  await waitFor(view, fitsRoute(title));
+  await waitFor({ view, expression: fitsRoute({ title }) });
   expect(upstream.events).toEqual({ starts: 2, disconnects: 1 });
   return { disconnectMs: disconnected - leaving };
 }
 
-async function assertFailure(
-  view: Bun.WebView,
-  title: Title,
-  outcome: "outage" | "not-found",
-  upstream: ReturnType<typeof titleUpstream>,
-) {
+async function assertFailure(input: DetailCheckInput<Failure>) {
+  const { view, title, outcome, upstream } = input;
   const retry = `document.querySelector('[data-nav-id=${title.retry}]')`;
-  await waitFor(view, retry);
+  await waitFor({ view, expression: retry });
   expect(upstream.events.starts).toBe(1);
   await passRecoveryInterval(view);
-  if (outcome === "not-found") {
+  if (outcome !== "outage") {
     expect(upstream.events.starts).toBe(1);
-    expect(await view.evaluate(`Boolean(${retry})`)).toBe(true);
+    await view.evaluate("document.querySelector('[data-nav-id=overview]').click()");
+    await waitFor({ view, expression: "document.querySelector('#home-heading')" });
+    await view.evaluate("history.back()");
+    await waitFor({ view, expression: retry });
+    await passRecoveryInterval(view);
+    expect(upstream.events.starts).toBe(1);
     await view.evaluate(`${retry}.click()`);
   }
-  await waitFor(view, fitsRoute(title));
+  await waitFor({ view, expression: fitsRoute({ title }) });
   expect(upstream.events.starts).toBe(2);
 }
 
 export const scenarios = titles.flatMap((title) =>
-  (["leave", "shared", "outage", "not-found"] as const).map((outcome): BrowserScenario => ({
-    name: `detail-${title.kind}-${outcome}`,
-    source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
-    async setup({ fileUrl, artifacts }) {
-      const upstream = titleUpstream(title, outcome);
-      const warnings: unknown[] = [];
-      const rpc = HttpRouter.toWebHandler(
-        MediaRpc.layer.pipe(
-          Layer.provideMerge([
-            Layer.succeed(FetchHttpClient.Fetch, upstream.fetch),
-            ConfigProvider.layer(
-              ConfigProvider.fromUnknown({ TMDB_API_ACCESS_TOKEN: "fixture-only" }),
+  (["leave", "shared", "outage", "not-found", "auth", "invalid"] as const).map(
+    (outcome): BrowserScenario => ({
+      name: `detail-${title.kind}-${outcome}`,
+      source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+      setup(input) {
+        const { fileUrl, artifacts } = input;
+        return setupMediaFixture((resources) => {
+          const upstream = titleUpstream({ title, outcome });
+          resources.defer(upstream.stop);
+          const warnings: unknown[] = [];
+          const rpc = HttpRouter.toWebHandler(
+            MediaRpc.layer.pipe(
+              Layer.provideMerge([
+                Layer.succeed(FetchHttpClient.Fetch, upstream.fetch),
+                ConfigProvider.layer(
+                  ConfigProvider.fromUnknown({ TMDB_API_ACCESS_TOKEN: "fixture-only" }),
+                ),
+                Logger.layer([
+                  Logger.make(({ message, logLevel }) => {
+                    if (logLevel === "Warn" || logLevel === "Error") warnings.push(message);
+                  }),
+                ]),
+              ]),
             ),
-            Logger.layer([
-              Logger.make(({ message, logLevel }) => {
-                if (logLevel === "Warn" || logLevel === "Error") warnings.push(message);
-              }),
-            ]),
-          ]),
-        ),
-        { disableLogger: true },
-      );
-      const fixture = serveMediaFixture(fileUrl, rpc.handler);
-      const url = new URL(fixture.url);
-      url.searchParams.set("route", `/${title.route}/${id}`);
-      if (outcome === "shared") url.searchParams.set(`observe-${title.kind}`, String(id));
-      return {
-        url: url.href,
-        async stop() {
-          fixture.stop();
-          await rpc.dispose();
-          await upstream.stop();
-        },
-        async run(view) {
-          const timing =
-            outcome === "leave" || outcome === "shared"
-              ? await assertLeaving(view, title, outcome, upstream)
-              : await assertFailure(view, title, outcome, upstream);
-          expect(warnings).toEqual(
-            outcome === "outage"
-              ? [[`${title.rpc} unavailable`, { reason: "provider-rejection", status: 503 }]]
-              : [],
+            { disableLogger: true },
           );
-          await Bun.write(
-            `${artifacts}/detail-cancellation.json`,
-            JSON.stringify({ ...upstream.events, ...timing, warnings }, null, 2),
-          );
-        },
-      };
-    },
-  })),
+          resources.defer(rpc.dispose);
+          const fixture = serveMediaFixture({ fileUrl, respond: rpc.handler });
+          resources.defer(fixture.stop);
+          const url = new URL(fixture.url);
+          url.searchParams.set("route", `/${title.route}/${id}`);
+          if (outcome === "shared") url.searchParams.set(`observe-${title.kind}`, String(id));
+          return {
+            url: url.href,
+            async run(view) {
+              const timing =
+                outcome === "leave" || outcome === "shared"
+                  ? await assertLeaving({ view, title, outcome, upstream })
+                  : await assertFailure({ view, title, outcome, upstream });
+              if (outcome === "leave" || outcome === "shared" || outcome === "not-found") {
+                expect(warnings).toEqual([]);
+              } else {
+                const { reason, status } = failures[outcome];
+                expect(warnings).toEqual([
+                  [
+                    `${title.rpc} unavailable`,
+                    status === undefined ? { reason } : { reason, status },
+                  ],
+                ]);
+              }
+              await Bun.write(
+                `${artifacts}/detail-cancellation.json`,
+                JSON.stringify({ ...upstream.events, ...timing, warnings }, null, 2),
+              );
+            },
+          };
+        });
+      },
+    }),
+  ),
 );

@@ -1,15 +1,20 @@
 import { Schema } from "effect";
 import { realpath, lstat } from "node:fs/promises";
 
-export interface BrowserScenario {
-  name: string;
-  source: string;
-  setup(input: { fileUrl: string; directory: string; home: string; artifacts: string }): Promise<{
-    url: string;
-    run(view: Bun.WebView): Promise<void>;
-    stop(): void | Promise<void>;
-  }>;
+interface SetupInput {
+  fileUrl: string;
+  directory: string;
+  home: string;
+  artifacts: string;
 }
+
+interface SetupResult {
+  url: string;
+  run(view: Bun.WebView): Promise<void>;
+  stop(): void | Promise<void>;
+}
+
+type SetupScenario = (input: SetupInput) => Promise<SetupResult>;
 
 const SourcePath = Schema.String.check(
   Schema.isPattern(/^apps\/tv\/src\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.browser\.tsx$/),
@@ -20,10 +25,13 @@ const FixturePath = Schema.String.check(
 const ScenarioDeclaration = Schema.Struct({
   name: Schema.String.check(Schema.isPattern(/^[a-z]+(?:-[a-z0-9]+)*$/), Schema.isMaxLength(80)),
   source: SourcePath,
-  setup: Schema.declare((value): value is BrowserScenario["setup"] => typeof value === "function", {
+  setup: Schema.declare((value): value is SetupScenario => typeof value === "function", {
     expected: "a browser scenario setup function",
   }),
 });
+
+export type BrowserScenario = typeof ScenarioDeclaration.Type;
+
 const decodeScenarioPaths = Schema.decodeUnknownSync(
   Schema.Array(Schema.String).check(Schema.isMaxLength(64)),
 );
