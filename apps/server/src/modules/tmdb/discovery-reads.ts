@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Cache, Effect } from "effect";
 import type { DiscoveryInput } from "@homescreen/contracts/media/main";
 import {
   DiscoverMovieResponse,
@@ -27,7 +27,17 @@ export interface DiscoveryReads {
   tvVideos(id: number): Effect.Effect<typeof TvSeriesVideosResponse.Type, TmdbError>;
 }
 
-export function discoveryReads(read: TmdbRead): DiscoveryReads {
+const videoCacheOptions = { capacity: 32, timeToLive: () => 0 };
+
+export const discoveryReads = Effect.fnUntraced(function* (read: TmdbRead) {
+  const movies = yield* Cache.makeWith(
+    (id: number) => read(MovieVideosResponse, { operation: "movie-videos", id }),
+    videoCacheOptions,
+  );
+  const shows = yield* Cache.makeWith(
+    (id: number) => read(TvSeriesVideosResponse, { operation: "tv-videos", id }),
+    videoCacheOptions,
+  );
   return {
     trendingWeek: read(TrendingAllResponse, {
       operation: "trending-week",
@@ -65,11 +75,7 @@ export function discoveryReads(read: TmdbRead): DiscoveryReads {
           },
         }),
     ),
-    movieVideos: Effect.fn("Tmdb.discovery.movieVideos")((id: number) =>
-      read(MovieVideosResponse, { operation: "movie-videos", id }),
-    ),
-    tvVideos: Effect.fn("Tmdb.discovery.tvVideos")((id: number) =>
-      read(TvSeriesVideosResponse, { operation: "tv-videos", id }),
-    ),
-  };
-}
+    movieVideos: Effect.fn("Tmdb.discovery.movieVideos")((id: number) => Cache.get(movies, id)),
+    tvVideos: Effect.fn("Tmdb.discovery.tvVideos")((id: number) => Cache.get(shows, id)),
+  } satisfies DiscoveryReads;
+});
