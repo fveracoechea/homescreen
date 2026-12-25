@@ -1,6 +1,6 @@
 import { afterAll } from "bun:test";
 import { BunHttpServer } from "@effect/platform-bun";
-import { ConfigProvider, Context, Layer, Logger, ManagedRuntime, Schema } from "effect";
+import { ConfigProvider, Context, Layer, Logger, ManagedRuntime, Schema, Tracer } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { MediaRpc } from "./modules/media-rpc/main";
 
@@ -8,6 +8,7 @@ interface MediaHttpOptions {
   token?: string;
   zip?: string;
   logger?: Logger.Logger<unknown, unknown>;
+  tracer?: Tracer.Tracer;
 }
 
 const send = globalThis.fetch;
@@ -17,12 +18,18 @@ export function sendHttp(input: string | URL | Request, init?: RequestInit) {
 }
 
 export function mediaHttp(options?: MediaHttpOptions) {
-  const { token = "synthetic-test-token", zip, logger = Logger.defaultLogger } = options ?? {};
+  const {
+    token = "synthetic-test-token",
+    zip,
+    logger = Logger.defaultLogger,
+    tracer = Tracer.nativeTracer,
+  } = options ?? {};
   const runtime = ManagedRuntime.make(
     HttpRouter.serve(MediaRpc.layer, { disableLogger: true, disableListenLog: true }).pipe(
       Layer.provideMerge(BunHttpServer.layerTest),
       Layer.provide([
         Logger.layer([logger]),
+        Layer.succeed(Tracer.Tracer, tracer),
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({
             TMDB_API_ACCESS_TOKEN: token,
