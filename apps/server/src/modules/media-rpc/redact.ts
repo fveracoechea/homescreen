@@ -1,7 +1,12 @@
 import { Effect } from "effect";
 import { MediaNotFound, MediaUnavailable } from "@homescreen/contracts/media/main";
 
-export function redactRpc<A, E extends { reason: string }, R, Unavailable, Known = never>(
+interface DiagnosticFailure {
+  readonly reason: string;
+  readonly status?: number | undefined;
+}
+
+export function redactRpc<A, E extends DiagnosticFailure, R, Unavailable, Known = never>(
   read: Effect.Effect<A, E, R>,
   procedure: string,
   unavailable: () => Unavailable,
@@ -12,7 +17,11 @@ export function redactRpc<A, E extends { reason: string }, R, Unavailable, Known
       Effect.fnUntraced(function* (error: E) {
         const known = knownFailure?.(error);
         if (known !== undefined) return yield* Effect.fail(known);
-        yield* Effect.logWarning(`${procedure} unavailable`, error.reason);
+        const { reason, status } = error;
+        yield* Effect.logWarning(
+          `${procedure} unavailable`,
+          status === undefined ? { reason } : { reason, status },
+        );
         return yield* Effect.fail(unavailable());
       }),
     ),
@@ -25,14 +34,14 @@ export function redactRpc<A, E extends { reason: string }, R, Unavailable, Known
   );
 }
 
-export function redactMedia<A, E extends { reason: string }, R>(
+export function redactMedia<A, E extends DiagnosticFailure, R>(
   read: Effect.Effect<A, E, R>,
   procedure: string,
 ) {
   return redactRpc(read, procedure, () => new MediaUnavailable());
 }
 
-export function redactDetail<A, E extends { reason: string }, R>(
+export function redactDetail<A, E extends DiagnosticFailure, R>(
   read: Effect.Effect<A, E, R>,
   procedure: "Film" | "Show",
   id: MediaNotFound["id"],
