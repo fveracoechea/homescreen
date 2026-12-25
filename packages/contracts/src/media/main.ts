@@ -24,6 +24,8 @@ export { ShowInput, ShowOutput } from "./show";
 
 export { WeatherOutput, WeatherUnavailable } from "./weather";
 
+export const MediaRecoveryRetry = "retry";
+
 export class MediaRpcs extends RpcGroup.make(
   Rpc.make("Catalog", {
     payload: CatalogInput,

@@ -1,4 +1,4 @@
-import { MediaRpcs } from "@homescreen/contracts/media/main";
+import { MediaRecoveryRetry, MediaRpcs } from "@homescreen/contracts/media/main";
 import { Schema } from "effect";
 
 const decodeProxyConfig = Schema.decodeUnknownSync(
@@ -19,12 +19,14 @@ export function createMediaProxy(port: number) {
         credentials: "omit",
         proxy: false,
       });
+      const allowRecovery = response.headers.get(MediaRpcs.recoveryHeader) === MediaRecoveryRetry;
       return new Response(response.body, {
         status: response.status,
         headers: {
           "content-type": response.headers.get("content-type") ?? "application/octet-stream",
           "cache-control": "no-store",
           "x-content-type-options": "nosniff",
+          ...(allowRecovery ? { [MediaRpcs.recoveryHeader]: MediaRecoveryRetry } : {}),
         },
       });
     } catch {
