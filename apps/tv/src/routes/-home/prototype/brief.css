@@ -1,4 +1,5 @@
-html:root:has(.brief) {
+body:has(.brief) {
+  background: var(--color-ink);
   color-scheme: light;
   --color-ink-rgb: 229, 237, 255;
   --color-ink: rgb(var(--color-ink-rgb));
