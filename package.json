@@ -55,8 +55,7 @@
     "react-dom": "19.3.1",
     "tailwind-variants": "0.3.1",
     "typescript7": "npm:typescript@7.1.2",
-    "vite": "8.4.5",
-    "zod": "4.6.7"
+    "vite": "8.4.5"
   },
   "intent": {
     "skills": [

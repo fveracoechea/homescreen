@@ -5,6 +5,10 @@ export default {
   arrowParens: "always",
   bracketSpacing: true,
   ignorePatterns: [...(oxfmtConfig.ignorePatterns ?? []), "**/*.generated.ts"],
+  overrides: [
+    ...(oxfmtConfig.overrides ?? []),
+    { files: ["**/*.generated.ts"], options: { jsdoc: false } },
+  ],
   printWidth: 100,
   semi: true,
   singleQuote: false,
