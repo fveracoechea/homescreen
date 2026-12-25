@@ -1,0 +1,105 @@
+:root:has(.brief) {
+  color-scheme: light;
+  --color-ink-rgb: 229, 237, 255;
+  --color-ink: rgb(var(--color-ink-rgb));
+  --color-text: #121f53;
+  --color-muted: #42517a;
+  --color-panel: #f8faff;
+  --color-panel-hover: #ffffff;
+  --color-control-track: #d2defb;
+  --color-border: #8799c5;
+  --color-focus: #173fda;
+}
+
+.brief-lead {
+  display: grid;
+  grid-template-columns: 58fr 42fr;
+  align-items: center;
+  max-width: 160rem;
+  margin: 0 auto;
+  padding: 1vw var(--page-gutter) 3vw;
+}
+
+.brief-date,
+.brief-now {
+  font-size: clamp(1.125rem, 1.65vw, 2.5rem);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+
+.brief-date {
+  color: var(--color-focus);
+  font-weight: 650;
+}
+
+.brief-headline {
+  margin: 0.2em 0 0.32em -0.045em;
+  font-size: min(6.75vw, 10rem);
+  font-weight: 750;
+  letter-spacing: -0.071em;
+  line-height: 0.97;
+  text-wrap: balance;
+}
+
+.brief-now {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55em;
+}
+
+.brief-now svg {
+  width: 1.5em;
+  height: 1.5em;
+  color: var(--color-focus);
+}
+
+.brief-now span {
+  margin-inline-start: 0.55em;
+  color: var(--color-muted);
+}
+
+.brief-sky {
+  position: relative;
+  width: 100%;
+  max-width: 61vh;
+  justify-self: end;
+  container-type: inline-size;
+}
+
+.brief-sky svg {
+  width: 100%;
+}
+
+.brief-clock {
+  position: absolute;
+  top: 42%;
+  left: 54.17%;
+  transform: translate(-50%, -50%);
+  font-size: 17cqw;
+  font-weight: 650;
+  letter-spacing: -0.075em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.brief-clock span {
+  font-size: 0.36em;
+  letter-spacing: -0.025em;
+}
+
+@media (max-width: 760px) {
+  .brief-lead {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .brief-headline {
+    font-size: 11vw;
+  }
+
+  .brief-sky {
+    width: 65%;
+    justify-self: center;
+  }
+}
