@@ -6,6 +6,14 @@
   overflow: hidden;
 }
 
+.horizon .home-wallpapers::after {
+  content: "";
+  position: absolute;
+  inset: 30% 0 0;
+  backdrop-filter: blur(clamp(6px, 0.55vw, 14px));
+  mask-image: linear-gradient(transparent, black 36%);
+}
+
 .horizon .home-wallpaper {
   width: 100%;
   height: 100%;
@@ -52,11 +60,14 @@
 }
 
 .horizon .sky-hours {
-  border-top: 1px solid rgb(255 255 255 / 25%);
   padding-top: 2.5vh;
   color: #f0f5fa;
   text-shadow: 0 1px 6px #09111d;
   line-height: 1.15;
+}
+
+.horizon [data-nav-row="app-tiles"] + span {
+  display: none;
 }
 
 @media (max-width: 900px) {
