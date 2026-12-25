@@ -1,8 +1,6 @@
-import { Effect, type Schema } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import { makeProviderCooldown } from "../../lib/provider-cooldown";
-import { classifyProviderFailure } from "../../lib/provider-failure";
-import { ProviderReadMetrics } from "../../lib/provider-read-metrics";
+import { Effect, type Schema, type Scope } from "effect";
+import { HttpClient, type HttpClientError, type HttpClientResponse } from "effect/http";
+import { Provider } from "../provider/main";
 import { OpenMeteoError } from "./errors";
 import { GetV1ForecastResponse } from "./forecast.generated";
 import { SearchLocationsResponse } from "./geocoding.generated";
@@ -20,10 +18,20 @@ export interface ForecastInput {
   readonly days: number;
 }
 
+interface ReadInput<S> {
+  operation: "locate" | "forecast";
+  schema: S;
+  request: Effect.Effect<
+    HttpClientResponse.HttpClientResponse,
+    HttpClientError.HttpClientError,
+    Scope.Scope
+  >;
+}
+
 export const make = Effect.gen(function* () {
   const client = HttpClient.withScope(yield* HttpClient.HttpClient);
-  const cooldowns = { locate: makeProviderCooldown(), forecast: makeProviderCooldown() };
-  const { measure, startReporting } = ProviderReadMetrics.make<"locate" | "forecast">({
+  const cooldowns = { locate: Provider.makeCooldown(), forecast: Provider.makeCooldown() };
+  const { measure, startReporting } = Provider.makeReadMetrics<"locate" | "forecast">({
     prefix: "open_meteo",
     report: "Open-Meteo metrics",
     intervalSetting: "OPEN_METEO_METRICS_LOG_INTERVAL_MS",
@@ -31,38 +39,24 @@ export const make = Effect.gen(function* () {
   yield* startReporting;
 
   function read<S extends Schema.ConstraintDecoder<unknown, never>>(
-    operation: "locate" | "forecast",
-    schema: S,
-    request: ReturnType<typeof client.get>,
+    input: ReadInput<S>,
   ): Effect.Effect<S["Type"], OpenMeteoError> {
-    const cooldown = cooldowns[operation];
-    const measured = measure({
-      operation,
-      request: (recordStatus) =>
-        request.pipe(
-          Effect.tap(({ status }) => recordStatus(status)),
-          Effect.tap(cooldown.observe),
-          Effect.flatMap(HttpClientResponse.filterStatusOk),
-          Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
-          Effect.scoped,
-          Effect.timeout("4 seconds"),
-          Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
-        ),
-    }).pipe(Effect.mapError(classifyProviderFailure));
-    return cooldown.check.pipe(
-      Effect.andThen(measured),
-      Effect.mapError((cause) => new OpenMeteoError(cause)),
-    );
+    return Provider.read({
+      ...input,
+      cooldown: cooldowns[input.operation],
+      measure,
+      timeout: "4 seconds",
+    }).pipe(Effect.mapError((cause) => new OpenMeteoError(cause)));
   }
 
   const locate = Effect.fn("OpenMeteo.locate")(function* (zip: string) {
-    const { results } = yield* read(
-      "locate",
-      SearchLocationsResponse,
-      client.get("https://geocoding-api.open-meteo.com/v1/search", {
+    const { results } = yield* read({
+      operation: "locate",
+      schema: SearchLocationsResponse,
+      request: client.get("https://geocoding-api.open-meteo.com/v1/search", {
         urlParams: { name: zip, countryCode: "US" },
       }),
-    );
+    });
     const coordinates = results?.find(({ postcodes }) => postcodes?.includes(zip));
     if (coordinates?.latitude === undefined || coordinates.longitude === undefined)
       return yield* new OpenMeteoError({ reason: "location-not-found" });
@@ -71,10 +65,10 @@ export const make = Effect.gen(function* () {
 
   const forecast = Effect.fn("OpenMeteo.forecast")((input: ForecastInput) => {
     const { coordinates, days } = input;
-    return read(
-      "forecast",
-      GetV1ForecastResponse,
-      client.get("https://api.open-meteo.com/v1/forecast", {
+    return read({
+      operation: "forecast",
+      schema: GetV1ForecastResponse,
+      request: client.get("https://api.open-meteo.com/v1/forecast", {
         urlParams: {
           ...coordinates,
           current: ["temperature_2m", "weather_code", "is_day"],
@@ -88,7 +82,7 @@ export const make = Effect.gen(function* () {
           forecast_days: days,
         },
       }),
-    );
+    });
   });
   return { locate, forecast } satisfies OpenMeteoShape;
 });

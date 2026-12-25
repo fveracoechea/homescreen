@@ -4,7 +4,7 @@ import { Tmdb } from "../tmdb/main";
 import { cardFields, type CardInput } from "./normalize";
 import { trendingCards } from "./discovery";
 import { discoveryRead } from "./discovery-read";
-import { CatalogError, DiscoveryError } from "./errors";
+import { CatalogError, DiscoveryError, toDiscoveryError } from "./errors";
 import { readFilm } from "./film";
 import { readShow } from "./show-read";
 import type { MediaCatalogShape } from "./main";
@@ -29,14 +29,7 @@ export const make = Effect.gen(function* () {
   }).pipe(
     Effect.withSpan("MediaCatalog.trendingToday"),
     Effect.timeout("8 seconds"),
-    Effect.mapError((cause) => {
-      if (cause._tag === "MediaCatalog.DiscoveryError") return cause;
-      if (cause._tag === "Tmdb.TmdbError")
-        return new DiscoveryError({ reason: cause.reason, status: cause.status });
-      return new DiscoveryError({
-        reason: cause._tag === "TimeoutError" ? "timeout" : "invalid-card",
-      });
-    }),
+    Effect.mapError(toDiscoveryError),
   );
   const decodeCatalog = Schema.decodeUnknownEffect(CatalogOutput);
   const catalog = Effect.fn("MediaCatalog.catalog")(function* (input: typeof CatalogInput.Type) {
@@ -53,7 +46,7 @@ export const make = Effect.gen(function* () {
   return {
     trendingToday,
     catalog,
-    discovery: discoveryRead(tmdb.discovery),
+    discovery: discoveryRead(tmdb),
     film: readFilm(tmdb),
     show: readShow(tmdb),
   } satisfies MediaCatalogShape;

@@ -1,12 +1,10 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { Clock, ConfigProvider, type Context, Effect, Fiber, Layer, Option, Tracer } from "effect";
-import { HttpRouter } from "effect/http";
+import { Clock, type Context, Effect, Fiber, Layer, Option, Tracer } from "effect";
 import { TestClock } from "effect/testing";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
 import { EffectTest } from "./lib/effect-test";
-import { mediaHttp, readRpcSuccess } from "./media-http.test-helper";
-import { MediaRpc } from "./modules/media-rpc/main";
+import { mediaHttp, mediaWebHandler, readRpcSuccess, rpcRequest } from "./media-http.test-helper";
 
 const spans: { name: string; parent: string | undefined }[] = [];
 const request = mediaHttp({
@@ -41,16 +39,8 @@ function fixture(...handlers: HttpHandler[]) {
   );
 }
 
-function discoveryRequest(payload: unknown): RequestInit {
-  return {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ _tag: "Request", id: 0, tag: "Discovery", payload, headers: [] }),
-  };
-}
-
 function post(payload: unknown) {
-  return request("/media/rpc", discoveryRequest(payload));
+  return request("/media/rpc", rpcRequest({ tag: "Discovery", payload }));
 }
 
 test("the streaming rail defaults to US and preserves regional results", async () => {
@@ -187,30 +177,16 @@ async function withVirtualRail(
     context: Context.Context<never>,
   ) => Effect.Effect<void, unknown, TestClock.TestClock>,
 ) {
-  const { handler, dispose } = HttpRouter.toWebHandler(
-    MediaRpc.layer.pipe(
-      Layer.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromUnknown({ TMDB_API_ACCESS_TOKEN: "discovery-rails-test-token" }),
-        ),
-      ),
-    ),
-    { disableLogger: true },
-  );
+  const { call, dispose } = mediaWebHandler({ token: "discovery-rails-test-token" });
   try {
     await EffectTest.run({
       layer: Layer.empty,
       effect: Effect.gen(function* () {
         const context = yield* Effect.context<never>();
-        const read = Effect.promise((signal) =>
-          handler(
-            new Request("http://localhost/media/rpc", {
-              ...discoveryRequest({ section: "trailers", category: "popular" }),
-              signal,
-            }),
-            context,
-          ),
-        );
+        const read = call({
+          tag: "Discovery",
+          payload: { section: "trailers", category: "popular" },
+        });
         yield* check(read, context);
       }),
     });
@@ -505,7 +481,7 @@ test.each([
           const waited = Effect.runPromiseWith(context)(delay, { signal: request.signal });
           starts++;
           videoStarted.resolve();
-          await waited.catch(() => undefined);
+          await waited;
           return scenario.late429 && id === 1
             ? new HttpResponse("private", { status: 429 })
             : HttpResponse.json({ results: [trailer] });

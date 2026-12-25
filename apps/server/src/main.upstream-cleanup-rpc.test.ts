@@ -52,7 +52,7 @@ test.each([
       (input: string | URL | Request, init?: RequestInit) => {
         const url = new URL(input instanceof Request ? input.url : input);
         if (url.pathname === scenario.upstreamPath && init?.signal) signals.push(init.signal);
-        return sendHttp(new URL(`${url.pathname}${url.search}`, upstream.url), init);
+        return sendHttp({ url: new URL(`${url.pathname}${url.search}`, upstream.url), init });
       },
       { preconnect: globalThis.fetch.preconnect },
     ),

@@ -1,11 +1,11 @@
 import { Schema } from "effect";
-import { providerFailureReasons, providerStatus } from "../../lib/provider-failure";
+import { ProviderFailureReason, ProviderStatus } from "../provider/main";
 
 export class TmdbError extends Schema.TaggedError<TmdbError, { readonly brand: unique symbol }>()(
   "Tmdb.TmdbError",
   {
-    reason: Schema.Literals(providerFailureReasons),
-    status: providerStatus,
+    reason: ProviderFailureReason,
+    status: ProviderStatus,
   },
 ) {}
 

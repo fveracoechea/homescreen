@@ -1,24 +1,15 @@
 import { type Cause, Schema } from "effect";
 import type { HttpClientError } from "effect/http";
+import type { ProviderFailureReason } from "./schemas";
 
-export const providerFailureReasons = [
-  "invalid-response",
-  "provider-rejection",
-  "http-client",
-  "timeout",
-  "provider-cooldown",
-] as const;
-
-export const providerStatus = Schema.optional(Schema.Int);
-
-interface ProviderFailure {
-  readonly reason: Exclude<(typeof providerFailureReasons)[number], "provider-cooldown">;
+export interface ProviderFailure {
+  readonly reason: Exclude<typeof ProviderFailureReason.Type, "provider-cooldown">;
   readonly status?: number;
 }
 
 export function classifyProviderFailure(
   error: Schema.SchemaError | HttpClientError.HttpClientError | Cause.TimeoutError,
-): ProviderFailure {
+): ProviderFailure | undefined {
   if (Schema.isSchemaError(error)) return { reason: "invalid-response" };
   if (error._tag === "TimeoutError") return { reason: "timeout" };
 
@@ -30,6 +21,7 @@ export function classifyProviderFailure(
       return { reason: "invalid-response" };
     case "EncodeError":
     case "InvalidUrlError":
+      return undefined;
     case "TransportError":
       return { reason: "http-client" };
   }

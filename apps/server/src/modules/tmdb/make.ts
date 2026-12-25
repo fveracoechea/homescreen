@@ -4,6 +4,7 @@ import { discoveryReads } from "./discovery-reads";
 import { TmdbFilmNotFound, TmdbShowNotFound } from "./errors";
 import type { TmdbShape } from "./main";
 import { english, makeRead } from "./read";
+import { videoReads } from "./videos";
 import {
   MovieCreditsResponse,
   MovieDetailsResponse,
@@ -31,8 +32,10 @@ export const make = Effect.gen(function* () {
     ),
   );
   const read = yield* makeRead(client);
-  const discovery = yield* discoveryReads(read);
-  const trendingToday = read(TrendingAllResponse, {
+  const discovery = discoveryReads(read);
+  const videos = yield* videoReads(read);
+  const trendingToday = read({
+    schema: TrendingAllResponse,
     operation: "trending-today",
     path: "/3/trending/all/day",
     urlParams: english,
@@ -40,7 +43,8 @@ export const make = Effect.gen(function* () {
   const catalog = Effect.fn("Tmdb.catalog")(function* (category: "trending" | "popular") {
     return yield* category === "popular"
       ? discovery.popular
-      : read(TrendingMoviesResponse, {
+      : read({
+          schema: TrendingMoviesResponse,
           operation: "trending-movies",
           path: "/3/trending/movie/week",
           urlParams: english,
@@ -51,17 +55,20 @@ export const make = Effect.gen(function* () {
     const path = `/3/movie/${id}`;
     const related = Effect.all(
       {
-        credits: read(MovieCreditsResponse, {
+        credits: read({
+          schema: MovieCreditsResponse,
           operation: "movie-credits",
           path: `${path}/credits`,
           urlParams: english,
         }),
-        videos: discovery.movieVideos(id),
-        providers: read(MovieWatchProvidersResponse, {
+        videos: videos.movie(id),
+        providers: read({
+          schema: MovieWatchProvidersResponse,
           operation: "movie-providers",
           path: `${path}/watch/providers`,
         }),
-        releases: read(MovieReleaseDatesResponse, {
+        releases: read({
+          schema: MovieReleaseDatesResponse,
           operation: "movie-release-dates",
           path: `${path}/release_dates`,
         }).pipe(Effect.option),
@@ -70,7 +77,12 @@ export const make = Effect.gen(function* () {
     ).pipe(Effect.result);
     const [film, relatedResult] = yield* Effect.all(
       [
-        read(MovieDetailsResponse, { operation: "movie-details", path, urlParams: english }).pipe(
+        read({
+          schema: MovieDetailsResponse,
+          operation: "movie-details",
+          path,
+          urlParams: english,
+        }).pipe(
           Effect.mapError((error) => (error.status === 404 ? new TmdbFilmNotFound() : error)),
         ),
         related,
@@ -85,17 +97,20 @@ export const make = Effect.gen(function* () {
     const path = `/3/tv/${id}`;
     const related = Effect.all(
       {
-        credits: read(TvSeriesAggregateCreditsResponse, {
+        credits: read({
+          schema: TvSeriesAggregateCreditsResponse,
           operation: "tv-credits",
           path: `${path}/aggregate_credits`,
           urlParams: english,
         }),
-        videos: discovery.tvVideos(id),
-        providers: read(TvSeriesWatchProvidersResponse, {
+        videos: videos.show(id),
+        providers: read({
+          schema: TvSeriesWatchProvidersResponse,
           operation: "tv-providers",
           path: `${path}/watch/providers`,
         }),
-        certifications: read(TvSeriesContentRatingsResponse, {
+        certifications: read({
+          schema: TvSeriesContentRatingsResponse,
           operation: "tv-content-ratings",
           path: `${path}/content_ratings`,
         }).pipe(Effect.option),
@@ -104,7 +119,12 @@ export const make = Effect.gen(function* () {
     ).pipe(Effect.result);
     const [show, relatedResult] = yield* Effect.all(
       [
-        read(TvSeriesDetailsResponse, { operation: "tv-details", path, urlParams: english }).pipe(
+        read({
+          schema: TvSeriesDetailsResponse,
+          operation: "tv-details",
+          path,
+          urlParams: english,
+        }).pipe(
           Effect.mapError((error) => (error.status === 404 ? new TmdbShowNotFound() : error)),
         ),
         related,
@@ -119,6 +139,7 @@ export const make = Effect.gen(function* () {
     trendingToday,
     catalog,
     discovery,
+    videos,
     film,
     show,
   } satisfies TmdbShape;

@@ -1,7 +1,7 @@
 import { Clock, Duration, Effect, Result } from "effect";
 import { Headers, type HttpClientResponse } from "effect/http";
 
-export function makeProviderCooldown() {
+export function makeCooldown() {
   let cooldown: { until: bigint; status: number } | undefined;
 
   const check = Effect.gen(function* () {

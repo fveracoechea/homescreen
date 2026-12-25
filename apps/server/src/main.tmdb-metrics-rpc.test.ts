@@ -1,6 +1,8 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { Context, Logger, Metric } from "effect";
-import { mediaHttp, readRpcSuccess } from "./media-http.test-helper";
+import { Context, Effect, Fiber, Layer, Logger, Metric } from "effect";
+import { TestClock } from "effect/testing";
+import { EffectTest } from "./lib/effect-test";
+import { mediaHttp, mediaWebHandler, readRpcSuccess, rpcRequest } from "./media-http.test-helper";
 
 const metrics: Metric.MetricRegistry = new Map();
 const context = Context.make(Metric.MetricRegistry, metrics);
@@ -25,13 +27,21 @@ afterEach(() => {
   mock.restore();
 });
 
-function post(tag: "Discovery" | "Film" | "Show", payload: unknown, signal?: AbortSignal) {
-  return request("/media/rpc", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ _tag: "Request", id: 0, tag, payload, headers: [] }),
-    signal: signal ?? null,
-  });
+function post(input: Parameters<typeof rpcRequest>[0]) {
+  return request("/media/rpc", rpcRequest(input));
+}
+
+async function withVirtualMetrics(
+  check: (
+    call: ReturnType<typeof mediaWebHandler>["call"],
+  ) => Effect.Effect<void, unknown, TestClock.TestClock>,
+) {
+  const { call, dispose } = mediaWebHandler({ metrics, token });
+  try {
+    await EffectTest.run({ layer: Layer.empty, effect: check(call) });
+  } finally {
+    await dispose();
+  }
 }
 
 function fixture(respond: (request: Request) => Response | Promise<Response>) {
@@ -46,15 +56,21 @@ function fixture(respond: (request: Request) => Response | Promise<Response>) {
   );
 }
 
-function metric(id: string, operation: string) {
+interface MetricInput {
+  id: string;
+  operation: string;
+}
+
+function metric(input: MetricInput) {
+  const { id, operation } = input;
   return Metric.snapshotUnsafe(context).find(
     (entry) => entry.id === `tmdb_${id}` && entry.attributes?.operation === operation,
   );
 }
 
-function frequencies(id: string, operation: string) {
-  const entry = metric(id, operation);
-  if (entry?.type !== "Frequency") throw new Error(`Expected ${id} frequency metric`);
+function frequencies(input: MetricInput) {
+  const entry = metric(input);
+  if (entry?.type !== "Frequency") throw new Error(`Expected ${input.id} frequency metric`);
   return Object.fromEntries(entry.state.occurrences);
 }
 
@@ -80,28 +96,42 @@ test("Discovery counts running reads and the peak before recording completed dur
   });
   expect(Metric.snapshotUnsafe(context)).toEqual([]);
 
-  const pending = post("Discovery", { section: "trailers", category: "popular" });
   try {
-    await batch.promise;
-    expect(metric("requests_started", "movie-popular")?.state).toMatchObject({ count: 1 });
-    expect(metric("requests_started", "movie-videos")?.state).toMatchObject({ count: 4 });
-    expect(metric("requests_active", "movie-videos")?.state).toEqual({ value: 4 });
-    expect(metric("requests_active", "total")?.state).toEqual({ value: 4 });
-    expect(metric("request_duration_ms", "movie-videos")).toBeUndefined();
-    await Bun.sleep(40);
+    await withVirtualMetrics((call) =>
+      Effect.gen(function* () {
+        const pending = yield* Effect.forkChild(call({ tag: "Discovery", payload: trailers }));
+        yield* Effect.promise(() => batch.promise);
+        expect(metric({ id: "requests_started", operation: "movie-popular" })?.state).toMatchObject(
+          { count: 1 },
+        );
+        expect(metric({ id: "requests_started", operation: "movie-videos" })?.state).toMatchObject({
+          count: 4,
+        });
+        expect(metric({ id: "requests_active", operation: "movie-videos" })?.state).toEqual({
+          value: 4,
+        });
+        expect(metric({ id: "requests_active", operation: "total" })?.state).toEqual({ value: 4 });
+        expect(metric({ id: "request_duration_ms", operation: "movie-videos" })).toBeUndefined();
+        yield* TestClock.adjust("40 millis");
+        releaseBody.resolve();
+        const response = yield* Fiber.join(pending);
+        expect(yield* Effect.promise(() => readRpcSuccess(response))).toMatchObject({ items: [] });
+      }),
+    );
   } finally {
     releaseBody.resolve();
   }
-  expect(await readRpcSuccess(await pending)).toMatchObject({ items: [] });
-  expect(metric("requests_active", "movie-videos")?.state).toEqual({ value: 0 });
-  expect(metric("requests_active", "total")?.state).toEqual({ value: 0 });
-  expect(metric("requests_peak_active", "movie-videos")?.state).toEqual({ value: 4 });
-  expect(metric("requests_peak_active", "total")?.state).toEqual({ value: 4 });
-  const duration = metric("request_duration_ms", "movie-videos");
+  expect(metric({ id: "requests_active", operation: "movie-videos" })?.state).toEqual({ value: 0 });
+  expect(metric({ id: "requests_active", operation: "total" })?.state).toEqual({ value: 0 });
+  expect(metric({ id: "requests_peak_active", operation: "movie-videos" })?.state).toEqual({
+    value: 4,
+  });
+  expect(metric({ id: "requests_peak_active", operation: "total" })?.state).toEqual({ value: 4 });
+  const duration = metric({ id: "request_duration_ms", operation: "movie-videos" });
   expect(duration?.type).toBe("Histogram");
   if (duration?.type !== "Histogram") throw new Error("Expected a duration histogram");
   expect(duration.state.count).toBe(4);
-  expect(duration.state.min).toBeGreaterThanOrEqual(40);
+  expect(duration.state.min).toBe(40);
 });
 
 const movieId = 876543219;
@@ -143,17 +173,23 @@ test("overlapping Discovery and detail reads count only the shared upstream work
     return titleResponse(pathname);
   });
   const controller = new AbortController();
-  const rail = post("Discovery", trailers, controller.signal).catch((error: unknown) => error);
+  const rail = post({ tag: "Discovery", payload: trailers, signal: controller.signal }).catch(
+    (error: unknown) => error,
+  );
   const upstreamSignal = await railVideo.promise;
-  const film = post("Film", { id: String(movieId) });
-  const series = post("Show", { id: movieId });
+  const film = post({ tag: "Film", payload: { id: String(movieId) } });
+  const series = post({ tag: "Show", payload: { id: movieId } });
   try {
     await detailsStarted.promise;
-    expect(metric("requests_started", "movie-videos")?.state).toMatchObject({ count: 1 });
-    expect(metric("requests_started", "tv-videos")?.state).toMatchObject({ count: 1 });
-    expect(metric("video_overlaps", "movie-videos")).toBeUndefined();
-    expect(metric("video_overlaps", "tv-videos")).toBeUndefined();
-    expect(metric("requests_active", "total")?.state).toEqual({ value: 10 });
+    expect(metric({ id: "requests_started", operation: "movie-videos" })?.state).toMatchObject({
+      count: 1,
+    });
+    expect(metric({ id: "requests_started", operation: "tv-videos" })?.state).toMatchObject({
+      count: 1,
+    });
+    expect(metric({ id: "video_overlaps", operation: "movie-videos" })).toBeUndefined();
+    expect(metric({ id: "video_overlaps", operation: "tv-videos" })).toBeUndefined();
+    expect(metric({ id: "requests_active", operation: "total" })?.state).toEqual({ value: 10 });
     controller.abort();
     expect(await rail).toHaveProperty("name", "AbortError");
     expect(upstreamSignal.aborted).toBe(false);
@@ -164,13 +200,19 @@ test("overlapping Discovery and detail reads count only the shared upstream work
   }
   expect(await readRpcSuccess(await film)).toMatchObject({ film: { id: movieId } });
   expect(await readRpcSuccess(await series)).toMatchObject({ show: { id: movieId } });
-  expect(metric("requests_active", "movie-videos")?.state).toEqual({ value: 0 });
-  expect(metric("requests_active", "tv-videos")?.state).toEqual({ value: 0 });
-  expect(metric("requests_active", "total")?.state).toEqual({ value: 0 });
-  expect(metric("requests_peak_active", "total")?.state).toEqual({ value: 10 });
-  expect(frequencies("request_outcomes", "movie-videos")).toEqual({ success: 1 });
-  expect(await readRpcSuccess(await post("Discovery", trailers))).toMatchObject({ items: [] });
-  expect(metric("requests_started", "movie-videos")?.state).toMatchObject({ count: 2 });
+  expect(metric({ id: "requests_active", operation: "movie-videos" })?.state).toEqual({ value: 0 });
+  expect(metric({ id: "requests_active", operation: "tv-videos" })?.state).toEqual({ value: 0 });
+  expect(metric({ id: "requests_active", operation: "total" })?.state).toEqual({ value: 0 });
+  expect(metric({ id: "requests_peak_active", operation: "total" })?.state).toEqual({ value: 10 });
+  expect(frequencies({ id: "request_outcomes", operation: "movie-videos" })).toEqual({
+    success: 1,
+  });
+  expect(await readRpcSuccess(await post({ tag: "Discovery", payload: trailers }))).toMatchObject({
+    items: [],
+  });
+  expect(metric({ id: "requests_started", operation: "movie-videos" })?.state).toMatchObject({
+    count: 2,
+  });
 });
 
 test("provider failures are counted by bounded reason and status class with redacted diagnostics", async () => {
@@ -192,7 +234,7 @@ test("provider failures are counted by bounded reason and status class with reda
       const { pathname } = new URL(request.url);
       return pathname === movie ? respond() : titleResponse(pathname);
     });
-    const response = await post("Film", filmInput);
+    const response = await post({ tag: "Film", payload: filmInput });
     expect(await response.json()).toEqual([
       {
         _tag: "Exit",
@@ -201,18 +243,18 @@ test("provider failures are counted by bounded reason and status class with reda
       },
     ]);
   }
-  expect(frequencies("request_outcomes", "movie-details")).toEqual({
+  expect(frequencies({ id: "request_outcomes", operation: "movie-details" })).toEqual({
     throttled: 1,
     "http-error": 1,
     "invalid-response": 2,
     "transport-error": 1,
   });
-  expect(frequencies("http_status_class", "movie-details")).toEqual({
+  expect(frequencies({ id: "http_status_class", operation: "movie-details" })).toEqual({
     "2xx": 2,
     "4xx": 1,
     "5xx": 1,
   });
-  expect(metric("requests_active", "total")?.state).toEqual({ value: 0 });
+  expect(metric({ id: "requests_active", operation: "total" })?.state).toEqual({ value: 0 });
   const logged = Promise.withResolvers<string>();
   onReport = logged.resolve;
   const dump = await logged.promise;
@@ -235,11 +277,13 @@ test("provider failures are counted by bounded reason and status class with reda
 
 test("a stalled 200 body counts as a timeout through decode and clears active work", async () => {
   const body = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
   fixture(
     () =>
       new Response(
         new ReadableStream({
           async start(controller) {
+            started.resolve();
             await body.promise;
             controller.close();
           },
@@ -247,17 +291,35 @@ test("a stalled 200 body counts as a timeout through decode and clears active wo
       ),
   );
   try {
-    const response = await post("Discovery", { section: "trending", category: "week" });
-    expect(await response.json()).toMatchObject([
-      { exit: { _tag: "Failure", cause: [{ error: { _tag: "MediaUnavailable" } }] } },
-    ]);
-    expect(frequencies("http_status_class", "trending-week")).toEqual({ "2xx": 1 });
-    expect(frequencies("request_outcomes", "trending-week")).toEqual({ timeout: 1 });
-    expect(metric("requests_active", "total")?.state).toEqual({ value: 0 });
-    const duration = metric("request_duration_ms", "trending-week");
+    await withVirtualMetrics((call) =>
+      Effect.gen(function* () {
+        const stalled = yield* Effect.forkChild(
+          call({
+            tag: "Discovery",
+            payload: { section: "trending", category: "week" },
+          }),
+        );
+        yield* Effect.promise(() => started.promise);
+        yield* TestClock.adjust("4999 millis");
+        expect(metric({ id: "requests_active", operation: "total" })?.state).toEqual({ value: 1 });
+        yield* TestClock.adjust("1 millis");
+        const response = yield* Fiber.join(stalled);
+        expect(yield* Effect.promise(() => response.json())).toMatchObject([
+          { exit: { _tag: "Failure", cause: [{ error: { _tag: "MediaUnavailable" } }] } },
+        ]);
+      }),
+    );
+    expect(frequencies({ id: "http_status_class", operation: "trending-week" })).toEqual({
+      "2xx": 1,
+    });
+    expect(frequencies({ id: "request_outcomes", operation: "trending-week" })).toEqual({
+      timeout: 1,
+    });
+    expect(metric({ id: "requests_active", operation: "total" })?.state).toEqual({ value: 0 });
+    const duration = metric({ id: "request_duration_ms", operation: "trending-week" });
     if (duration?.type !== "Histogram") throw new Error("Expected a duration histogram");
-    expect(duration.state.min).toBeGreaterThanOrEqual(4900);
+    expect(duration.state.min).toBe(5000);
   } finally {
     body.resolve();
   }
-}, 8000);
+});

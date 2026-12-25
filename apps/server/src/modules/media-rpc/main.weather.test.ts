@@ -5,7 +5,7 @@ import { TestClock } from "effect/testing";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
 import { EffectTest } from "../../lib/effect-test";
-import { mediaHttp, readRpcSuccess } from "../../media-http.test-helper";
+import { mediaHttp, readRpcSuccess, rpcRequest } from "../../media-http.test-helper";
 import { MediaRpc } from "./main";
 
 const diagnostics: unknown[] = [];
@@ -26,12 +26,8 @@ afterEach(() => {
   diagnostics.length = 0;
 });
 
-function weatherRequest(payload: unknown = {}): RequestInit {
-  return {
-    method: "POST",
-    headers: { "content-type": "application/json", origin: "null" },
-    body: JSON.stringify({ _tag: "Request", id: 0, tag: "Weather", payload, headers: [] }),
-  };
+function weatherRequest(payload?: unknown) {
+  return rpcRequest({ tag: "Weather", payload });
 }
 
 function readWeatherRpc(payload?: unknown) {
@@ -53,7 +49,14 @@ function mockUpstream(handlers: HttpHandler[]) {
   );
 }
 
-function metricState(metrics: Metric.MetricRegistry, id: string, operation: string) {
+interface MetricStateInput {
+  metrics: Metric.MetricRegistry;
+  id: string;
+  operation: string;
+}
+
+function metricState(input: MetricStateInput) {
+  const { metrics, id, operation } = input;
   return Metric.snapshotUnsafe(Context.make(Metric.MetricRegistry, metrics)).find(
     (entry) => entry.id === `open_meteo_${id}` && entry.attributes?.operation === operation,
   )?.state;
@@ -138,13 +141,17 @@ test("Open-Meteo reports throttling and decode errors without logging or tracing
       const response = await fetchWeather("/media/rpc", weatherRequest());
       expect(await response.json()).toEqual(unavailable);
     }
-    expect(metricState(registry, "http_status_class", "forecast")).toEqual({
+    expect(
+      metricState({ metrics: registry, id: "http_status_class", operation: "forecast" }),
+    ).toEqual({
       occurrences: new Map([
         ["4xx", 1],
         ["2xx", 1],
       ]),
     });
-    expect(metricState(registry, "requests_peak_active", "total")).toEqual({ value: 1 });
+    expect(
+      metricState({ metrics: registry, id: "requests_peak_active", operation: "total" }),
+    ).toEqual({ value: 1 });
     const dump = await Promise.race([
       report.promise,
       Bun.sleep(1500).then(() => {
@@ -213,7 +220,9 @@ test("Weather honors a provider cooldown without waiting or counting a blocked u
         const blocked = yield* refresh;
         expect(yield* Effect.promise(() => blocked.json())).toEqual(unavailable);
         expect(upstream).toHaveBeenCalledTimes(3);
-        expect(metricState(metrics, "requests_started", "forecast")).toMatchObject({ count: 1 });
+        expect(
+          metricState({ metrics, id: "requests_started", operation: "forecast" }),
+        ).toMatchObject({ count: 1 });
         expect(diagnostics).toEqual([
           ["Weather unavailable", { reason: "provider-rejection", status: 503 }],
           ["Weather unavailable", { reason: "provider-cooldown", status: 503 }],
@@ -302,15 +311,21 @@ test("Weather skips upstream until ten minutes elapse, then recovers from a fail
         expect(yield* Effect.promise(() => readRpcSuccess(next))).toMatchObject(weather);
         expect(upstream).toHaveBeenCalledTimes(6);
         expect(diagnostics).toEqual([["Weather unavailable", { reason: "timeout" }]]);
-        expect(metricState(metrics, "requests_started", "locate")).toMatchObject({ count: 3 });
-        expect(metricState(metrics, "request_outcomes", "forecast")).toEqual({
+        expect(metricState({ metrics, id: "requests_started", operation: "locate" })).toMatchObject(
+          { count: 3 },
+        );
+        expect(metricState({ metrics, id: "request_outcomes", operation: "forecast" })).toEqual({
           occurrences: new Map([
             ["timeout", 1],
             ["success", 2],
           ]),
         });
-        expect(metricState(metrics, "requests_active", "total")).toEqual({ value: 0 });
-        expect(metricState(metrics, "request_duration_ms", "forecast")).toMatchObject({
+        expect(metricState({ metrics, id: "requests_active", operation: "total" })).toEqual({
+          value: 0,
+        });
+        expect(
+          metricState({ metrics, id: "request_duration_ms", operation: "forecast" }),
+        ).toMatchObject({
           count: 3,
           max: 4000,
         });

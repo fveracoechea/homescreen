@@ -17,8 +17,10 @@ test("the catalog filters adult titles before applying its page limit", () =>
             popular: unexpectedDiscoveryRead,
             inTheaters: () => unexpectedDiscoveryRead,
             availableMovies: () => unexpectedDiscoveryRead,
-            movieVideos: () => unexpectedDiscoveryRead,
-            tvVideos: () => unexpectedDiscoveryRead,
+          },
+          videos: {
+            movie: () => unexpectedDiscoveryRead,
+            show: () => unexpectedDiscoveryRead,
           },
           catalog: (category) => {
             expect(category).toBe("trending");

@@ -1,9 +1,7 @@
 import { Effect, type Schema } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import { makeProviderCooldown } from "../../lib/provider-cooldown";
-import { classifyProviderFailure } from "../../lib/provider-failure";
+import { HttpClient } from "effect/http";
+import { Provider } from "../provider/main";
 import { TmdbError } from "./errors";
-import { makeReadMetrics } from "./read-metrics";
 
 export const english = { language: "en-US" };
 
@@ -19,60 +17,50 @@ type ReadOperation =
   | "movies-available"
   | "movie-details"
   | "movie-credits"
+  | "movie-videos"
   | "movie-providers"
   | "movie-release-dates"
   | "tv-details"
   | "tv-credits"
+  | "tv-videos"
   | "tv-providers"
   | "tv-content-ratings";
 
-interface ReadInput {
+interface ReadInput<S> {
+  readonly schema: S;
   readonly operation: ReadOperation;
   readonly path: string;
   readonly urlParams?: Record<string, string | number | boolean>;
-}
-
-interface VideoInput {
-  readonly operation: "movie-videos" | "tv-videos";
-  readonly id: number;
+  readonly videoKey?: string | undefined;
 }
 
 export interface TmdbRead {
   <S extends Schema.ConstraintDecoder<unknown, never>>(
-    schema: S,
-    input: ReadInput | VideoInput,
+    input: ReadInput<S>,
   ): Effect.Effect<S["Type"], TmdbError>;
 }
 
 export const makeRead = Effect.fnUntraced(function* (client: HttpClient.HttpClient) {
   const scopedClient = HttpClient.withScope(client);
-  const cooldown = makeProviderCooldown();
-  const { measure, startReporting } = makeReadMetrics();
+  const cooldown = Provider.makeCooldown();
+  const { measure, startReporting } = Provider.makeReadMetrics<ReadOperation>({
+    prefix: "tmdb",
+    report: "TMDB metrics",
+    intervalSetting: "TMDB_METRICS_LOG_INTERVAL_MS",
+    trackVideoOverlap: true,
+  });
   yield* startReporting;
-  const read: TmdbRead = (schema, input) => {
-    const { operation } = input;
-    const kind = operation === "movie-videos" ? "movie" : "tv";
-    const path = "id" in input ? `/3/${kind}/${input.id}/videos` : input.path;
-    const urlParams = "id" in input ? english : input.urlParams;
-    const videoKey = "id" in input ? `${kind}:${input.id}:${english.language}` : undefined;
-    const request = measure({
+  const read: TmdbRead = (input) => {
+    const { operation, path, urlParams, schema, videoKey } = input;
+    return Provider.read({
+      cooldown,
+      measure,
       operation,
+      request: scopedClient.get(path, urlParams ? { urlParams } : undefined),
+      schema,
+      timeout: "5 seconds",
       videoKey,
-      request: (recordStatus) =>
-        scopedClient.get(path, urlParams ? { urlParams } : undefined).pipe(
-          Effect.tap(({ status }) => recordStatus(status)),
-          Effect.tap(cooldown.observe),
-          Effect.flatMap(HttpClientResponse.filterStatusOk),
-          Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
-          Effect.scoped,
-          Effect.timeout("5 seconds"),
-          Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
-        ),
-    }).pipe(Effect.mapError(classifyProviderFailure));
-    return cooldown.check.pipe(
-      Effect.andThen(request),
-      Effect.mapError((cause) => new TmdbError(cause)),
-    );
+    }).pipe(Effect.mapError((cause) => new TmdbError(cause)));
   };
   return read;
 });

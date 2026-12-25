@@ -1,5 +1,5 @@
 import { Cause, Clock, Config, Context, Effect, Exit, Metric, Option, Schema } from "effect";
-import { classifyProviderFailure } from "./provider-failure";
+import { classifyProviderFailure } from "./failure";
 
 type ReadFailure = Parameters<typeof classifyProviderFailure>[0];
 
@@ -8,7 +8,9 @@ function outcome(exit: Exit.Exit<unknown, ReadFailure>) {
   if (Cause.hasDies(exit.cause)) return "defect";
   const error = Cause.findErrorOption(exit.cause);
   if (Option.isNone(error)) return "interrupted";
-  const { reason, status } = classifyProviderFailure(error.value);
+  const failure = classifyProviderFailure(error.value);
+  if (!failure) return "defect";
+  const { reason, status } = failure;
   switch (reason) {
     case "provider-rejection":
       return status === 429 ? "throttled" : "http-error";
@@ -35,21 +37,29 @@ interface ProviderMetrics {
   readonly prefix: "tmdb" | "open_meteo";
   readonly report: string;
   readonly intervalSetting: string;
+  readonly trackVideoOverlap?: boolean;
 }
 
-function make<Operation extends string>({ prefix, report, intervalSetting }: ProviderMetrics) {
+export function makeReadMetrics<Operation extends string>(input: ProviderMetrics) {
+  const { prefix, report, intervalSetting, trackVideoOverlap } = input;
   const started = Metric.counter(`${prefix}_requests_started`, { incremental: true });
   const active = Metric.gauge(`${prefix}_requests_active`);
   const peak = Metric.gauge(`${prefix}_requests_peak_active`);
-  const overlaps = Metric.counter(`${prefix}_video_overlaps`, { incremental: true });
+  const videos = trackVideoOverlap
+    ? {
+        overlaps: Metric.counter(`${prefix}_video_overlaps`, { incremental: true }),
+        active: new Map<string, number>(),
+      }
+    : undefined;
   const outcomes = Metric.frequency(`${prefix}_request_outcomes`);
   const httpStatus = Metric.frequency(`${prefix}_http_status_class`);
   const duration = Metric.histogram(`${prefix}_request_duration_ms`, {
     boundaries: [5, 10, 25, 50, 100, 200, 350, 500, 750, 1000, 1500, 2000, 3500, 5000],
   });
   const metricIds = new Set(
-    [started, active, peak, overlaps, outcomes, httpStatus, duration].map(({ id }) => id),
+    [started, active, peak, outcomes, httpStatus, duration].map(({ id }) => id),
   );
+  if (videos) metricIds.add(videos.overlaps.id);
 
   const logSnapshot = Effect.gen(function* () {
     const registry = yield* Metric.MetricRegistry;
@@ -76,13 +86,9 @@ function make<Operation extends string>({ prefix, report, intervalSetting }: Pro
     );
   }
 
-  const activeVideos = new Map<string, number>();
-  const measure = <A, E extends ReadFailure>({
-    operation,
-    request,
-    videoKey,
-  }: MeasuredRead<Operation, A, E>) =>
-    Effect.uninterruptibleMask((restore) =>
+  function measure<A, E extends ReadFailure>(input: MeasuredRead<Operation, A, E>) {
+    const { operation, request, videoKey } = input;
+    return Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
         const registry = yield* Metric.MetricRegistry;
         const base = Context.make(Metric.MetricRegistry, registry);
@@ -93,10 +99,10 @@ function make<Operation extends string>({ prefix, report, intervalSetting }: Pro
         started.updateUnsafe(1, perOperation);
         start(perOperation);
         start(total);
-        if (videoKey !== undefined) {
-          const inFlight = activeVideos.get(videoKey) ?? 0;
-          if (inFlight > 0) overlaps.updateUnsafe(1, perOperation);
-          activeVideos.set(videoKey, inFlight + 1);
+        if (videos && videoKey !== undefined) {
+          const inFlight = videos.active.get(videoKey) ?? 0;
+          if (inFlight > 0) videos.overlaps.updateUnsafe(1, perOperation);
+          videos.active.set(videoKey, inFlight + 1);
         }
 
         const read = Effect.suspend(() =>
@@ -114,17 +120,17 @@ function make<Operation extends string>({ prefix, report, intervalSetting }: Pro
                 perOperation,
               );
               outcomes.updateUnsafe(outcome(exit), perOperation);
-              if (videoKey !== undefined) {
-                const remaining = (activeVideos.get(videoKey) ?? 1) - 1;
-                if (remaining === 0) activeVideos.delete(videoKey);
-                else activeVideos.set(videoKey, remaining);
+              if (videos && videoKey !== undefined) {
+                const remaining = (videos.active.get(videoKey) ?? 1) - 1;
+                if (remaining === 0) videos.active.delete(videoKey);
+                else videos.active.set(videoKey, remaining);
               }
             }),
           ),
         );
       }),
     );
+  }
+
   return { measure, startReporting };
 }
-
-export const ProviderReadMetrics = { make };

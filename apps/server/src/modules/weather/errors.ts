@@ -1,10 +1,14 @@
 import { Schema } from "effect";
-import { providerFailureReasons, providerStatus } from "../../lib/provider-failure";
+import { ProviderFailureReason, ProviderStatus } from "../provider/main";
 
 export class WeatherError extends Schema.TaggedError<
   WeatherError,
   { readonly brand: unique symbol }
 >()("Weather.WeatherError", {
-  reason: Schema.Literals([...providerFailureReasons, "location-not-found", "incomplete-current"]),
-  status: providerStatus,
+  reason: Schema.Literals([
+    ...ProviderFailureReason.literals,
+    "location-not-found",
+    "incomplete-current",
+  ]),
+  status: ProviderStatus,
 }) {}

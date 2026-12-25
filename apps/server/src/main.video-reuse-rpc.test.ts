@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { mediaHttp, readRpcSuccess, sendHttp } from "./media-http.test-helper";
+import { mediaHttp, readRpcSuccess, rpcRequest, sendHttp } from "./media-http.test-helper";
 
 const request = mediaHttp();
 const titleId = 103;
@@ -16,15 +16,16 @@ const videos = JSON.stringify({
   ],
 });
 
-function post(tag: "Discovery" | "Film", signal?: AbortSignal) {
+interface PostInput {
+  tag: "Discovery" | "Film";
+  signal?: AbortSignal;
+}
+
+function post(input: PostInput) {
+  const { tag, signal } = input;
   const payload =
     tag === "Film" ? { id: String(titleId) } : { section: "trailers", category: "popular" };
-  return request("/media/rpc", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ _tag: "Request", id: 0, tag, payload, headers: [] }),
-    signal: signal ?? null,
-  });
+  return request("/media/rpc", rpcRequest({ tag, payload, signal }));
 }
 
 test.each([
@@ -76,17 +77,19 @@ test.each([
       Object.assign(
         (input: string | URL | Request, init?: RequestInit) => {
           const url = new URL(input instanceof Request ? input.url : input);
-          return sendHttp(new URL(`${url.pathname}${url.search}`, upstream.url), init);
+          return sendHttp({ url: new URL(`${url.pathname}${url.search}`, upstream.url), init });
         },
         { preconnect: globalThis.fetch.preconnect },
       ),
     );
     const discovery = new AbortController();
     const detail = new AbortController();
-    const cancelled = post("Discovery", discovery.signal).catch((error: unknown) => error);
+    const cancelled = post({ tag: "Discovery", signal: discovery.signal }).catch(
+      (error: unknown) => error,
+    );
     try {
       const body = await stream.promise;
-      const film = post("Film", detail.signal).catch((error: unknown) => error);
+      const film = post({ tag: "Film", signal: detail.signal }).catch((error: unknown) => error);
       await filmStarted.promise;
       discovery.abort();
       expect(await cancelled).toHaveProperty("name", "AbortError");
@@ -95,7 +98,9 @@ test.each([
         expect(await film).toHaveProperty("name", "AbortError");
         expect(await Promise.race([disconnected.promise, Bun.sleep(1_000)])).toBe(true);
         expect(starts).toBe(1);
-        expect(await readRpcSuccess(await post("Film"))).toMatchObject({ film: { id: titleId } });
+        expect(await readRpcSuccess(await post({ tag: "Film" }))).toMatchObject({
+          film: { id: titleId },
+        });
         expect(starts).toBe(2);
       } else {
         body.enqueue(videos.slice(1));
