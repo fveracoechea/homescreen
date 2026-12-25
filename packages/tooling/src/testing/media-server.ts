@@ -25,13 +25,16 @@ export async function fixtureMedia(path: string, fileUrl: string) {
   if (await asset.exists()) return new Response(asset);
 }
 
-export function serveMediaFixture(fileUrl: string) {
+export function serveMediaFixture(
+  fileUrl: string,
+  respond: (request: Request) => Promise<Response> = mediaResponse,
+) {
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     async fetch(request) {
       const url = new URL(request.url);
-      if (url.pathname === "/media/rpc") return mediaResponse(request);
+      if (url.pathname === "/media/rpc") return respond(request);
       const path = url.pathname === "/" ? "/index.html" : url.pathname;
       const media = await fixtureMedia(path, fileUrl);
       if (media) return media;
