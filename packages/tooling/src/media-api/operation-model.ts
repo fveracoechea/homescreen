@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { defineTransformer } from "orval";
+import { preserveIntegers } from "../openapi/preserve-integers";
 
 const Fields = Schema.Record(Schema.String, Schema.mutableKey(Schema.Unknown));
 const decodeFields = Schema.decodeUnknownSync(Fields);
@@ -23,23 +24,8 @@ export const transformDocument = defineTransformer((spec) => {
 
 export const transformEffectDocument = defineTransformer((spec) => {
   const corrected = transformDocument(spec);
-  return Object.assign(corrected, numericBounds(corrected));
+  return Object.assign(corrected, preserveIntegers(corrected));
 });
-
-/** Orval's Effect output emits Schema.Number for both OpenAPI numeric types. */
-function numericBounds(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(numericBounds);
-  if (value === null || typeof value !== "object") return value;
-  const result = Object.fromEntries(
-    Object.entries(decodeFields(value)).map(([key, child]) => [key, numericBounds(child)]),
-  );
-  if (result.type === "integer") {
-    result.multipleOf ??= 1;
-    result.minimum ??= Number.MIN_SAFE_INTEGER;
-    result.maximum ??= Number.MAX_SAFE_INTEGER;
-  }
-  return result;
-}
 
 const catalogReads = new Set([
   "movie-details",
