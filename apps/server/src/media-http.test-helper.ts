@@ -1,6 +1,15 @@
 import { afterAll } from "bun:test";
 import { BunHttpServer } from "@effect/platform-bun";
-import { ConfigProvider, Context, Layer, Logger, ManagedRuntime, Metric, Schema } from "effect";
+import {
+  ConfigProvider,
+  Context,
+  Layer,
+  Logger,
+  ManagedRuntime,
+  Metric,
+  Schema,
+  Tracer,
+} from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { MediaRpc } from "./modules/media-rpc/main";
 
@@ -10,6 +19,7 @@ interface MediaHttpOptions {
   logger?: Logger.Logger<unknown, unknown>;
   metrics?: Metric.MetricRegistry;
   tmdbMetricsLogIntervalMs?: number;
+  tracer?: Tracer.Tracer;
 }
 
 export function mediaHttp(options?: MediaHttpOptions) {
@@ -19,6 +29,7 @@ export function mediaHttp(options?: MediaHttpOptions) {
     logger = Logger.defaultLogger,
     metrics = new Map(),
     tmdbMetricsLogIntervalMs,
+    tracer = Tracer.nativeTracer,
   } = options ?? {};
   const send = globalThis.fetch;
   const runtime = ManagedRuntime.make(
@@ -27,6 +38,7 @@ export function mediaHttp(options?: MediaHttpOptions) {
       Layer.provide([
         Logger.layer([logger]),
         Layer.succeed(Metric.MetricRegistry, metrics),
+        Layer.succeed(Tracer.Tracer, tracer),
         ConfigProvider.layer(
           ConfigProvider.fromUnknown({
             TMDB_API_ACCESS_TOKEN: token,
