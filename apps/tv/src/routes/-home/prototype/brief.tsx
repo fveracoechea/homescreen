@@ -1,5 +1,4 @@
 import type { PrototypeProps } from "./model";
-import "./brief.css";
 
 function forecast(props: PrototypeProps) {
   const { current, hours } = props;

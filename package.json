@@ -8,6 +8,7 @@
   ],
   "type": "module",
   "scripts": {
+    "prototype": "PORT=3015 MEDIA_PORT=${MEDIA_PORT:-3004} bun run --filter @homescreen/tv dev",
     "app-server:start": "bun run --filter @homescreen/server start",
     "media-api:generate": "bun packages/tooling/src/media-api/generate.ts",
     "weather-api:generate": "bun packages/tooling/src/weather-api/generate.ts",

@@ -1,4 +1,4 @@
-:root:has(.brief) {
+html:root:has(.brief) {
   color-scheme: light;
   --color-ink-rgb: 229, 237, 255;
   --color-ink: rgb(var(--color-ink-rgb));

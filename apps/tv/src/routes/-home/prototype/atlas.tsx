@@ -1,5 +1,4 @@
 import type { PrototypeProps } from "./model";
-import "./atlas.css";
 
 export function Atlas(props: PrototypeProps) {
   const { clock, period, date, current, days, children } = props;
@@ -27,7 +26,7 @@ export function Atlas(props: PrototypeProps) {
           {days.map(({ day, Icon, label, low, high }) => (
             <li key={day}>
               <span>{day}</span>
-              <Icon role="img" aria-label={label} strokeWidth={1.8} />
+              <Icon aria-label={label} strokeWidth={1.8} />
               <span className="atlas-low">
                 <span className="sr-only">Low </span>
                 {low}°

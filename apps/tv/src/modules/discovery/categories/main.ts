@@ -35,6 +35,7 @@ export type HomeCategories = Required<{
 }>;
 
 export const categories = {
+  fields: homeSearch.fields,
   tabs: { trending, trailers, popular },
   search: Schema.toStandardSchemaV1(homeSearch),
   resolve(search: CategorySearch): HomeCategories {

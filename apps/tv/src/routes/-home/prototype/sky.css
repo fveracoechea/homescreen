@@ -68,6 +68,25 @@ body:has(.sky-home) {
   color: #ffd595;
 }
 
+@media (min-width: 1000px) and (min-aspect-ratio: 17/10) {
+  .sky-now {
+    min-height: 17vw;
+    gap: 0.65vw;
+  }
+
+  .sky-art {
+    height: 32vw;
+  }
+
+  .sky-clock {
+    font-size: 8vw;
+  }
+
+  .sky-home {
+    padding-bottom: 1vw;
+  }
+}
+
 .sky-hours {
   display: grid;
   grid-template-columns: repeat(12, 1fr);

@@ -1,5 +1,4 @@
 import type { PrototypeProps } from "./model";
-import "./dial.css";
 
 const ticks = Array.from({ length: 60 }, (_, minute) => minute * 6);
 
@@ -13,7 +12,6 @@ export function Dial(props: PrototypeProps) {
     <div className="dial-home">
       <section className="dial-panel" aria-label="Time and weather">
         <div>
-          <h1 className="sr-only">Home</h1>
           <div className="dial-display">
             {clock} <span>{period}</span>
           </div>

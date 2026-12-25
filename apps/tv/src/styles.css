@@ -1,3 +1,9 @@
+@import "./routes/-home/prototype/sky.css";
+@import "./routes/-home/prototype/brief.css";
+@import "./routes/-home/prototype/atlas.css";
+@import "./routes/-home/prototype/dial.css";
+@import "./routes/-home/prototype/cinema.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

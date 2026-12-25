@@ -1,5 +1,4 @@
 import type { PrototypeProps } from "./model";
-import "./sky.css";
 
 function AlpineLight() {
   return (
@@ -155,7 +154,7 @@ export function Sky(props: PrototypeProps) {
           {hours.map(({ time, temp, Icon, label }) => (
             <li key={time}>
               {time}
-              <Icon role="img" aria-label={label} strokeWidth={1.8} />
+              <Icon aria-label={label} strokeWidth={1.8} />
               <strong>{temp}°</strong>
             </li>
           ))}

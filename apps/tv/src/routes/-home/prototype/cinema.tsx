@@ -1,7 +1,6 @@
 import { Page } from "../../../components/layout/layout";
 import { nordWallpapers } from "../../../design-tokens/theme";
 import type { PrototypeProps } from "./model";
-import "./cinema.css";
 
 export function Cinema(props: PrototypeProps) {
   const { clock, period, date, current, hours, children } = props;
@@ -28,7 +27,7 @@ export function Cinema(props: PrototypeProps) {
           {later.map(({ time, Icon, temp, label }) => (
             <div className="cinema-later" key={time}>
               <div>
-                <Icon aria-label={label} role="img" strokeWidth={1.6} />
+                <Icon aria-label={label} strokeWidth={1.6} />
                 {temp}°
               </div>
               <p>{time}</p>

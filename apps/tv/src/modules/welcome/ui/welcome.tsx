@@ -47,7 +47,7 @@ function subscribeToMinute(notify: () => void) {
   };
 }
 
-export function Greeting() {
+export function useClock() {
   const timestamp = useSyncExternalStore(subscribeToMinute, readMinute);
   const now = new Date(timestamp);
   const parts = timeFormat.formatToParts(now);
@@ -57,6 +57,11 @@ export function Greeting() {
     .join("")
     .trim();
   const period = parts.find(({ type }) => type === "dayPeriod")?.value;
+  return { timestamp, now, digits, period: period ?? "", date: dateFormat.format(now) };
+}
+
+export function Greeting() {
+  const { timestamp, now, digits, period, date } = useClock();
   return (
     <Page data-slot="home-welcome-content" className={classes.page()}>
       <section
@@ -73,7 +78,7 @@ export function Greeting() {
             <span className={classes.period()}>{period}</span>
           </time>
           <Text as="p" size="caption" tone="muted" className={classes.date()} data-slot="home-date">
-            {dateFormat.format(now)}
+            {date}
           </Text>
         </div>
         <Suspense fallback={null}>
