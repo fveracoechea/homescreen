@@ -35,7 +35,7 @@ test.each([
   async ({ cancelFilm }) => {
     const stream = Promise.withResolvers<ReadableStreamDefaultController<string>>();
     const filmStarted = Promise.withResolvers<void>();
-    const disconnected = Promise.withResolvers<void>();
+    const disconnected = Promise.withResolvers<true>();
     let starts = 0;
     const upstream = Bun.serve({
       hostname: "127.0.0.1",
@@ -63,7 +63,7 @@ test.each([
                   stream.resolve(controller);
                 },
                 cancel() {
-                  disconnected.resolve();
+                  disconnected.resolve(true);
                 },
               }),
             );
@@ -93,7 +93,7 @@ test.each([
       if (cancelFilm) {
         detail.abort();
         expect(await film).toHaveProperty("name", "AbortError");
-        await disconnected.promise;
+        expect(await Promise.race([disconnected.promise, Bun.sleep(1_000)])).toBe(true);
         expect(starts).toBe(1);
         expect(await readRpcSuccess(await post("Film"))).toMatchObject({ film: { id: titleId } });
         expect(starts).toBe(2);
