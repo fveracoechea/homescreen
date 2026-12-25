@@ -43,10 +43,11 @@ export interface TmdbRead {
   ): Effect.Effect<S["Type"], TmdbError>;
 }
 
-export function makeRead(client: HttpClient.HttpClient): TmdbRead {
+export const makeRead = Effect.fnUntraced(function* (client: HttpClient.HttpClient) {
   const scopedClient = HttpClient.withScope(client);
-  const measure = makeReadMetrics();
-  return (schema, input) => {
+  const { measure, startReporting } = makeReadMetrics();
+  yield* startReporting;
+  const read: TmdbRead = (schema, input) => {
     const { operation } = input;
     const kind = operation === "movie-videos" ? "movie" : "tv";
     const path = "id" in input ? `/3/${kind}/${input.id}/videos` : input.path;
@@ -66,4 +67,5 @@ export function makeRead(client: HttpClient.HttpClient): TmdbRead {
         ),
     }).pipe(Effect.mapError((cause) => new TmdbError(classifyProviderFailure(cause))));
   };
-}
+  return read;
+});

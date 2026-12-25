@@ -4,7 +4,6 @@ import { discoveryReads } from "./discovery-reads";
 import { TmdbFilmNotFound, TmdbShowNotFound } from "./errors";
 import type { TmdbShape } from "./main";
 import { english, makeRead } from "./read";
-import { startReadMetricsReporting } from "./read-metrics";
 import {
   MovieCreditsResponse,
   MovieDetailsResponse,
@@ -31,8 +30,7 @@ export const make = Effect.gen(function* () {
       ),
     ),
   );
-  yield* startReadMetricsReporting;
-  const read = makeRead(client);
+  const read = yield* makeRead(client);
   const discovery = discoveryReads(read);
   const trendingToday = read(TrendingAllResponse, {
     operation: "trending-today",

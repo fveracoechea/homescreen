@@ -1,5 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { ConfigProvider, Effect, Fiber, Layer, Logger } from "effect";
+import { ConfigProvider, Context, Effect, Fiber, Layer, Logger, Metric, Tracer } from "effect";
 import { HttpRouter } from "effect/http";
 import { TestClock } from "effect/testing";
 import { getResponse, type HttpHandler } from "msw";
@@ -13,6 +13,7 @@ const logger = Logger.make(({ logLevel, message }) => {
   if (logLevel === "Warn" || logLevel === "Error") diagnostics.push(message);
 });
 const request = mediaHttp({ zip: "02139", logger });
+const disabledRequest = mediaHttp({ logger });
 const unavailable = [
   {
     _tag: "Exit",
@@ -52,6 +53,23 @@ function mockUpstream(handlers: HttpHandler[]) {
   );
 }
 
+function metricState(metrics: Metric.MetricRegistry, id: string, operation: string) {
+  return Metric.snapshotUnsafe(Context.make(Metric.MetricRegistry, metrics)).find(
+    (entry) => entry.id === `open_meteo_${id}` && entry.attributes?.operation === operation,
+  )?.state;
+}
+
+test("disabled Weather returns null without contacting Open-Meteo", async () => {
+  const upstream = mockUpstream([]);
+  try {
+    const response = await disabledRequest("/media/rpc", weatherRequest());
+    expect(await readRpcSuccess(response)).toEqual({ weather: null });
+    expect(upstream).not.toHaveBeenCalled();
+  } finally {
+    upstream.mockRestore();
+  }
+});
+
 test("provider failures do not expose the upstream error or ZIP and do not cache the failure", async () => {
   const upstream = mockUpstream([
     http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
@@ -74,7 +92,79 @@ test("provider failures do not expose the upstream error or ZIP and do not cache
   }
 });
 
-test("Weather reports a provider timeout once and the next refresh succeeds", async () => {
+test("Open-Meteo reports throttling and decode errors without logging or tracing private inputs", async () => {
+  const zip = "94309";
+  const latitude = "42.123456";
+  const longitude = "-71.654321";
+  const payload = "private-forecast-field";
+  const registry: Metric.MetricRegistry = new Map();
+  const report = Promise.withResolvers<string>();
+  const spans: Tracer.Span[] = [];
+  const logged: unknown[] = [];
+  const fetchWeather = mediaHttp({
+    zip,
+    metrics: registry,
+    openMeteoMetricsLogIntervalMs: 100,
+    logger: Logger.make(({ message }) => {
+      logged.push(message);
+      if (Array.isArray(message) && message[0] === "Open-Meteo metrics") {
+        const dump: unknown = message[1];
+        if (typeof dump === "string" && dump.includes("invalid-response")) report.resolve(dump);
+      }
+    }),
+    tracer: Tracer.make({
+      span(options) {
+        const span = new Tracer.NativeSpan(options);
+        spans.push(span);
+        return span;
+      },
+    }),
+  });
+  const upstream = mockUpstream([
+    http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
+      HttpResponse.json({
+        results: [{ postcodes: [zip], latitude: Number(latitude), longitude: Number(longitude) }],
+      }),
+    ),
+    http.get(
+      "https://api.open-meteo.com/v1/forecast",
+      () => HttpResponse.text(payload, { status: 429 }),
+      { once: true },
+    ),
+    http.get("https://api.open-meteo.com/v1/forecast", () => HttpResponse.text(payload)),
+  ]);
+  try {
+    for (let read = 0; read < 2; read++) {
+      const response = await fetchWeather("/media/rpc", weatherRequest());
+      expect(await response.json()).toEqual(unavailable);
+    }
+    expect(metricState(registry, "http_status_class", "forecast")).toEqual({
+      occurrences: new Map([
+        ["4xx", 1],
+        ["2xx", 1],
+      ]),
+    });
+    expect(metricState(registry, "requests_peak_active", "total")).toEqual({ value: 1 });
+    const dump = await Promise.race([
+      report.promise,
+      Bun.sleep(1500).then(() => {
+        throw new Error("Open-Meteo did not report the invalid response");
+      }),
+    ]);
+    expect(dump).toContain("throttled");
+    const telemetry = JSON.stringify({
+      logged,
+      spans: spans.map(({ name, attributes }) => ({ name, attributes: [...attributes] })),
+    });
+    for (const secret of [zip, latitude, longitude, "open-meteo.com", payload]) {
+      expect(telemetry).not.toContain(secret);
+    }
+  } finally {
+    upstream.mockRestore();
+  }
+});
+
+test("Weather skips upstream until ten minutes elapse, then recovers from a failed refresh", async () => {
   const forecastStarted = Promise.withResolvers<AbortSignal>();
   const forecastAborted = Promise.withResolvers<void>();
   const releaseForecast = Promise.withResolvers<void>();
@@ -87,6 +177,7 @@ test("Weather reports a provider timeout once and the next refresh succeeds", as
     http.get("https://geocoding-api.open-meteo.com/v1/search", () =>
       HttpResponse.json({ results: [{ postcodes: ["02139"], latitude: 42, longitude: -71 }] }),
     ),
+    http.get("https://api.open-meteo.com/v1/forecast", () => forecast.clone(), { once: true }),
     http.get(
       "https://api.open-meteo.com/v1/forecast",
       async ({ request }) => {
@@ -112,14 +203,23 @@ test("Weather reports a provider timeout once and the next refresh succeeds", as
     ),
     { disableLogger: true },
   );
+  const metrics: Metric.MetricRegistry = new Map();
   try {
     await EffectTest.run({
-      layer: Logger.layer([logger]),
+      layer: Layer.merge(Logger.layer([logger]), Layer.succeed(Metric.MetricRegistry, metrics)),
       effect: Effect.gen(function* () {
         const context = yield* Effect.context<never>();
         const refresh = Effect.promise(() =>
           handler(new Request("http://localhost/media/rpc", weatherRequest()), context),
         );
+        const weather = { weather: { temperatureF: 48 } };
+        const cold = yield* refresh;
+        expect(yield* Effect.promise(() => readRpcSuccess(cold))).toMatchObject(weather);
+        yield* TestClock.adjust("599999 millis");
+        const hit = yield* refresh;
+        expect(yield* Effect.promise(() => readRpcSuccess(hit))).toMatchObject(weather);
+        expect(upstream).toHaveBeenCalledTimes(2);
+        yield* TestClock.adjust("1 millis");
         const stalled = yield* Effect.forkChild(refresh);
         const signal = yield* Effect.promise(() => forecastStarted.promise);
         yield* TestClock.adjust("3999 millis");
@@ -130,10 +230,21 @@ test("Weather reports a provider timeout once and the next refresh succeeds", as
         expect(response.status).toBe(200);
         expect(yield* Effect.promise(() => response.json())).toEqual(unavailable);
         const next = yield* refresh;
-        expect(yield* Effect.promise(() => readRpcSuccess(next))).toMatchObject({
-          weather: { temperatureF: 48 },
-        });
+        expect(yield* Effect.promise(() => readRpcSuccess(next))).toMatchObject(weather);
+        expect(upstream).toHaveBeenCalledTimes(6);
         expect(diagnostics).toEqual([["Weather unavailable", { reason: "timeout" }]]);
+        expect(metricState(metrics, "requests_started", "locate")).toMatchObject({ count: 3 });
+        expect(metricState(metrics, "request_outcomes", "forecast")).toEqual({
+          occurrences: new Map([
+            ["timeout", 1],
+            ["success", 2],
+          ]),
+        });
+        expect(metricState(metrics, "requests_active", "total")).toEqual({ value: 0 });
+        expect(metricState(metrics, "request_duration_ms", "forecast")).toMatchObject({
+          count: 3,
+          max: 4000,
+        });
       }),
     });
   } finally {
