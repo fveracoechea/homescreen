@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { startDev } from "./dev";
+import { createMediaProxy } from "./media-proxy";
 
 test("the local preview forwards only admitted RPC posts to its media server", async () => {
   const calls: string[] = [];
@@ -44,5 +45,22 @@ test("the local preview forwards only admitted RPC posts to its media server", a
     }
   } finally {
     await upstream.stop(true);
+  }
+});
+
+test("dev and proxy options reject invalid ports while only the preview accepts zero", async () => {
+  for (const port of [-1, 1.5, 65536, Number.NaN, Number.POSITIVE_INFINITY]) {
+    await expect(startDev(port, 1)).rejects.toThrow(/"PORT"/);
+    expect(() => createMediaProxy(port)).toThrow(/"MEDIA_PORT"/);
+  }
+  expect(() => createMediaProxy(0)).toThrow();
+  expect(() => createMediaProxy(1)).not.toThrow();
+  expect(() => createMediaProxy(65535)).not.toThrow();
+
+  const preview = await startDev(0);
+  try {
+    expect(Number(preview.url.port)).toBeGreaterThan(0);
+  } finally {
+    await preview.stop();
   }
 });

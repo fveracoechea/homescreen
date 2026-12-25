@@ -1,5 +1,8 @@
 import { expect } from "bun:test";
-import { z } from "zod";
+import { Schema } from "effect";
+
+const decodeNumber = Schema.decodeUnknownSync(Schema.Finite);
+const decodePoint = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Finite, y: Schema.Finite }));
 
 async function waitFor(view: Bun.WebView, expression: string) {
   await view.evaluate(
@@ -90,8 +93,8 @@ export async function assertDetails(input: AssertDetailsInput) {
   const cast = "document.querySelector('ol[aria-labelledby=cast-heading]')";
   expect(await view.evaluate(`getComputedStyle(${cast}.parentElement).overflowX`)).toBe("clip");
   await view.evaluate("document.querySelector('[data-nav-row=cast]').focus({preventScroll:true})");
-  const vertical = z.number().parse(await view.evaluate("scrollY"));
-  const count = z.number().parse(await view.evaluate(`${cast}.children.length-1`));
+  const vertical = decodeNumber(await view.evaluate("scrollY"));
+  const count = decodeNumber(await view.evaluate(`${cast}.children.length-1`));
   expect(count).toBeGreaterThan(1);
   for (let index = 1; index < count; index += 1) await view.press("ArrowRight");
   await waitFor(
@@ -118,13 +121,11 @@ export async function assertDetails(input: AssertDetailsInput) {
   await view.scroll(0, -120);
   await waitFor(view, `scrollY<${vertical}`);
   const transform = await view.evaluate(`getComputedStyle(${cast}).transform`);
-  const point = z
-    .object({ x: z.number(), y: z.number() })
-    .parse(
-      await view.evaluate(
-        `(()=>{const r=${cast}.parentElement.getBoundingClientRect();return {x:r.right-40,y:r.top+80}})()`,
-      ),
-    );
+  const point = decodePoint(
+    await view.evaluate(
+      `(()=>{const r=${cast}.parentElement.getBoundingClientRect();return {x:r.right-40,y:r.top+80}})()`,
+    ),
+  );
   await view.cdp("Input.dispatchMouseEvent", {
     type: "mouseWheel",
     x: point.x,

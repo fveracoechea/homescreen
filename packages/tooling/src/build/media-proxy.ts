@@ -1,8 +1,13 @@
-import { z } from "zod";
 import { MediaRpcs } from "@homescreen/contracts/media/main";
+import { Schema } from "effect";
+
+const decodeProxyConfig = Schema.decodeUnknownSync(
+  Schema.Struct({ MEDIA_PORT: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 })) }),
+);
 
 export function createMediaProxy(port: number) {
-  const url = `http://127.0.0.1:${z.int().min(1).max(65535).parse(port)}${MediaRpcs.path}`;
+  const { MEDIA_PORT } = decodeProxyConfig({ MEDIA_PORT: port });
+  const url = `http://127.0.0.1:${MEDIA_PORT}${MediaRpcs.path}`;
   return async function read(body: ArrayBuffer, signal: AbortSignal) {
     try {
       const response = await fetch(url, {

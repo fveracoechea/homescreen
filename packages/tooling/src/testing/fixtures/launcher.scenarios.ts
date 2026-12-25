@@ -1,5 +1,10 @@
 import { expect } from "bun:test";
-import { z } from "zod";
+import { Schema } from "effect";
+
+const decodeRequest = Schema.decodeUnknownSync(
+  Schema.Struct({ data: Schema.Struct({ request: Schema.Struct({ url: Schema.String }) }) }),
+);
+const decodeScript = Schema.decodeUnknownSync(Schema.Struct({ identifier: Schema.String }));
 
 const key = "homescreen.launcher.favorites";
 const names =
@@ -68,9 +73,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('#add-apps')!==null");
   const requests: string[] = [];
   function request(event: Event) {
-    const parsed = z
-      .object({ data: z.object({ request: z.object({ url: z.string() }) }) })
-      .parse(event);
+    const parsed = decodeRequest(event);
     if (/^https?:/.test(parsed.data.request.url)) requests.push(parsed.data.request.url);
   }
 
@@ -249,7 +252,7 @@ async function recovery(view: Bun.WebView, artifacts: string) {
   await view.reload();
   await waitFor(view, `${names}.length===2`);
   expect(await view.evaluate(names)).toEqual(["Netflix", "Peacock"]);
-  const script = z.object({ identifier: z.string() }).parse(
+  const script = decodeScript(
     await view.cdp("Page.addScriptToEvaluateOnNewDocument", {
       source:
         "Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Synthetic denial','SecurityError')}})",
