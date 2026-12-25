@@ -19,6 +19,7 @@ interface MediaHttpOptions {
   logger?: Logger.Logger<unknown, unknown>;
   metrics?: Metric.MetricRegistry;
   tmdbMetricsLogIntervalMs?: number;
+  openMeteoMetricsLogIntervalMs?: number;
   tracer?: Tracer.Tracer;
 }
 
@@ -35,6 +36,7 @@ export function mediaHttp(options?: MediaHttpOptions) {
     logger = Logger.defaultLogger,
     metrics = new Map(),
     tmdbMetricsLogIntervalMs,
+    openMeteoMetricsLogIntervalMs,
     tracer = Tracer.nativeTracer,
   } = options ?? {};
   const runtime = ManagedRuntime.make(
@@ -51,6 +53,9 @@ export function mediaHttp(options?: MediaHttpOptions) {
             ...(tmdbMetricsLogIntervalMs === undefined
               ? {}
               : { TMDB_METRICS_LOG_INTERVAL_MS: tmdbMetricsLogIntervalMs }),
+            ...(openMeteoMetricsLogIntervalMs === undefined
+              ? {}
+              : { OPEN_METEO_METRICS_LOG_INTERVAL_MS: openMeteoMetricsLogIntervalMs }),
           }),
         ),
       ]),
