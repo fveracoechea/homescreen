@@ -1,8 +1,12 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { Option, Tracer } from "effect";
+import { Clock, ConfigProvider, type Context, Effect, Fiber, Layer, Option, Tracer } from "effect";
+import { HttpRouter } from "effect/http";
+import { TestClock } from "effect/testing";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
-import { mediaHttp } from "./media-http.test-helper";
+import { EffectTest } from "./lib/effect-test";
+import { mediaHttp, readRpcSuccess } from "./media-http.test-helper";
+import { MediaRpc } from "./modules/media-rpc/main";
 
 const spans: { name: string; parent: string | undefined }[] = [];
 const request = mediaHttp({
@@ -37,12 +41,16 @@ function fixture(...handlers: HttpHandler[]) {
   );
 }
 
-function post(payload: unknown) {
-  return request("/media/rpc", {
+function discoveryRequest(payload: unknown): RequestInit {
+  return {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ _tag: "Request", id: 0, tag: "Discovery", payload, headers: [] }),
-  });
+  };
+}
+
+function post(payload: unknown) {
+  return request("/media/rpc", discoveryRequest(payload));
 }
 
 test("the streaming rail defaults to US and preserves regional results", async () => {
@@ -155,11 +163,8 @@ test.each([
   ]);
 });
 
-const popularFilms = http.get(`${tmdb}/movie/popular`, () =>
-  HttpResponse.json({
-    results: Array.from({ length: 5 }, (_, index) => ({ id: index + 1, title: "Film" })),
-  }),
-);
+const films = Array.from({ length: 5 }, (_, index) => ({ id: index + 1, title: "Film" }));
+const popularFilms = http.get(`${tmdb}/movie/popular`, () => HttpResponse.json({ results: films }));
 const trailer = {
   key: "AbCdEfGhI_1",
   name: "New official trailer",
@@ -175,6 +180,44 @@ const unavailable = [
     exit: { _tag: "Failure", cause: [{ _tag: "Fail", error: { _tag: "MediaUnavailable" } }] },
   },
 ];
+
+async function withVirtualRail(
+  check: (
+    read: Effect.Effect<Response>,
+    context: Context.Context<never>,
+  ) => Effect.Effect<void, unknown, TestClock.TestClock>,
+) {
+  const { handler, dispose } = HttpRouter.toWebHandler(
+    MediaRpc.layer.pipe(
+      Layer.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromUnknown({ TMDB_API_ACCESS_TOKEN: "discovery-rails-test-token" }),
+        ),
+      ),
+    ),
+    { disableLogger: true },
+  );
+  try {
+    await EffectTest.run({
+      layer: Layer.empty,
+      effect: Effect.gen(function* () {
+        const context = yield* Effect.context<never>();
+        const read = Effect.promise((signal) =>
+          handler(
+            new Request("http://localhost/media/rpc", {
+              ...discoveryRequest({ section: "trailers", category: "popular" }),
+              signal,
+            }),
+            context,
+          ),
+        );
+        yield* check(read, context);
+      }),
+    });
+  } finally {
+    await dispose();
+  }
+}
 
 test("trailer rails request a batch of four, keep order and omit titles without an official trailer", async () => {
   const started: number[] = [];
@@ -253,27 +296,122 @@ test("a failed TV trailer read returns only a client-safe failure, and the next 
   ]);
 });
 
-test("one eight-second Discovery deadline spans both trailer batches", async () => {
-  const cancelled: number[] = [];
+test("the Trailer rail deadline includes the list, aborts active reads, and permits recovery", async () => {
+  const listStarted = Promise.withResolvers<void>();
+  const releaseList = Promise.withResolvers<void>();
+  const firstVideosStarted = Promise.withResolvers<void>();
+  const releaseFirstVideos = Promise.withResolvers<void>();
+  const videosStarted = Promise.withResolvers<void>();
+  const releaseVideos = Promise.withResolvers<void>();
+  const started = new Set<number>();
+  const aborted = new Set<number>();
+  let recovering = false;
   fixture(
-    popularFilms,
+    http.get(`${tmdb}/movie/popular`, async () => {
+      if (recovering) return HttpResponse.json({ results: films.slice(0, 1) });
+      listStarted.resolve();
+      await releaseList.promise;
+      return HttpResponse.json({
+        results: Array.from({ length: 9 }, (_, index) => ({ id: index + 1, title: "Film" })),
+      });
+    }),
     http.get(`${tmdb}/movie/:id/videos`, async ({ params, request }) => {
+      if (recovering) return HttpResponse.json({ results: [trailer] });
       const id = Number(params.id);
-      const interrupted = Promise.withResolvers<void>();
-      const onAbort = () => {
-        cancelled.push(id);
-        interrupted.resolve();
-      };
-      request.signal.addEventListener("abort", onAbort, { once: true });
-      try {
-        await Promise.race([Bun.sleep(4250), interrupted.promise]);
-        return HttpResponse.json({ results: [trailer] });
-      } finally {
-        request.signal.removeEventListener("abort", onAbort);
+      started.add(id);
+      if (id <= 4) {
+        if (started.size === 4) firstVideosStarted.resolve();
+        await releaseFirstVideos.promise;
+      } else {
+        request.signal.addEventListener("abort", () => aborted.add(id), { once: true });
+        if (started.size === 8) videosStarted.resolve();
+        await releaseVideos.promise;
       }
+      return HttpResponse.json({ results: [trailer] });
     }),
   );
-  const response = await post({ section: "trailers", category: "popular" });
-  expect(await response.json()).toEqual(unavailable);
-  expect(cancelled).toEqual([5]);
-}, 12000);
+  try {
+    await withVirtualRail((read) =>
+      Effect.gen(function* () {
+        const stalled = yield* Effect.forkChild(read);
+        yield* Effect.promise(() => listStarted.promise);
+        yield* TestClock.adjust("3 seconds");
+        releaseList.resolve();
+        yield* Effect.promise(() => firstVideosStarted.promise);
+        yield* TestClock.adjust("1 second");
+        releaseFirstVideos.resolve();
+        yield* Effect.promise(() => videosStarted.promise);
+        yield* TestClock.adjust("3999 millis");
+        expect(aborted.size).toBe(0);
+        yield* TestClock.adjust("1 millis");
+        expect([...started].sort((left, right) => left - right)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+        expect([...aborted].sort((left, right) => left - right)).toEqual([5, 6, 7, 8]);
+        const response = yield* Fiber.join(stalled);
+        expect(response.status).toBe(200);
+        expect(yield* Effect.promise(() => response.json())).toEqual(unavailable);
+
+        recovering = true;
+        const recovered = yield* read;
+        expect(yield* Effect.promise(() => readRpcSuccess(recovered))).toMatchObject({
+          items: [{ id: 1, trailer: { key: trailer.key, name: trailer.name } }],
+        });
+      }),
+    );
+  } finally {
+    releaseList.resolve();
+    releaseFirstVideos.resolve();
+    releaseVideos.resolve();
+  }
+});
+
+test.each([
+  { workload: "uniform", slowMs: 100, elapsedMs: 500, starts: 20, late429: false },
+  { workload: "skewed", slowMs: 1000, elapsedMs: 5000, starts: 20, late429: false },
+  { workload: "delayed 429", slowMs: 950, elapsedMs: 950, starts: 4, late429: true },
+])("$workload Trailer rail: $elapsedMs virtual ms and $starts video starts", (scenario) =>
+  withVirtualRail((read, context) =>
+    Effect.gen(function* () {
+      const videoStarted = Promise.withResolvers<void>();
+      let starts = 0;
+      fixture(
+        http.get(`${tmdb}/movie/popular`, () =>
+          HttpResponse.json({
+            results: Array.from({ length: 21 }, (_, index) => ({ id: index + 1, title: "Film" })),
+          }),
+        ),
+        http.get(`${tmdb}/movie/:id/videos`, async ({ params, request }) => {
+          const id = Number(params.id);
+          const slow = scenario.late429 ? id === 1 : id % 4 === 1;
+          const delay = Effect.sleep(slow ? scenario.slowMs : 100);
+          const waited = Effect.runPromiseWith(context)(delay, { signal: request.signal });
+          starts++;
+          videoStarted.resolve();
+          await waited.catch(() => undefined);
+          return scenario.late429 && id === 1
+            ? new HttpResponse("private", { status: 429 })
+            : HttpResponse.json({ results: [trailer] });
+        }),
+      );
+      const startedAt = yield* Clock.currentTimeMillis;
+      const rail = yield* Effect.forkChild(
+        Effect.gen(function* () {
+          const response = yield* read;
+          const finishedAt = yield* Clock.currentTimeMillis;
+          return { response, elapsedMs: finishedAt - startedAt };
+        }),
+      );
+      yield* Effect.promise(() => videoStarted.promise);
+      yield* TestClock.adjust("8 seconds");
+      const { response, elapsedMs } = yield* Fiber.join(rail);
+      expect(starts).toBe(scenario.starts);
+      expect(elapsedMs).toBe(scenario.elapsedMs);
+      if (scenario.late429) {
+        expect(yield* Effect.promise(() => response.json())).toEqual(unavailable);
+      } else {
+        expect(yield* Effect.promise(() => readRpcSuccess(response))).toMatchObject({
+          items: Array.from({ length: 20 }, (_, index) => ({ id: index + 1 })),
+        });
+      }
+    }),
+  ),
+);
