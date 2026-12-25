@@ -244,7 +244,7 @@ export const scenarios = titles.flatMap((title) =>
   (["leave", "shared", "outage", "not-found", "auth", "invalid"] as const).map(
     (outcome): BrowserScenario => ({
       name: `detail-${title.kind}-${outcome}`,
-      source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+      source: "apps/tv/src/testing/navigation.browser.tsx",
       setup(input) {
         const { fileUrl, artifacts } = input;
         return setupMediaFixture((resources) => {

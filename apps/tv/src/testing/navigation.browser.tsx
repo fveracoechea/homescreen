@@ -1,9 +1,9 @@
 import type { QueryClientProviderProps } from "@tanstack/react-query";
 import { cloneElement, Profiler, type ReactElement } from "react";
 import { createRoot } from "react-dom/profiling";
-import { prepareApp } from "../../bootstrap";
-import { Movie } from "../movie/main";
-import { TvShow } from "../tv-show/main";
+import { prepareApp } from "../bootstrap";
+import { Movie } from "../modules/movie/main";
+import { TvShow } from "../modules/tv-show/main";
 
 const probe = { commits: 0 };
 Object.assign(window, { navigationProbe: probe });

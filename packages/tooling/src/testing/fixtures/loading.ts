@@ -16,7 +16,7 @@ async function waitFor(view: Bun.WebView, expression: string) {
 
 export const scenarios = [1280, 420].map((width): BrowserScenario => ({
   name: `loading-layout-${width}`,
-  source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+  source: "apps/tv/src/testing/navigation.browser.tsx",
   async setup({ fileUrl, artifacts }) {
     const home = Promise.withResolvers<void>();
     const details = Promise.withResolvers<void>();
