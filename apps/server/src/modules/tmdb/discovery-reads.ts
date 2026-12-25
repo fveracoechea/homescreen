@@ -29,33 +29,47 @@ export interface DiscoveryReads {
 
 export function discoveryReads(read: TmdbRead): DiscoveryReads {
   return {
-    trendingWeek: read(TrendingAllResponse, "/3/trending/all/week", english).pipe(
-      Effect.withSpan("Tmdb.discovery.trendingWeek"),
-    ),
-    onTheAir: read(TvSeriesOnTheAirListResponse, "/3/tv/on_the_air", englishPageOne).pipe(
-      Effect.withSpan("Tmdb.discovery.onTheAir"),
-    ),
-    popular: read(MoviePopularListResponse, "/3/movie/popular", englishPageOne).pipe(
-      Effect.withSpan("Tmdb.discovery.popular"),
-    ),
+    trendingWeek: read(TrendingAllResponse, {
+      operation: "trending-week",
+      path: "/3/trending/all/week",
+      urlParams: english,
+    }).pipe(Effect.withSpan("Tmdb.discovery.trendingWeek")),
+    onTheAir: read(TvSeriesOnTheAirListResponse, {
+      operation: "tv-on-the-air",
+      path: "/3/tv/on_the_air",
+      urlParams: englishPageOne,
+    }).pipe(Effect.withSpan("Tmdb.discovery.onTheAir")),
+    popular: read(MoviePopularListResponse, {
+      operation: "movie-popular",
+      path: "/3/movie/popular",
+      urlParams: englishPageOne,
+    }).pipe(Effect.withSpan("Tmdb.discovery.popular")),
     inTheaters: Effect.fn("Tmdb.discovery.inTheaters")((region: Region) =>
-      read(MovieNowPlayingListResponse, "/3/movie/now_playing", { ...englishPageOne, region }),
+      read(MovieNowPlayingListResponse, {
+        operation: "movies-in-theaters",
+        path: "/3/movie/now_playing",
+        urlParams: { ...englishPageOne, region },
+      }),
     ),
     availableMovies: Effect.fn("Tmdb.discovery.availableMovies")(
       (region: Region, category: "rent" | "streaming") =>
-        read(DiscoverMovieResponse, "/3/discover/movie", {
-          ...englishPageOne,
-          sort_by: "popularity.desc",
-          include_adult: false,
-          watch_region: region,
-          with_watch_monetization_types: category === "rent" ? "rent" : "flatrate",
+        read(DiscoverMovieResponse, {
+          operation: "movies-available",
+          path: "/3/discover/movie",
+          urlParams: {
+            ...englishPageOne,
+            sort_by: "popularity.desc",
+            include_adult: false,
+            watch_region: region,
+            with_watch_monetization_types: category === "rent" ? "rent" : "flatrate",
+          },
         }),
     ),
     movieVideos: Effect.fn("Tmdb.discovery.movieVideos")((id: number) =>
-      read(MovieVideosResponse, `/3/movie/${id}/videos`, english),
+      read(MovieVideosResponse, { operation: "movie-videos", id }),
     ),
     tvVideos: Effect.fn("Tmdb.discovery.tvVideos")((id: number) =>
-      read(TvSeriesVideosResponse, `/3/tv/${id}/videos`, english),
+      read(TvSeriesVideosResponse, { operation: "tv-videos", id }),
     ),
   };
 }
