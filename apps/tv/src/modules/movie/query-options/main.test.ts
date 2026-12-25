@@ -34,7 +34,7 @@ test("a missing Movie does not start automatic recovery and can be fetched later
   vi.useFakeTimers();
   const observer = new QueryObserver(queryClient, queryOptions.detail({ id: "693134" }));
   const settled = Promise.withResolvers<void>();
-  const unsubscribe = observer.subscribe(({ fetchStatus }) => {
+  let unsubscribe = observer.subscribe(({ fetchStatus }) => {
     if (fetchStatus === "idle") settled.resolve();
   });
   try {
@@ -45,10 +45,16 @@ test("a missing Movie does not start automatic recovery and can be fetched later
     vi.advanceTimersByTime(60000);
     expect(wire).toHaveBeenCalledTimes(1);
 
+    unsubscribe();
+    const remount = new QueryObserver(queryClient, queryOptions.detail({ id: "693134" }));
+    unsubscribe = remount.subscribe(() => {});
+    expect(remount.getCurrentResult().fetchStatus).toBe("idle");
+    expect(wire).toHaveBeenCalledTimes(1);
+
     wire.mockImplementation(
       Object.assign(mediaResponse, { preconnect: globalThis.fetch.preconnect }),
     );
-    expect((await observer.refetch()).data?.film.id).toBe(693134);
+    expect((await remount.refetch()).data?.film.id).toBe(693134);
     expect(wire).toHaveBeenCalledTimes(2);
   } finally {
     unsubscribe();

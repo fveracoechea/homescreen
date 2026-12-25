@@ -148,67 +148,76 @@ test("the rentals Query sends its region over RPC and recovers using the same ke
   }
 });
 
-test("a persistent Trailer failure starts only one RPC per Query refresh", async () => {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 3 } } });
-  const browser = new Window({ url: "http://127.0.0.1:3012/" });
-  Object.assign(globalThis, { location: browser.location });
-  let available = false;
-  const readId = Schema.decodeUnknownSync(
-    Schema.Struct({ id: Schema.Union([Schema.Int, Schema.String]) }),
-  );
-  const wire = spyOn(globalThis, "fetch").mockImplementation(
-    Object.assign(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        const request = new Request(input, init);
-        if (available) return discoveryRpcResponse(request, { source: "live", items: [] });
-        const { id: requestId } = readId(await request.json());
-        return Response.json([
-          {
-            _tag: "Exit",
-            requestId,
-            exit: {
-              _tag: "Failure",
-              cause: [{ _tag: "Fail", error: { _tag: "MediaUnavailable" } }],
-            },
-          },
-        ]);
-      },
-      { preconnect: globalThis.fetch.preconnect },
-    ),
-  );
-  vi.useFakeTimers();
-  const options = Discovery.queryOptions.rail({ section: "trailers", category: "popular" });
-  const observer = new QueryObserver(queryClient, options);
-  let settled = Promise.withResolvers<void>();
-  const unsubscribe = observer.subscribe(({ fetchStatus }) => {
-    if (fetchStatus === "idle") settled.resolve();
-  });
-  try {
-    await settled.promise;
-    expect(observer.getCurrentResult().error).toHaveProperty("_tag", "MediaUnavailable");
-    vi.advanceTimersByTime(29999);
-    expect(wire).toHaveBeenCalledTimes(1);
+test.each(["RPC outage", "HTTP outage", "offline"])(
+  "%s starts only one Trailer RPC per Query refresh",
+  async (failure) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 3 } } });
+    const browser = new Window({ url: "http://127.0.0.1:3012/" });
+    Object.assign(globalThis, { location: browser.location });
+    let available = false;
+    const readId = Schema.decodeUnknownSync(
+      Schema.Struct({ id: Schema.Union([Schema.Int, Schema.String]) }),
+    );
+    const wire = spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const request = new Request(input, init);
+          if (available) return discoveryRpcResponse(request, { source: "live", items: [] });
+          if (failure === "offline") throw new TypeError("Failed to fetch");
+          if (failure === "HTTP outage") return new Response(null, { status: 503 });
+          const { id: requestId } = readId(await request.json());
+          return Response.json(
+            [
+              {
+                _tag: "Exit",
+                requestId,
+                exit: {
+                  _tag: "Failure",
+                  cause: [{ _tag: "Fail", error: { _tag: "MediaUnavailable" } }],
+                },
+              },
+            ],
+            { headers: { "homescreen-media-recovery": "retry" } },
+          );
+        },
+        { preconnect: globalThis.fetch.preconnect },
+      ),
+    );
+    vi.useFakeTimers();
+    const options = Discovery.queryOptions.rail({ section: "trailers", category: "popular" });
+    const observer = new QueryObserver(queryClient, options);
+    let settled = Promise.withResolvers<void>();
+    const unsubscribe = observer.subscribe(({ fetchStatus }) => {
+      if (fetchStatus === "idle") settled.resolve();
+    });
+    try {
+      await settled.promise;
+      expect(observer.getCurrentResult().error).toHaveProperty("_tag", "MediaUnavailable");
+      vi.advanceTimersByTime(29999);
+      expect(wire).toHaveBeenCalledTimes(1);
 
-    settled = Promise.withResolvers<void>();
-    vi.advanceTimersByTime(1);
-    await settled.promise;
-    expect(observer.getCurrentResult().error).toHaveProperty("_tag", "MediaUnavailable");
-    expect(wire).toHaveBeenCalledTimes(2);
+      settled = Promise.withResolvers<void>();
+      vi.advanceTimersByTime(1);
+      await settled.promise;
+      expect(observer.getCurrentResult().error).toHaveProperty("_tag", "MediaUnavailable");
+      expect(wire).toHaveBeenCalledTimes(2);
 
-    available = true;
-    settled = Promise.withResolvers<void>();
-    vi.advanceTimersByTime(30000);
-    await settled.promise;
-    expect(observer.getCurrentResult().data).toEqual({ source: "live", items: [] });
-    expect(wire).toHaveBeenCalledTimes(3);
-  } finally {
-    unsubscribe();
-    queryClient.clear();
-    vi.useRealTimers();
-    wire.mockRestore();
-    await browser.happyDOM.close();
-  }
-}, 2000);
+      available = true;
+      settled = Promise.withResolvers<void>();
+      vi.advanceTimersByTime(30000);
+      await settled.promise;
+      expect(observer.getCurrentResult().data).toEqual({ source: "live", items: [] });
+      expect(wire).toHaveBeenCalledTimes(3);
+    } finally {
+      unsubscribe();
+      queryClient.clear();
+      vi.useRealTimers();
+      wire.mockRestore();
+      await browser.happyDOM.close();
+    }
+  },
+  2000,
+);
 
 test("cancelling the Today Query aborts its HTTP request", async () => {
   const browser = new Window({ url: "http://127.0.0.1:3012/" });

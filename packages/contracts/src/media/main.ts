@@ -54,4 +54,5 @@ export class MediaRpcs extends RpcGroup.make(
 ) {
   static readonly path = "/media/rpc";
   static readonly maxBodySize = 4096;
+  static readonly recoveryHeader = "homescreen-media-recovery";
 }

@@ -4,9 +4,9 @@ import { RpcClient, RpcGroup, RpcSerialization } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 import { MediaRpcs } from "@homescreen/contracts/media/main";
 import { Env } from "../../env";
-import { detailValue } from "./detail-error";
+import { canRecover, readForQuery, readRecoveryHeader, shouldRead } from "./recovery";
 
-export type { DetailQueryError } from "./detail-error";
+export type { DetailQueryError } from "./recovery";
 
 export { InvalidMediaId } from "./errors";
 
@@ -15,7 +15,7 @@ export interface MediaApiShape extends RpcClient.RpcClient<
   RpcClientError
 > {}
 
-export const MediaApi = { detailValue };
+export const MediaApi = { readForQuery, canRecover, shouldRead };
 
 export class MediaApiService extends Context.Service<MediaApiService, MediaApiShape>()(
   "homescreen/modules/media-api/MediaApiService",
@@ -41,7 +41,9 @@ export class MediaApiService extends Context.Service<MediaApiService, MediaApiSh
     Layer.provide([
       Layer.effect(
         HttpClient.HttpClient,
-        Effect.map(HttpClient.HttpClient, HttpClient.filterStatusOk),
+        Effect.map(HttpClient.HttpClient, (client) =>
+          client.pipe(HttpClient.tap(readRecoveryHeader), HttpClient.filterStatusOk),
+        ),
       ).pipe(Layer.provide(FetchHttpClient.layer)),
       RpcSerialization.layerJson,
     ]),

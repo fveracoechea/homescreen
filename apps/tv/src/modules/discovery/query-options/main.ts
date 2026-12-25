@@ -1,15 +1,13 @@
 import { queryOptions as tanstackQueryOptions, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 import { Effect } from "effect";
-import {
-  MediaUnavailable,
-  type DiscoveryInput,
-  type DiscoveryItem as DiscoveryItemSchema,
-  type TrendingTodayInput,
+import type {
+  DiscoveryInput,
+  DiscoveryItem as DiscoveryItemSchema,
+  TrendingTodayInput,
 } from "@homescreen/contracts/media/main";
-import { QueryPolicy } from "../../../lib/query-policy";
 import { runtime } from "../../../runtime";
-import { MediaApiService } from "../../media-api/main";
+import { MediaApi, MediaApiService } from "../../media-api/main";
 
 export type DiscoveryItem = typeof DiscoveryItemSchema.Type;
 
@@ -29,18 +27,23 @@ function rail(input: DiscoveryQuery) {
     queryKey: [...discoveryKey, query],
     queryFn: ({ signal }) =>
       runtime.runPromise(
-        Effect.gen(function* () {
-          const api = yield* MediaApiService;
-          return yield* query.section === "trending" && query.category === "today"
-            ? api.TrendingToday({ region: query.region })
-            : api.Discovery(query);
-        }).pipe(
-          Effect.catchTag("RpcClientError", () => new MediaUnavailable()),
-          Effect.catchDefect(() => new MediaUnavailable()),
+        MediaApi.readForQuery(
+          Effect.gen(function* () {
+            const api = yield* MediaApiService;
+            return yield* query.section === "trending" && query.category === "today"
+              ? api.TrendingToday({ region: query.region })
+              : api.Discovery(query);
+          }),
         ),
         { signal },
       ),
-    ...QueryPolicy.liveRead,
+    networkMode: "always",
+    staleTime: 120000,
+    retry: false,
+    enabled: MediaApi.shouldRead,
+    refetchOnReconnect: MediaApi.canRecover,
+    refetchInterval: (read) =>
+      MediaApi.canRecover(read) && read.state.fetchStatus === "idle" ? 30000 : false,
   });
 }
 
@@ -53,8 +56,8 @@ export function useDiscoveryRecovery() {
   const getSnapshot = useCallback(
     () =>
       cache
-        .findAll({ queryKey: discoveryKey, type: "active" })
-        .some((query) => query.state.status === "error"),
+        .findAll({ queryKey: discoveryKey })
+        .some((query) => query.getObserversCount() > 0 && query.state.status === "error"),
     [cache],
   );
   const unavailable = useSyncExternalStore(subscribe, getSnapshot);

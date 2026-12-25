@@ -1,7 +1,6 @@
 import { queryOptions as tanstackQueryOptions } from "@tanstack/react-query";
 import { MediaIdText, type FilmInput, type FilmOutput } from "@homescreen/contracts/media/main";
 import { Effect, Schema } from "effect";
-import { QueryPolicy } from "../../../lib/query-policy";
 import { runtime } from "../../../runtime";
 import {
   InvalidMediaId,
@@ -23,18 +22,25 @@ function detail(input: DetailInput) {
   const { id, region = "US" } = input;
   return tanstackQueryOptions<LiveFilmDetails, DetailQueryError>({
     queryKey: ["live-media", "film", id, region],
-    queryFn: async ({ signal }) => {
+    queryFn: ({ signal }) => {
       if (!isMediaId(id)) throw new InvalidMediaId();
-      const exit = await runtime.runPromiseExit(
-        Effect.gen(function* () {
-          const api = yield* MediaApiService;
-          return yield* api.Film({ id, region });
-        }),
+      return runtime.runPromise(
+        MediaApi.readForQuery(
+          Effect.gen(function* () {
+            const api = yield* MediaApiService;
+            return yield* api.Film({ id, region });
+          }),
+        ),
         { signal },
       );
-      return MediaApi.detailValue(exit);
     },
-    ...QueryPolicy.liveRead,
+    networkMode: "always",
+    staleTime: 120000,
+    retry: false,
+    enabled: MediaApi.shouldRead,
+    refetchOnReconnect: MediaApi.canRecover,
+    refetchInterval: (read) =>
+      MediaApi.canRecover(read) && read.state.fetchStatus === "idle" ? 30000 : false,
   });
 }
 

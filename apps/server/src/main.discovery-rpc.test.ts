@@ -120,6 +120,7 @@ test.each([
   upstream.push(http.get(trendingUrl, () => HttpResponse.json(payload)));
   const response = await post();
   expect(response.status).toBe(200);
+  expect(response.headers.get("homescreen-media-recovery")).toBeNull();
   expect(await response.json()).toEqual([
     {
       _tag: "Exit",
@@ -230,6 +231,8 @@ test("access logs and RPC errors omit query strings, credentials and upstream de
   expect(response.status).toBe(200);
   const text = await response.text();
   expect(text).toContain("MediaUnavailable");
+  expect(response.headers.get("homescreen-media-recovery")).toBe("retry");
+  expect(response.headers.get("access-control-expose-headers")).toBe("homescreen-media-recovery");
   expect(response.headers.get("access-control-allow-origin")).toBe("*");
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(response.headers.get("x-content-type-options")).toBe("nosniff");
