@@ -4,18 +4,17 @@ import { discoveryReads } from "./discovery-reads";
 import { TmdbFilmNotFound, TmdbShowNotFound } from "./errors";
 import type { TmdbShape } from "./main";
 import { english, makeRead } from "./read";
+import { startReadMetricsReporting } from "./read-metrics";
 import {
   MovieCreditsResponse,
   MovieDetailsResponse,
   MovieReleaseDatesResponse,
-  MovieVideosResponse,
   MovieWatchProvidersResponse,
   TrendingAllResponse,
   TrendingMoviesResponse,
   TvSeriesAggregateCreditsResponse,
   TvSeriesContentRatingsResponse,
   TvSeriesDetailsResponse,
-  TvSeriesVideosResponse,
   TvSeriesWatchProvidersResponse,
 } from "./v3.generated";
 
@@ -32,31 +31,48 @@ export const make = Effect.gen(function* () {
       ),
     ),
   );
+  yield* startReadMetricsReporting;
   const read = makeRead(client);
   const discovery = discoveryReads(read);
-  const trendingToday = read(TrendingAllResponse, "/3/trending/all/day", english).pipe(
-    Effect.withSpan("Tmdb.trendingToday"),
-  );
+  const trendingToday = read(TrendingAllResponse, {
+    operation: "trending-today",
+    path: "/3/trending/all/day",
+    urlParams: english,
+  }).pipe(Effect.withSpan("Tmdb.trendingToday"));
   const catalog = Effect.fn("Tmdb.catalog")(function* (category: "trending" | "popular") {
     return yield* category === "popular"
       ? discovery.popular
-      : read(TrendingMoviesResponse, "/3/trending/movie/week", english);
+      : read(TrendingMoviesResponse, {
+          operation: "trending-movies",
+          path: "/3/trending/movie/week",
+          urlParams: english,
+        });
   });
 
   const film = Effect.fn("Tmdb.film")(function* (id: number) {
     const path = `/3/movie/${id}`;
     const related = Effect.all(
       {
-        credits: read(MovieCreditsResponse, `${path}/credits`, english),
-        videos: read(MovieVideosResponse, `${path}/videos`, english),
-        providers: read(MovieWatchProvidersResponse, `${path}/watch/providers`),
-        releases: read(MovieReleaseDatesResponse, `${path}/release_dates`).pipe(Effect.option),
+        credits: read(MovieCreditsResponse, {
+          operation: "movie-credits",
+          path: `${path}/credits`,
+          urlParams: english,
+        }),
+        videos: discovery.movieVideos(id),
+        providers: read(MovieWatchProvidersResponse, {
+          operation: "movie-providers",
+          path: `${path}/watch/providers`,
+        }),
+        releases: read(MovieReleaseDatesResponse, {
+          operation: "movie-release-dates",
+          path: `${path}/release_dates`,
+        }).pipe(Effect.option),
       },
       { concurrency: "unbounded" },
     ).pipe(Effect.result);
     const [film, relatedResult] = yield* Effect.all(
       [
-        read(MovieDetailsResponse, path, english).pipe(
+        read(MovieDetailsResponse, { operation: "movie-details", path, urlParams: english }).pipe(
           Effect.mapError((error) => (error.status === 404 ? new TmdbFilmNotFound() : error)),
         ),
         related,
@@ -71,18 +87,26 @@ export const make = Effect.gen(function* () {
     const path = `/3/tv/${id}`;
     const related = Effect.all(
       {
-        credits: read(TvSeriesAggregateCreditsResponse, `${path}/aggregate_credits`, english),
-        videos: read(TvSeriesVideosResponse, `${path}/videos`, english),
-        providers: read(TvSeriesWatchProvidersResponse, `${path}/watch/providers`),
-        certifications: read(TvSeriesContentRatingsResponse, `${path}/content_ratings`).pipe(
-          Effect.option,
-        ),
+        credits: read(TvSeriesAggregateCreditsResponse, {
+          operation: "tv-credits",
+          path: `${path}/aggregate_credits`,
+          urlParams: english,
+        }),
+        videos: discovery.tvVideos(id),
+        providers: read(TvSeriesWatchProvidersResponse, {
+          operation: "tv-providers",
+          path: `${path}/watch/providers`,
+        }),
+        certifications: read(TvSeriesContentRatingsResponse, {
+          operation: "tv-content-ratings",
+          path: `${path}/content_ratings`,
+        }).pipe(Effect.option),
       },
       { concurrency: "unbounded" },
     ).pipe(Effect.result);
     const [show, relatedResult] = yield* Effect.all(
       [
-        read(TvSeriesDetailsResponse, path, english).pipe(
+        read(TvSeriesDetailsResponse, { operation: "tv-details", path, urlParams: english }).pipe(
           Effect.mapError((error) => (error.status === 404 ? new TmdbShowNotFound() : error)),
         ),
         related,
