@@ -69,15 +69,13 @@ export function discoveryRead(tmdb: Tmdb["Service"]["discovery"]) {
       return yield* decodeOutput({ source: "live", items: withTrailers });
     },
     Effect.timeout("8 seconds"),
-    Effect.mapError(
-      (error) =>
-        new DiscoveryError({
-          reason: Schema.isSchemaError(error)
-            ? "invalid-card"
-            : error._tag === "TimeoutError"
-              ? "TimeoutError"
-              : error.reason,
-        }),
-    ),
+    Effect.mapError((error) => {
+      if (error._tag === "MediaCatalog.DiscoveryError") return error;
+      if (error._tag === "Tmdb.TmdbError")
+        return new DiscoveryError({ reason: error.reason, status: error.status });
+      return new DiscoveryError({
+        reason: error._tag === "TimeoutError" ? "timeout" : "invalid-card",
+      });
+    }),
   );
 }

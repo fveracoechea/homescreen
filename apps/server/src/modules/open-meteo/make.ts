@@ -1,5 +1,6 @@
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
+import { classifyProviderFailure } from "../../lib/provider-failure";
 import { OpenMeteoError } from "./errors";
 import { GetV1ForecastResponse } from "./forecast.generated";
 import { SearchLocationsResponse } from "./geocoding.generated";
@@ -17,20 +18,6 @@ export interface ForecastInput {
   readonly days: number;
 }
 
-interface RequestFailure {
-  readonly _tag: string;
-}
-
-function classifyError(cause: RequestFailure) {
-  return new OpenMeteoError({
-    reason: Schema.isSchemaError(cause)
-      ? "invalid-response"
-      : cause._tag === "TimeoutError"
-        ? "timeout"
-        : "http",
-  });
-}
-
 export const make = Effect.gen(function* () {
   const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
   const locate = Effect.fn("OpenMeteo.locate")(function* (zip: string) {
@@ -41,7 +28,7 @@ export const make = Effect.gen(function* () {
       .pipe(
         Effect.flatMap(HttpClientResponse.schemaBodyJson(SearchLocationsResponse)),
         Effect.timeout("4 seconds"),
-        Effect.mapError(classifyError),
+        Effect.mapError((cause) => new OpenMeteoError(classifyProviderFailure(cause))),
       );
     const coordinates = results?.find(({ postcodes }) => postcodes?.includes(zip));
     if (coordinates?.latitude === undefined || coordinates.longitude === undefined)
@@ -69,7 +56,7 @@ export const make = Effect.gen(function* () {
     },
     Effect.flatMap(HttpClientResponse.schemaBodyJson(GetV1ForecastResponse)),
     Effect.timeout("4 seconds"),
-    Effect.mapError(classifyError),
+    Effect.mapError((cause) => new OpenMeteoError(classifyProviderFailure(cause))),
   );
   return { locate, forecast } satisfies OpenMeteoShape;
 });

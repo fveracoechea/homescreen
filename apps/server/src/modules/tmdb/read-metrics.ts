@@ -1,5 +1,5 @@
 import { Cause, Clock, Config, Context, Effect, Exit, Metric, Option, Schema } from "effect";
-import type { HttpClientError } from "effect/http";
+import { classifyProviderFailure } from "../../lib/provider-failure";
 
 const started = Metric.counter("tmdb_requests_started", { incremental: true });
 const active = Metric.gauge("tmdb_requests_active");
@@ -42,32 +42,22 @@ function start(context: Context.Context<never>) {
   );
 }
 
-type ReadFailure = Cause.TimeoutError | Schema.SchemaError | HttpClientError.HttpClientError;
+type ReadFailure = Parameters<typeof classifyProviderFailure>[0];
 
 function outcome(exit: Exit.Exit<unknown, ReadFailure>) {
   if (Exit.isSuccess(exit)) return "success";
   if (Cause.hasDies(exit.cause)) return "defect";
   const error = Cause.findErrorOption(exit.cause);
   if (Option.isNone(error)) return "interrupted";
-  switch (error.value._tag) {
-    case "TimeoutError":
-      return "timeout";
-    case "SchemaError":
-      return "invalid-response";
-    case "HttpClientError": {
-      const reason = error.value.reason;
-      switch (reason._tag) {
-        case "StatusCodeError":
-          return reason.response.status === 429 ? "throttled" : "http-error";
-        case "DecodeError":
-        case "EmptyBodyError":
-          return "invalid-response";
-        case "EncodeError":
-        case "InvalidUrlError":
-        case "TransportError":
-          return "transport-error";
-      }
-    }
+  const { reason, status } = classifyProviderFailure(error.value);
+  switch (reason) {
+    case "provider-rejection":
+      return status === 429 ? "throttled" : "http-error";
+    case "http-client":
+      return "transport-error";
+    case "invalid-response":
+    case "timeout":
+      return reason;
   }
 }
 

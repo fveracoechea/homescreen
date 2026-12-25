@@ -1,12 +1,27 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { Logger } from "effect";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
 import { mediaHttp, readRpcSuccess } from "./media-http.test-helper";
 
 const fetchHttp = globalThis.fetch;
-const sendHttp = mediaHttp({ token: "show-rpc-test-token" });
+const diagnostics: unknown[] = [];
+const sendHttp = mediaHttp({
+  token: "show-rpc-test-token",
+  logger: Logger.make(({ logLevel, message }) => {
+    if (logLevel === "Warn" || logLevel === "Error") diagnostics.push(message);
+  }),
+});
 const upstream: HttpHandler[] = [];
 const showUrl = "https://api.themoviedb.org/3/tv/22";
+const sample = {
+  id: 22,
+  name: "Series",
+  first_air_date: null,
+  last_episode_to_air: { id: 21, production_code: null },
+  episode_run_time: [45],
+  seasons: [{ id: 101, season_number: 1, air_date: null }],
+};
 
 beforeEach(() => {
   spyOn(globalThis, "fetch").mockImplementation(
@@ -25,6 +40,7 @@ beforeEach(() => {
 
 afterEach(() => {
   upstream.length = 0;
+  diagnostics.length = 0;
   mock.restore();
 });
 
@@ -42,14 +58,7 @@ function mockShow() {
     http.get(showUrl, ({ request }) => {
       expect(new URL(request.url).searchParams.get("language")).toBe("en-US");
       expect(request.headers.get("authorization")).toBe("Bearer show-rpc-test-token");
-      return HttpResponse.json({
-        id: 22,
-        name: "Series",
-        first_air_date: null,
-        last_episode_to_air: { id: 21, production_code: null },
-        episode_run_time: [45],
-        seasons: [{ id: 101, season_number: 1, air_date: null }],
-      });
+      return HttpResponse.json(sample);
     }),
     http.get(`${showUrl}/aggregate_credits`, () =>
       HttpResponse.json({
@@ -102,29 +111,46 @@ test("Show RPC combines regional details, aggregate credits and US certification
   });
 });
 
-test("Show RPC maps a missing series to MediaNotFound even when its related resources are gone", async () => {
-  upstream.push(
-    http.get(showUrl, async () => {
-      await Bun.sleep(30);
-      return HttpResponse.json({ private: "show-details" }, { status: 404 });
-    }),
-    http.get(`${showUrl}*`, ({ request }) =>
-      Response.json({ upstream: request.url }, { status: 404 }),
-    ),
-  );
-  const response = await post({ id: 22 });
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual([
-    {
-      _tag: "Exit",
-      requestId: 0,
-      exit: {
-        _tag: "Failure",
-        cause: [{ _tag: "Fail", error: { _tag: "MediaNotFound", id: 22 } }],
+test.each([
+  [404, { _tag: "MediaNotFound", id: 22 }, []],
+  [
+    200,
+    { _tag: "MediaUnavailable" },
+    [["Show unavailable", { reason: "provider-rejection", status: 503 }]],
+  ],
+] as const)(
+  "Show RPC maps credits failing before primary status %i",
+  async (status, error, expectedLogs) => {
+    const creditsReplied = Promise.withResolvers<void>();
+    upstream.push(
+      http.get(showUrl, async () => {
+        await creditsReplied.promise;
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        return status === 404
+          ? HttpResponse.json({ private: "show-details" }, { status })
+          : HttpResponse.json(sample);
+      }),
+      http.get(`${showUrl}/aggregate_credits`, () => {
+        creditsReplied.resolve();
+        return new HttpResponse("private credits failure", { status: 503 });
+      }),
+    );
+    mockShow();
+    const response = await post({ id: 22 });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([
+      {
+        _tag: "Exit",
+        requestId: 0,
+        exit: {
+          _tag: "Failure",
+          cause: [{ _tag: "Fail", error }],
+        },
       },
-    },
-  ]);
-});
+    ]);
+    expect(diagnostics).toEqual([...expectedLogs]);
+  },
+);
 
 test("shows still load without ratings and default to US watch availability", async () => {
   upstream.push(
@@ -141,6 +167,7 @@ test("shows still load without ratings and default to US watch availability", as
       },
     },
   ]);
+  expect(diagnostics).toEqual([]);
 });
 
 test.each([
