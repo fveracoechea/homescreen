@@ -1,23 +1,39 @@
-import { z } from "zod";
+import { Schema, SchemaTransformation } from "effect";
 import { loadScenarios } from "./scenario";
 import { desktopAssertions } from "./desktop.scenarios";
 import { runBrowserSession, type BrowserSessionContext } from "./browser-session";
 
-const kind = z.enum(["product", "button", "scenario"]).parse(process.argv[2]);
-const url = z.url().parse(process.argv[3]);
-const directory = z.string().min(1).parse(process.argv[4]);
+const CaseUrl = Schema.Trim.check(
+  Schema.makeFilter((value: string) => URL.canParse(value), { expected: "a valid browser URL" }),
+).pipe(
+  Schema.decodeTo(
+    Schema.String,
+    SchemaTransformation.transform({
+      decode: (value) => value.replace(/[\t\n\r]/g, ""),
+      encode: (value) => value,
+    }),
+  ),
+);
+const decodeString = Schema.decodeUnknownSync(Schema.String);
+const kind = Schema.decodeUnknownSync(Schema.Literals(["product", "button", "scenario"]))(
+  process.argv[2],
+);
+const url = Schema.decodeUnknownSync(CaseUrl)(process.argv[3]);
+const directory = Schema.decodeUnknownSync(Schema.String.check(Schema.isNonEmpty()))(
+  process.argv[4],
+);
 
 async function prepareScenario() {
   if (kind === "scenario") {
-    const module = z.string().parse(process.argv[5]);
-    const name = z.string().parse(process.argv[6]);
+    const module = decodeString(process.argv[5]);
+    const name = decodeString(process.argv[6]);
     const selected = (await loadScenarios([module])).find(({ scenario }) => scenario.name === name);
     if (!selected) throw new Error("Unknown registered browser scenario");
     return await selected.scenario.setup({
       fileUrl: url,
       directory: `${directory}/fixture`,
       artifacts: directory,
-      home: z.string().parse(process.env.HOME),
+      home: decodeString(process.env.HOME),
     });
   }
 }

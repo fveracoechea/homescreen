@@ -17,7 +17,13 @@ export function withLocalFilmFixtureImages(html: string) {
   );
 }
 
-export async function fixtureMedia(path: string, fileUrl: string) {
+interface FixtureMediaInput {
+  path: string;
+  fileUrl: string;
+}
+
+export async function fixtureMedia(input: FixtureMediaInput) {
+  const { path, fileUrl } = input;
   if (!/^\/media\/[a-f0-9]+\.(jpg|png|webp|svg)$/.test(path)) return;
   const fixture = Bun.file(new URL(`./data${path}`, import.meta.url));
   if (await fixture.exists()) return new Response(fixture);
@@ -25,15 +31,21 @@ export async function fixtureMedia(path: string, fileUrl: string) {
   if (await asset.exists()) return new Response(asset);
 }
 
-export function serveMediaFixture(fileUrl: string) {
+interface ServeInput {
+  fileUrl: string;
+  respond?: (request: Request) => Promise<Response>;
+}
+
+export function serveMediaFixture(input: ServeInput) {
+  const { fileUrl, respond = mediaResponse } = input;
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     async fetch(request) {
       const url = new URL(request.url);
-      if (url.pathname === "/media/rpc") return mediaResponse(request);
+      if (url.pathname === "/media/rpc") return respond(request);
       const path = url.pathname === "/" ? "/index.html" : url.pathname;
-      const media = await fixtureMedia(path, fileUrl);
+      const media = await fixtureMedia({ path, fileUrl });
       if (media) return media;
       if (path === "/index.html")
         return new Response(withLocalFilmFixtureImages(await Bun.file(new URL(fileUrl)).text()), {
@@ -46,8 +58,13 @@ export function serveMediaFixture(fileUrl: string) {
   });
   return {
     url: server.url.href,
-    stop() {
-      server.stop(true).catch(() => {});
-    },
+    stop: () => server.stop(true),
   };
+}
+
+export async function setupMediaFixture<A>(setup: (resources: AsyncDisposableStack) => A) {
+  await using rollback = new AsyncDisposableStack();
+  const fixture = setup(rollback);
+  const resources = rollback.move();
+  return { ...fixture, stop: () => resources.disposeAsync() };
 }

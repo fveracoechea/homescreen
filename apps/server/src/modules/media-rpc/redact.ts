@@ -1,18 +1,33 @@
 import { Effect } from "effect";
-import { MediaNotFound, MediaUnavailable } from "@homescreen/contracts/media/main";
+import {
+  MediaNotFound,
+  MediaUnavailable,
+  WeatherUnavailable,
+} from "@homescreen/contracts/media/main";
+import { markRecoverable, type DiagnosticFailure } from "./recovery";
 
-export function redactRpc<A, E extends { reason: string }, R, Unavailable, Known = never>(
-  read: Effect.Effect<A, E, R>,
-  procedure: string,
-  unavailable: () => Unavailable,
-  knownFailure?: (error: E) => Known | undefined,
+interface RedactInput<A, E, R, Unavailable, Known> {
+  read: Effect.Effect<A, E, R>;
+  procedure: string;
+  unavailable: () => Unavailable;
+  knownFailure?: (error: E) => Known | undefined;
+}
+
+function redactRpc<A, E extends DiagnosticFailure, R, Unavailable, Known = never>(
+  input: RedactInput<A, E, R, Unavailable, Known>,
 ) {
+  const { read, procedure, unavailable, knownFailure } = input;
   return read.pipe(
     Effect.catch(
       Effect.fnUntraced(function* (error: E) {
         const known = knownFailure?.(error);
         if (known !== undefined) return yield* Effect.fail(known);
-        yield* Effect.logWarning(`${procedure} unavailable`, error.reason);
+        yield* markRecoverable(error);
+        const { reason, status } = error;
+        yield* Effect.logWarning(
+          `${procedure} unavailable`,
+          status === undefined ? { reason } : { reason, status },
+        );
         return yield* Effect.fail(unavailable());
       }),
     ),
@@ -25,22 +40,29 @@ export function redactRpc<A, E extends { reason: string }, R, Unavailable, Known
   );
 }
 
-export function redactMedia<A, E extends { reason: string }, R>(
-  read: Effect.Effect<A, E, R>,
-  procedure: string,
-) {
-  return redactRpc(read, procedure, () => new MediaUnavailable());
+interface MediaReadInput<A, E, R> {
+  read: Effect.Effect<A, E, R>;
+  procedure: string;
 }
 
-export function redactDetail<A, E extends { reason: string }, R>(
-  read: Effect.Effect<A, E, R>,
-  procedure: "Film" | "Show",
-  id: MediaNotFound["id"],
-) {
-  return redactRpc(
-    read,
-    procedure,
-    () => new MediaUnavailable(),
-    ({ reason }) => (reason === "not-found" ? new MediaNotFound({ id }) : undefined),
-  );
+export function redactMedia<A, E extends DiagnosticFailure, R>(input: MediaReadInput<A, E, R>) {
+  return redactRpc({ ...input, unavailable: () => new MediaUnavailable() });
+}
+
+interface DetailReadInput<A, E, R> extends MediaReadInput<A, E, R> {
+  procedure: "Film" | "Show";
+  id: MediaNotFound["id"];
+}
+
+export function redactDetail<A, E extends DiagnosticFailure, R>(input: DetailReadInput<A, E, R>) {
+  return redactRpc({
+    ...input,
+    unavailable: () => new MediaUnavailable(),
+    knownFailure: (error: E) =>
+      error.reason === "not-found" ? new MediaNotFound({ id: input.id }) : undefined,
+  });
+}
+
+export function redactWeather<A, E extends DiagnosticFailure, R>(read: Effect.Effect<A, E, R>) {
+  return redactRpc({ read, procedure: "Weather", unavailable: () => new WeatherUnavailable() });
 }

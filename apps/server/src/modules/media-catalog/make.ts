@@ -4,7 +4,7 @@ import { Tmdb } from "../tmdb/main";
 import { cardFields, type CardInput } from "./normalize";
 import { trendingCards } from "./discovery";
 import { discoveryRead } from "./discovery-read";
-import { CatalogError, DiscoveryError } from "./errors";
+import { CatalogError, DiscoveryError, toDiscoveryError } from "./errors";
 import { readFilm } from "./film";
 import { readShow } from "./show-read";
 import type { MediaCatalogShape } from "./main";
@@ -29,26 +29,14 @@ export const make = Effect.gen(function* () {
   }).pipe(
     Effect.withSpan("MediaCatalog.trendingToday"),
     Effect.timeout("8 seconds"),
-    Effect.mapError(
-      (cause) =>
-        new DiscoveryError({
-          reason:
-            cause instanceof DiscoveryError
-              ? cause.reason
-              : cause._tag === "Tmdb.TmdbError"
-                ? cause.reason
-                : cause._tag === "TimeoutError"
-                  ? "TimeoutError"
-                  : "invalid-card",
-        }),
-    ),
+    Effect.mapError(toDiscoveryError),
   );
   const decodeCatalog = Schema.decodeUnknownEffect(CatalogOutput);
   const catalog = Effect.fn("MediaCatalog.catalog")(function* (input: typeof CatalogInput.Type) {
     const { category = "trending" } = input;
     const { results } = yield* tmdb
       .catalog(category)
-      .pipe(Effect.mapError(({ reason }) => new CatalogError({ reason })));
+      .pipe(Effect.mapError(({ reason, status }) => new CatalogError({ reason, status })));
     if (!results) return yield* new CatalogError({ reason: "missing-results" });
     return yield* decodeCatalog({
       source: "live",
@@ -58,7 +46,7 @@ export const make = Effect.gen(function* () {
   return {
     trendingToday,
     catalog,
-    discovery: discoveryRead(tmdb.discovery),
+    discovery: discoveryRead(tmdb),
     film: readFilm(tmdb),
     show: readShow(tmdb),
   } satisfies MediaCatalogShape;

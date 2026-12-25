@@ -1,4 +1,4 @@
-import { Cache, Config, Effect, Exit, Option, Schema } from "effect";
+import { Cache, Config, Effect, Exit, Match, Option, Schema } from "effect";
 import { WeatherOutput } from "@homescreen/contracts/media/main";
 import { OpenMeteo } from "../open-meteo/main";
 import { WeatherError } from "./errors";
@@ -27,11 +27,11 @@ export const make = Effect.gen(function* () {
       return yield* Schema.decodeEffect(WeatherOutput)({ weather });
     },
     Effect.mapError((error) =>
-      error instanceof WeatherError
-        ? error
-        : new WeatherError({
-            reason: error._tag === "OpenMeteo.OpenMeteoError" ? error.reason : "invalid-response",
-          }),
+      Match.valueTags(error, {
+        "Weather.WeatherError": (failure) => failure,
+        "OpenMeteo.OpenMeteoError": ({ reason, status }) => new WeatherError({ reason, status }),
+        SchemaError: () => new WeatherError({ reason: "invalid-response" }),
+      }),
     ),
   );
   const readings = yield* Cache.makeWith(lookup, {

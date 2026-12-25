@@ -7,14 +7,18 @@ import { showDetail } from "./show";
 export function readShow(tmdb: Tmdb["Service"]) {
   return Effect.fn("MediaCatalog.show")(function* (input: typeof ShowInput.Type) {
     const { id, region = "US" } = input;
-    const result = yield* tmdb.show(id).pipe(
-      Effect.mapError(
-        (error) =>
-          new ShowError({
-            reason: error._tag === "Tmdb.TmdbShowNotFound" ? "not-found" : error.reason,
-          }),
-      ),
-    );
+    const result = yield* tmdb
+      .show(id)
+      .pipe(
+        Effect.mapError(
+          (error) =>
+            new ShowError(
+              error._tag === "Tmdb.TmdbShowNotFound"
+                ? { reason: "not-found" }
+                : { reason: error.reason, status: error.status },
+            ),
+        ),
+      );
     const { show, credits, videos, providers } = result;
     if (show.id !== id || show.adult === true)
       return yield* new ShowError({ reason: "invalid-show" });

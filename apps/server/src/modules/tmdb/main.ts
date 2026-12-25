@@ -45,9 +45,15 @@ interface ShowResponses {
   certifications: typeof TvSeriesContentRatingsResponse.Type | null;
 }
 
+interface VideoReads {
+  movie(id: number): Effect.Effect<typeof MovieVideosResponse.Type, TmdbError>;
+  show(id: number): Effect.Effect<typeof TvSeriesVideosResponse.Type, TmdbError>;
+}
+
 export interface TmdbShape {
   readonly trendingToday: Effect.Effect<typeof TrendingAllResponse.Type, TmdbError>;
   readonly discovery: DiscoveryReads;
+  readonly videos: VideoReads;
   readonly catalog: (
     category: "trending" | "popular",
   ) => Effect.Effect<

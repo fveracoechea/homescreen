@@ -2,25 +2,26 @@ import { Effect, Schema } from "effect";
 import { DiscoveryInput, DiscoveryItem, DiscoveryOutput } from "@homescreen/contracts/media/main";
 import type { Tmdb } from "../tmdb/main";
 import { latestTrailer, trendingCards } from "./discovery";
-import { DiscoveryError } from "./errors";
+import { DiscoveryError, toDiscoveryError } from "./errors";
 import { cardFields } from "./normalize";
 
 const decodeCards = Schema.decodeUnknownEffect(Schema.Array(DiscoveryItem));
 const decodeOutput = Schema.decodeUnknownEffect(DiscoveryOutput);
 
-export function discoveryRead(tmdb: Tmdb["Service"]["discovery"]) {
+export function discoveryRead(service: Tmdb["Service"]) {
+  const { discovery, videos } = service;
   const readCards = Effect.fn("MediaCatalog.discovery.cards")(function* (
     input: typeof DiscoveryInput.Type,
   ) {
     const { section, category, region = "US" } = input;
     if (section === "trending") {
-      const { results } = yield* tmdb.trendingWeek;
+      const { results } = yield* discovery.trendingWeek;
       if (!results) return yield* new DiscoveryError({ reason: "missing-results" });
       const items = yield* decodeCards(trendingCards(results));
       return items.slice(0, 20);
     }
     if (category === "tv") {
-      const { results } = yield* tmdb.onTheAir;
+      const { results } = yield* discovery.onTheAir;
       if (!results) return yield* new DiscoveryError({ reason: "missing-results" });
       const items = results
         .filter((item) => !item.adult)
@@ -32,10 +33,10 @@ export function discoveryRead(tmdb: Tmdb["Service"]["discovery"]) {
       return (yield* decodeCards(items)).slice(0, 20);
     }
     const { results } = yield* category === "popular"
-      ? tmdb.popular
+      ? discovery.popular
       : category === "theaters"
-        ? tmdb.inTheaters(region)
-        : tmdb.availableMovies(region, category);
+        ? discovery.inTheaters(region)
+        : discovery.availableMovies({ region, category });
     if (!results) return yield* new DiscoveryError({ reason: "missing-results" });
     const items = results
       .filter((item) => !item.adult)
@@ -46,9 +47,7 @@ export function discoveryRead(tmdb: Tmdb["Service"]["discovery"]) {
   const addTrailer = Effect.fn("MediaCatalog.discovery.trailer")(function* (
     item: typeof DiscoveryItem.Type,
   ) {
-    const { results } = yield* item.kind === "tv"
-      ? tmdb.tvVideos(item.id)
-      : tmdb.movieVideos(item.id);
+    const { results } = yield* item.kind === "tv" ? videos.show(item.id) : videos.movie(item.id);
     if (!results) return yield* new DiscoveryError({ reason: "missing-results" });
     const trailer = latestTrailer(results);
     return { ...item, trailer };
@@ -69,15 +68,6 @@ export function discoveryRead(tmdb: Tmdb["Service"]["discovery"]) {
       return yield* decodeOutput({ source: "live", items: withTrailers });
     },
     Effect.timeout("8 seconds"),
-    Effect.mapError(
-      (error) =>
-        new DiscoveryError({
-          reason: Schema.isSchemaError(error)
-            ? "invalid-card"
-            : error._tag === "TimeoutError"
-              ? "TimeoutError"
-              : error.reason,
-        }),
-    ),
+    Effect.mapError(toDiscoveryError),
   );
 }

@@ -1,5 +1,6 @@
-import { Effect, Schema } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import { Effect, type Schema, type Scope } from "effect";
+import { HttpClient, type HttpClientError, type HttpClientResponse } from "effect/http";
+import { Provider } from "../provider/main";
 import { OpenMeteoError } from "./errors";
 import { GetV1ForecastResponse } from "./forecast.generated";
 import { SearchLocationsResponse } from "./geocoding.generated";
@@ -17,42 +18,57 @@ export interface ForecastInput {
   readonly days: number;
 }
 
-interface RequestFailure {
-  readonly _tag: string;
-}
-
-function classifyError(cause: RequestFailure) {
-  return new OpenMeteoError({
-    reason: Schema.isSchemaError(cause)
-      ? "invalid-response"
-      : cause._tag === "TimeoutError"
-        ? "timeout"
-        : "http",
-  });
+interface ReadInput<S> {
+  operation: "locate" | "forecast";
+  schema: S;
+  request: Effect.Effect<
+    HttpClientResponse.HttpClientResponse,
+    HttpClientError.HttpClientError,
+    Scope.Scope
+  >;
 }
 
 export const make = Effect.gen(function* () {
-  const client = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
+  const client = HttpClient.withScope(yield* HttpClient.HttpClient);
+  const cooldowns = { locate: Provider.makeCooldown(), forecast: Provider.makeCooldown() };
+  const { measure, startReporting } = Provider.makeReadMetrics<"locate" | "forecast">({
+    prefix: "open_meteo",
+    report: "Open-Meteo metrics",
+    intervalSetting: "OPEN_METEO_METRICS_LOG_INTERVAL_MS",
+  });
+  yield* startReporting;
+
+  function read<S extends Schema.ConstraintDecoder<unknown, never>>(
+    input: ReadInput<S>,
+  ): Effect.Effect<S["Type"], OpenMeteoError> {
+    return Provider.read({
+      ...input,
+      cooldown: cooldowns[input.operation],
+      measure,
+      timeout: "4 seconds",
+    }).pipe(Effect.mapError((cause) => new OpenMeteoError(cause)));
+  }
+
   const locate = Effect.fn("OpenMeteo.locate")(function* (zip: string) {
-    const { results } = yield* client
-      .get("https://geocoding-api.open-meteo.com/v1/search", {
+    const { results } = yield* read({
+      operation: "locate",
+      schema: SearchLocationsResponse,
+      request: client.get("https://geocoding-api.open-meteo.com/v1/search", {
         urlParams: { name: zip, countryCode: "US" },
-      })
-      .pipe(
-        Effect.flatMap(HttpClientResponse.schemaBodyJson(SearchLocationsResponse)),
-        Effect.timeout("4 seconds"),
-        Effect.mapError(classifyError),
-      );
+      }),
+    });
     const coordinates = results?.find(({ postcodes }) => postcodes?.includes(zip));
     if (coordinates?.latitude === undefined || coordinates.longitude === undefined)
       return yield* new OpenMeteoError({ reason: "location-not-found" });
     return { latitude: coordinates.latitude, longitude: coordinates.longitude };
   });
 
-  const forecast = Effect.fn("OpenMeteo.forecast")(
-    (input: ForecastInput) => {
-      const { coordinates, days } = input;
-      return client.get("https://api.open-meteo.com/v1/forecast", {
+  const forecast = Effect.fn("OpenMeteo.forecast")((input: ForecastInput) => {
+    const { coordinates, days } = input;
+    return read({
+      operation: "forecast",
+      schema: GetV1ForecastResponse,
+      request: client.get("https://api.open-meteo.com/v1/forecast", {
         urlParams: {
           ...coordinates,
           current: ["temperature_2m", "weather_code", "is_day"],
@@ -65,11 +81,8 @@ export const make = Effect.gen(function* () {
           forecast_hours: 14,
           forecast_days: days,
         },
-      });
-    },
-    Effect.flatMap(HttpClientResponse.schemaBodyJson(GetV1ForecastResponse)),
-    Effect.timeout("4 seconds"),
-    Effect.mapError(classifyError),
-  );
+      }),
+    });
+  });
   return { locate, forecast } satisfies OpenMeteoShape;
 });

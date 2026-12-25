@@ -19,9 +19,9 @@ export const scenarios = [
     },
   ].map((empty): BrowserScenario => ({
     name: empty.name,
-    source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+    source: "apps/tv/src/testing/navigation.browser.tsx",
     async setup({ fileUrl, artifacts }) {
-      const fixture = serveMediaFixture(fileUrl);
+      const fixture = serveMediaFixture({ fileUrl });
       const url = new URL(fixture.url);
       url.searchParams.set("route", empty.route);
       return {
@@ -69,20 +69,20 @@ export const scenarios = [
     { name: "movie-details-narrow", width: 420, height: 780 },
   ].map((viewport): BrowserScenario => ({
     name: viewport.name,
-    source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+    source: "apps/tv/src/testing/navigation.browser.tsx",
     async setup(input) {
       return {
-        ...serveMediaFixture(input.fileUrl),
+        ...serveMediaFixture({ fileUrl: input.fileUrl }),
         run: (view) => assertDetails({ view, artifacts: input.artifacts, ...viewport }),
       };
     },
   })),
   {
     name: "media-collections",
-    source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+    source: "apps/tv/src/testing/navigation.browser.tsx",
     async setup(input) {
       return {
-        ...serveMediaFixture(input.fileUrl),
+        ...serveMediaFixture({ fileUrl: input.fileUrl }),
         run: (view) => assertCollections(view, input.artifacts),
       };
     },

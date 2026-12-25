@@ -1,9 +1,13 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { Schema } from "effect";
 import { buildDesktop } from "../build/build";
 import { StaticMedia } from "../build/static-media";
 import { runIsolated } from "./process";
-import { z } from "zod";
 import { loadScenarios, validateFixturePath } from "./scenario";
+
+const decodeProcesses = Schema.decodeUnknownSync(
+  Schema.Struct({ processInfo: Schema.Array(Schema.Struct({ id: Schema.Finite })) }),
+);
 
 export function selectFixtures(paths: readonly string[], registered: readonly string[] = []) {
   if (!paths.length) throw new Error("No browser fixtures discovered");
@@ -21,24 +25,26 @@ interface ScenarioAddress {
   name: string;
 }
 
+interface CaseInput {
+  kind: string;
+  url: string;
+  directory: string;
+  deadline?: number;
+  home?: string;
+  scenario?: ScenarioAddress | undefined;
+  signal?: AbortSignal | undefined;
+}
+
 /** Chromium requires its Unix socket path, including TMPDIR, to fit sockaddr_un. */
-export async function runCase(
-  kind: string,
-  url: string,
-  directory: string,
-  deadline = 15000,
-  home = `${directory}/home`,
-  scenario?: ScenarioAddress,
-) {
+export async function runCase(input: CaseInput) {
+  const { kind, url, directory, scenario, signal } = input;
+  const { deadline = 15000, home = `${directory}/home` } = input;
+  signal?.throwIfAborted();
   await mkdir(directory, { recursive: true });
   await mkdir(home, { recursive: true });
   await mkdir(`${directory}/fixture`, { recursive: true, mode: 0o700 });
   const runtime = await mkdtemp("/tmp/opencode/hb-");
   const readyFile = `${directory}/ready-${crypto.randomUUID()}.json`;
-  await Bun.write(
-    `${runtime}/dbus.conf`,
-    `<busconfig><type>session</type><listen>unix:path=${runtime}/bus</listen><auth>EXTERNAL</auth><policy context="default"><allow user="*"/><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>`,
-  );
   const env = {
     PATH: process.env.PATH ?? "",
     ...(process.env.BUN_CHROME_PATH ? { BUN_CHROME_PATH: process.env.BUN_CHROME_PATH } : {}),
@@ -50,8 +56,12 @@ export async function runCase(
     HOMESCREEN_BROWSER_READY_FILE: readyFile,
   };
   try {
-    const result = await runIsolated(
-      [
+    await Bun.write(
+      `${runtime}/dbus.conf`,
+      `<busconfig><type>session</type><listen>unix:path=${runtime}/bus</listen><auth>EXTERNAL</auth><policy context="default"><allow user="*"/><allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>`,
+    );
+    const result = await runIsolated({
+      command: [
         "dbus-run-session",
         `--config-file=${runtime}/dbus.conf`,
         "--",
@@ -64,15 +74,21 @@ export async function runCase(
       ],
       deadline,
       env,
-      { deadline: 30000, readyFile },
-    );
-    await Bun.write(`${directory}/process.log`, result.output);
-    await Bun.write(`${directory}/result.json`, JSON.stringify(result, null, 2));
+      startup: { deadline: 30000, readyFile },
+      signal,
+      recordResult: async (result) => {
+        await Bun.write(`${directory}/process.log`, result.output);
+        await Bun.write(`${directory}/result.json`, JSON.stringify(result, null, 2));
+      },
+    });
     const processesFile = Bun.file(`${directory}/processes.json`);
     if (await processesFile.exists()) {
-      const processes = z
-        .object({ processInfo: z.array(z.object({ id: z.number() })) })
-        .parse(await processesFile.json());
+      const processes = await processesFile
+        .json()
+        .then(decodeProcesses)
+        .catch((cause: unknown) => {
+          throw new Error(`Invalid ${directory}/processes.json: ${String(cause)}`, { cause });
+        });
       for (const child of processes.processInfo) {
         const stat = await Bun.file(`/proc/${child.id}/stat`)
           .text()
@@ -81,7 +97,9 @@ export async function runCase(
           throw new Error(`Browser process ${child.id} survived cleanup`);
       }
     }
-    console.log(`${kind}: exit=${result.exit} timeout=${result.timedOut} pid=${result.pid}`);
+    console.log(
+      `${kind}: exit=${result.exit} timeout=${result.timedOut} pid=${result.pid}${result.timeoutPhase ? ` phase=${result.timeoutPhase}` : ""}`,
+    );
     return result;
   } finally {
     await rm(`${directory}/profile`, { recursive: true, force: true });
@@ -91,7 +109,7 @@ export async function runCase(
   }
 }
 
-export async function runBrowserSuite() {
+export async function runBrowserSuite(signal?: AbortSignal) {
   const declarations = await loadScenarios(
     Array.from(new Bun.Glob("packages/tooling/src/testing/fixtures/*.ts").scanSync()).filter(
       (path) => !/\.[^.]+\.ts$/.test(path),
@@ -111,7 +129,12 @@ export async function runBrowserSuite() {
     ["settings", "?route=%2Fsettings"],
     ["unknown", "?route=%2Fmissing"],
   ]) {
-    const result = await runCase("product", file + suffix, `${directory}/${name}`);
+    const result = await runCase({
+      kind: "product",
+      url: file + suffix,
+      directory: `${directory}/${name}`,
+      signal,
+    });
     if (result.exit !== 0 || result.timedOut)
       throw new Error(`Product browser scenario failed. See ${directory}/${name}`);
   }
@@ -138,16 +161,16 @@ export async function runBrowserSuite() {
         ? declarations.filter(({ scenario }) => scenario.source === fixture.source)
         : [{ module: "", scenario: { name: fixture.kind } }];
     for (const entry of registered) {
-      const scenario = await runCase(
-        fixture.kind,
-        Bun.pathToFileURL(`${output}/index.html`).href,
-        `${directory}/${entry.scenario.name}/run`,
-        15000,
-        undefined,
-        fixture.kind === "scenario"
-          ? { module: entry.module, name: entry.scenario.name }
-          : undefined,
-      );
+      const scenario = await runCase({
+        kind: fixture.kind,
+        url: Bun.pathToFileURL(`${output}/index.html`).href,
+        directory: `${directory}/${entry.scenario.name}/run`,
+        scenario:
+          fixture.kind === "scenario"
+            ? { module: entry.module, name: entry.scenario.name }
+            : undefined,
+        signal,
+      });
       if (scenario.exit !== 0 || scenario.timedOut)
         throw new Error(`Browser fixture failed. See ${directory}/${entry.scenario.name}`);
     }
@@ -155,4 +178,24 @@ export async function runBrowserSuite() {
   console.log(`Passed app browser scenarios. Evidence: ${directory}`);
 }
 
-if (import.meta.main) await runBrowserSuite();
+if (import.meta.main) {
+  const controller = new AbortController();
+  const interrupt = () => {
+    process.exitCode = 130;
+    controller.abort();
+  };
+  const terminate = () => {
+    process.exitCode = 143;
+    controller.abort();
+  };
+  process.on("SIGINT", interrupt);
+  process.on("SIGTERM", terminate);
+  try {
+    await runBrowserSuite(controller.signal);
+  } catch (error) {
+    if (!controller.signal.aborted || error !== controller.signal.reason) throw error;
+  } finally {
+    process.off("SIGINT", interrupt);
+    process.off("SIGTERM", terminate);
+  }
+}

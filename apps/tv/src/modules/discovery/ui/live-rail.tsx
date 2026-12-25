@@ -17,6 +17,7 @@ import { queryOptions, type DiscoveryQuery } from "../query-options/main";
 import { Navigation } from "../../navigation/main";
 import { Trailers } from "../../trailers/main";
 import { MediaImage } from "../../../components/media-image/media-image";
+import { MediaApi } from "../../media-api/main";
 
 const styles = tv({
   slots: {
@@ -50,7 +51,7 @@ export function DeferredRail(props: LiveRailProps) {
   const [visible, setVisible] = useState(false);
   const result = useQuery({
     ...queryOptions.rail(query),
-    enabled: visible,
+    enabled: (read) => visible && MediaApi.shouldRead(read),
   });
   useLayoutEffect(
     function observeCollectionVisibility() {

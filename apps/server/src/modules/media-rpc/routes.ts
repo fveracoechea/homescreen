@@ -1,23 +1,24 @@
-import { MediaRpcs, WeatherUnavailable } from "@homescreen/contracts/media/main";
+import { MediaRpcs } from "@homescreen/contracts/media/main";
 import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import { MediaCatalog } from "../media-catalog/main";
 import { Weather } from "../weather/main";
 import { admit } from "./admit";
-import { redactDetail, redactMedia, redactRpc } from "./redact";
+import { withRecoveryHeader } from "./recovery";
+import { redactDetail, redactMedia, redactWeather } from "./redact";
 
 const mediaHandlers = MediaRpcs.toLayer(
   Effect.gen(function* () {
     const catalog = yield* MediaCatalog;
     const weather = yield* Weather;
     return MediaRpcs.of({
-      Discovery: (input) => redactMedia(catalog.discovery(input), "Discovery"),
-      Film: (input) => redactDetail(catalog.film(input), "Film", input.id),
-      Catalog: (input) => redactMedia(catalog.catalog(input), "Catalog"),
-      TrendingToday: () => redactMedia(catalog.trendingToday, "TrendingToday"),
-      Show: (input) => redactDetail(catalog.show(input), "Show", input.id),
-      Weather: () => redactRpc(weather.read, "Weather", () => new WeatherUnavailable()),
+      Discovery: (input) => redactMedia({ read: catalog.discovery(input), procedure: "Discovery" }),
+      Film: (input) => redactDetail({ read: catalog.film(input), procedure: "Film", id: input.id }),
+      Catalog: (input) => redactMedia({ read: catalog.catalog(input), procedure: "Catalog" }),
+      TrendingToday: () => redactMedia({ read: catalog.trendingToday, procedure: "TrendingToday" }),
+      Show: (input) => redactDetail({ read: catalog.show(input), procedure: "Show", id: input.id }),
+      Weather: () => redactWeather(weather.read),
     });
   }),
 );
@@ -25,7 +26,7 @@ const mediaHandlers = MediaRpcs.toLayer(
 const rpcRoute = HttpRouter.use(
   Effect.fnUntraced(function* (router) {
     const handle = yield* RpcServer.toHttpEffect(MediaRpcs);
-    yield* router.add("POST", MediaRpcs.path, admit(handle));
+    yield* router.add("POST", MediaRpcs.path, admit(withRecoveryHeader(handle)));
   }),
 );
 
@@ -47,7 +48,11 @@ const responsePolicy = HttpRouter.middleware(
 export const layer = rpcRoute.pipe(
   Layer.provide([mediaHandlers, RpcSerialization.layerJson]),
   Layer.provide(
-    HttpRouter.cors({ allowedMethods: ["POST", "OPTIONS"], allowedHeaders: ["content-type"] }),
+    HttpRouter.cors({
+      allowedMethods: ["POST", "OPTIONS"],
+      allowedHeaders: ["content-type"],
+      exposedHeaders: [MediaRpcs.recoveryHeader],
+    }),
   ),
   Layer.provide(responsePolicy),
   Layer.provide([MediaCatalog.layer, Weather.layer]),

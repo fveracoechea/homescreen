@@ -1,5 +1,13 @@
 import { expect } from "bun:test";
-import { z } from "zod";
+import { Schema } from "effect";
+
+const decodePoint = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Finite, y: Schema.Finite }));
+const decodeRequest = Schema.decodeUnknownSync(
+  Schema.Struct({ data: Schema.Struct({ request: Schema.Struct({ url: Schema.String }) }) }),
+);
+const decodeNavigationProbe = Schema.decodeUnknownSync(
+  Schema.Struct({ commits: Schema.Finite, rectangles: Schema.Finite }),
+);
 
 const key = "homescreen.launcher.favorites";
 const active = "document.activeElement?.getAttribute('data-nav-id')";
@@ -196,7 +204,7 @@ export async function assertCarouselSnapping(view: Bun.WebView, artifacts: strin
             interrupt();
           })`),
         ).toBe(true);
-        const point = z.object({ x: z.number(), y: z.number() }).parse(
+        const point = decodePoint(
           await view.evaluate(`(()=>{
             const rect=${rail}.parentElement.getBoundingClientRect();
             return {x:rect.left+rect.width/2,y:rect.top+rect.height/2};
@@ -579,9 +587,7 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
   await view.resize(420, 600);
   const requests: string[] = [];
   function request(event: Event) {
-    const parsed = z
-      .object({ data: z.object({ request: z.object({ url: z.string() }) }) })
-      .parse(event);
+    const parsed = decodeRequest(event);
     if (/^https?:/.test(parsed.data.request.url)) requests.push(parsed.data.request.url);
   }
 
@@ -726,7 +732,7 @@ async function measureRepeatedDown(view: Bun.WebView) {
   } finally {
     probe = await view.evaluate("window.stopNavigationProbe()");
   }
-  return z.object({ commits: z.number(), rectangles: z.number() }).parse(probe);
+  return decodeNavigationProbe(probe);
 }
 
 export async function assertHistory(view: Bun.WebView, artifacts: string) {

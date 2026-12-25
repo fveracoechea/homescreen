@@ -24,6 +24,8 @@ export { ShowInput, ShowOutput } from "./show";
 
 export { WeatherOutput, WeatherUnavailable } from "./weather";
 
+export const MediaRecoveryRetry = "retry";
+
 export class MediaRpcs extends RpcGroup.make(
   Rpc.make("Catalog", {
     payload: CatalogInput,
@@ -54,4 +56,5 @@ export class MediaRpcs extends RpcGroup.make(
 ) {
   static readonly path = "/media/rpc";
   static readonly maxBodySize = 4096;
+  static readonly recoveryHeader = "homescreen-media-recovery";
 }

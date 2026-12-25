@@ -16,7 +16,7 @@ async function waitFor(view: Bun.WebView, expression: string) {
 
 export const scenarios = [1280, 420].map((width): BrowserScenario => ({
   name: `loading-layout-${width}`,
-  source: "apps/tv/src/modules/navigation/navigation.browser.tsx",
+  source: "apps/tv/src/testing/navigation.browser.tsx",
   async setup({ fileUrl, artifacts }) {
     const home = Promise.withResolvers<void>();
     const details = Promise.withResolvers<void>();
@@ -67,7 +67,7 @@ export const scenarios = [1280, 420].map((width): BrowserScenario => ({
         }
         if (url.pathname === "/main.js" || url.pathname === "/styles.css")
           return new Response(Bun.file(new URL(`.${url.pathname}`, fileUrl)));
-        const media = await fixtureMedia(url.pathname, fileUrl);
+        const media = await fixtureMedia({ path: url.pathname, fileUrl });
         if (media) return media;
         return new Response(index, { headers: { "content-type": "text/html" } });
       },

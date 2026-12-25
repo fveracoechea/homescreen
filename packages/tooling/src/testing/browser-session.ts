@@ -1,6 +1,15 @@
 import { expect } from "bun:test";
-import { z } from "zod";
+import { Schema } from "effect";
 import { verifiedBrowserCommand } from "./browser-policy";
+
+const decodeNetworkRequest = Schema.decodeUnknownSync(
+  Schema.Struct({
+    data: Schema.Struct({
+      type: Schema.String,
+      request: Schema.Struct({ url: Schema.String }),
+    }),
+  }),
+);
 
 interface Prepared {
   url: string;
@@ -75,9 +84,7 @@ export async function runBrowserSession(input: RunBrowserSessionInput) {
     await view.cdp("Network.enable");
     await view.cdp("Runtime.enable");
     view.addEventListener("Network.requestWillBeSent", (event) => {
-      const parsed = z
-        .object({ data: z.object({ type: z.string(), request: z.object({ url: z.string() }) }) })
-        .parse(event);
+      const parsed = decodeNetworkRequest(event);
       if (/^https?:/.test(parsed.data.request.url)) requests.push(parsed.data.request.url);
       if (parsed.data.type === "Script") scriptRequests.add(parsed.data.request.url);
     });

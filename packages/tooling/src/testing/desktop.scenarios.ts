@@ -1,6 +1,19 @@
 import { expect } from "bun:test";
-import { z } from "zod";
+import { Schema } from "effect";
 import { assertFocusMotion } from "./focus.scenarios";
+
+const AccessibilityValue = Schema.Struct({ value: Schema.String });
+const decodeAccessibilityTree = Schema.decodeUnknownSync(
+  Schema.Struct({
+    nodes: Schema.Array(
+      Schema.Struct({
+        ignored: Schema.Boolean,
+        role: AccessibilityValue,
+        name: Schema.optional(AccessibilityValue),
+      }),
+    ),
+  }),
+);
 
 interface DesktopAssertionsInput {
   view: Bun.WebView;
@@ -183,17 +196,7 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
         "document.querySelector('#icon-enabled [aria-hidden=true] svg').getAttribute('focusable')",
       ),
     ).toBe("false");
-    const tree = z
-      .object({
-        nodes: z.array(
-          z.object({
-            ignored: z.boolean(),
-            role: z.object({ value: z.string() }),
-            name: z.object({ value: z.string() }).optional(),
-          }),
-        ),
-      })
-      .parse(await view.cdp("Accessibility.getFullAXTree"));
+    const tree = decodeAccessibilityTree(await view.cdp("Accessibility.getFullAXTree"));
     for (const label of ["Refresh status", "Disabled refresh", "Busy refresh"]) {
       expect(tree.nodes).toContainEqual({
         ignored: false,
