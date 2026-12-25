@@ -1,9 +1,13 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { Schema } from "effect";
 import { buildDesktop } from "../build/build";
 import { StaticMedia } from "../build/static-media";
 import { runIsolated } from "./process";
-import { z } from "zod";
 import { loadScenarios, validateFixturePath } from "./scenario";
+
+const decodeProcesses = Schema.decodeUnknownSync(
+  Schema.Struct({ processInfo: Schema.Array(Schema.Struct({ id: Schema.Finite })) }),
+);
 
 export function selectFixtures(paths: readonly string[], registered: readonly string[] = []) {
   if (!paths.length) throw new Error("No browser fixtures discovered");
@@ -82,9 +86,12 @@ export async function runCase(
     );
     const processesFile = Bun.file(`${directory}/processes.json`);
     if (await processesFile.exists()) {
-      const processes = z
-        .object({ processInfo: z.array(z.object({ id: z.number() })) })
-        .parse(await processesFile.json());
+      const processes = await processesFile
+        .json()
+        .then(decodeProcesses)
+        .catch((cause: unknown) => {
+          throw new Error(`Invalid ${directory}/processes.json: ${String(cause)}`, { cause });
+        });
       for (const child of processes.processInfo) {
         const stat = await Bun.file(`/proc/${child.id}/stat`)
           .text()

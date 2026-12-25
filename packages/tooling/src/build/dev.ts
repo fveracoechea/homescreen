@@ -3,9 +3,13 @@ import { arrayBuffer } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
 import { createServer, type Plugin } from "vite";
 import { MediaRpcs } from "@homescreen/contracts/media/main";
+import { Schema } from "effect";
 import { createMediaProxy } from "./media-proxy";
 import { tvConfig, tvEntry } from "./vite-config";
-import { z } from "zod";
+
+const decodePreviewConfig = Schema.decodeUnknownSync(
+  Schema.Struct({ PORT: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65535 })) }),
+);
 
 function developmentEntry(): Plugin {
   return {
@@ -97,7 +101,7 @@ export async function startDev(port = 3001, mediaPort = 3002) {
     optimizeDeps: { entries: [tvEntry.slice(1)] },
     server: {
       host: "127.0.0.1",
-      port: z.int().min(0).max(65535).parse(port),
+      port: decodePreviewConfig({ PORT: port }).PORT,
       strictPort: true,
       cors: false,
     },

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { Schema } from "effect";
 import { realpath, lstat } from "node:fs/promises";
 
 export interface BrowserScenario {
@@ -11,23 +11,30 @@ export interface BrowserScenario {
   }>;
 }
 
-const zSourcePath = z
-  .string()
-  .regex(/^apps\/tv\/src\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.browser\.tsx$/);
-const zFixturePath = z
-  .string()
-  .regex(/^packages\/tooling\/src\/testing\/fixtures\/[a-z]+(?:-[a-z]+)*\.ts$/);
-const ScenarioDeclaration = z.object({
-  name: z
-    .string()
-    .regex(/^[a-z]+(?:-[a-z0-9]+)*$/)
-    .max(80),
-  source: zSourcePath,
-  setup: z.custom<BrowserScenario["setup"]>((value) => typeof value === "function"),
+const SourcePath = Schema.String.check(
+  Schema.isPattern(/^apps\/tv\/src\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.browser\.tsx$/),
+);
+const FixturePath = Schema.String.check(
+  Schema.isPattern(/^packages\/tooling\/src\/testing\/fixtures\/[a-z]+(?:-[a-z]+)*\.ts$/),
+);
+const ScenarioDeclaration = Schema.Struct({
+  name: Schema.String.check(Schema.isPattern(/^[a-z]+(?:-[a-z0-9]+)*$/), Schema.isMaxLength(80)),
+  source: SourcePath,
+  setup: Schema.declare((value): value is BrowserScenario["setup"] => typeof value === "function", {
+    expected: "a browser scenario setup function",
+  }),
 });
+const decodeScenarioPaths = Schema.decodeUnknownSync(
+  Schema.Array(Schema.String).check(Schema.isMaxLength(64)),
+);
+const decodeScenarioModule = Schema.decodeUnknownSync(
+  Schema.Struct({
+    scenarios: Schema.Array(ScenarioDeclaration).check(Schema.isBetweenLength(1, 128)),
+  }),
+);
 
 export async function validateFixturePath(path: string, kind: "host" | "browser") {
-  (kind === "host" ? zFixturePath : zSourcePath).parse(path);
+  Schema.decodeUnknownSync(kind === "host" ? FixturePath : SourcePath)(path);
   const root = await realpath(".");
   const resolved = await realpath(path);
   if (resolved !== `${root}/${path}` || !(await lstat(path)).isFile())
@@ -35,7 +42,7 @@ export async function validateFixturePath(path: string, kind: "host" | "browser"
 }
 
 export async function loadScenarios(paths: readonly string[]) {
-  z.array(z.string()).max(64).parse(paths);
+  decodeScenarioPaths(paths);
   const scenarios: { module: string; scenario: BrowserScenario }[] = [];
   const names = new Set([
     "product",
@@ -54,9 +61,7 @@ export async function loadScenarios(paths: readonly string[]) {
   for (const path of paths) {
     await validateFixturePath(path, "host");
     const imported: unknown = await import(`${process.cwd()}/${path}`);
-    const declarations = z
-      .object({ scenarios: z.array(ScenarioDeclaration).min(1).max(128) })
-      .parse(imported);
+    const declarations = decodeScenarioModule(imported);
     for (const scenario of declarations.scenarios) {
       await validateFixturePath(scenario.source, "browser");
       if (names.has(scenario.name)) throw new Error(`Duplicate browser scenario: ${scenario.name}`);

@@ -1,7 +1,11 @@
-import { z } from "zod";
+import { Schema } from "effect";
+
+const decodeBrowserCommand = Schema.decodeUnknownSync(
+  Schema.Struct({ arguments: Schema.Array(Schema.String) }),
+);
 
 export function verifiedBrowserCommand(value: unknown) {
-  const command = z.object({ arguments: z.array(z.string()) }).parse(value);
+  const command = decodeBrowserCommand(value);
   if (
     command.arguments.some((argument) =>
       /ignore-certificate|ignore-ssl|disable-web-security|allow-insecure|no-sandbox/.test(argument),
