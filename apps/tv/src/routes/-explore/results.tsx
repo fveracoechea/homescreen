@@ -1,4 +1,4 @@
-import { useLocation, useRouter } from "@tanstack/react-router";
+import { useLocation, useRouter, type ParsedLocation } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, type MouseEvent } from "react";
 import type { ExploreFilters } from "@homescreen/contracts/media/main";
 import { Button } from "../../components/button/button";
@@ -84,11 +84,15 @@ function Placeholders({ count, retry }: { count: number; retry: (() => void) | u
   });
 }
 
+function selectHistoryKey(location: ParsedLocation) {
+  return location.state.__TSR_key;
+}
+
 export function Results(props: ResultsProps) {
   const { pages, itemCount, filters, reset, reserved, retry, append } = props;
   const grid = useRef<HTMLOListElement>(null);
   const lastFocused = useRef<HTMLAnchorElement>(null);
-  const key = useLocation({ select: (location) => location.state.__TSR_key });
+  const key = useLocation({ select: selectHistoryKey });
   const pending = reserved > 0 && !retry;
   const lastRow = Math.floor((itemCount - 1) / columns);
   const lastRowStart = lastRow * columns;

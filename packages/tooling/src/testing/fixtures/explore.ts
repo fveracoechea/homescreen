@@ -370,6 +370,24 @@ export const scenarios = [
             view,
             `${tiles}.length===48 && ${tiles}[47].textContent.includes('older 47')`,
           );
+          await view.evaluate(`(() => {
+            const link = document.createElement('a');
+            const url = new URL(location.href);
+            url.searchParams.set('route', '/explore?query=other');
+            link.href = url.href;
+            document.body.append(link);
+            link.click();
+            link.remove();
+          })()`);
+          const input = "document.querySelector('[data-nav-id=title-search]')";
+          await waitFor(view, `${tiles}[0]?.textContent.includes('other 0')`);
+          expect(await view.evaluate(`${input}.value`)).toBe("other");
+          await view.evaluate("history.back()");
+          await waitFor(
+            view,
+            `${tiles}.length===48 && ${tiles}[47].textContent.includes('older 47')`,
+          );
+          expect(await view.evaluate(`${input}.value`)).toBe("older");
           await view.evaluate(`${tiles}[47].scrollIntoView()`);
           await waitFor(view, `${tiles}.length===72`);
           await checkDetailBack(view, "#show-title");
@@ -378,7 +396,7 @@ export const scenarios = [
             `document.querySelector('#kind-tab-tv[aria-selected=true]') &&
               document.querySelector('#sort-tab-rating[aria-selected=true]') &&
               document.querySelector('[data-nav-id=genre-18][aria-pressed=true]') &&
-              document.querySelector('[data-nav-id=title-search]').value==='older' &&
+              ${input}.value==='older' &&
               ${tiles}[71].textContent.includes('older 71')`,
           );
         },

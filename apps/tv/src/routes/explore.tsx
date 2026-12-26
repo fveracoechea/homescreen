@@ -50,6 +50,10 @@ function resolve(search: typeof searchSchema.Type): ExploreFilters {
   };
 }
 
+function selectPage(search: typeof searchSchema.Type) {
+  return Number(search.page ?? 1);
+}
+
 function combineTitles(results: readonly UseQueryResult<typeof ExploreOutput.Type>[]) {
   const pages = [];
   let total: number | undefined;
@@ -78,24 +82,25 @@ function useTitles(filters: ExploreFilters, page: number) {
 }
 
 function Explore() {
-  const search = Route.useSearch();
+  const filters = Route.useSearch({ select: resolve, structuralSharing: true });
+  const page = Route.useSearch({ select: selectPage });
   const navigate = Route.useNavigate();
   const input = useRef<HTMLInputElement>(null);
-  const filters = resolve(search);
-  const page = Number(search.page ?? 1);
   const { pages, itemCount, total, more, reserved, retry } = useTitles(filters, page);
 
   function change(patch: Partial<ExploreFilters>) {
-    const next = { ...filters, ...patch };
-    const genre = compatibleGenre(next);
     navigate({
       replace: true,
       resetScroll: false,
-      search: {
-        kind: next.kind === "movie" ? undefined : next.kind,
-        genre: genre ? String(genre) : undefined,
-        sort: next.sort === "popularity" ? undefined : next.sort,
-        query: next.query || undefined,
+      search(previous) {
+        const next = { ...resolve(previous), ...patch };
+        const genre = compatibleGenre(next);
+        return {
+          kind: next.kind === "movie" ? undefined : next.kind,
+          genre: genre ? String(genre) : undefined,
+          sort: next.sort === "popularity" ? undefined : next.sort,
+          query: next.query || undefined,
+        };
       },
     }).catch(() => {});
   }
@@ -112,7 +117,7 @@ function Explore() {
     navigate({
       replace: true,
       resetScroll: false,
-      search: { ...search, page: String(page + 1) },
+      search: (previous) => ({ ...previous, page: String(page + 1) }),
     }).catch(() => {});
   }
 

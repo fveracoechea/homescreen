@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { linkOptions, useLocation, useRouter } from "@tanstack/react-router";
+import { linkOptions, useLocation, useRouter, type ParsedLocation } from "@tanstack/react-router";
 import { tv } from "tailwind-variants";
 import { CalendarIcon, ClapperboardIcon, StarIcon, TvIcon } from "lucide-react";
 import { CardLink } from "../../../components/card/card";
@@ -92,9 +92,15 @@ interface RailQueryResult {
 
 function Rail(props: LiveRailProps & RailQueryResult) {
   const { section, category, label, result } = props;
-  const { href: url } = useLocation();
+  const hasDetailLinks =
+    result.isSuccess && (section !== "trailers" || result.data.items.some((item) => !item.trailer));
+
+  function selectHomeReturnTo(location: ParsedLocation) {
+    return hasDetailLinks ? Navigation.links.home({ returnTo: location.href }) : "/";
+  }
+
+  const returnTo = useLocation({ select: selectHomeReturnTo });
   const router = useRouter();
-  const returnTo = Navigation.links.home({ returnTo: url });
   if (result.isPending) return <RailSkeleton section={section} label={label} />;
   if (result.isError) return null;
   if (result.data.items.length === 0) return <span data-empty-rail hidden />;
