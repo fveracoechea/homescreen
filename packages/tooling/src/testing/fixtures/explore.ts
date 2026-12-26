@@ -50,24 +50,24 @@ async function checkDirectionalFocus(view: Bun.WebView) {
       replacement.replaceWith(original);
       delete window.restorePosters;
     };
-    window.firstFocusFrame = new Promise(resolve => {
-      second.addEventListener('focus', () => requestAnimationFrame(() => {
-        const ring = getComputedStyle(second);
-        const margin = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
-        const bounds = second.getBoundingClientRect();
-        resolve({
-          focused: document.activeElement === second,
-          visible: ring.outlineColor === 'rgb(136, 192, 208)' && ring.outlineStyle === 'solid',
-          cleared: getComputedStyle(first).outlineColor === 'rgba(0, 0, 0, 0)',
-          unclipped: bounds.left >= margin && bounds.right + margin <= innerWidth &&
-            bounds.top >= margin && bounds.bottom + margin <= innerHeight,
-        });
-      }), { once: true });
-    });
+    delete window.firstFocusFrame;
+    second.addEventListener('focus', () => requestAnimationFrame(() => {
+      const ring = getComputedStyle(second);
+      const margin = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
+      const bounds = second.getBoundingClientRect();
+      window.firstFocusFrame = {
+        focused: document.activeElement === second,
+        visible: ring.outlineColor === 'rgb(136, 192, 208)' && ring.outlineStyle === 'solid',
+        cleared: getComputedStyle(first).outlineColor === 'rgba(0, 0, 0, 0)',
+        unclipped: bounds.left >= margin && bounds.right + margin <= innerWidth &&
+          bounds.top >= margin && bounds.bottom + margin <= innerHeight,
+      };
+    }), { once: true });
   })()`);
   const arrow = { key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 };
   try {
     await view.cdp("Input.dispatchKeyEvent", { ...arrow, type: "keyDown", autoRepeat: false });
+    await waitFor(view, "window.firstFocusFrame !== undefined");
     expect(await view.evaluate("window.firstFocusFrame")).toEqual({
       focused: true,
       visible: true,
@@ -248,12 +248,6 @@ export const scenarios = [
               home,
             );
           }
-          for (const motion of ["no-preference", "reduce"]) {
-            await view.cdp("Emulation.setEmulatedMedia", {
-              features: [{ name: "prefers-reduced-motion", value: motion }],
-            });
-            await checkDirectionalFocus(view);
-          }
           await view.scrollTo("[data-nav-id=title-search]");
           await view.click("[data-nav-id=title-search]", { timeout: 2000 });
           await view.press("Enter");
@@ -272,6 +266,12 @@ export const scenarios = [
           expect(await view.evaluate(`${tiles}[23]===document.activeElement`)).toBe(true);
           await view.evaluate(`${tiles}[47].scrollIntoView()`);
           await waitFor(view, `${tiles}.length===72`);
+          for (const motion of ["no-preference", "reduce"]) {
+            await view.cdp("Emulation.setEmulatedMedia", {
+              features: [{ name: "prefers-reduced-motion", value: motion }],
+            });
+            await checkDirectionalFocus(view);
+          }
           await view.evaluate(`${tiles}[71].focus()`);
           const top = await view.evaluate("scrollY");
           await view.press("Enter");
