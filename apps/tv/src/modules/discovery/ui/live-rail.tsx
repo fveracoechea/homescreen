@@ -155,14 +155,20 @@ export function PosterCard(props: PosterCardProps) {
     >
       <span className={classes.poster()}>
         {item.poster ? (
-          <MediaImage
-            className={classes.image()}
-            src={item.poster}
-            kind="poster"
-            sizes={carouselImageSizes.compact}
-            alt=""
-            loading="lazy"
-          />
+          <>
+            <MediaImage
+              className={classes.image({ class: "peer" })}
+              src={item.poster}
+              kind="poster"
+              sizes={carouselImageSizes.compact}
+              alt=""
+              loading="lazy"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 hidden bg-[var(--color-panel-hover)] peer-data-[media-state=pending]:block motion-safe:animate-pulse"
+            />
+          </>
         ) : (
           <span>No poster</span>
         )}

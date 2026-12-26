@@ -6,7 +6,16 @@ import { Page } from "../../components/layout/layout";
 import { routeHref } from "../../lib/file-history";
 import { Discovery } from "../../modules/discovery/main";
 import { Text } from "../../components/typography/typography";
-import { choices, columns, genresFor, initial, results, type Filters } from "./-explore/catalog";
+import {
+  choices,
+  columns,
+  genresFor,
+  initial,
+  maxPages,
+  pageSize,
+  results,
+  type Filters,
+} from "./-explore/catalog";
 import { Genres, FilterBar } from "./-explore/controls";
 
 function choice(values: string[]) {
@@ -22,6 +31,7 @@ export const Route = createFileRoute("/prototype/explore")({
       kind: choice(choices.kind),
       genre: choice(choices.genre),
       sort: choice(choices.sort),
+      page: choice(["2", "3"]),
     }),
   ),
   component: ExplorePrototype,
@@ -59,6 +69,9 @@ function ExplorePrototype() {
     sort: search.sort ?? initial.sort,
   };
   const items = results(filters);
+  const page = Number(search.page ?? 1);
+  const limit = page * pageSize;
+  const hasMore = page < maxPages && items.length > limit;
   const changed = filters.query || filters.genre !== initial.genre || filters.sort !== initial.sort;
   const searchLabel = filters.kind === "Movie" ? "Search movies" : "Search TV shows";
 
@@ -70,6 +83,26 @@ function ExplorePrototype() {
       resetScroll: false,
       search: activeSearch(next),
     }).catch(() => {});
+  }
+
+  function loadMore() {
+    navigate({
+      replace: true,
+      resetScroll: false,
+      search: { ...activeSearch(filters), page: String(page + 1) },
+    }).catch(() => {});
+  }
+
+  function observeLastRow(node: HTMLDivElement | null) {
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        loadMore();
+      }
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
   }
 
   function reset() {
@@ -141,7 +174,7 @@ function ExplorePrototype() {
         aria-labelledby={`kind-tab-${encodeURIComponent(filters.kind)} sort-tab-${encodeURIComponent(filters.sort)}`}
         style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       >
-        {items.map((item, index) => {
+        {items.slice(0, limit).map((item, index) => {
           const movie = item.kind === "Movie";
           const destination = router.buildLocation({
             to: movie ? "/movies/$id" : "/tv/$id",
@@ -149,13 +182,14 @@ function ExplorePrototype() {
           });
           const id = `explore-${item.kind}-${item.id}`;
           return (
-            <div key={id}>
+            <div key={id} ref={hasMore && index === limit - columns ? observeLastRow : undefined}>
               <Discovery.UI.PosterCard
                 item={{ ...item, kind: movie ? "movie" : "tv" }}
                 href={routeHref(destination.href)}
                 data-nav-id={id}
                 data-nav-row={`posters-${Math.floor(index / columns)}`}
                 data-nav-action={String(index % columns)}
+                onFocus={hasMore && index >= limit - columns ? loadMore : undefined}
                 onClick={() => {
                   lastVisit = { key, top: window.scrollY };
                 }}

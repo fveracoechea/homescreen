@@ -12,6 +12,7 @@ const fields = ["kind", "sort"] as const;
 function tabLabel(value: string) {
   if (value === "Movie") return "Movies";
   if (value === "TV show") return "TV shows";
+  if (value === "Newest first") return "Newest";
   return value;
 }
 

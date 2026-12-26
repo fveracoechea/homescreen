@@ -26,6 +26,7 @@ export function tvConfig(mode: "development" | "production", apiOrigin = ""): In
       "process.env.NODE_ENV": '"production"',
       __HOMESCREEN_MODE__: JSON.stringify(mode),
       __HOMESCREEN_API_URL__: JSON.stringify(apiOrigin),
+      __EXPLORE_MEDIA__: "undefined",
     },
     oxc: { jsx: { runtime: "automatic", importSource: "react" } },
     css: { postcss: { plugins: [tailwindcss({ content: [`${tvRoot}/src/**/*.{ts,tsx}`] })] } },
