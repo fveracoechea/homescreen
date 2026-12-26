@@ -16,8 +16,10 @@ function expectNaturalTitleHeight(root: Element) {
   expect(className).toContain("line-clamp-3");
   expect(className).not.toContain("min-h-");
   const title = root.querySelector("#popular-panel h3");
-  expect(title?.textContent).toBe("rent 2026");
-  expect(title?.querySelector("span")?.className).toContain("text-[var(--color-muted)]");
+  expect(title?.textContent).toBe("rent");
+  const tile = title?.closest("a");
+  expect(tile?.textContent).toContain("Audience score 7.8");
+  expect(tile?.textContent).toContain("2026");
   expect(root.querySelector("#popular-panel li p")).toBeNull();
 }
 
@@ -76,6 +78,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
                 id: 11,
                 kind: "movie",
                 title: query.category,
+                rating: 7.81,
                 year: "2026",
                 overview: "Live metadata",
                 artwork: null,

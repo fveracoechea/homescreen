@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { linkOptions, useLocation, useRouter } from "@tanstack/react-router";
 import { tv } from "tailwind-variants";
-import { ClapperboardIcon, TvIcon } from "lucide-react";
+import { ClapperboardIcon, StarIcon, TvIcon } from "lucide-react";
 import { CardLink } from "../../../components/card/card";
 import { CardCorner } from "../../../components/card/card-corner";
 import {
@@ -13,7 +13,7 @@ import {
 } from "../../../components/carousel/carousel";
 import { Text } from "../../../components/typography/typography";
 import { routeHref } from "../../../lib/file-history";
-import { queryOptions, type DiscoveryQuery } from "../query-options/main";
+import { queryOptions, type DiscoveryItem, type DiscoveryQuery } from "../query-options/main";
 import { Navigation } from "../../navigation/main";
 import { Trailers } from "../../trailers/main";
 import { MediaImage } from "../../../components/media-image/media-image";
@@ -124,47 +124,67 @@ function Rail(props: LiveRailProps & RailQueryResult) {
                 row="trailers"
               />
             ) : (
-              <>
-                <CardLink
-                  href={routeHref(router.buildLocation(destination).href)}
-                  onFocus={() => {
-                    void router.preloadRoute(destination).catch(() => {});
-                  }}
-                  aria-label={`Explore ${item.title}`}
-                  data-nav-id={`${section}-${item.kind}-${item.id}`}
-                  data-nav-row={section}
-                >
-                  <span className={classes.poster()}>
-                    {item.poster ? (
-                      <MediaImage
-                        className={classes.image()}
-                        src={item.poster}
-                        kind="poster"
-                        sizes={carouselImageSizes.compact}
-                        alt=""
-                        loading="lazy"
-                      />
-                    ) : (
-                      <span>No poster</span>
-                    )}
-                    <CardCorner>
-                      {item.kind === "movie" ? <ClapperboardIcon /> : <TvIcon />}
-                    </CardCorner>
-                  </span>
-                </CardLink>
-                <div className={classes.copy()}>
-                  <div className={classes.title()}>
-                    <Text as="h3" size="cardTitle">
-                      {item.title}
-                      {item.year && <span className="text-[var(--color-muted)]"> {item.year}</span>}
-                    </Text>
-                  </div>
-                </div>
-              </>
+              <PosterCard
+                item={item}
+                href={routeHref(router.buildLocation(destination).href)}
+                onFocus={() => {
+                  void router.preloadRoute(destination).catch(() => {});
+                }}
+                data-nav-id={`${section}-${item.kind}-${item.id}`}
+                data-nav-row={section}
+              />
             )}
           </CarouselItem>
         );
       })}
     </Carousel>
+  );
+}
+
+interface PosterCardProps extends ComponentProps<typeof CardLink> {
+  item: Pick<DiscoveryItem, "title" | "year" | "poster" | "kind" | "rating">;
+}
+
+export function PosterCard(props: PosterCardProps) {
+  const { item, ...link } = props;
+  return (
+    <CardLink
+      {...link}
+      aria-label={`Explore ${item.title}`}
+      className="bg-transparent hover:bg-transparent"
+    >
+      <span className={classes.poster()}>
+        {item.poster ? (
+          <MediaImage
+            className={classes.image()}
+            src={item.poster}
+            kind="poster"
+            sizes={carouselImageSizes.compact}
+            alt=""
+            loading="lazy"
+          />
+        ) : (
+          <span>No poster</span>
+        )}
+        <CardCorner>{item.kind === "movie" ? <ClapperboardIcon /> : <TvIcon />}</CardCorner>
+      </span>
+      <div className={classes.copy()}>
+        <div className={classes.title()}>
+          <Text as="h3" size="cardTitle">
+            {item.title}
+          </Text>
+        </div>
+        <div className="flex items-center gap-3 text-[length:var(--type-body)] leading-normal text-[var(--color-muted)]">
+          {item.rating !== undefined && (
+            <span className="inline-flex items-center gap-1">
+              <StarIcon aria-hidden="true" className="size-4 fill-current text-amber-300" />
+              <span className="sr-only">Audience score </span>
+              {item.rating.toFixed(1)}
+            </span>
+          )}
+          {item.year}
+        </div>
+      </div>
+    </CardLink>
   );
 }

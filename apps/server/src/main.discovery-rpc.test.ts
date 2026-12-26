@@ -44,6 +44,7 @@ test("Trending Today returns a mixed-media rail over RPC", async () => {
       {
         id: 1,
         title: "Film",
+        rating: 7.1,
         overview: "",
         year: "",
         artwork: null,

@@ -57,25 +57,22 @@ export const catalog = previewTitles().flatMap((item) => {
   if (!Object.values(offers).flat().length) return [];
   return [
     {
+      id: item.id,
       title: item.title,
       kind: item.kind,
       genres: item.genres,
-      overview: item.overview,
+      year: item.date.slice(0, 4),
       date: item.date,
-      score: item.rating,
+      rating: item.rating,
       rank: rank.get(item.id) ?? 100,
       offers,
       poster: image(item.poster),
-      art: image(item.artwork),
     },
   ];
 });
 
-export type Title = (typeof catalog)[number];
-
-export const genres = [...new Set(catalog.flatMap((item) => item.genres))].sort();
-
-export const services = [...new Set(catalog.flatMap((item) => Object.values(item.offers).flat()))];
+const genres = [...new Set(catalog.flatMap((item) => item.genres))].sort();
+const services = [...new Set(catalog.flatMap((item) => Object.values(item.offers).flat()))].sort();
 
 export const initial = {
   kind: "All titles",
@@ -87,6 +84,14 @@ export const initial = {
 };
 
 export type Filters = typeof initial;
+
+export const choices = {
+  kind: [initial.kind, "Movie", "TV show"],
+  genre: [initial.genre, ...genres],
+  mode: [initial.mode, "Stream", "Rent", "Buy"],
+  app: [initial.app, ...services],
+  sort: [initial.sort, "Rating", "Newest first"],
+};
 
 export function results(filters: Filters) {
   const { query, kind, genre, app, mode, sort } = filters;
@@ -103,7 +108,7 @@ export function results(filters: Filters) {
         ),
     )
     .sort((a, b) => {
-      if (sort === "Rating") return b.score - a.score;
+      if (sort === "Rating") return b.rating - a.rating;
       if (sort === "Newest first") return b.date.localeCompare(a.date);
       return a.rank - b.rank;
     });

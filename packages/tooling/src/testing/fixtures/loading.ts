@@ -89,7 +89,7 @@ export const scenarios = [1920, 2560].map((width): BrowserScenario => ({
         const shelves =
           "document.querySelector('#trending-heading').getBoundingClientRect().top+scrollY";
         const posterSize = `(()=>{
-          const poster=document.querySelector('#trending-panel li > :first-child');
+          const poster=document.querySelector('#trending-panel li > a > :first-child, #trending-panel li > :first-child:not(a)');
           return {width:poster.offsetWidth,height:poster.offsetHeight};
         })()`;
         const initialTop = await view.evaluate(shelves);

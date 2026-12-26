@@ -8,7 +8,7 @@ import type {
 
 export type CardInput = Pick<
   typeof MovieDetailsResponse.Type,
-  "id" | "title" | "overview" | "release_date" | "backdrop_path" | "poster_path"
+  "id" | "title" | "overview" | "release_date" | "backdrop_path" | "poster_path" | "vote_average"
 >;
 
 export function image(path: string | null | undefined, size: "w780" | "w500" | "w185") {
@@ -23,6 +23,7 @@ export function cardFields(input: CardInput) {
     title: input.title,
     overview: input.overview ?? "",
     year: input.release_date?.slice(0, 4) ?? "",
+    ...(input.vote_average ? { rating: input.vote_average } : {}),
     artwork: image(input.backdrop_path, "w780"),
     poster: image(input.poster_path, "w500"),
   };

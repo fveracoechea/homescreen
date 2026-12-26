@@ -57,6 +57,7 @@ export const CatalogOutput = Schema.Struct({
 
 export const DiscoveryItem = Schema.Struct({
   ...CatalogItem.fields,
+  rating: Schema.optionalKey(Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 10 }))),
   kind: Schema.Literals(["movie", "tv"]),
   trailer: Schema.NullOr(Trailer),
 });
