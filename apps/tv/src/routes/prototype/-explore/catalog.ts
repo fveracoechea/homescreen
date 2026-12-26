@@ -1,8 +1,7 @@
+import { Env } from "../../../env";
 import movies from "../../../testing/data/movies.json";
 import details from "../../../testing/data/movie-details.json";
 import series from "../../../testing/data/shows.json";
-
-declare const __EXPLORE_MEDIA__: string;
 
 const apps = new Map([
   [1899, "HBO Max"],
@@ -28,11 +27,11 @@ function providers(list: Provider[]) {
 
 function image(path: string | null) {
   const file = path?.split("/").pop();
-  return `${__EXPLORE_MEDIA__}${file}`;
+  return `${Env.exploreMedia}${file}`;
 }
 
 function previewTitles() {
-  if (typeof __EXPLORE_MEDIA__ === "undefined") return [];
+  if (!Env.exploreMedia) return [];
   const films = new Map(movies.movies.map((movie) => [movie.id, movie]));
   return [
     ...details.movies.flatMap((detail) => {

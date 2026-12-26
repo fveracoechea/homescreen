@@ -160,12 +160,12 @@ export function App() {
                 >
                   <Icon name="home" className="size-5" /> Home
                 </a>
-                {Env.mode === "development" && explore && (
+                {Env.exploreMedia && (
                   <a
-                    href={routeHref(committed.href)}
+                    href={routeHref(explore ? committed.href : "/prototype/explore")}
                     data-nav-id="explore"
-                    className={screenNav.item({ selected: true, class: screenLink })}
-                    aria-current="page"
+                    className={screenNav.item({ selected: explore, class: screenLink })}
+                    aria-current={explore ? "page" : undefined}
                     tabIndex={-1}
                   >
                     <Compass className="size-5" /> Explore
