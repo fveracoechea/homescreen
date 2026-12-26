@@ -10,8 +10,6 @@ const cardButton = tv({
     focusRing,
     "relative block w-full scroll-mb-16 rounded-[var(--radius-card)]",
     "bg-[var(--color-panel)] text-left text-[var(--color-text)] leading-none",
-    "motion-safe:transition-[background-color,box-shadow,outline-color]",
-    "motion-safe:duration-100 motion-safe:ease-out",
     "hover:bg-[var(--color-panel-hover)] focus-visible:shadow-lg",
     "aria-[pressed=true]:ring-2",
     "aria-[pressed=true]:ring-[var(--color-border)]",

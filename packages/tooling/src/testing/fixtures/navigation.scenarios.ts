@@ -67,17 +67,23 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
     };
   })()`);
 
-  await view.evaluate(`document.querySelector(${JSON.stringify(film)}).focus()`);
+  await view.evaluate(
+    `document.querySelector(${JSON.stringify(film)}).focus({preventScroll:true})`,
+  );
   await waitFor(view, "window.detailRequests.films === 1");
+  const filmScroll = await view.evaluate("scrollY");
   expect(await view.evaluate("location.href")).toBe(home);
   expect(await view.evaluate("!!document.querySelector('#home-heading')")).toBe(true);
   await view.evaluate(`document.querySelector(${JSON.stringify(film)}).click()`);
   await waitFor(view, "document.querySelector('[aria-label=\"Loading movie details\"]')");
+  await focused(view, "detail-back");
   await waitFor(view, "window.detailRequests.films === 2");
   await view.evaluate("window.releaseFilm()");
   await waitFor(view, "document.querySelector('#film-title')");
   await view.evaluate("document.querySelector('[data-nav-id=detail-back]').click()");
-  await waitFor(view, `document.querySelector(${JSON.stringify(show)})`);
+  await focused(view, "trending-movie-693134");
+  expect(await view.evaluate("location.href")).toBe(home);
+  await waitFor(view, `scrollY === ${String(filmScroll)}`);
 
   await view.evaluate(`document.querySelector(${JSON.stringify(show)}).focus()`);
   await waitFor(view, "window.detailRequests.shows === 1");
@@ -355,6 +361,39 @@ export async function assertCarouselEdges(view: Bun.WebView, artifacts: string) 
         );
         expect(await view.evaluate(endVisibility)).toBe("hidden");
         await focusVisible(view);
+        expect(
+          await view.evaluate(`(() => {
+            const rail = ${rail};
+            const before = document.activeElement;
+            const ring = link => getComputedStyle(link).outlineColor;
+            const expected = ring(before);
+            const resting = ring(rail.children[1].querySelector('[data-nav-id]'));
+            before.dispatchEvent(new KeyboardEvent('keydown', {
+              key: 'ArrowRight', bubbles: true, cancelable: true, repeat: true,
+            }));
+            const after = document.activeElement;
+            const style = getComputedStyle(after);
+            const margin = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+            const bounds = after.getBoundingClientRect();
+            const clip = rail.parentElement.getBoundingClientRect();
+            return {
+              changed: before !== after,
+              visibleRing: expected !== resting,
+              newRing: ring(after) === expected,
+              previousRingCleared: ring(before) === resting,
+              insideClip: bounds.left - margin >= clip.left && bounds.right + margin <= clip.right &&
+                bounds.top - margin >= clip.top && bounds.bottom + margin <= clip.bottom,
+              tileMotion: getComputedStyle(after.closest('li')).transitionDuration !== '0s',
+            };
+          })()`),
+        ).toEqual({
+          changed: true,
+          visibleRing: true,
+          newRing: true,
+          previousRingCleared: true,
+          insideClip: true,
+          tileMotion: motion === "no-preference",
+        });
       }
       await Bun.write(`${artifacts}/start-${motion}-${width}.png`, await view.screenshot());
     }
@@ -493,6 +532,13 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await focused(view, "explore");
   await view.press("ArrowLeft");
   await waitFor(view, "document.querySelector('#home-heading')!==null");
+  await focused(view, "overview");
+  const homeUrl = await view.evaluate("location.href");
+  for (const direction of ["Right", "Right", "Left", "Right", "Left", "Left"]) {
+    await view.press(`Arrow${direction}`);
+  }
+  await waitFor(view, "document.querySelector('#home-heading') && scrollY === 0");
+  expect(await view.evaluate("location.href")).toBe(homeUrl);
   await focused(view, "overview");
   await view.press("ArrowDown");
   await focused(view, JSON.stringify(["youtube.leanback.v4", "preview"]));
@@ -753,7 +799,11 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await view.cdp("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: "reduce" }],
   });
+  await view.cdp("Page.addScriptToEvaluateOnNewDocument", {
+    source: "Object.defineProperty(document, 'startViewTransition', { value: undefined })",
+  });
   await seed(view, 3);
+  expect(await view.evaluate("typeof document.startViewTransition")).toBe("undefined");
   await view.evaluate(
     `Array.from(document.querySelectorAll('[data-nav-id]')).find(node=>node.dataset.navId===${JSON.stringify(favorite(0))}).focus()`,
   );

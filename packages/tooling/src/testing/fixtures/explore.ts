@@ -39,9 +39,10 @@ async function posterStates(view: Bun.WebView, selector: string) {
     await view.evaluate(`${target}.focus()`);
     const style = `(()=>{
       const link=${target}, tile=link.closest('li'), neighbor=tile.nextElementSibling;
-      for(const node of [link,tile,neighbor]) for(const animation of node.getAnimations())animation.finish();
+      const outline = getComputedStyle(link).outlineColor;
+      for(const node of [tile,neighbor]) for(const animation of node.getAnimations())animation.finish();
       const rect=link.getBoundingClientRect();
-      return {outline:getComputedStyle(link).outlineColor,scale:getComputedStyle(tile).transform,
+      return {outline,scale:getComputedStyle(tile).transform,
         dim:getComputedStyle(neighbor).opacity,timing:getComputedStyle(tile).transitionDuration,
         inside:rect.left>0 && rect.right<innerWidth};
     })()`;

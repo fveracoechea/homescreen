@@ -196,19 +196,7 @@
     outline-color: var(--color-focus);
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    :where(a, button, input, select, textarea, [tabindex]),
-    [data-focus-ring] {
-      transition: outline-color 100ms ease-out;
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    :where(a, button, input, select, textarea, [tabindex]),
-    [data-focus-ring] {
-      transition: none;
-    }
-
     *,
     *::before,
     *::after {

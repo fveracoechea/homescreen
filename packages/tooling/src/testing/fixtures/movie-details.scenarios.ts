@@ -30,16 +30,18 @@ export async function assertDetails(input: AssertDetailsInput) {
       const back = document.activeElement;
       const button = back.getBoundingClientRect();
       const poster = document.querySelector('[data-slot="detail-poster"]').getBoundingClientRect();
-      back.style.transition = "none";
       const focusedColor = getComputedStyle(back).color;
       back.blur();
       const restingColor = getComputedStyle(back).color;
       back.focus();
-      back.style.removeProperty("transition");
-      return Math.abs(button.left - poster.left) < 1 && button.bottom < poster.top &&
-        focusedColor !== restingColor && !document.querySelector('[data-slot="screen-tabs"]');
+      return {
+        aligned: Math.abs(button.left - poster.left) < 1,
+        abovePoster: button.bottom < poster.top,
+        immediateFocusColor: focusedColor !== restingColor,
+        shellTabsHidden: !document.querySelector('[data-slot="screen-tabs"]'),
+      };
     })()`),
-  ).toBe(true);
+  ).toEqual({ aligned: true, abovePoster: true, immediateFocusColor: true, shellTabsHidden: true });
   expect(await view.evaluate("document.querySelector('[data-nav-id=back-to-films]')===null")).toBe(
     true,
   );

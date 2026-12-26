@@ -1,5 +1,4 @@
 import { tv } from "tailwind-variants";
-import { focusTransition } from "./focus";
 
 export const segmentedControl = tv({
   slots: {
@@ -11,7 +10,6 @@ export const segmentedControl = tv({
       "min-h-10 rounded-[var(--radius-control)] px-5 py-0.5",
       "text-[length:var(--type-caption)] font-semibold leading-none",
       "focus:[outline-style:none]",
-      focusTransition,
     ],
   },
   variants: {
