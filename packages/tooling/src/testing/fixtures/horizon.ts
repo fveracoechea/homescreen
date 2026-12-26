@@ -57,7 +57,7 @@ async function waitFor(view: Bun.WebView, expression: string) {
 async function setPhoto(view: Bun.WebView, file: string) {
   await view.evaluate(`(async () => {
     const image = new Image();
-    image.src = './media/${file}';
+    image.src = '/wallpapers/${file}';
     await image.decode();
     document.querySelector('${wallpaper}').style.backgroundImage = 'url("' + image.src + '")';
   })()`);
@@ -147,7 +147,8 @@ export const scenarios = [1920, 2560, 3840].map((width): BrowserScenario => ({
         await view.resize(width, (width * 9) / 16);
         await expectFirstTileVisible(view);
         await waitFor(view, `document.querySelector('${tile} img')?.naturalWidth > 0`);
-        await setPhoto(view, "7e298a40398ccb68.webp");
+        await waitFor(view, `document.querySelector('${wallpaper}')?.hasAttribute('data-photo')`);
+        await setPhoto(view, "6760c5a578ef62d5.webp");
         const tileTop = `document.querySelector('${tile}').getBoundingClientRect().top`;
         const initialTop = await view.evaluate(tileTop);
         expect(await view.evaluate(`!document.querySelector('${hourly}')`)).toBe(true);
@@ -161,7 +162,7 @@ export const scenarios = [1920, 2560, 3840].map((width): BrowserScenario => ({
         await expectFirstTileVisible(view);
         expect(await view.evaluate(tileTop)).toBe(initialTop);
         await Bun.write(`${artifacts}/home-bright.png`, await view.screenshot());
-        await setPhoto(view, "e399ff984af6b0d5.webp");
+        await setPhoto(view, "84eae58f2896cce9.webp");
         await Bun.write(`${artifacts}/home-dark.png`, await view.screenshot());
         await view.evaluate(`document.querySelector('${tile} img').src = 'data:,'`);
         await waitFor(view, `document.querySelector('${tile}').textContent === 'YouTube'`);
