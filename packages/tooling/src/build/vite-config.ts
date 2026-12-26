@@ -1,5 +1,7 @@
 import { resolve } from "node:path";
+import babel from "@rolldown/plugin-babel";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import { reactCompilerPreset } from "@vitejs/plugin-react";
 import tailwindcss from "tailwindcss";
 import type { InlineConfig } from "vite";
 
@@ -20,6 +22,10 @@ export function tvConfig(mode: "development" | "production", apiOrigin = ""): In
         autoCodeSplitting: false,
         semicolons: true,
         quoteStyle: "double",
+      }),
+      babel({
+        include: [`${tvRoot}/src/**/*.ts`, `${tvRoot}/src/**/*.tsx`],
+        presets: [reactCompilerPreset({ compilationMode: "infer" })],
       }),
     ],
     define: {
