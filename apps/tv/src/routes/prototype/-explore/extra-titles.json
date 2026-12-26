@@ -1,0 +1,191 @@
+[
+  {
+    "id": 27205,
+    "kind": "Movie",
+    "title": "Inception",
+    "genres": ["Action", "Science Fiction", "Crime"],
+    "poster": "https://image.tmdb.org/t/p/w500/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg",
+    "rating": 8.4,
+    "date": "2010-07-15"
+  },
+  {
+    "id": 155,
+    "kind": "Movie",
+    "title": "The Dark Knight",
+    "genres": ["Action", "Thriller", "Crime"],
+    "poster": "https://image.tmdb.org/t/p/w500/qJ2tW6WMUDux911r6m7haRef0WH.jpg",
+    "rating": 8.542,
+    "date": "2008-07-16"
+  },
+  {
+    "id": 550,
+    "kind": "Movie",
+    "title": "Fight Club",
+    "genres": ["Drama", "Thriller"],
+    "poster": "https://image.tmdb.org/t/p/w500/jSziioSwPVrOy9Yow3XhWIBDjq1.jpg",
+    "rating": 8.439,
+    "date": "1999-10-15"
+  },
+  {
+    "id": 1396,
+    "kind": "TV show",
+    "title": "Breaking Bad",
+    "genres": ["Drama", "Crime"],
+    "poster": "https://image.tmdb.org/t/p/w500/anFx9aTOOYqgS3v7x3R84Kz67ly.jpg",
+    "rating": 8.963,
+    "date": "2008-01-20"
+  },
+  {
+    "id": 1399,
+    "kind": "TV show",
+    "title": "Game of Thrones",
+    "genres": ["Sci-Fi & Fantasy", "Drama", "Action & Adventure"],
+    "poster": "https://image.tmdb.org/t/p/w500/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg",
+    "rating": 8.476,
+    "date": "2011-04-17"
+  },
+  {
+    "id": 66732,
+    "kind": "TV show",
+    "title": "Stranger Things",
+    "genres": ["Action & Adventure", "Mystery", "Sci-Fi & Fantasy"],
+    "poster": "https://image.tmdb.org/t/p/w500/uOOtwVbSr4QDjAGIifLDwpb2Pdl.jpg",
+    "rating": 8.534,
+    "date": "2016-07-15"
+  },
+  {
+    "id": 94605,
+    "kind": "TV show",
+    "title": "Arcane",
+    "genres": ["Animation", "Action & Adventure", "Sci-Fi & Fantasy"],
+    "poster": "https://image.tmdb.org/t/p/w500/87C0wecB8bHb1PsrKBI4kJiEkgV.jpg",
+    "rating": 8.745,
+    "date": "2021-11-06"
+  },
+  {
+    "id": 100088,
+    "kind": "TV show",
+    "title": "The Last of Us",
+    "genres": ["Drama"],
+    "poster": "https://image.tmdb.org/t/p/w500/dmo6TYuuJgaYinXBPjrgG9mB5od.jpg",
+    "rating": 8.385,
+    "date": "2023-01-15"
+  },
+  {
+    "id": 85271,
+    "kind": "TV show",
+    "title": "WandaVision",
+    "genres": ["Sci-Fi & Fantasy", "Mystery", "Drama"],
+    "poster": "https://image.tmdb.org/t/p/w500/glKDfE6btIRcVB5zrjspRIs4r52.jpg",
+    "rating": 8.2,
+    "date": "2021-01-15"
+  },
+  {
+    "id": 1402,
+    "kind": "TV show",
+    "title": "The Walking Dead",
+    "genres": ["Action & Adventure", "Drama", "Sci-Fi & Fantasy"],
+    "poster": "https://image.tmdb.org/t/p/w500/ng3cMtxYKt1OSQYqFlnKWnVsqNO.jpg",
+    "rating": 8.074,
+    "date": "2010-10-31"
+  },
+  {
+    "id": 60059,
+    "kind": "TV show",
+    "title": "Better Call Saul",
+    "genres": ["Crime", "Drama"],
+    "poster": "https://image.tmdb.org/t/p/w500/fC2HDm5t0kHl7mTm7jxMR31b7by.jpg",
+    "rating": 8.717,
+    "date": "2015-02-08"
+  },
+  {
+    "id": 2316,
+    "kind": "TV show",
+    "title": "The Office",
+    "genres": ["Comedy"],
+    "poster": "https://image.tmdb.org/t/p/w500/dg9e5fPRRId8PoBE0F6jl5y85Eu.jpg",
+    "rating": 8.582,
+    "date": "2005-03-24"
+  },
+  {
+    "id": 1668,
+    "kind": "TV show",
+    "title": "Friends",
+    "genres": ["Comedy"],
+    "poster": "https://image.tmdb.org/t/p/w500/2koX1xLkpTQM4IZebYvKysFW1Nh.jpg",
+    "rating": 8.398,
+    "date": "1994-09-22"
+  },
+  {
+    "id": 70523,
+    "kind": "TV show",
+    "title": "Dark",
+    "genres": ["Crime", "Drama", "Sci-Fi & Fantasy", "Mystery"],
+    "poster": "https://image.tmdb.org/t/p/w500/wiiyc3m6HKaQhFBYeuM7ySCNQsG.jpg",
+    "rating": 8.429,
+    "date": "2017-12-01"
+  },
+  {
+    "id": 119051,
+    "kind": "TV show",
+    "title": "Wednesday",
+    "genres": ["Sci-Fi & Fantasy", "Mystery", "Comedy"],
+    "poster": "https://image.tmdb.org/t/p/w500/9PFonBhy4cQy7Jz20NpMygczOkv.jpg",
+    "rating": 8.318,
+    "date": "2022-11-23"
+  },
+  {
+    "id": 94997,
+    "kind": "TV show",
+    "title": "House of the Dragon",
+    "genres": ["Sci-Fi & Fantasy", "Drama", "Action & Adventure"],
+    "poster": "https://image.tmdb.org/t/p/w500/7V0Ebks0GgpKvQ7QbLAIdX5dos4.jpg",
+    "rating": 8.367,
+    "date": "2022-08-21"
+  },
+  {
+    "id": 76331,
+    "kind": "TV show",
+    "title": "Succession",
+    "genres": ["Drama", "Comedy"],
+    "poster": "https://image.tmdb.org/t/p/w500/z0XiwdrCQ9yVIr4O0pxzaAYRxdW.jpg",
+    "rating": 8.3,
+    "date": "2018-06-03"
+  },
+  {
+    "id": 82856,
+    "kind": "TV show",
+    "title": "The Mandalorian",
+    "genres": ["Sci-Fi & Fantasy", "Action & Adventure"],
+    "poster": "https://image.tmdb.org/t/p/w500/sWgBv7LV2PRoQgkxwlibdGXKz1S.jpg",
+    "rating": 8.393,
+    "date": "2019-11-12"
+  },
+  {
+    "id": 136315,
+    "kind": "TV show",
+    "title": "The Bear",
+    "genres": ["Drama", "Comedy"],
+    "poster": "https://image.tmdb.org/t/p/w500/eKfVzzEazSIjJMrw9ADa2x8ksLz.jpg",
+    "rating": 8.1,
+    "date": "2022-06-23"
+  },
+  {
+    "id": 95396,
+    "kind": "TV show",
+    "title": "Severance",
+    "genres": ["Drama", "Mystery", "Sci-Fi & Fantasy"],
+    "poster": "https://image.tmdb.org/t/p/w500/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg",
+    "rating": 8.4,
+    "date": "2022-02-17"
+  },
+  {
+    "id": 19885,
+    "kind": "TV show",
+    "title": "Sherlock",
+    "genres": ["Crime", "Drama", "Mystery"],
+    "poster": "https://image.tmdb.org/t/p/w500/7WTsnHkbA0FaG6R9twfFde0I9hl.jpg",
+    "rating": 8.504,
+    "date": "2010-07-25"
+  }
+]

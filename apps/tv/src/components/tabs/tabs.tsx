@@ -3,6 +3,8 @@ import { segmentedControl } from "../segmented-control";
 const classes = segmentedControl();
 interface TabsProps<Value extends string> {
   id: string;
+  navigationRow?: string;
+  panelId?: string;
   label: string;
   options: readonly { value: Value; label: string }[];
   value: NoInfer<Value>;
@@ -10,7 +12,7 @@ interface TabsProps<Value extends string> {
 }
 
 export function Tabs<Value extends string>(props: TabsProps<Value>) {
-  const { id, label, options, value, onSelect } = props;
+  const { id, label, options, value, onSelect, navigationRow, panelId } = props;
   return (
     <div
       data-slot="tabs"
@@ -20,6 +22,7 @@ export function Tabs<Value extends string>(props: TabsProps<Value>) {
       className={classes.group()}
       onKeyDown={(event) => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        if (navigationRow && event.key.startsWith("Arrow")) return;
         const tabs = Array.from(
           event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]"),
         );
@@ -39,13 +42,14 @@ export function Tabs<Value extends string>(props: TabsProps<Value>) {
           key={option.value}
           type="button"
           role="tab"
-          id={`${id}-tab-${option.value}`}
+          id={`${id}-tab-${encodeURIComponent(option.value)}`}
           aria-selected={value === option.value}
-          aria-controls={`${id}-panel`}
+          aria-controls={panelId ?? `${id}-panel`}
           tabIndex={value === option.value ? 0 : -1}
           className={classes.item({ selected: value === option.value })}
           data-nav-id={`${id}-tab-${option.value}`}
-          data-nav-row={`${id}-tabs`}
+          data-nav-row={navigationRow ?? `${id}-tabs`}
+          data-nav-group={navigationRow && id}
           onFocus={() => {
             if (value !== option.value) onSelect(option.value);
           }}

@@ -2,6 +2,7 @@ import { Env } from "../../../env";
 import movies from "../../../testing/data/movies.json";
 import details from "../../../testing/data/movie-details.json";
 import series from "../../../testing/data/shows.json";
+import extraTitles from "./extra-titles.json";
 
 function image(path: string | null) {
   const file = path?.split("/").pop();
@@ -24,7 +25,7 @@ const trending = [
   693134, 84773, 687163, 456, 1184918, 335984, 291507, 157336, 969681, 1416, 329865,
 ];
 const rank = new Map(trending.map((id, index) => [id, index]));
-const catalog = previewTitles().map((item) => ({
+const catalog = [...previewTitles(), ...(Env.exploreMedia ? extraTitles : [])].map((item) => ({
   id: item.id,
   title: item.title,
   kind: item.kind,
@@ -33,7 +34,7 @@ const catalog = previewTitles().map((item) => ({
   date: item.date,
   rating: item.rating,
   rank: rank.get(item.id) ?? 100,
-  poster: image(item.poster),
+  poster: item.poster?.startsWith("https://") ? item.poster : image(item.poster),
 }));
 
 const genres = [...new Set(catalog.flatMap((item) => item.genres))].sort();
@@ -53,6 +54,19 @@ export const choices = {
   sort: [initial.sort, "Rating", "Newest first"],
 };
 
+const genresByKind = new Map(
+  choices.kind.map((kind) => {
+    const available = new Set(catalog.flatMap((item) => (item.kind === kind ? item.genres : [])));
+    return [kind, [initial.genre, ...genres.filter((genre) => available.has(genre))]];
+  }),
+);
+
+export function genresFor(kind: string) {
+  return genresByKind.get(kind) ?? choices.genre;
+}
+
+export const columns = 6;
+
 export function results(filters: Filters) {
   const { query, kind, genre, sort } = filters;
   return catalog
@@ -67,5 +81,5 @@ export function results(filters: Filters) {
       if (sort === "Newest first") return b.date.localeCompare(a.date);
       return a.rank - b.rank;
     })
-    .slice(0, 20);
+    .slice(0, columns * 4);
 }

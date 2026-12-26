@@ -1,14 +1,12 @@
-import { ArrowDownWideNarrow, Check } from "lucide-react";
-import type { KeyboardEvent } from "react";
-import { segmentedControl } from "../../../components/segmented-control";
-import { choices, initial, type Filters } from "./catalog";
+import { Tabs } from "../../../components/tabs/tabs";
+import { Text } from "../../../components/typography/typography";
+import { choices, genresFor, initial, type Filters } from "./catalog";
 
 interface Controls {
   filters: Filters;
   change: (patch: Partial<Filters>) => void;
 }
 
-const segments = segmentedControl();
 const fields = ["kind", "sort"] as const;
 
 function tabLabel(value: string) {
@@ -19,86 +17,48 @@ function tabLabel(value: string) {
 
 export function FilterBar(props: Controls) {
   const { filters, change } = props;
-  return (
-    <>
-      {fields.map((field) => (
-        <fieldset
-          key={field}
-          aria-label={field === "kind" ? "Title type" : "Sort by"}
-          className={segments.group({ class: "items-center" })}
-        >
-          {field === "sort" && <ArrowDownWideNarrow aria-hidden="true" className="mx-3 size-6" />}
-          {choices[field].map((value, index) => (
-            <button
-              key={value}
-              className={segments.item({ selected: filters[field] === value })}
-              data-nav-row="filters"
-              data-nav-id={`${field}-${value}`}
-              data-nav-action={String(field === "sort" ? index + 2 : index)}
-              onKeyDown={value === initial.kind ? moveToGenres : undefined}
-              aria-pressed={filters[field] === value}
-              onClick={() => change({ [field]: value })}
-            >
-              {tabLabel(value)}
-            </button>
-          ))}
-        </fieldset>
-      ))}
-    </>
-  );
+  return fields.map((field) => (
+    <div key={field}>
+      <Text as="span" id={`${field}-label`} size="caption" tone="muted">
+        {field === "kind" ? "Title type" : "Sort by"}
+      </Text>
+      <Tabs
+        id={field}
+        label={field === "kind" ? "Title type" : "Sort by"}
+        navigationRow="search"
+        panelId="explore-results"
+        options={choices[field].map((value) => ({ value, label: tabLabel(value) }))}
+        value={filters[field]}
+        onSelect={(value) => change({ [field]: value })}
+      />
+    </div>
+  ));
 }
 
 export function Genres(props: Controls) {
   const { filters, change } = props;
   return (
-    <aside aria-labelledby="genre-heading">
-      {choices.genre.map((genre) => (
-        <button
-          key={genre}
-          data-nav-id={`genre-${genre}`}
-          data-nav-row="posters-0"
-          aria-pressed={filters.genre === genre}
-          onKeyDown={moveBetweenGenres}
-          onClick={() => {
-            change({ genre: filters.genre === genre ? initial.genre : genre });
-            document.querySelector(".wall .filters")?.scrollIntoView({ block: "nearest" });
-          }}
-        >
-          {genre}
-          {filters.genre === genre && <Check aria-hidden="true" />}
-        </button>
-      ))}
-    </aside>
+    <div className="genre-field">
+      <Text as="span" id="genre-label" size="caption" tone="muted">
+        Genres
+      </Text>
+      <fieldset className="genre-row" aria-labelledby="genre-label">
+        {genresFor(filters.kind).map((genre, index, genres) => (
+          <button
+            key={genre}
+            data-nav-id={`genre-${genre}`}
+            data-nav-row="genres"
+            data-nav-group={
+              index < genres.length / 2 ? undefined : index < genres.length * 0.72 ? "kind" : "sort"
+            }
+            data-nav-action={filters.genre === genre ? "" : genre}
+            aria-pressed={filters.genre === genre}
+            onClick={() => change({ genre: filters.genre === genre ? initial.genre : genre })}
+          >
+            {genre}
+          </button>
+        ))}
+      </fieldset>
+    </div>
   );
-}
-
-function directional(event: KeyboardEvent) {
-  return (
-    event.key.startsWith("Arrow") &&
-    !event.altKey &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.shiftKey
-  );
-}
-
-function moveBetweenGenres(event: KeyboardEvent<HTMLButtonElement>) {
-  if (!directional(event)) return;
-  event.preventDefault();
-  const { currentTarget: genre, key } = event;
-  if (key === "ArrowRight") {
-    document.querySelector<HTMLElement>(".posters [data-nav-id]")?.focus();
-  } else if (key === "ArrowUp") {
-    const previous = genre.previousElementSibling ?? document.querySelector(".filters button");
-    if (previous instanceof HTMLElement) previous.focus();
-  } else if (key === "ArrowDown") {
-    const next = genre.nextElementSibling;
-    if (next instanceof HTMLElement) next.focus();
-  }
-}
-
-export function moveToGenres(event: KeyboardEvent) {
-  if (!directional(event) || event.key !== "ArrowLeft") return;
-  event.preventDefault();
-  document.querySelector<HTMLElement>('.wall aside [aria-pressed="true"]')?.focus();
 }

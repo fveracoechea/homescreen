@@ -5,8 +5,9 @@ import { useLayoutEffect, useRef } from "react";
 import { Page } from "../../components/layout/layout";
 import { routeHref } from "../../lib/file-history";
 import { Discovery } from "../../modules/discovery/main";
-import { choices, initial, results, type Filters } from "./-explore/catalog";
-import { Genres, FilterBar, moveToGenres } from "./-explore/controls";
+import { Text } from "../../components/typography/typography";
+import { choices, columns, genresFor, initial, results, type Filters } from "./-explore/catalog";
+import { Genres, FilterBar } from "./-explore/controls";
 
 function choice(values: string[]) {
   return Schema.optional(Schema.Literals(values)).pipe(
@@ -42,7 +43,6 @@ function ExplorePrototype() {
   const navigate = Route.useNavigate();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const resetButton = useRef<HTMLButtonElement>(null);
   const key = router.state.location.state.__TSR_key;
   useLayoutEffect(
     function restoreWallPosition() {
@@ -51,10 +51,11 @@ function ExplorePrototype() {
     [key],
   );
 
+  const kind = search.kind ?? initial.kind;
   const filters = {
     query: search.query ?? initial.query,
-    kind: search.kind ?? initial.kind,
-    genre: search.genre ?? initial.genre,
+    kind,
+    genre: search.genre && genresFor(kind).includes(search.genre) ? search.genre : initial.genre,
     sort: search.sort ?? initial.sort,
   };
   const items = results(filters);
@@ -62,10 +63,12 @@ function ExplorePrototype() {
   const searchLabel = filters.kind === "Movie" ? "Search movies" : "Search TV shows";
 
   function change(patch: Partial<Filters>) {
+    const next = { ...filters, ...patch };
+    if (!genresFor(next.kind).includes(next.genre)) next.genre = initial.genre;
     navigate({
       replace: true,
       resetScroll: false,
-      search: activeSearch({ ...filters, ...patch }),
+      search: activeSearch(next),
     }).catch(() => {});
   }
 
@@ -77,93 +80,102 @@ function ExplorePrototype() {
   return (
     <Page className="explore">
       <div className="explore-head">
-        <div className="lookup">
-          <Search aria-hidden="true" />
-          <input
-            ref={input}
-            data-nav-id="title-search"
-            data-nav-row="search"
-            data-nav-vertical=""
-            data-nav-fallback="content"
-            type="search"
-            autoComplete="off"
-            aria-label={searchLabel}
-            placeholder={searchLabel}
-            value={filters.query}
-            onChange={(event) => change({ query: event.currentTarget.value })}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (
-                event.key === "ArrowRight" &&
-                !event.shiftKey &&
-                !event.altKey &&
-                event.currentTarget.selectionStart === filters.query.length &&
-                resetButton.current
-              ) {
-                event.preventDefault();
-                resetButton.current.focus();
-              }
-              if (event.key === "Enter") {
-                event.preventDefault();
-                document.querySelector<HTMLElement>(".posters [data-nav-id]")?.focus();
-              }
-            }}
-          />
-          <output>
-            {items.length} {items.length === 1 ? "title" : "titles"}
-          </output>
-        </div>
-        {changed && (
-          <button ref={resetButton} data-nav-row="search" data-nav-id="reset" onClick={reset}>
-            <RotateCcw aria-hidden="true" /> Reset all
-          </button>
-        )}
-      </div>
-      <div className="wall">
-        <div className="filters">
-          <h2 id="genre-heading">Genres</h2>
-          <FilterBar filters={filters} change={change} />
-        </div>
-        <Genres filters={filters} change={change} />
-        <div className="posters">
-          {items.map((item, index) => {
-            const movie = item.kind === "Movie";
-            const destination = router.buildLocation({
-              to: movie ? "/movies/$id" : "/tv/$id",
-              params: { id: String(item.id) },
-            });
-            const id = `explore-${item.kind}-${item.id}`;
-            return (
-              <div key={id}>
-                <Discovery.UI.PosterCard
-                  item={{ ...item, kind: movie ? "movie" : "tv" }}
-                  href={routeHref(destination.href)}
-                  data-nav-id={id}
-                  data-nav-row={`posters-${Math.floor(index / 5)}`}
-                  data-nav-action={String(index % 5)}
-                  onKeyDown={index % 5 === 0 ? moveToGenres : undefined}
-                  onClick={() => {
-                    lastVisit = { key, top: window.scrollY };
-                  }}
-                />
-              </div>
-            );
-          })}
-          {!items.length && (
-            <div className="empty">
-              <h2>No matches</h2>
-              <button
-                data-nav-row="posters-0"
-                data-nav-id="show-all"
-                data-nav-action="0"
-                onKeyDown={moveToGenres}
-                onClick={reset}
-              >
-                Show all titles
-              </button>
+        <div className="search-field">
+          <Text as="span" id="search-label" size="caption" tone="muted">
+            Search
+          </Text>
+          <div className="search-row">
+            <div className="lookup">
+              <Search aria-hidden="true" />
+              <input
+                ref={input}
+                data-nav-id="title-search"
+                data-nav-row="search"
+                data-nav-vertical=""
+                data-nav-fallback="content"
+                type="search"
+                autoComplete="off"
+                aria-labelledby="search-label"
+                placeholder={searchLabel}
+                value={filters.query}
+                onChange={(event) => change({ query: event.currentTarget.value })}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (
+                    event.key === "ArrowRight" &&
+                    !event.shiftKey &&
+                    !event.altKey &&
+                    event.currentTarget.selectionStart === filters.query.length
+                  ) {
+                    event.preventDefault();
+                    document
+                      .querySelector<HTMLElement>(
+                        '.explore-head :is([data-nav-id="reset"], [aria-selected="true"])',
+                      )
+                      ?.focus();
+                  }
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    document.querySelector<HTMLElement>(".posters [data-nav-id]")?.focus();
+                  }
+                }}
+              />
+              <output>
+                {items.length} {items.length === 1 ? "title" : "titles"}
+              </output>
             </div>
-          )}
+            {changed && (
+              <button data-nav-row="search" data-nav-id="reset" onClick={reset}>
+                <RotateCcw aria-hidden="true" /> Reset all
+              </button>
+            )}
+          </div>
         </div>
+        <FilterBar filters={filters} change={change} />
+      </div>
+      <Genres filters={filters} change={change} />
+      <div
+        className="posters"
+        id="explore-results"
+        role="tabpanel"
+        aria-labelledby={`kind-tab-${encodeURIComponent(filters.kind)} sort-tab-${encodeURIComponent(filters.sort)}`}
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      >
+        {items.map((item, index) => {
+          const movie = item.kind === "Movie";
+          const destination = router.buildLocation({
+            to: movie ? "/movies/$id" : "/tv/$id",
+            params: { id: String(item.id) },
+          });
+          const id = `explore-${item.kind}-${item.id}`;
+          return (
+            <div key={id}>
+              <Discovery.UI.PosterCard
+                item={{ ...item, kind: movie ? "movie" : "tv" }}
+                href={routeHref(destination.href)}
+                data-nav-id={id}
+                data-nav-row={`posters-${Math.floor(index / columns)}`}
+                data-nav-action={String(index % columns)}
+                onClick={() => {
+                  lastVisit = { key, top: window.scrollY };
+                }}
+              />
+            </div>
+          );
+        })}
+        {!items.length && (
+          <div className="empty">
+            <h2>No matches</h2>
+            <button
+              data-nav-row="posters-0"
+              data-nav-id="show-all"
+              data-nav-action="0"
+              onClick={reset}
+            >
+              Show all titles
+            </button>
+          </div>
+        )}
       </div>
     </Page>
   );

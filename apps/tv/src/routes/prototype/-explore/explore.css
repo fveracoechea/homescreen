@@ -1,104 +1,95 @@
 .explore {
   font-size: clamp(15px, 1.28vw, 28px);
   min-height: 85vh;
+  padding-top: var(--space-section);
   padding-bottom: 3em;
-  --sidebar: 14em;
-  --wall-gap: 1.6em;
-}
-.wall,
-.explore .filters {
-  display: grid;
-  grid-template-columns: var(--sidebar) minmax(0, 1fr);
-  gap: var(--wall-gap);
-  align-items: start;
 }
 .explore-head {
-  display: flex;
-  gap: 1em;
-  align-items: center;
-  margin: 0.5em 0 1.25em;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 1.3em;
 }
-.explore h2 {
-  font-size: 1.1em;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.15;
+.explore-head > div,
+.explore .genre-field {
+  display: grid;
+  gap: 0.45em;
+  min-width: 0;
 }
-.explore output {
-  color: var(--color-muted);
-}
-.explore :where(:not(fieldset)) > button,
-.explore .lookup {
+.explore .search-row,
+.explore .lookup,
+.explore button {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.55em;
-  padding: 0.64em 0.9em;
-  border-radius: 0.48em;
-  font: inherit;
-  font-weight: 550;
-  background: var(--color-panel);
-  white-space: nowrap;
-  cursor: pointer;
 }
-.explore :is(button, .lookup) svg {
-  width: 1.15em;
-  height: 1.15em;
+.explore button {
+  cursor: pointer;
+  white-space: nowrap;
+  justify-content: center;
+}
+.explore .search-row > *,
+.explore .empty button,
+.explore .genre-row button {
+  background: var(--color-control-track);
+  border-radius: var(--radius-control);
+  padding: 0.55em 0.9em;
+}
+.explore .search-row > * {
+  height: 100%;
+}
+.explore .search-row button {
+  color: var(--color-focus);
+}
+.explore .lookup {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-muted);
+  cursor: text;
+}
+.explore .search-row svg {
+  width: 1.1em;
+  height: 1.1em;
   flex: none;
 }
-.explore .lookup {
-  flex: 1;
-  min-width: 0;
-  cursor: text;
-  font-weight: 400;
-  color: var(--color-muted);
-  background: var(--color-control-track);
-}
 .explore input {
-  background: transparent;
   flex: 1;
   min-width: 0;
+  background: transparent;
   outline: none;
   color: var(--color-text);
 }
 .explore input::placeholder {
   color: var(--color-muted);
 }
-.explore .filters {
-  grid-column: 1 / -1;
-  grid-template-columns: var(--sidebar) 1fr auto;
-  align-items: center;
+.explore output {
+  white-space: nowrap;
+  font-size: 0.86em;
 }
-.explore .filters fieldset {
-  width: fit-content;
-}
-.explore .filters fieldset button {
-  font-size: 0.96em;
+.explore-head [role="tab"] {
+  font-size: 0.95em;
   padding: 0.55em 1em;
-  cursor: pointer;
 }
-.explore-head button {
-  color: var(--color-focus);
+.explore .genre-field {
+  margin: 1.1em 0 1.55em;
 }
-.explore aside {
-  position: sticky;
-  top: 0.65em;
-  display: grid;
-  gap: 0.25em;
-  overflow-y: auto;
-  max-height: calc(100vh - 6em);
+.explore .genre-row {
+  display: flex;
+  gap: 0.42em;
+  min-width: 0;
+  overflow-x: auto;
   scrollbar-width: thin;
-  margin: -0.4em;
-  padding: 0.4em;
+  margin: -0.55em;
+  padding: 0.55em;
+  scroll-padding-inline: 0.55em;
 }
-.explore aside button {
-  background: transparent;
-  white-space: normal;
-  text-align: left;
+.explore .genre-row button {
+  font-size: 0.92em;
+  padding-inline: 0.72em;
+  border-radius: 2em;
 }
-.explore button[aria-pressed="true"] {
-  color: var(--color-ink);
+.explore .genre-row button[aria-pressed="true"] {
   background: var(--color-text);
+  color: var(--color-ink);
 }
 .explore :is(button:hover, button:focus-visible, .lookup:hover, .lookup:focus-within) {
   outline: var(--focus-width) solid var(--color-focus);
@@ -106,7 +97,6 @@
 }
 .explore .posters {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 1.4em 1em;
 }
 .explore .empty {
@@ -117,13 +107,10 @@
   padding: 3em 0;
 }
 @media (max-width: 1050px) {
-  .explore {
-    --sidebar: 10em;
-    --wall-gap: 1em;
+  .explore-head {
+    gap: 0.6em;
   }
-  .explore .filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5em;
+  .explore-head [role="tab"] {
+    padding-inline: 0.55em;
   }
 }
