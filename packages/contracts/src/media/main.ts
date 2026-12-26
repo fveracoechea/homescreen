@@ -22,7 +22,9 @@ export { DiscoveryInput, DiscoveryItem, DiscoveryOutput, TrendingTodayInput } fr
 
 export { CatalogInput, CatalogOutput, MediaIdText } from "./schemas";
 
-export { ExploreInput, ExploreOutput, genres } from "./schemas";
+export { ExploreInput, ExploreOutput, explorePages, explorePageSize, genres } from "./schemas";
+
+export type ExploreFilters = Omit<typeof ExploreInput.Type, "page">;
 
 export { ShowInput, ShowOutput } from "./show";
 

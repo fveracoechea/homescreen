@@ -1,4 +1,4 @@
-import { genres, type ExploreInput } from "@homescreen/contracts/media/main";
+import { genres, type ExploreFilters } from "@homescreen/contracts/media/main";
 import type { RefObject, KeyboardEvent } from "react";
 import { RotateCcw, Search } from "lucide-react";
 import { Button } from "../../components/button/button";
@@ -14,12 +14,11 @@ const sorts = [
   { value: "rating", label: "Rating" },
   { value: "newest", label: "Newest" },
 ] as const;
-type Filters = Omit<typeof ExploreInput.Type, "page">;
 interface ControlsProps {
-  filters: Filters;
+  filters: ExploreFilters;
   input: RefObject<HTMLInputElement | null>;
   total: number | undefined;
-  change: (patch: Partial<Filters>) => void;
+  change: (patch: Partial<ExploreFilters>) => void;
   reset: () => void;
 }
 

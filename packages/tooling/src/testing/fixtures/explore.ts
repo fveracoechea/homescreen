@@ -127,7 +127,7 @@ export const scenarios = [
           }
           if (query === "fail") return new Response(null, { status: 503 });
           const total = query === "none" ? 0 : 100;
-          const items = Array.from({ length: total ? 24 : 0 }, (_, i) => {
+          const items = Array.from({ length: total ? (query ? 72 : 24) : 0 }, (_, i) => {
             const index = (page - 1) * 24 + i;
             return {
               id: 693134 + index - 71,
@@ -145,7 +145,15 @@ export const scenarios = [
             {
               _tag: "Exit",
               requestId: id,
-              exit: { _tag: "Success", value: { source: "live", total, items } },
+              exit: {
+                _tag: "Success",
+                value: {
+                  source: "live",
+                  total,
+                  items: items.slice(0, 24),
+                  remaining: items.slice(24),
+                },
+              },
             },
           ]);
         },
@@ -214,6 +222,11 @@ export const scenarios = [
             `${tiles}[0]?.textContent.includes('older 0') && ${tiles}.length===24`,
           );
           expect(await view.evaluate("document.querySelector('input').value")).toBe("older");
+          await view.evaluate(`${tiles}[23].focus()`);
+          await waitFor(
+            view,
+            `${tiles}.length===48 && ${tiles}[47].textContent.includes('older 47')`,
+          );
         },
       };
     },

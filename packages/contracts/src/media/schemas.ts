@@ -100,12 +100,16 @@ export const genres = {
   },
 };
 
+export const explorePages = [1, 2, 3] as const;
+
+export const explorePageSize = 24;
+
 export const ExploreInput = Schema.Struct({
   kind: DiscoveryItem.fields.kind,
   query: Schema.String.check(Schema.isMaxLength(160)),
   genre: Schema.Int,
   sort: Schema.Literals(["popularity", "rating", "newest"]),
-  page: Schema.Literals([1, 2, 3]),
+  page: Schema.Literals(explorePages),
 }).check(
   Schema.makeFilter(
     ({ genre, kind }) => genre === 0 || Object.values(genres[kind]).includes(genre),
@@ -115,7 +119,12 @@ export const ExploreInput = Schema.Struct({
 export const ExploreOutput = Schema.Struct({
   source: Schema.Literal("live"),
   total: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  items: Schema.Array(DiscoveryItem).check(Schema.isMaxLength(24)),
+  items: Schema.Array(DiscoveryItem).check(Schema.isMaxLength(explorePageSize)),
+  remaining: Schema.optional(
+    Schema.Array(DiscoveryItem).check(
+      Schema.isMaxLength(explorePageSize * (explorePages.length - 1)),
+    ),
+  ),
 });
 
 export const DiscoveryOutput = Schema.Struct({

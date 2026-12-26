@@ -1,6 +1,6 @@
 import { useLocation, useRouter } from "@tanstack/react-router";
 import { useLayoutEffect } from "react";
-import type { ExploreInput } from "@homescreen/contracts/media/main";
+import type { ExploreFilters } from "@homescreen/contracts/media/main";
 import { Button } from "../../components/button/button";
 import { TileSkeleton } from "../../components/carousel/carousel";
 import { routeHref } from "../../lib/file-history";
@@ -8,7 +8,7 @@ import { Discovery, type DiscoveryItem } from "../../modules/discovery/main";
 
 interface ResultsProps {
   items: readonly DiscoveryItem[];
-  filters: Omit<typeof ExploreInput.Type, "page">;
+  filters: ExploreFilters;
   reset: () => void;
   pending: number;
   retry: (() => void) | undefined;

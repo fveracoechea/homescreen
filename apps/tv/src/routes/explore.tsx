@@ -1,4 +1,10 @@
-import { ExploreInput, genres } from "@homescreen/contracts/media/main";
+import {
+  ExploreInput,
+  genres,
+  explorePages,
+  explorePageSize,
+  type ExploreFilters,
+} from "@homescreen/contracts/media/main";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueries } from "@tanstack/react-query";
 import { Effect, Schema } from "effect";
@@ -13,7 +19,6 @@ function optional<S extends Schema.Top>(schema: S) {
 }
 
 const fields = ExploreInput.fields;
-const pages = [1, 2, 3] as const;
 const searchSchema = Schema.Struct({
   kind: optional(fields.kind),
   query: optional(fields.query),
@@ -21,7 +26,7 @@ const searchSchema = Schema.Struct({
   genre: optional(
     Schema.Literals([...Object.values(genres.movie), ...Object.values(genres.tv)].map(String)),
   ),
-  page: optional(Schema.Literals(["2", "3"])),
+  page: optional(Schema.Literals(explorePages.map(String))),
 });
 
 export const Route = createFileRoute("/explore")({
@@ -29,14 +34,12 @@ export const Route = createFileRoute("/explore")({
   component: Explore,
 });
 
-type Filters = Omit<typeof ExploreInput.Type, "page">;
-
-function compatibleGenre(input: Pick<Filters, "kind" | "genre">) {
+function compatibleGenre(input: Pick<ExploreFilters, "kind" | "genre">) {
   const { kind, genre } = input;
   return Object.values(genres[kind]).includes(genre) ? genre : 0;
 }
 
-function resolve(search: typeof searchSchema.Type): Filters {
+function resolve(search: typeof searchSchema.Type): ExploreFilters {
   const kind = search.kind ?? "movie";
   return {
     kind,
@@ -46,25 +49,38 @@ function resolve(search: typeof searchSchema.Type): Filters {
   };
 }
 
+function useTitles(filters: ExploreFilters, page: number) {
+  const requested = filters.query.trim() ? 1 : page;
+  const results = useQueries({
+    queries: explorePages
+      .slice(0, requested)
+      .map((number) => Discovery.queryOptions.explore({ ...filters, page: number })),
+  });
+  const failure = results.find((result) => result.isError);
+  const missing = results.findIndex((result) => !result.data);
+  const loaded = missing === -1 ? requested : missing;
+  const total = results[loaded - 1]?.data?.total;
+  const items = results.slice(0, loaded).flatMap((result) => result.data?.items ?? []);
+  const remaining = results[0]?.data?.remaining;
+  if (remaining) items.push(...remaining.slice(0, (page - 1) * explorePageSize));
+  const pending = failure || loaded === requested ? 0 : (page - loaded) * explorePageSize;
+  const more =
+    page < explorePages.length &&
+    loaded === requested &&
+    total !== undefined &&
+    total > page * explorePageSize;
+  return { items, total, more, pending, failure };
+}
+
 function Explore() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const filters = resolve(search);
   const page = Number(search.page ?? 1);
-  const results = useQueries({
-    queries: pages
-      .slice(0, page)
-      .map((number) => Discovery.queryOptions.explore({ ...filters, page: number })),
-  });
-  const total = results[0]?.data?.total;
-  const failure = results.find((result) => result.isError);
-  const loaded = results.findIndex((result) => !result.data);
-  const items = results
-    .slice(0, loaded === -1 ? page : loaded)
-    .flatMap((result) => result.data?.items ?? []);
+  const { items, total, more, pending, failure } = useTitles(filters, page);
 
-  function change(patch: Partial<Filters>) {
+  function change(patch: Partial<ExploreFilters>) {
     const next = { ...filters, ...patch };
     const genre = compatibleGenre(next);
     navigate({
@@ -91,11 +107,10 @@ function Explore() {
     navigate({
       replace: true,
       resetScroll: false,
-      search: { ...search, page: page === 1 ? "2" : "3" },
+      search: { ...search, page: String(page + 1) },
     }).catch(() => {});
   }
 
-  const more = page < 3 && loaded === -1 && total !== undefined && total > page * 24;
   return (
     <Page className="min-h-[85vh] pb-12 pt-[var(--space-section)]">
       <Controls filters={filters} input={input} change={change} reset={reset} total={total} />
@@ -103,7 +118,7 @@ function Explore() {
         items={items}
         filters={filters}
         reset={reset}
-        pending={loaded === -1 || failure ? 0 : (page - loaded) * 24}
+        pending={pending}
         retry={
           failure
             ? () => {

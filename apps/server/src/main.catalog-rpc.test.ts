@@ -69,6 +69,7 @@ test("Explore filters and orders all TV search matches before taking 24 titles",
   expect(page).toHaveProperty("items.0.title", "Night 26");
   expect(page).toHaveProperty("items.0.rating", 8.25);
   expect(page).toHaveProperty("items.23.title", "Night 3");
+  expect(page).toHaveProperty("remaining.0.title", "Night 2");
 });
 
 test("Explore carries a movie genre and release ordering across upstream page boundaries", async () => {
@@ -96,7 +97,7 @@ test("Explore carries a movie genre and release ordering across upstream page bo
   const second = await readRpcSuccess(await catalog({ ...filters, page: 2 }, "Explore"));
   expect(second).toHaveProperty("items.0.id", 25);
   expect(second).toHaveProperty("items.length", 19);
-  expect(reads).toEqual([1, 2, 3]);
+  expect(reads).toEqual([1, 2, 1, 2, 3]);
   expect((await catalog({ ...filters, page: 4 }, "Explore")).status).toBe(400);
   expect((await catalog({ ...filters, kind: "tv", page: 1 }, "Explore")).status).toBe(400);
 });

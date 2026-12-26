@@ -22,7 +22,7 @@ const Main = HttpRouter.serve(MediaRpc.layer, { disableLogger: true }).pipe(
         ]),
         "MEDIA_PORT",
       ).pipe(Config.withDefault(3002)),
-      idleTimeout: Config.succeed(10),
+      idleTimeout: Config.succeed(50),
     }),
   ),
 );
