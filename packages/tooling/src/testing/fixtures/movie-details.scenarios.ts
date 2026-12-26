@@ -56,20 +56,18 @@ export async function assertDetails(input: AssertDetailsInput) {
       `(()=>{
         const videos=document.querySelector('#videos-heading').closest('section').getBoundingClientRect();
         const watch=document.querySelector('#watch-heading').closest('section').getBoundingClientRect();
-        const cast=document.querySelector('#cast-heading').closest('section').getBoundingClientRect();
-        return videos.bottom<watch.top && Math.abs(videos.left-cast.left)<1 &&
-          Math.abs(videos.width-cast.width)<1;
+        return videos.bottom<watch.top && Math.abs(videos.left-watch.left)<1;
       })()`,
     ),
   ).toBe(true);
   expect(
     await view.evaluate(
       `(()=>{
-        const track=document.querySelector('#official-trailers');
-        const bounds=track.parentElement.getBoundingClientRect();
-        const a=track.children[0].getBoundingClientRect(),b=track.children[1].getBoundingClientRect();
+        const list=document.querySelector('ol[aria-label="Official trailers"]');
+        const bounds=list.getBoundingClientRect();
+        const a=list.children[0].getBoundingClientRect(),b=list.children[1].getBoundingClientRect();
         return Math.abs(a.width-b.width)<1 && a.left>=bounds.left && b.right<=bounds.right+1 &&
-          getComputedStyle(track.parentElement).overflowX==='clip';
+          !list.hasAttribute('data-nav-carousel');
       })()`,
     ),
   ).toBe(true);
@@ -174,7 +172,8 @@ export async function assertDetails(input: AssertDetailsInput) {
       const card=document.querySelector('[data-nav-row=videos]');
       const videos=document.querySelector('#videos-heading').closest('section').getBoundingClientRect();
       const watch=document.querySelector('#watch-heading').closest('section').getBoundingClientRect();
-      return !card.closest('ol') && videos.right<watch.left && Math.abs(videos.top-watch.top)<1;
+      return !card.closest('[data-nav-carousel]') && videos.right<watch.left &&
+        Math.abs(videos.top-watch.top)<1;
     })()`),
   ).toBe(true);
   await Bun.write(`${artifacts}/show-details.png`, await view.screenshot());
@@ -278,9 +277,9 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
   ).toBe(true);
   expect(
     await view.evaluate(
-      "document.querySelector('#watch-heading').closest('section').querySelector('h3').textContent",
+      "document.querySelector('#watch-heading').closest('section').querySelector('p').textContent",
     ),
-  ).toBe("No watch options listed");
+  ).toBe("No watch options listed for this region.");
   expect(await view.evaluate("document.querySelector('[data-nav-id=watch-source]')===null")).toBe(
     true,
   );

@@ -13,9 +13,8 @@ test("missing regional listings do not claim worldwide unavailability or invent 
   try {
     act(() => rootView.render(<Options availability={null} />));
     expect(root.textContent).not.toContain("No listed options for this region.");
-    expect(root.querySelector("p")?.textContent).toContain("for this region");
-    expect(root.querySelector("h3")?.textContent).toBe("No watch options listed");
-    expect(root.querySelector("svg")?.parentElement?.getAttribute("aria-hidden")).toBe("true");
+    expect(root.querySelector("p")?.textContent).toBe("No watch options listed for this region.");
+    expect(root.querySelector("svg")).toBeNull();
     expect(root.textContent).not.toContain("Check options on TMDB");
     expect(root.querySelectorAll("a")).toHaveLength(0);
     expect(root.textContent).not.toContain("Netflix");

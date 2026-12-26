@@ -6,7 +6,7 @@ import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intr
 import { DetailFacts } from "../../../components/detail-intro/detail-facts";
 import { CarouselSkeleton } from "../../../components/carousel/carousel";
 import { Skeleton } from "../../../components/skeleton/skeleton";
-import { Page, Stack } from "../../../components/layout/layout";
+import { Inline, Page, Stack } from "../../../components/layout/layout";
 import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
 import { WatchGuide } from "../../watch-guide/main";
@@ -19,7 +19,6 @@ import { Seasons } from "./seasons";
 const styles = tv({
   slots: {
     body: "pb-14",
-    media: "grid items-start gap-[var(--space-section)]",
     metadata: "grid grid-cols-2 gap-x-10 gap-y-5 [&_dt]:font-semibold",
   },
 });
@@ -155,14 +154,16 @@ function ShowContent(props: ShowContentProps) {
       </DetailIntro>
       <Page className={classes.body()}>
         <Stack space="section">
-          <div
-            className={classes.media({ class: show.trailers.length === 1 ? "grid-cols-2" : "" })}
-          >
+          <Inline className="items-start gap-[var(--space-section)]">
             <Trailers.UI.Videos title={show.title} artwork={show.artwork} videos={show.trailers} />
-            <Section title="Where to watch" headingId="watch-heading">
+            <Section
+              title="Where to watch"
+              headingId="watch-heading"
+              className="max-w-full flex-auto"
+            >
               <WatchGuide.UI.Options availability={availability} />
             </Section>
-          </div>
+          </Inline>
           <Seasons seasons={show.seasonSummaries} />
           <Cast.UI.Rail members={show.cast} title="Series cast" />
           <ShowAbout show={show} />

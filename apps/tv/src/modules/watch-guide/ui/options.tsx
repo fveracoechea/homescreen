@@ -1,6 +1,5 @@
 import { MonitorPlayIcon } from "lucide-react";
 import { tv } from "tailwind-variants";
-import { EmptyState } from "../../../components/empty-state/empty-state";
 import { Stack } from "../../../components/layout/layout";
 import { Text } from "../../../components/typography/typography";
 import type { WatchAvailability } from "../schemas";
@@ -36,11 +35,9 @@ export function Options(props: WatchOptionsProps) {
   const listed = categories.filter(({ key }) => availability?.[key]?.length);
   if (listed.length === 0)
     return (
-      <EmptyState
-        icon={<MonitorPlayIcon strokeWidth={1.5} />}
-        title="No watch options listed"
-        description="Streaming, rental, and purchase listings aren't available for this region."
-      />
+      <Text as="p" size="caption" tone="muted">
+        No watch options listed for this region.
+      </Text>
     );
   return (
     <div className={classes.groups()}>

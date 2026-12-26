@@ -15,7 +15,7 @@ export const scenarios = [
       name: "movie-details-empty-watch-options",
       route: "/movies/1003596",
       headingId: "watch-heading",
-      title: "No watch options listed",
+      title: "No watch options listed for this region.",
     },
   ].map((empty): BrowserScenario => ({
     name: empty.name,
@@ -40,19 +40,11 @@ export const scenarios = [
             ).toBe("Where to watch");
             return;
           }
-          expect(await view.evaluate(`${section}.querySelector('h3').textContent`)).toBe(
+          expect(await view.evaluate(`${section}.querySelector('p').textContent`)).toBe(
             empty.title,
           );
-          expect(
-            await view.evaluate(
-              `${section}.querySelector('h3').parentElement.parentElement.getBoundingClientRect().height>=192`,
-            ),
-          ).toBe(true);
-          expect(
-            await view.evaluate(
-              `${section}.querySelector('svg').closest('[aria-hidden=true]')!==null`,
-            ),
-          ).toBe(true);
+          expect(await view.evaluate(`${section}.getBoundingClientRect().height<192`)).toBe(true);
+          expect(await view.evaluate(`${section}.querySelector('svg')===null`)).toBe(true);
           await view.scrollTo(`#${empty.headingId}`);
           await Bun.write(`${artifacts}/empty-desktop.png`, await view.screenshot());
           await view.resize(2560, 1440);
@@ -82,6 +74,46 @@ export const scenarios = [
       };
     },
   })),
+  {
+    name: "detail-videos-and-watch-fit",
+    source: "apps/tv/src/testing/navigation.browser.tsx",
+    async setup({ fileUrl, artifacts }) {
+      const fixture = serveMediaFixture({ fileUrl });
+      return {
+        ...fixture,
+        async run(view) {
+          await view.resize(1920, 1080);
+          for (const route of ["/movies/1507696", "/tv/213375"]) {
+            const url = new URL(fixture.url);
+            url.searchParams.set("route", route);
+            await view.navigate(url.href);
+            await view.evaluate(
+              `new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(document.querySelector('#videos-heading'))resolve(true);else if(Date.now()>end)reject(new Error('Missing videos'));else requestAnimationFrame(check)}check()})`,
+            );
+            expect(
+              await view.evaluate(`(()=>{
+                const list=document.querySelector('ol[aria-label="Official trailers"]');
+                const videos=document.querySelector('#videos-heading').closest('section').getBoundingClientRect();
+                const watch=document.querySelector('#watch-heading').closest('section').getBoundingClientRect();
+                return list.children.length===2 && !list.hasAttribute('data-nav-carousel') &&
+                  list.children[1].getBoundingClientRect().right<=videos.right+1 &&
+                  videos.right<watch.left && Math.abs(videos.top-watch.top)<1;
+              })()`),
+            ).toBe(true);
+            const cards = '[data-nav-row="videos"]';
+            await view.evaluate(`document.querySelector('${cards}').focus()`);
+            await view.press("ArrowRight");
+            expect(
+              await view.evaluate(
+                `document.activeElement===document.querySelectorAll('${cards}')[1]`,
+              ),
+            ).toBe(true);
+            await Bun.write(`${artifacts}/${route.split("/")[1]}.png`, await view.screenshot());
+          }
+        },
+      };
+    },
+  },
   {
     name: "media-collections",
     source: "apps/tv/src/testing/navigation.browser.tsx",
