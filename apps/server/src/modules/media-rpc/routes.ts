@@ -37,6 +37,7 @@ const responsePolicy = HttpRouter.middleware(
       const request = yield* HttpServerRequest.HttpServerRequest;
       const response = yield* respond;
       const path = request.url.split(/[?#]/, 1)[0];
+      if (path !== MediaRpcs.path) return response;
       yield* Effect.logInfo(`${request.method} ${path} ${response.status}`);
       return HttpServerResponse.setHeaders(response, {
         "cache-control": "no-store",

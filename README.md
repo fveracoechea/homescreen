@@ -189,7 +189,10 @@ The development UI proxies these reads so browser requests stay same-origin.
 Film watch listings support US, GB, and CA.
 Media failures show a retry panel. Home keeps the Welcome and Your Apps available.
 There is no offline media mode or bundled catalog.
-Home picks a bundled wallpaper from the active theme at launch.
+Home picks a wallpaper from the active theme at launch and immediately shows its bundled blur.
+It fades to the full photo after the image decodes, independently of Weather and Discovery.
+Rotation still checks every eight seconds. If the next photo is unavailable or has not decoded,
+Home skips it and keeps the preview or last good photo.
 The server caches weather for ten minutes and does not cache TMDB results.
 Effect's HTTP client bounds upstream reads and validates responses with generated schemas.
 The Bun listener uses a 10-second idle timeout.
@@ -220,6 +223,29 @@ Physical-C3 HTTPS and CORS behavior require device verification.
 `Catalog` accepts `category: "trending"` or `category: "popular"`. An empty payload selects weekly trending movies.
 No TV screen calls it. It remains available to first-party clients through the shared RPC contract.
 The legacy GET endpoints are no longer served. Before deployment, confirm that any private callers can switch to RPC.
+
+### Home wallpapers
+
+The packaged app server embeds five 1920 × 1080 Nord WebPs and serves the known files via
+`GET /wallpapers/<content-hash>.webp` with `Content-Type: image/webp` and a one-year immutable cache.
+The development UI uses its same-origin proxy; the packaged `file:` entry uses the configured
+HTTPS origin. Forward `/wallpapers/` to the app server along with `/media/rpc` when deploying.
+These images are separate from Effect RPC and the external TMDB artwork.
+The TV package contains only the five inline blur previews and their full-photo references.
+
+To regenerate the assets, use the original Pexels JPEGs identified in
+[`theme.ts`](apps/tv/src/design-tokens/theme.ts) (the app shows the photo credits). Save the
+originals outside the repository as `28350221.jpeg`, `417222.jpeg`, `36638154.jpeg`,
+`30626339.jpeg`, and `30814735.jpeg`. With Bun 1.5.0 and ImageMagick's `magick` on `PATH`, run:
+
+```sh
+bun run wallpapers:prepare /path/to/originals
+```
+
+Preparation crops around the existing `center 44%` anchor, then uses `Bun.Image` to downscale
+without stretching or enlarging, encode WebP at quality 90, and derive the matching placeholder.
+Commit the generated WebPs in `apps/server/src/modules/wallpapers/photos/` and both generated
+reference files together. Remove superseded WebPs after regeneration; keep originals out of both packages.
 
 ## TMDB schemas
 
