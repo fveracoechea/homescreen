@@ -7,10 +7,11 @@ import {
   assertCarouselEdges,
   assertCarouselReturn,
   assertDetailPrefetch,
+  assertWallpaperLoading,
   assertWallpaperRotation,
 } from "./navigation.scenarios";
 import type { BrowserScenario } from "../scenario";
-import { serveMediaFixture } from "../media-server";
+import { fixtureWallpaper, serveMediaFixture } from "../media-server";
 
 export const scenarios = [
   {
@@ -18,6 +19,28 @@ export const scenarios = [
     source: "apps/tv/src/testing/navigation.browser.tsx",
     async setup({ fileUrl }) {
       return { ...serveMediaFixture({ fileUrl }), run: assertDetailPrefetch };
+    },
+  },
+  {
+    name: "home-wallpaper-loading",
+    source: "apps/tv/src/testing/navigation.browser.tsx",
+    async setup({ fileUrl, artifacts }) {
+      const release = Promise.withResolvers<void>();
+      const fixture = serveMediaFixture({
+        fileUrl,
+        async wallpaper(request) {
+          await release.promise;
+          return fixtureWallpaper(request);
+        },
+      });
+      return {
+        url: fixture.url,
+        stop() {
+          release.resolve();
+          return fixture.stop();
+        },
+        run: (view) => assertWallpaperLoading(view, release.resolve, artifacts),
+      };
     },
   },
   {
