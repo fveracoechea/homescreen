@@ -50,23 +50,21 @@ function resolve(search: typeof searchSchema.Type): ExploreFilters {
 }
 
 function useTitles(filters: ExploreFilters, page: number) {
-  const requested = filters.query.trim() ? 1 : page;
   const results = useQueries({
     queries: explorePages
-      .slice(0, requested)
+      .slice(0, page)
       .map((number) => Discovery.queryOptions.explore({ ...filters, page: number })),
   });
   const failure = results.find((result) => result.isError);
   const missing = results.findIndex((result) => !result.data);
-  const loaded = missing === -1 ? requested : missing;
+  const loaded = missing === -1 ? page : missing;
   const total = results[loaded - 1]?.data?.total;
   const items = results.slice(0, loaded).flatMap((result) => result.data?.items ?? []);
-  const remaining = results[0]?.data?.remaining;
-  if (remaining) items.push(...remaining.slice(0, (page - 1) * explorePageSize));
-  const pending = failure || loaded === requested ? 0 : (page - loaded) * explorePageSize;
+  const end = page * explorePageSize;
+  const pending = failure ? 0 : Math.max(0, Math.min(total ?? end, end) - loaded * explorePageSize);
   const more =
     page < explorePages.length &&
-    loaded === requested &&
+    loaded === page &&
     total !== undefined &&
     total > page * explorePageSize;
   return { items, total, more, pending, failure };

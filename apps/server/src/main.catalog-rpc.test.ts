@@ -59,17 +59,19 @@ test("Explore filters and orders all TV search matches before taking 24 titles",
       });
     }),
   );
-  const response = await catalog(
-    { query: "Night", kind: "tv", genre: 18, sort: "newest", page: 1 },
-    "Explore",
-  );
+  const filters = { query: "Night", kind: "tv", genre: 18, sort: "newest" };
+  const response = await catalog({ ...filters, page: 1 }, "Explore");
   const page = await readRpcSuccess(response);
   expect(page).toHaveProperty("total", 26);
   expect(page).toHaveProperty("items.length", 24);
   expect(page).toHaveProperty("items.0.title", "Night 26");
   expect(page).toHaveProperty("items.0.rating", 8.25);
   expect(page).toHaveProperty("items.23.title", "Night 3");
-  expect(page).toHaveProperty("remaining.0.title", "Night 2");
+  expect(page).not.toHaveProperty("remaining");
+  const second = await readRpcSuccess(await catalog({ ...filters, page: 2 }, "Explore"));
+  expect(second).toHaveProperty("items.length", 2);
+  expect(second).toHaveProperty("items.0.title", "Night 2");
+  expect(second).toHaveProperty("items.1.title", "Night 1");
 });
 
 test("Explore carries a movie genre and release ordering across upstream page boundaries", async () => {

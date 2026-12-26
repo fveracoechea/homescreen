@@ -108,6 +108,7 @@ export const scenarios = [
     async setup({ fileUrl, artifacts }) {
       const pages: number[] = [];
       const initial = Promise.withResolvers<void>();
+      const nextPage = Promise.withResolvers<void>();
       const delayed = Promise.withResolvers<void>();
       const started = Promise.withResolvers<void>();
       const server = serveMediaFixture({
@@ -121,13 +122,14 @@ export const scenarios = [
           } = rpc.value;
           if (!query && kind === "movie") pages.push(page);
           await initial.promise;
+          if (page === 2) await nextPage.promise;
           if (query === "old") {
             started.resolve();
             await delayed.promise;
           }
           if (query === "fail") return new Response(null, { status: 503 });
           const total = query === "none" ? 0 : 100;
-          const items = Array.from({ length: total ? (query ? 72 : 24) : 0 }, (_, i) => {
+          const items = Array.from({ length: total ? 24 : 0 }, (_, i) => {
             const index = (page - 1) * 24 + i;
             return {
               id: 693134 + index - 71,
@@ -150,8 +152,7 @@ export const scenarios = [
                 value: {
                   source: "live",
                   total,
-                  items: items.slice(0, 24),
-                  remaining: items.slice(24),
+                  items,
                 },
               },
             },
@@ -162,6 +163,7 @@ export const scenarios = [
         ...server,
         async stop() {
           initial.resolve();
+          nextPage.resolve();
           delayed.resolve();
           await server.stop();
         },
@@ -190,7 +192,16 @@ export const scenarios = [
           await view.press("Enter");
           await waitFor(view, `${tiles}[0]===document.activeElement`);
           await view.evaluate(`${tiles}[23].focus()`);
+          await waitFor(
+            view,
+            `document.querySelectorAll('#explore-results li[aria-hidden=true]').length===24`,
+          );
+          const layout = `Array.from(document.querySelectorAll('#explore-results li'), tile=>[tile.offsetTop,tile.offsetHeight])`;
+          const reserved = await view.evaluate(layout);
+          expect(await view.evaluate(`${tiles}[23]===document.activeElement`)).toBe(true);
+          nextPage.resolve();
           await waitFor(view, `${tiles}.length===48`);
+          expect(await view.evaluate(layout)).toEqual(reserved);
           expect(await view.evaluate(`${tiles}[23]===document.activeElement`)).toBe(true);
           await view.evaluate(`${tiles}[47].scrollIntoView()`);
           await waitFor(view, `${tiles}.length===72`);

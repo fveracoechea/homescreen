@@ -59,7 +59,10 @@ export function Results(props: ResultsProps) {
       role="tabpanel"
       aria-labelledby={`kind-tab-${filters.kind} sort-tab-${filters.sort}`}
     >
-      <ol className="tile-collection grid grid-cols-6 gap-x-5 gap-y-8">
+      <ol
+        aria-busy={pending > 0}
+        className="tile-collection grid grid-cols-6 gap-x-5 gap-y-8 [--poster-copy-height:calc(1.25rem+3.9*var(--type-card-title)+1.5*var(--type-card-subtitle))]"
+      >
         {items.map((item, index) => {
           const id = `explore-${item.kind}-${item.id}`;
           const destination = router.buildLocation({
@@ -87,14 +90,14 @@ export function Results(props: ResultsProps) {
           );
         })}
         {Array.from({ length: pending }, (_, index) => (
-          <li key={index} aria-hidden="true">
+          <li key={index} aria-hidden="true" className="min-w-0">
             <TileSkeleton size="compact" />
           </li>
         ))}
       </ol>
       {pending > 0 && (
-        <output aria-label="Loading titles" aria-busy="true" className="sr-only">
-          Loading titles…
+        <output aria-label="Loading titles" className="sr-only">
+          {items.length ? "Loading more titles…" : "Loading titles…"}
         </output>
       )}
       {!pending && (retry || !items.length) && (

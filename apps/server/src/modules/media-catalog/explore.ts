@@ -1,7 +1,6 @@
 import { Cache, Effect, Schema } from "effect";
 import {
   ExploreOutput,
-  explorePages,
   explorePageSize,
   type ExploreInput,
 } from "@homescreen/contracts/media/main";
@@ -95,7 +94,6 @@ export const exploreRead = Effect.fnUntraced(function* (tmdb: Tmdb["Service"]) {
         source: "live",
         total: matches.length,
         items: matches.slice(offset, end),
-        remaining: matches.slice(end, explorePages.length * explorePageSize),
       });
     },
     Effect.timeout("45 seconds"),

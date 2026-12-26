@@ -120,11 +120,6 @@ export const ExploreOutput = Schema.Struct({
   source: Schema.Literal("live"),
   total: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   items: Schema.Array(DiscoveryItem).check(Schema.isMaxLength(explorePageSize)),
-  remaining: Schema.optional(
-    Schema.Array(DiscoveryItem).check(
-      Schema.isMaxLength(explorePageSize * (explorePages.length - 1)),
-    ),
-  ),
 });
 
 export const DiscoveryOutput = Schema.Struct({
