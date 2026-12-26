@@ -1,5 +1,6 @@
-import { Check, ChevronDown } from "lucide-react";
+import { ArrowDownWideNarrow, Check, ChevronDown } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
+import { segmentedControl } from "../../../components/segmented-control";
 import { choices, initial, type Filters } from "./catalog";
 
 interface Controls {
@@ -7,54 +8,75 @@ interface Controls {
   change: (patch: Partial<Filters>) => void;
 }
 
-const fields = ["kind", "genre", "mode", "sort"] as const;
-type Field = (typeof fields)[number];
+const segments = segmentedControl();
+const fields = ["kind", "sort"] as const;
 
-export function FilterBar({ filters, change }: Controls) {
-  const [open, setOpen] = useState<Field>();
+function tabLabel(value: string) {
+  if (value === "Movie") return "Movies";
+  if (value === "TV show") return "TV shows";
+  return value;
+}
+
+export function FilterBar(props: Controls) {
+  const { filters, change } = props;
+  const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   function close() {
     trigger.current?.focus();
-    setOpen(undefined);
+    setOpen(false);
   }
 
   return (
     <>
-      {fields.map((field, index) => (
-        <button
+      <button
+        ref={trigger}
+        data-nav-row="filters"
+        data-nav-id="genre"
+        aria-expanded={open}
+        data-active={filters.genre !== initial.genre}
+        onClick={() => setOpen(!open)}
+      >
+        {filters.genre} <ChevronDown aria-hidden="true" />
+      </button>
+      {fields.map((field) => (
+        <fieldset
           key={field}
-          data-nav-row="filters"
-          data-nav-id={field}
-          data-nav-action={String(index)}
-          aria-expanded={open === field}
-          data-active={filters[field] !== initial[field]}
-          onClick={(event) => {
-            trigger.current = event.currentTarget;
-            setOpen(open === field ? undefined : field);
-          }}
+          aria-label={field === "kind" ? "Title type" : "Sort by"}
+          className={segments.group({ class: "items-center" })}
         >
-          {field === "sort" && "Sort: "}
-          {filters[field]} <ChevronDown aria-hidden="true" />
-        </button>
+          {field === "sort" && <ArrowDownWideNarrow aria-hidden="true" className="mx-3 size-6" />}
+          {choices[field].map((value, index) => (
+            <button
+              key={value}
+              className={segments.item({ selected: filters[field] === value })}
+              data-nav-row="filters"
+              data-nav-id={`${field}-${value}`}
+              data-nav-action={String(field === "sort" ? index + 2 : Math.max(0, index - 1))}
+              aria-pressed={filters[field] === value}
+              onClick={() => change({ [field]: value })}
+            >
+              {tabLabel(value)}
+            </button>
+          ))}
+        </fieldset>
       ))}
       {open && (
         <div
           className="options"
-          key={open}
           onBlur={(event) => {
             if (
               !event.currentTarget.contains(event.relatedTarget) &&
               event.relatedTarget !== trigger.current
             )
-              setOpen(undefined);
+              setOpen(false);
           }}
         >
-          {choices[open].map((value) => (
+          {choices.genre.map((value) => (
             <button
               key={value}
-              data-nav-id={`${open}-${value}`}
+              data-nav-id={`genre-${value}`}
               data-nav-row="options"
-              aria-pressed={filters[open] === value}
+              aria-pressed={filters.genre === value}
               onKeyDown={(event) => {
                 if (event.key === "Escape" || event.key === "ArrowUp") {
                   event.preventDefault();
@@ -62,10 +84,10 @@ export function FilterBar({ filters, change }: Controls) {
                 }
               }}
               ref={(node) => {
-                if (node && filters[open] === value) node.focus();
+                if (node && filters.genre === value) node.focus();
               }}
               onClick={() => {
-                change({ [open]: value });
+                change({ genre: value });
                 close();
               }}
             >
@@ -78,7 +100,8 @@ export function FilterBar({ filters, change }: Controls) {
   );
 }
 
-export function Apps({ filters, change }: Controls) {
+export function Apps(props: Controls) {
+  const { filters, change } = props;
   return (
     <aside aria-label="Apps">
       {choices.app.map((app) => (

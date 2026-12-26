@@ -5,7 +5,6 @@
   --sidebar: 12em;
   --wall-gap: 1.6em;
 }
-.explore-head,
 .wall,
 .explore .filters {
   display: grid;
@@ -14,13 +13,13 @@
   align-items: start;
 }
 .explore-head {
-  grid-template-columns: var(--sidebar) 1fr auto;
+  display: flex;
+  gap: 1em;
   align-items: center;
   margin: 0.5em 0 1.25em;
 }
-.explore h1,
 .explore h2 {
-  font-size: 2.35em;
+  font-size: 1.6em;
   font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.15;
@@ -28,7 +27,7 @@
 .explore output {
   color: var(--color-muted);
 }
-.explore button,
+.explore :where(:not(fieldset)) > button,
 .explore .lookup {
   display: flex;
   align-items: center;
@@ -48,6 +47,8 @@
   flex: none;
 }
 .explore .lookup {
+  flex: 1;
+  min-width: 0;
   cursor: text;
   font-weight: 400;
   color: var(--color-muted);
@@ -65,12 +66,18 @@
 }
 .explore .filters {
   grid-column: 1 / -1;
-  grid-template-columns: calc(var(--sidebar) + 0.8em) repeat(4, minmax(0, 1fr));
-  gap: 0.8em;
+  grid-template-columns: var(--sidebar) 1fr auto;
+  align-items: center;
 }
-.explore .filters > button:first-child {
-  justify-content: center;
-  margin-right: 0.8em;
+.explore .filters fieldset {
+  width: fit-content;
+}
+.explore .filters fieldset button {
+  font-size: 0.96em;
+  padding: 0.55em 1em;
+  cursor: pointer;
+}
+.explore-head button {
   color: var(--color-focus);
 }
 .explore .options {
@@ -117,9 +124,6 @@
   justify-items: center;
   gap: 1em;
   padding: 3em 0;
-}
-.explore h2 {
-  font-size: 1.6em;
 }
 @media (max-width: 1050px) {
   .explore {

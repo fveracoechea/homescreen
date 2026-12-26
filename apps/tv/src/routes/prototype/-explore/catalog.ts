@@ -49,12 +49,8 @@ const rank = new Map(trending.map((id, index) => [id, index]));
 export const catalog = previewTitles().flatMap((item) => {
   const us = item.providers.US;
   if (!us) return [];
-  const offers = {
-    Stream: providers(us.flatrate),
-    Rent: providers(us.rent),
-    Buy: providers(us.buy),
-  };
-  if (!Object.values(offers).flat().length) return [];
+  const availableOn = providers([...us.flatrate, ...us.rent, ...us.buy]);
+  if (!availableOn.length) return [];
   return [
     {
       id: item.id,
@@ -65,20 +61,19 @@ export const catalog = previewTitles().flatMap((item) => {
       date: item.date,
       rating: item.rating,
       rank: rank.get(item.id) ?? 100,
-      offers,
+      availableOn,
       poster: image(item.poster),
     },
   ];
 });
 
 const genres = [...new Set(catalog.flatMap((item) => item.genres))].sort();
-const services = [...new Set(catalog.flatMap((item) => Object.values(item.offers).flat()))].sort();
+const services = [...new Set(catalog.flatMap((item) => item.availableOn))].sort();
 
 export const initial = {
-  kind: "All titles",
+  kind: "All",
   genre: "All genres",
   app: "All apps",
-  mode: "Any access",
   sort: "Popularity",
   query: "",
 };
@@ -88,24 +83,19 @@ export type Filters = typeof initial;
 export const choices = {
   kind: [initial.kind, "Movie", "TV show"],
   genre: [initial.genre, ...genres],
-  mode: [initial.mode, "Stream", "Rent", "Buy"],
   app: [initial.app, ...services],
   sort: [initial.sort, "Rating", "Newest first"],
 };
 
 export function results(filters: Filters) {
-  const { query, kind, genre, app, mode, sort } = filters;
+  const { query, kind, genre, app, sort } = filters;
   return catalog
     .filter(
       (item) =>
         item.title.toLowerCase().includes(query.trim().toLowerCase()) &&
         (kind === initial.kind || item.kind === kind) &&
         (genre === initial.genre || item.genres.includes(genre)) &&
-        Object.entries(item.offers).some(
-          ([key, names]) =>
-            (mode === initial.mode || key === mode) &&
-            (app === initial.app ? names.length > 0 : names.includes(app)),
-        ),
+        (app === initial.app || item.availableOn.includes(app)),
     )
     .sort((a, b) => {
       if (sort === "Rating") return b.rating - a.rating;

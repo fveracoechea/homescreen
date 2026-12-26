@@ -20,7 +20,6 @@ export const Route = createFileRoute("/prototype/explore")({
       query: Schema.optional(Schema.String),
       kind: choice(choices.kind),
       app: choice(choices.app),
-      mode: choice(choices.mode),
       genre: choice(choices.genre),
       sort: choice(choices.sort),
     }),
@@ -30,11 +29,22 @@ export const Route = createFileRoute("/prototype/explore")({
 
 let lastVisit: { key: string | undefined; top: number } | undefined;
 
+function activeSearch(filters: Filters) {
+  return {
+    query: filters.query || undefined,
+    app: filters.app === initial.app ? undefined : filters.app,
+    genre: filters.genre === initial.genre ? undefined : filters.genre,
+    sort: filters.sort === initial.sort ? undefined : filters.sort,
+    kind: filters.kind === initial.kind ? undefined : filters.kind,
+  };
+}
+
 function ExplorePrototype() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
+  const resetButton = useRef<HTMLButtonElement>(null);
   const key = router.state.location.state.__TSR_key;
   useLayoutEffect(
     function restoreWallPosition() {
@@ -48,24 +58,16 @@ function ExplorePrototype() {
     kind: search.kind ?? initial.kind,
     genre: search.genre ?? initial.genre,
     app: search.app ?? initial.app,
-    mode: search.mode ?? initial.mode,
     sort: search.sort ?? initial.sort,
   };
   const items = results(filters);
+  const changed = Object.values(activeSearch(filters)).some(Boolean);
 
   function change(patch: Partial<Filters>) {
-    const next = { ...filters, ...patch };
     navigate({
       replace: true,
       resetScroll: false,
-      search: {
-        query: next.query || undefined,
-        app: next.app === initial.app ? undefined : next.app,
-        mode: next.mode === initial.mode ? undefined : next.mode,
-        genre: next.genre === initial.genre ? undefined : next.genre,
-        sort: next.sort === initial.sort ? undefined : next.sort,
-        kind: next.kind === initial.kind ? undefined : next.kind,
-      },
+      search: activeSearch({ ...filters, ...patch }),
     }).catch(() => {});
   }
 
@@ -77,8 +79,7 @@ function ExplorePrototype() {
   return (
     <Page className="explore">
       <div className="explore-head">
-        <h1>Explore</h1>
-        <label className="lookup">
+        <div className="lookup">
           <Search aria-hidden="true" />
           <input
             ref={input}
@@ -94,22 +95,34 @@ function ExplorePrototype() {
             onChange={(event) => change({ query: event.currentTarget.value })}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) return;
+              if (
+                event.key === "ArrowRight" &&
+                !event.shiftKey &&
+                !event.altKey &&
+                event.currentTarget.selectionStart === filters.query.length &&
+                resetButton.current
+              ) {
+                event.preventDefault();
+                resetButton.current.focus();
+              }
               if (event.key === "Enter") {
                 event.preventDefault();
                 document.querySelector<HTMLElement>(".posters [data-nav-id]")?.focus();
               }
             }}
           />
-        </label>
-        <output>
-          {items.length} {items.length === 1 ? "title" : "titles"}
-        </output>
+          <output>
+            {items.length} {items.length === 1 ? "title" : "titles"}
+          </output>
+        </div>
+        {changed && (
+          <button ref={resetButton} data-nav-row="search" data-nav-id="reset" onClick={reset}>
+            <RotateCcw aria-hidden="true" /> Reset all
+          </button>
+        )}
       </div>
       <div className="wall">
         <div className="filters">
-          <button data-nav-row="filters" data-nav-id="reset" onClick={reset}>
-            <RotateCcw aria-hidden="true" /> Reset all
-          </button>
           <FilterBar filters={filters} change={change} />
         </div>
         <Apps filters={filters} change={change} />
