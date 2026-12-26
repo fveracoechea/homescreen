@@ -98,6 +98,7 @@ async function expectFirstTileVisible(view: Bun.WebView) {
     view,
     "getComputedStyle(document.activeElement).outlineColor === 'rgb(136, 192, 208)'",
   );
+  await waitFor(view, "document.activeElement.closest('li')?.getAnimations().length === 0");
   expect(
     await view.evaluate(`(() => {
       const active = document.activeElement;
@@ -157,8 +158,8 @@ export const scenarios = [1920, 2560, 3840].map((width): BrowserScenario => ({
         release.resolve();
         await waitFor(view, `document.querySelectorAll('${hourly} li').length === 12`);
         await expectForecastFits(view);
-        expect(await view.evaluate(tileTop)).toBe(initialTop);
         await expectFirstTileVisible(view);
+        expect(await view.evaluate(tileTop)).toBe(initialTop);
         await Bun.write(`${artifacts}/home-bright.png`, await view.screenshot());
         await setPhoto(view, "e399ff984af6b0d5.webp");
         await Bun.write(`${artifacts}/home-dark.png`, await view.screenshot());
