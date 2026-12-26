@@ -4,9 +4,10 @@ import {
   explorePages,
   explorePageSize,
   type ExploreFilters,
+  type ExploreOutput,
 } from "@homescreen/contracts/media/main";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { Effect, Schema } from "effect";
 import { useRef } from "react";
 import { Page } from "../components/layout/layout";
@@ -53,25 +54,31 @@ function selectPage(search: typeof searchSchema.Type) {
   return Number(search.page ?? 1);
 }
 
+function combineTitles(results: readonly UseQueryResult<typeof ExploreOutput.Type>[]) {
+  const pages = [];
+  let total: number | undefined;
+  let itemCount = 0;
+  for (const [index, { data }] of results.entries()) {
+    if (!data) break;
+    pages.push({ number: index + 1, items: data.items, offset: itemCount });
+    itemCount += data.items.length;
+    total = data.total;
+  }
+  const next = results[pages.length];
+  const retry = next?.isError && !next.isFetching ? next.refetch : undefined;
+  const end = results.length * explorePageSize;
+  const reserved = Math.max(0, Math.min(total ?? end, end) - pages.length * explorePageSize);
+  const more = !next && results.length < explorePages.length && total !== undefined && total > end;
+  return { pages, total, itemCount, more, reserved, retry };
+}
+
 function useTitles(filters: ExploreFilters, page: number) {
-  const results = useQueries({
+  return useQueries({
     queries: explorePages
       .slice(0, page)
       .map((number) => Discovery.queryOptions.explore({ ...filters, page: number })),
+    combine: combineTitles,
   });
-  const failure = results.find((result) => result.isError);
-  const missing = results.findIndex((result) => !result.data);
-  const loaded = missing === -1 ? page : missing;
-  const total = results[loaded - 1]?.data?.total;
-  const items = results.slice(0, loaded).flatMap((result) => result.data?.items ?? []);
-  const end = page * explorePageSize;
-  const pending = failure ? 0 : Math.max(0, Math.min(total ?? end, end) - loaded * explorePageSize);
-  const more =
-    page < explorePages.length &&
-    loaded === page &&
-    total !== undefined &&
-    total > page * explorePageSize;
-  return { items, total, more, pending, failure };
 }
 
 function Explore() {
@@ -79,7 +86,7 @@ function Explore() {
   const page = Route.useSearch({ select: selectPage });
   const navigate = Route.useNavigate();
   const input = useRef<HTMLInputElement>(null);
-  const { items, total, more, pending, failure } = useTitles(filters, page);
+  const { pages, itemCount, total, more, reserved, retry } = useTitles(filters, page);
 
   function change(patch: Partial<ExploreFilters>) {
     navigate({
@@ -118,14 +125,15 @@ function Explore() {
     <Page className="min-h-[85vh] pb-12 pt-[var(--space-section)]">
       <Controls filters={filters} input={input} change={change} reset={reset} total={total} />
       <Results
-        items={items}
+        pages={pages}
+        itemCount={itemCount}
         filters={filters}
         reset={reset}
-        pending={pending}
+        reserved={reserved}
         retry={
-          failure
+          retry
             ? () => {
-                failure.refetch().catch(() => {});
+                retry().catch(() => {});
               }
             : undefined
         }
