@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as FavoritesRouteImport } from "./routes/favorites";
 import { Route as SettingsRouteImport } from "./routes/settings";
 import { Route as MoviesIdRouteImport } from "./routes/movies/$id";
+import { Route as PrototypeExploreRouteImport } from "./routes/prototype/explore";
 import { Route as TvIdRouteImport } from "./routes/tv/$id";
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +36,11 @@ const MoviesIdRoute = MoviesIdRouteImport.update({
   path: "/movies/$id",
   getParentRoute: () => rootRouteImport,
 } as any);
+const PrototypeExploreRoute = PrototypeExploreRouteImport.update({
+  id: "/prototype/explore",
+  path: "/prototype/explore",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const TvIdRoute = TvIdRouteImport.update({
   id: "/tv/$id",
   path: "/tv/$id",
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   "/favorites": typeof FavoritesRoute;
   "/settings": typeof SettingsRoute;
   "/movies/$id": typeof MoviesIdRoute;
+  "/prototype/explore": typeof PrototypeExploreRoute;
   "/tv/$id": typeof TvIdRoute;
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   "/favorites": typeof FavoritesRoute;
   "/settings": typeof SettingsRoute;
   "/movies/$id": typeof MoviesIdRoute;
+  "/prototype/explore": typeof PrototypeExploreRoute;
   "/tv/$id": typeof TvIdRoute;
 }
 export interface FileRoutesById {
@@ -61,14 +69,34 @@ export interface FileRoutesById {
   "/favorites": typeof FavoritesRoute;
   "/settings": typeof SettingsRoute;
   "/movies/$id": typeof MoviesIdRoute;
+  "/prototype/explore": typeof PrototypeExploreRoute;
   "/tv/$id": typeof TvIdRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/favorites" | "/settings" | "/movies/$id" | "/tv/$id";
+  fullPaths:
+    | "/"
+    | "/favorites"
+    | "/settings"
+    | "/movies/$id"
+    | "/prototype/explore"
+    | "/tv/$id";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/favorites" | "/settings" | "/movies/$id" | "/tv/$id";
-  id: "__root__" | "/" | "/favorites" | "/settings" | "/movies/$id" | "/tv/$id";
+  to:
+    | "/"
+    | "/favorites"
+    | "/settings"
+    | "/movies/$id"
+    | "/prototype/explore"
+    | "/tv/$id";
+  id:
+    | "__root__"
+    | "/"
+    | "/favorites"
+    | "/settings"
+    | "/movies/$id"
+    | "/prototype/explore"
+    | "/tv/$id";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -76,6 +104,7 @@ export interface RootRouteChildren {
   FavoritesRoute: typeof FavoritesRoute;
   SettingsRoute: typeof SettingsRoute;
   MoviesIdRoute: typeof MoviesIdRoute;
+  PrototypeExploreRoute: typeof PrototypeExploreRoute;
   TvIdRoute: typeof TvIdRoute;
 }
 
@@ -109,6 +138,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof MoviesIdRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/prototype/explore": {
+      id: "/prototype/explore";
+      path: "/prototype/explore";
+      fullPath: "/prototype/explore";
+      preLoaderRoute: typeof PrototypeExploreRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/tv/$id": {
       id: "/tv/$id";
       path: "/tv/$id";
@@ -124,6 +160,7 @@ const rootRouteChildren: RootRouteChildren = {
   FavoritesRoute: FavoritesRoute,
   SettingsRoute: SettingsRoute,
   MoviesIdRoute: MoviesIdRoute,
+  PrototypeExploreRoute: PrototypeExploreRoute,
   TvIdRoute: TvIdRoute,
 };
 export const routeTree = rootRouteImport

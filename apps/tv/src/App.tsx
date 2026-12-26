@@ -9,6 +9,8 @@ import {
 import type { ParsedHistoryState } from "@tanstack/history";
 import type { KeyboardEvent } from "react";
 import { Page } from "./components/layout/layout";
+import { Compass } from "lucide-react";
+import { Env } from "./env";
 import { ButtonLink } from "./components/button/button";
 import { Icon } from "./components/icon/icon";
 import { segmentedControl } from "./components/segmented-control";
@@ -118,6 +120,7 @@ export function App() {
   const mediaDetails = path.startsWith("/movies/") || path.startsWith("/tv/");
   const home = path === "/";
   const settings = path === "/settings";
+  const explore = path === "/prototype/explore";
   const homeRoute = home ? `/${committed.searchStr}` : "/";
   const entryFocus = home ? homeEntryFocus : mediaDetails ? detailBack : undefined;
 
@@ -157,6 +160,17 @@ export function App() {
                 >
                   <Icon name="home" className="size-5" /> Home
                 </a>
+                {Env.mode === "development" && explore && (
+                  <a
+                    href={routeHref(committed.href)}
+                    data-nav-id="explore"
+                    className={screenNav.item({ selected: true, class: screenLink })}
+                    aria-current="page"
+                    tabIndex={-1}
+                  >
+                    <Compass className="size-5" /> Explore
+                  </a>
+                )}
                 <a
                   href={routeHref("/settings")}
                   data-nav-id="settings"

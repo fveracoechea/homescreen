@@ -96,6 +96,10 @@ export async function startDev(port = 3001, mediaPort = 3002) {
   const config = tvConfig("development");
   const server = await createServer({
     ...config,
+    define: {
+      ...config.define,
+      __EXPLORE_MEDIA__: JSON.stringify(`/@fs/${import.meta.dir}/../testing/data/media/`),
+    },
     appType: "mpa",
     plugins: [...(config.plugins ?? []), developmentEntry(), mediaProxy(mediaPort)],
     optimizeDeps: { entries: [tvEntry.slice(1)] },
