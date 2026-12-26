@@ -6,7 +6,7 @@ import { Page } from "../../components/layout/layout";
 import { routeHref } from "../../lib/file-history";
 import { Discovery } from "../../modules/discovery/main";
 import { choices, initial, results, type Filters } from "./-explore/catalog";
-import { Apps, FilterBar, moveToApps } from "./-explore/controls";
+import { Genres, FilterBar, moveToGenres } from "./-explore/controls";
 
 function choice(values: string[]) {
   return Schema.optional(Schema.Literals(values)).pipe(
@@ -19,7 +19,6 @@ export const Route = createFileRoute("/prototype/explore")({
     Schema.Struct({
       query: Schema.optional(Schema.String),
       kind: choice(choices.kind),
-      app: choice(choices.app),
       genre: choice(choices.genre),
       sort: choice(choices.sort),
     }),
@@ -32,7 +31,6 @@ let lastVisit: { key: string | undefined; top: number } | undefined;
 function activeSearch(filters: Filters) {
   return {
     query: filters.query || undefined,
-    app: filters.app === initial.app ? undefined : filters.app,
     genre: filters.genre === initial.genre ? undefined : filters.genre,
     sort: filters.sort === initial.sort ? undefined : filters.sort,
     kind: filters.kind === initial.kind ? undefined : filters.kind,
@@ -57,11 +55,11 @@ function ExplorePrototype() {
     query: search.query ?? initial.query,
     kind: search.kind ?? initial.kind,
     genre: search.genre ?? initial.genre,
-    app: search.app ?? initial.app,
     sort: search.sort ?? initial.sort,
   };
   const items = results(filters);
-  const changed = Object.values(activeSearch(filters)).some(Boolean);
+  const changed = filters.query || filters.genre !== initial.genre || filters.sort !== initial.sort;
+  const searchLabel = filters.kind === "Movie" ? "Search movies" : "Search TV shows";
 
   function change(patch: Partial<Filters>) {
     navigate({
@@ -72,7 +70,7 @@ function ExplorePrototype() {
   }
 
   function reset() {
-    change(initial);
+    change({ ...initial, kind: filters.kind });
     input.current?.focus();
   }
 
@@ -89,8 +87,8 @@ function ExplorePrototype() {
             data-nav-fallback="content"
             type="search"
             autoComplete="off"
-            aria-label="Search movies and TV shows"
-            placeholder="Search movies and TV shows"
+            aria-label={searchLabel}
+            placeholder={searchLabel}
             value={filters.query}
             onChange={(event) => change({ query: event.currentTarget.value })}
             onKeyDown={(event) => {
@@ -123,9 +121,10 @@ function ExplorePrototype() {
       </div>
       <div className="wall">
         <div className="filters">
+          <h2 id="genre-heading">Genres</h2>
           <FilterBar filters={filters} change={change} />
         </div>
-        <Apps filters={filters} change={change} />
+        <Genres filters={filters} change={change} />
         <div className="posters">
           {items.map((item, index) => {
             const movie = item.kind === "Movie";
@@ -142,7 +141,7 @@ function ExplorePrototype() {
                   data-nav-id={id}
                   data-nav-row={`posters-${Math.floor(index / 5)}`}
                   data-nav-action={String(index % 5)}
-                  onKeyDown={index % 5 === 0 ? moveToApps : undefined}
+                  onKeyDown={index % 5 === 0 ? moveToGenres : undefined}
                   onClick={() => {
                     lastVisit = { key, top: window.scrollY };
                   }}
@@ -157,7 +156,7 @@ function ExplorePrototype() {
                 data-nav-row="posters-0"
                 data-nav-id="show-all"
                 data-nav-action="0"
-                onKeyDown={moveToApps}
+                onKeyDown={moveToGenres}
                 onClick={reset}
               >
                 Show all titles

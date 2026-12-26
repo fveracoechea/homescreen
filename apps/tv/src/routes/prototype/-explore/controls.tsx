@@ -1,5 +1,5 @@
-import { ArrowDownWideNarrow, Check, ChevronDown } from "lucide-react";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { ArrowDownWideNarrow, Check } from "lucide-react";
+import type { KeyboardEvent } from "react";
 import { segmentedControl } from "../../../components/segmented-control";
 import { choices, initial, type Filters } from "./catalog";
 
@@ -19,25 +19,8 @@ function tabLabel(value: string) {
 
 export function FilterBar(props: Controls) {
   const { filters, change } = props;
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  function close() {
-    trigger.current?.focus();
-    setOpen(false);
-  }
-
   return (
     <>
-      <button
-        ref={trigger}
-        data-nav-row="filters"
-        data-nav-id="genre"
-        aria-expanded={open}
-        data-active={filters.genre !== initial.genre}
-        onClick={() => setOpen(!open)}
-      >
-        {filters.genre} <ChevronDown aria-hidden="true" />
-      </button>
       {fields.map((field) => (
         <fieldset
           key={field}
@@ -51,7 +34,8 @@ export function FilterBar(props: Controls) {
               className={segments.item({ selected: filters[field] === value })}
               data-nav-row="filters"
               data-nav-id={`${field}-${value}`}
-              data-nav-action={String(field === "sort" ? index + 2 : Math.max(0, index - 1))}
+              data-nav-action={String(field === "sort" ? index + 2 : index)}
+              onKeyDown={value === initial.kind ? moveToGenres : undefined}
               aria-pressed={filters[field] === value}
               onClick={() => change({ [field]: value })}
             >
@@ -60,64 +44,28 @@ export function FilterBar(props: Controls) {
           ))}
         </fieldset>
       ))}
-      {open && (
-        <div
-          className="options"
-          onBlur={(event) => {
-            if (
-              !event.currentTarget.contains(event.relatedTarget) &&
-              event.relatedTarget !== trigger.current
-            )
-              setOpen(false);
-          }}
-        >
-          {choices.genre.map((value) => (
-            <button
-              key={value}
-              data-nav-id={`genre-${value}`}
-              data-nav-row="options"
-              aria-pressed={filters.genre === value}
-              onKeyDown={(event) => {
-                if (event.key === "Escape" || event.key === "ArrowUp") {
-                  event.preventDefault();
-                  close();
-                }
-              }}
-              ref={(node) => {
-                if (node && filters.genre === value) node.focus();
-              }}
-              onClick={() => {
-                change({ genre: value });
-                close();
-              }}
-            >
-              {value}
-            </button>
-          ))}
-        </div>
-      )}
     </>
   );
 }
 
-export function Apps(props: Controls) {
+export function Genres(props: Controls) {
   const { filters, change } = props;
   return (
-    <aside aria-label="Apps">
-      {choices.app.map((app) => (
+    <aside aria-labelledby="genre-heading">
+      {choices.genre.map((genre) => (
         <button
-          key={app}
-          data-nav-id={`app-${app}`}
+          key={genre}
+          data-nav-id={`genre-${genre}`}
           data-nav-row="posters-0"
-          aria-pressed={filters.app === app}
-          onKeyDown={moveBetweenApps}
+          aria-pressed={filters.genre === genre}
+          onKeyDown={moveBetweenGenres}
           onClick={() => {
-            change({ app: filters.app === app ? initial.app : app });
-            window.scrollTo(0, 0);
+            change({ genre: filters.genre === genre ? initial.genre : genre });
+            document.querySelector(".wall .filters")?.scrollIntoView({ block: "nearest" });
           }}
         >
-          {app}
-          {filters.app === app && <Check aria-hidden="true" />}
+          {genre}
+          {filters.genre === genre && <Check aria-hidden="true" />}
         </button>
       ))}
     </aside>
@@ -134,22 +82,22 @@ function directional(event: KeyboardEvent) {
   );
 }
 
-function moveBetweenApps(event: KeyboardEvent<HTMLButtonElement>) {
+function moveBetweenGenres(event: KeyboardEvent<HTMLButtonElement>) {
   if (!directional(event)) return;
   event.preventDefault();
-  const { currentTarget: app, key } = event;
+  const { currentTarget: genre, key } = event;
   if (key === "ArrowRight") {
     document.querySelector<HTMLElement>(".posters [data-nav-id]")?.focus();
   } else if (key === "ArrowUp") {
-    const previous = app.previousElementSibling ?? document.querySelector(".filters button");
+    const previous = genre.previousElementSibling ?? document.querySelector(".filters button");
     if (previous instanceof HTMLElement) previous.focus();
   } else if (key === "ArrowDown") {
-    const next = app.nextElementSibling;
+    const next = genre.nextElementSibling;
     if (next instanceof HTMLElement) next.focus();
   }
 }
 
-export function moveToApps(event: KeyboardEvent) {
+export function moveToGenres(event: KeyboardEvent) {
   if (!directional(event) || event.key !== "ArrowLeft") return;
   event.preventDefault();
   document.querySelector<HTMLElement>('.wall aside [aria-pressed="true"]')?.focus();
