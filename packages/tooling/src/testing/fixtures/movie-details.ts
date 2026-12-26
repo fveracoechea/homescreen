@@ -9,7 +9,7 @@ export const scenarios = [
       name: "movie-details-empty-videos",
       route: "/movies/1813355",
       headingId: "videos-heading",
-      title: "No videos yet",
+      title: null,
     },
     {
       name: "movie-details-empty-watch-options",
@@ -33,6 +33,13 @@ export const scenarios = [
             "new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(document.querySelector('#film-title'))resolve(true);else if(Date.now()>end)reject(new Error('Missing film'));else requestAnimationFrame(check)}check()})",
           );
           const section = `document.querySelector('#${empty.headingId}').closest('section')`;
+          if (empty.title === null) {
+            expect(await view.evaluate(`document.querySelector('#${empty.headingId}')`)).toBeNull();
+            expect(
+              await view.evaluate("document.querySelector('#watch-heading').textContent"),
+            ).toBe("Where to watch");
+            return;
+          }
           expect(await view.evaluate(`${section}.querySelector('h3').textContent`)).toBe(
             empty.title,
           );

@@ -190,7 +190,7 @@ test("live TV details place informational season cards between watch options and
     expect(page.root.textContent).toContain("No user score yet");
     expect(
       Array.from(page.root.querySelectorAll("h2")).map((heading) => heading.textContent),
-    ).toEqual(["Videos", "Where to watch", "Seasons 2", "Series cast", "About this series"]);
+    ).toEqual(["Where to watch", "Seasons 2", "Series cast", "About this series"]);
     const additional = page.root.querySelector('[data-slot="tv-additional-details"]');
     expect(additional?.textContent).toContain("NetworksOriginal network");
     expect(additional?.textContent).toContain("Episode runtime45 min");
@@ -392,7 +392,9 @@ test("TV details always use US availability and retain the Home return location"
   const page = await mount("/tv/22?region=GB&returnTo=%2F%3Fpopular%3Dtv", true);
   try {
     await flush();
-    expect(page.root.textContent).toContain("US Stream");
+    expect(
+      page.root.querySelector('[aria-labelledby="watch-flatrate"] [aria-label="US Stream"]'),
+    ).not.toBeNull();
     expect(page.root.querySelector("#seasons-heading")).toBeNull();
     expect(page.root.querySelector('[aria-label="TV show information"]')).toBeNull();
     expect(page.root.querySelector('[aria-label="US certification"]')).toBeNull();
@@ -400,7 +402,7 @@ test("TV details always use US availability and retain the Home return location"
     expect(page.root.querySelector("dl")?.textContent).not.toContain("Total runtime");
     expect(regions).toEqual(["US"]);
     expect(page.root.querySelector('[data-nav-row="watch-region"]')).toBeNull();
-    expect(page.root.textContent).not.toContain("GB Stream");
+    expect(page.root.querySelector('[aria-label="GB Stream"]')).toBeNull();
     expect(page.root.querySelector('[data-nav-id="detail-back"]')?.getAttribute("href")).toContain(
       "popular%3Dtv",
     );

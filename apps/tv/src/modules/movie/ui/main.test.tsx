@@ -119,15 +119,15 @@ test("movie deep links show US listings without a country selector or external o
     );
     expect(root.querySelector("#watch-heading")?.textContent).toBe("Where to watch");
     expect(root.querySelector('[data-nav-row="watch-region"]')).toBeNull();
-    expect(root.querySelector('[aria-labelledby="watch-rent"]')?.textContent).toContain(
-      "Amazon Video",
-    );
-    expect(root.querySelector('[aria-labelledby="watch-flatrate"]')?.textContent).toContain(
-      "HBO Max",
-    );
-    expect(root.querySelector('[aria-labelledby="watch-flatrate"]')?.textContent).not.toContain(
-      "Netflix",
-    );
+    expect(
+      root.querySelector('[aria-labelledby="watch-rent"] [aria-label="Amazon Video"]'),
+    ).not.toBeNull();
+    expect(
+      root.querySelector('[aria-labelledby="watch-flatrate"] [aria-label="HBO Max"]'),
+    ).not.toBeNull();
+    expect(
+      root.querySelector('[aria-labelledby="watch-flatrate"] [aria-label="Netflix"]'),
+    ).toBeNull();
     expect(root.querySelector('[data-nav-id="watch-source"]')).toBeNull();
     expect(root.textContent).not.toContain("Check options on TMDB");
     expect(root.textContent).not.toContain("Listings can change");
@@ -142,9 +142,6 @@ test("movie deep links show US listings without a country selector or external o
       "cast-heading",
       "about-heading",
     ]);
-    const videos = root.querySelector('[aria-labelledby="videos-heading"]');
-    const watch = root.querySelector('[aria-labelledby="watch-heading"]');
-    expect(videos?.parentElement === watch?.parentElement).toBe(true);
   } finally {
     await fixture.dispose();
   }

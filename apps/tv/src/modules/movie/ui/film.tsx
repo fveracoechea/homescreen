@@ -18,8 +18,8 @@ import { formatLanguage, formatReleaseDate, formatUsd } from "../../../lib/forma
 const styles = tv({
   slots: {
     body: "pb-14",
+    media: "grid items-start gap-[var(--space-section)]",
     metadata: "grid grid-cols-2 gap-x-10 gap-y-5 [&_dt]:font-semibold",
-    watchRow: "grid grid-cols-2 items-start gap-24",
   },
 });
 const classes = styles();
@@ -64,16 +64,14 @@ function FilmSkeleton() {
       <DetailIntroLoading />
       <Page className={classes.body()}>
         <Stack space="section">
-          <div className={classes.watchRow()} aria-hidden="true">
-            <Stack>
-              <Skeleton className="h-7 w-48" />
-              <Skeleton className="aspect-video w-full" />
-            </Stack>
-            <Stack>
-              <Skeleton className="h-7 w-48" />
-              <Skeleton className="h-72 w-full" />
-            </Stack>
-          </div>
+          <Stack>
+            <Skeleton className="h-7 w-32" />
+            <CarouselSkeleton label="videos" size="wide" />
+          </Stack>
+          <Stack>
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-16 w-72" />
+          </Stack>
           <Skeleton className="h-7 w-32" />
           <CarouselSkeleton label="cast" size="compact" />
         </Stack>
@@ -151,7 +149,9 @@ function FilmContent(props: FilmContentProps) {
       </DetailIntro>
       <Page className={classes.body()}>
         <Stack space="section">
-          <div className={classes.watchRow()}>
+          <div
+            className={classes.media({ class: film.trailers.length === 1 ? "grid-cols-2" : "" })}
+          >
             <Trailers.UI.Videos title={film.title} artwork={film.artwork} videos={film.trailers} />
             <Section title="Where to watch" headingId="watch-heading">
               <WatchGuide.UI.Options availability={availability} />

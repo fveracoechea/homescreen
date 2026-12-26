@@ -15,7 +15,7 @@ test("the watch guide shows only the availability groups present for the title",
       }}
     />,
   );
-  expect(markup).toContain("Rental provider");
+  expect(markup).toContain('aria-label="Rental provider"');
   expect(markup).not.toContain('id="watch-flatrate"');
   expect(markup).not.toContain('href="https://example.test"');
 });

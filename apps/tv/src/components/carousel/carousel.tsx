@@ -12,7 +12,6 @@ const carousel = tv({
   base: "carousel-track relative flex list-none py-6",
   variants: {
     size: {
-      pair: "[--rail-columns:2]",
       seasons: "[--rail-columns:3]",
       wide: "[--rail-columns:4]",
       compact: "[--rail-columns:6]",

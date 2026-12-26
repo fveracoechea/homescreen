@@ -53,7 +53,13 @@ export async function assertDetails(input: AssertDetailsInput) {
   );
   expect(
     await view.evaluate(
-      "(()=>{const v=document.querySelector('#videos-heading').closest('section').getBoundingClientRect(),w=document.querySelector('#watch-heading').closest('section').getBoundingClientRect();return Math.abs(v.top-w.top)<1&&v.right<w.left})()",
+      `(()=>{
+        const videos=document.querySelector('#videos-heading').closest('section').getBoundingClientRect();
+        const watch=document.querySelector('#watch-heading').closest('section').getBoundingClientRect();
+        const cast=document.querySelector('#cast-heading').closest('section').getBoundingClientRect();
+        return videos.bottom<watch.top && Math.abs(videos.left-cast.left)<1 &&
+          Math.abs(videos.width-cast.width)<1;
+      })()`,
     ),
   ).toBe(true);
   expect(
@@ -70,14 +76,23 @@ export async function assertDetails(input: AssertDetailsInput) {
   expect(await view.evaluate("document.querySelector('[aria-label=\"Next videos\"]')===null")).toBe(
     true,
   );
+  await waitFor(
+    view,
+    `document.querySelector('#watch-heading').closest('section')
+      .querySelector('li[aria-label="HBO Max"]') !== null`,
+  );
   expect(
     await view.evaluate(
-      "parseFloat(getComputedStyle(document.querySelector('[aria-labelledby=watch-flatrate] span')).fontSize)>=16",
-    ),
-  ).toBe(true);
-  expect(
-    await view.evaluate(
-      "Array.from(document.querySelectorAll('ul[aria-labelledby^=watch-]')).every(list=>new Set(Array.from(list.children).map(item=>Math.round(item.getBoundingClientRect().left))).size===3&&getComputedStyle(list).gridAutoFlow==='row')",
+      `(()=>{
+        const watch=document.querySelector('#watch-heading').closest('section');
+        const list=watch.querySelector('ul[aria-labelledby="watch-flatrate"]');
+        const tile=list.querySelector('li[aria-label="HBO Max"]');
+        const rem=parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const bounds=tile.getBoundingClientRect();
+        return watch.querySelector('#watch-flatrate').textContent==='Streaming' &&
+          list.textContent==='' && Math.abs(bounds.width-bounds.height)<1 &&
+          Math.abs(bounds.width/rem-4)<0.01;
+      })()`,
     ),
   ).toBe(true);
   expect(
@@ -92,11 +107,6 @@ export async function assertDetails(input: AssertDetailsInput) {
     ),
   ).toBe(true);
   await view.scrollTo("#watch-heading");
-  expect(
-    await view.evaluate(
-      "document.querySelector('[aria-labelledby=watch-flatrate]').textContent.includes('HBO Max')",
-    ),
-  ).toBe(true);
   expect(await view.evaluate("document.querySelector('[data-nav-row=watch-region]')")).toBeNull();
   expect(await view.evaluate("document.querySelector('[data-nav-id=watch-source]')")).toBeNull();
   await Bun.write(`${artifacts}/providers.png`, await view.screenshot());
@@ -159,6 +169,14 @@ export async function assertDetails(input: AssertDetailsInput) {
   await Bun.write(`${artifacts}/home-rail.png`, await view.screenshot());
   await view.press("Enter");
   await waitFor(view, "document.querySelector('#show-title')!==null");
+  expect(
+    await view.evaluate(`(()=>{
+      const card=document.querySelector('[data-nav-row=videos]');
+      const videos=document.querySelector('#videos-heading').closest('section').getBoundingClientRect();
+      const watch=document.querySelector('#watch-heading').closest('section').getBoundingClientRect();
+      return !card.closest('ol') && videos.right<watch.left && Math.abs(videos.top-watch.top)<1;
+    })()`),
+  ).toBe(true);
   await Bun.write(`${artifacts}/show-details.png`, await view.screenshot());
   await view.evaluate("history.back()");
   await waitFor(view, "document.activeElement.dataset.navId==='trending-tv-291507'");
@@ -229,12 +247,13 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
   expect(await view.evaluate("scrollY")).toBe(0);
   expect(await view.evaluate("document.body.textContent.includes('Series cast')")).toBe(true);
   await Bun.write(`${artifacts}/tv-details.png`, await view.screenshot());
-  await view.evaluate("history.back()");
+  expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("detail-back");
+  await view.press("Enter");
   await waitFor(
     view,
     "document.querySelector('#popular-tab-tv')?.getAttribute('aria-selected')==='true'",
   );
-  expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("popular-tv-84773");
+  await waitFor(view, "document.activeElement.dataset.navId==='popular-tv-84773'");
   await view.scrollTo("#trailers-tab-tv");
   await view.click("#trailers-tab-tv");
   await waitFor(

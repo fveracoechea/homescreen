@@ -23,9 +23,18 @@ export const scenarios = [
           });
           expect(
             await view.evaluate(
-              "(()=>{const l=document.querySelector('#official-trailers'),r=l.getBoundingClientRect();return Array.from(l.children).filter(item=>{const c=item.getBoundingClientRect();return c.left>=r.left&&c.right<=r.right+1}).length})()",
+              `(()=>{
+                 const track=document.querySelector('#official-trailers');
+                 const bounds=track.parentElement.getBoundingClientRect();
+                 const [first, second, third, fourth, fifth]=track.children;
+                 return [first, second, third, fourth].every(item=>{
+                   const card=item.getBoundingClientRect();
+                   return card.left>=bounds.left && card.right<=bounds.right+1;
+                 }) && fifth.getBoundingClientRect().left<bounds.right &&
+                   fifth.getBoundingClientRect().right>bounds.right;
+               })()`,
             ),
-          ).toBe(2);
+          ).toBe(true);
           expect(await view.evaluate("document.querySelectorAll('button').length")).toBe(1);
           await view.evaluate("document.querySelector('[data-nav-row=videos]').focus()");
           for (let index = 0; index < 4; index += 1) await view.press("ArrowRight");

@@ -24,7 +24,7 @@ test("missing regional listings do not claim worldwide unavailability or invent 
   }
 });
 
-test("watch options group larger provider listings under their available categories", () => {
+test("watch options show icon-only providers with accessible names and categories", () => {
   const browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
@@ -56,14 +56,16 @@ test("watch options group larger provider listings under their available categor
       "Buy",
       "Free with ads",
     ]);
-    for (const [category, name] of [
+    for (const [key, name] of [
       ["flatrate", "Streaming service"],
       ["rent", "Rental service"],
       ["buy", "Purchase service"],
       ["ads", "Ad-supported service"],
     ]) {
-      expect(root.querySelector(`[aria-labelledby="watch-${category}"]`)?.textContent).toBe(name);
-      expect(root.querySelector(`#watch-${category}`)?.tagName).toBe("H3");
+      const tile = root.querySelector(`ul[aria-labelledby="watch-${key}"] li`);
+      expect(tile?.getAttribute("aria-label")).toBe(name);
+      expect(tile?.textContent).toBe("");
+      expect(tile?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     }
     const image = root.querySelector<HTMLImageElement>("img");
     expect(image?.getAttribute("src")).toBe("https://image.tmdb.org/t/p/w185/service.jpg");
@@ -72,7 +74,6 @@ test("watch options group larger provider listings under their available categor
     expect(image?.hidden).toBe(true);
     expect(root.querySelector("#watch-free")).toBeNull();
     expect(root.querySelectorAll("a")).toHaveLength(0);
-    expect(root.textContent).not.toContain("In theaters");
   } finally {
     act(() => rootView.unmount());
   }

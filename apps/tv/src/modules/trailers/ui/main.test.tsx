@@ -38,7 +38,7 @@ test.each([0, 1, 2, 3, 4])("%i videos only show a restart action on multi-item r
   const markup = render(<Videos title="A film" artwork={null} videos={videos} />);
   expect(markup.match(/data-nav-id="video-/g) ?? []).toHaveLength(count);
   expect(markup.includes("Back to start")).toBe(count > 1);
-  if (count > 0) expect(markup).toContain('id="official-trailers"');
+  expect(markup.includes('id="official-trailers"')).toBe(count > 1);
 });
 
 test("detail trailers handle missing artwork and empty video collections", () => {
@@ -52,11 +52,7 @@ test("detail trailers handle missing artwork and empty video collections", () =>
   expect(withoutArtwork).toContain('src="https://i.ytimg.com/vi/X1aFkAkFASk/maxresdefault.jpg"');
   expect(withoutArtwork).toContain("https://www.youtube.com/watch?v=X1aFkAkFASk");
   const empty = render(<Videos title="Dune: Part Two" artwork={null} videos={[]} />);
-  expect(empty).not.toContain("No official YouTube trailers available.");
-  expect(empty).toContain("No videos yet");
-  expect(empty).toContain("There are no trailers or clips listed for this title.");
-  expect(empty).toContain("<h3");
-  expect(empty).not.toContain("<ol");
+  expect(empty).toBe("");
 });
 
 test("live trailers each use their own YouTube thumbnail without loading embedded players", () => {

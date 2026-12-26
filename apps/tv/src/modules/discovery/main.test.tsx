@@ -472,7 +472,7 @@ test("live detail pending and error recovery remains remote reachable and retrie
   try {
     expect(fixture.root.querySelector('[aria-label="Loading movie details"]') !== null).toBe(true);
     expect(fixture.root.querySelectorAll('[aria-busy="true"] [data-nav-id]')).toHaveLength(0);
-    expect(fixture.root.querySelectorAll('[aria-busy="true"] li')).toHaveLength(6);
+    expect(fixture.root.querySelectorAll('[aria-busy="true"] li')).toHaveLength(10);
     pending.resolve(new Response("Unavailable", { status: 503 }));
     await flush();
     expect(fixture.root.textContent).toContain("Unable to load movie details");

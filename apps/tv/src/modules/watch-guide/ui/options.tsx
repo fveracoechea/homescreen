@@ -8,10 +8,13 @@ import { logo } from "./logo";
 
 const styles = tv({
   slots: {
-    groups: "grid gap-6",
-    providers: "grid list-none grid-cols-3 gap-x-6 gap-y-4",
-    provider: ["flex min-w-0 items-center gap-4", "[&>span]:min-w-0 [&>span]:break-words"],
-    logo: "h-14 w-14 shrink-0 rounded-[var(--radius-card)] object-cover",
+    groups: "flex flex-wrap items-start gap-x-8 gap-y-6",
+    providers: "flex list-none flex-wrap gap-4",
+    tile: [
+      "relative grid size-16 place-items-center overflow-hidden rounded-[var(--radius-card)]",
+      "bg-[var(--color-panel)] text-[var(--color-muted)]",
+    ],
+    logo: "absolute inset-0 size-full bg-[var(--color-panel)] object-cover",
   },
 });
 const classes = styles();
@@ -31,45 +34,49 @@ interface WatchOptionsProps {
 export function Options(props: WatchOptionsProps) {
   const { availability } = props;
   const listed = categories.filter(({ key }) => availability?.[key]?.length);
+  if (listed.length === 0)
+    return (
+      <EmptyState
+        icon={<MonitorPlayIcon strokeWidth={1.5} />}
+        title="No watch options listed"
+        description="Streaming, rental, and purchase listings aren't available for this region."
+      />
+    );
   return (
-    <Stack>
-      {listed.length === 0 ? (
-        <EmptyState
-          icon={<MonitorPlayIcon strokeWidth={1.5} />}
-          title="No watch options listed"
-          description="Streaming, rental, and purchase listings aren't available for this region."
-        />
-      ) : (
-        <div className={classes.groups()}>
-          {listed.map(({ key, label }) => (
-            <Stack space="tight" key={key}>
-              <Text as="h3" size="body" tone="muted" id={`watch-${key}`}>
-                {label}
-              </Text>
-              <ul className={classes.providers()} aria-labelledby={`watch-${key}`}>
-                {availability?.[key]?.map((provider) => (
-                  <li className={classes.provider()} key={provider.id}>
-                    {provider.logo && logo(provider.logo) && (
-                      <img
-                        className={classes.logo()}
-                        src={logo(provider.logo)}
-                        alt=""
-                        loading="lazy"
-                        onError={(event) => {
-                          event.currentTarget.hidden = true;
-                        }}
-                      />
-                    )}
-                    <Text as="span" size="body">
-                      {provider.name}
-                    </Text>
-                  </li>
-                ))}
-              </ul>
-            </Stack>
-          ))}
-        </div>
-      )}
-    </Stack>
+    <div className={classes.groups()}>
+      {listed.map(({ key, label }) => (
+        <Stack key={key} space="tight">
+          <Text as="h3" size="caption" tone="muted" className="font-semibold" id={`watch-${key}`}>
+            {label}
+          </Text>
+          <ul className={classes.providers()} aria-labelledby={`watch-${key}`}>
+            {availability?.[key]?.map((provider) => {
+              const src = logo(provider.logo);
+              return (
+                <li
+                  key={provider.id}
+                  className={classes.tile()}
+                  aria-label={provider.name}
+                  title={provider.name}
+                >
+                  <MonitorPlayIcon className="size-8" aria-hidden="true" />
+                  {src && (
+                    <img
+                      className={classes.logo()}
+                      src={src}
+                      alt=""
+                      loading="lazy"
+                      onError={(event) => {
+                        event.currentTarget.hidden = true;
+                      }}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Stack>
+      ))}
+    </div>
   );
 }
