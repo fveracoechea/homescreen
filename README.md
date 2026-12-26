@@ -4,6 +4,22 @@ A personal dashboard for an LG webOS TV, initially targeting an LG C3.
 React, TypeScript, TanStack Router, and TanStack Query power the UI.
 Bun runs development tools and the Effect media server, not the TV.
 
+## Target TV
+
+The owner reported this LG C3 configuration on 2026-12-26:
+
+| Model       | Firmware | webOS  |
+| ----------- | -------- | ------ |
+| OLED77C3PUA | 43.22.04 | 11.2.0 |
+
+The C3 has a **3840 × 2160 (4K) panel**, but [LG limits web app graphics to **1920 × 1080 (1080p)**](https://webostv.developer.lge.com/develop/specifications/app-resolution).
+The [Homescreen manifest](apps/tv/webos/appinfo.json) requests 1080p. The TV scales the rendered UI, including wallpapers, to fill the 4K panel.
+Video playback supports native 4K.
+
+Target 1080p for full-screen wallpapers on this TV.
+To check the graphics resolution, read `window.innerWidth` and `window.innerHeight` in the packaged app.
+The webOS `deviceInfo` fields `screenWidth` and `screenHeight` report video playback resolution.
+
 ## Development
 
 Install Bun 1.5.0. Run commands from the repository root:
