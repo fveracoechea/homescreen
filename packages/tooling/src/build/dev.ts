@@ -104,6 +104,7 @@ export async function startDev(port = 3001, mediaPort = 3002) {
       port: decodePreviewConfig({ PORT: port }).PORT,
       strictPort: true,
       cors: false,
+      proxy: { "/wallpapers/": `http://127.0.0.1:${mediaPort}` },
     },
   });
   try {

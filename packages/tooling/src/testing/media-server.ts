@@ -34,16 +34,32 @@ export async function fixtureMedia(input: FixtureMediaInput) {
 interface ServeInput {
   fileUrl: string;
   respond?: (request: Request) => Promise<Response>;
+  wallpaper?: (request: Request) => Response | Promise<Response>;
+}
+
+export function fixtureWallpaper(request: Request) {
+  const { pathname } = new URL(request.url);
+  if (request.method !== "GET" || !/^\/wallpapers\/[a-f0-9]{16}\.webp$/.test(pathname))
+    return new Response(null, { status: 404 });
+  const file = Bun.file(`apps/server/src/modules/wallpapers/photos/${pathname.slice(12)}`);
+  if (!file.size) return new Response(null, { status: 404 });
+  return new Response(file, {
+    headers: {
+      "content-type": "image/webp",
+      "cache-control": "public, max-age=31536000, immutable",
+    },
+  });
 }
 
 export function serveMediaFixture(input: ServeInput) {
-  const { fileUrl, respond = mediaResponse } = input;
+  const { fileUrl, respond = mediaResponse, wallpaper = fixtureWallpaper } = input;
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     async fetch(request) {
       const url = new URL(request.url);
       if (url.pathname === "/media/rpc") return respond(request);
+      if (url.pathname.startsWith("/wallpapers/")) return wallpaper(request);
       const path = url.pathname === "/" ? "/index.html" : url.pathname;
       const media = await fixtureMedia({ path, fileUrl });
       if (media) return media;

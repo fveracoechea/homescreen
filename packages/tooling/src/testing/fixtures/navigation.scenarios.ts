@@ -93,16 +93,42 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
   expect(await view.evaluate("window.detailRequests")).toEqual({ films: 2, shows: 1 });
 }
 
+export async function assertWallpaperLoading(
+  view: Bun.WebView,
+  release: () => void,
+  artifacts: string,
+) {
+  const favorite = "document.querySelector('[aria-label=\"Preview YouTube\"]')";
+  const shelfTop =
+    "document.querySelector('[aria-label=\"Your Apps\"]').getBoundingClientRect().top + scrollY";
+  await waitFor(view, `document.activeElement === ${favorite}`);
+  const top = await view.evaluate(shelfTop);
+  expect(await view.evaluate(wallpaper)).toMatch(/^url\("data:image\//);
+  expect(await view.evaluate("!!document.querySelector('[data-slot=\"home-clock\"]')")).toBe(true);
+  await view.press("ArrowRight");
+  expect(await view.evaluate(`document.activeElement !== ${favorite}`)).toBe(true);
+  await view.press("ArrowLeft");
+  await view.press("Enter");
+  await waitFor(view, `${favorite}.parentElement.textContent.includes('Simulated launch')`);
+  await Bun.write(`${artifacts}/wallpaper-preview.png`, await view.screenshot());
+
+  release();
+  await waitFor(view, `${wallpaperElement}?.hasAttribute('data-photo')`);
+  expect(await view.evaluate(wallpaper)).toMatch(/\/wallpapers\/[a-f0-9]{16}\.webp/);
+  expect(await view.evaluate(`document.activeElement === ${favorite}`)).toBe(true);
+  expect(await view.evaluate(shelfTop)).toBe(top);
+}
+
 export async function assertWallpaperRotation(view: Bun.WebView, artifacts: string) {
   await view.resize(1920, 1080);
   await view.cdp("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
   });
-  await waitFor(view, `${wallpaperElement} !== null`);
+  await waitFor(view, `${wallpaperElement}?.hasAttribute('data-photo')`);
+  await waitFor(view, `!${wallpaperElement}?.hasAttribute('data-entering')`);
   const changed = await view.evaluate(`new Promise((resolve, reject) => {
     const original = ${wallpaperElement};
     const initialImage = ${wallpaper};
-    const start = performance.now();
     const timeout = setTimeout(() => reject(new Error('Home wallpaper did not change')), 10000);
     function check() {
       const next = ${wallpaperElement};
@@ -115,7 +141,7 @@ export async function assertWallpaperRotation(view: Bun.WebView, artifacts: stri
       fade.currentTime = 400;
       const opacity = Number(getComputedStyle(incoming).opacity);
       resolve({
-        onTime: performance.now() - start >= 7000,
+        onTime: performance.now() >= 7500,
         differentImage: ${wallpaper} !== initialImage,
         fadingIn: opacity > 0 && opacity < 1,
         previousVisible: original.isConnected && getComputedStyle(outgoing).opacity === '1',
@@ -399,6 +425,40 @@ export async function assertCarouselEdges(view: Bun.WebView, artifacts: string) 
       await Bun.write(`${artifacts}/start-${motion}-${width}.png`, await view.screenshot());
     }
   }
+  await checkRailEligibilityAfterFocus(view);
+}
+
+async function checkRailEligibilityAfterFocus(view: Bun.WebView) {
+  const rail = "document.querySelector('ol[aria-label=\"Trending titles\"]')";
+  await view.evaluate(`(() => {
+    const rail = ${rail};
+    const [first, second, ...tail] = rail.querySelectorAll('[data-nav-id]:not([data-nav-rail-end])');
+    first.focus({ preventScroll: true });
+    second.addEventListener('focus', () => {
+      for (const control of tail) control.inert = true;
+    }, { once: true });
+    window.restoreRail = () => {
+      for (const control of tail) control.inert = false;
+      delete window.restoreRail;
+    };
+  })()`);
+  try {
+    await view.press("ArrowRight");
+    expect(
+      await view.evaluate(`document.activeElement === ${rail}.children[1].querySelector('a')`),
+    ).toBe(true);
+    expect(
+      await view.evaluate(
+        `getComputedStyle(${rail}.querySelector('[data-nav-rail-end]')).visibility`,
+      ),
+    ).toBe("visible");
+    await view.press("ArrowRight");
+    expect(
+      await view.evaluate(`document.activeElement === ${rail}.children[0].querySelector('a')`),
+    ).toBe(true);
+  } finally {
+    await view.evaluate("window.restoreRail()");
+  }
 }
 
 export async function assertCarouselReturn(view: Bun.WebView, artifacts: string) {
@@ -471,8 +531,9 @@ async function external(view: Bun.WebView, ids: readonly string[]) {
 
 export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('#home-heading')!==null");
+  await waitFor(view, `${wallpaperElement}?.hasAttribute('data-photo')`);
   const initialWallpaper = await view.evaluate(wallpaper);
-  expect(initialWallpaper).toMatch(/\/media\/[a-f0-9]+\.webp/);
+  expect(initialWallpaper).toMatch(/\/wallpapers\/[a-f0-9]+\.webp/);
   expect(
     await view.evaluate(`new Promise(resolve=>{
       const image=new Image();
@@ -513,6 +574,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await focused(view, "detail-back");
   await view.press("Enter");
   await focused(view, "trending-movie-693134");
+  await waitFor(view, `${wallpaperElement}?.hasAttribute('data-photo')`);
   expect(await view.evaluate(wallpaper)).toBe(initialWallpaper);
   await view.press("ArrowUp");
   await focused(view, "trending-tab-today");
@@ -862,10 +924,12 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await view.press("Enter");
   await waitFor(view, "document.querySelector('#home-heading')!==null");
   await focused(view, "overview");
-  const previousWallpaper = await view.evaluate(wallpaper);
+  const previousWallpaper = await view.evaluate("document.documentElement.dataset.homeWallpaper");
   await view.reload();
   await waitFor(view, "document.querySelector('#home-heading')!==null");
-  expect(await view.evaluate(wallpaper)).not.toBe(previousWallpaper);
+  expect(await view.evaluate("document.documentElement.dataset.homeWallpaper")).not.toBe(
+    previousWallpaper,
+  );
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
   expect(before).toContain("configured.1");
   await click(view, "[data-nav-id=settings]");

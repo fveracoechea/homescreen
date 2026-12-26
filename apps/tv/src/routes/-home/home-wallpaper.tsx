@@ -1,59 +1,41 @@
 import { useEffect, useState } from "react";
 import { nordWallpapers } from "../../design-tokens/theme";
+import { startWallpaperRotation } from "./wallpaper-rotation";
 
-const wallpaperInterval = 8_000;
-
-interface WallpaperFrame {
-  current: number;
-  previous?: number;
+interface WallpaperLayer {
+  url: string;
+  photo: boolean;
 }
 
-function wallpaperUrl(file: string) {
-  return `./media/${file}`;
+interface WallpaperFrame {
+  current: WallpaperLayer;
+  previous?: WallpaperLayer;
 }
 
 function initialWallpaper() {
   const first = document.documentElement.dataset.homeWallpaper;
   return Math.max(
     0,
-    nordWallpapers.findIndex(({ file }) => file === first),
+    nordWallpapers.findIndex(({ id }) => String(id) === first),
   );
 }
 
 export function HomeWallpaper() {
   const [start] = useState(initialWallpaper);
-  const [{ current, previous }, setFrame] = useState<WallpaperFrame>({ current: start });
+  const selected = nordWallpapers[start] ?? nordWallpapers[0];
+  const [{ current, previous }, setFrame] = useState<WallpaperFrame>({
+    current: { url: selected.preview, photo: false },
+  });
 
   useEffect(
-    function rotateWallpapers() {
-      let candidate = start;
-      let timeout: ReturnType<typeof setTimeout>;
-
-      function scheduleNext() {
-        const next = (candidate + 1) % nordWallpapers.length;
-        candidate = next;
-        const wallpaper = nordWallpapers[next] ?? nordWallpapers[0];
-        const image = new window.Image();
-        image.src = wallpaperUrl(wallpaper.file);
-        let ready = false;
-        image.decode().then(
-          () => {
-            ready = true;
-          },
-          () => {},
+    function loadWallpapers() {
+      return startWallpaperRotation(start, (url) => {
+        setFrame((frame) =>
+          frame.current.url === url
+            ? frame
+            : { current: { url, photo: true }, previous: frame.current },
         );
-        timeout = setTimeout(() => {
-          if (ready) {
-            setFrame((frame) =>
-              frame.current === next ? frame : { current: next, previous: frame.current },
-            );
-          }
-          scheduleNext();
-        }, wallpaperInterval);
-      }
-
-      scheduleNext();
-      return () => clearTimeout(timeout);
+      });
     },
     [start],
   );
@@ -64,18 +46,23 @@ export function HomeWallpaper() {
       className="pointer-events-none absolute grid"
       aria-hidden="true"
     >
-      {(previous === undefined ? [current] : [previous, current]).map((index) => {
-        const { file } = nordWallpapers[index] ?? nordWallpapers[0];
-        const entering = index === current && previous !== undefined;
+      {(previous ? [previous, current] : [current]).map((layer) => {
+        const active = layer === current;
+        const entering = active && previous !== undefined;
 
         return (
           <div
-            key={file}
-            data-slot={index === current ? "home-wallpaper" : undefined}
+            key={layer.url}
+            data-slot={active ? "home-wallpaper" : undefined}
+            data-photo={layer.photo ? "" : undefined}
             className="col-start-1 row-start-1 bg-cover [background-position:center_44%]"
             data-entering={entering ? "" : undefined}
-            onAnimationEnd={entering ? () => setFrame({ current }) : undefined}
-            style={{ backgroundImage: `url("${wallpaperUrl(file)}")` }}
+            onAnimationEnd={
+              entering
+                ? () => setFrame((frame) => (frame.current === current ? { current } : frame))
+                : undefined
+            }
+            style={{ backgroundImage: `url("${layer.url}")` }}
           />
         );
       })}
