@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 import { Schema } from "effect";
-import { assertFocusMotion } from "./focus.scenarios";
+import { assertImmediateFocusRings } from "./focus.scenarios";
 
 const AccessibilityValue = Schema.Struct({ value: Schema.String });
 const decodeAccessibilityTree = Schema.decodeUnknownSync(
@@ -221,7 +221,7 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
     expect(await view.evaluate("document.activeElement?.id")).not.toBe("icon-disabled");
     expect(await view.evaluate("document.activeElement?.id")).not.toBe("icon-busy");
     await Bun.write(`${directory}/icon-button.png`, await view.screenshot());
-    await assertFocusMotion(view, directory);
+    await assertImmediateFocusRings(view, directory);
   }
 
   return { product, button };

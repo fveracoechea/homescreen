@@ -394,6 +394,7 @@ export async function assertCarouselEdges(view: Bun.WebView, artifacts: string) 
           insideClip: true,
           tileMotion: motion === "no-preference",
         });
+        await view.evaluate(`${first}.querySelector('[data-nav-id]').focus({preventScroll:true})`);
       }
       await Bun.write(`${artifacts}/start-${motion}-${width}.png`, await view.screenshot());
     }
@@ -534,9 +535,17 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('#home-heading')!==null");
   await focused(view, "overview");
   const homeUrl = await view.evaluate("location.href");
-  for (const direction of ["Right", "Right", "Left", "Right", "Left", "Left"]) {
+  for (const direction of ["Right", "Right", "Left", "Left", "Right", "Right"]) {
     await view.press(`Arrow${direction}`);
   }
+  await waitFor(
+    view,
+    "document.querySelector('main h1')?.textContent === 'Settings' && scrollY===0",
+  );
+  expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe("/settings");
+  await focused(view, "settings");
+  await view.press("ArrowLeft");
+  await view.press("ArrowLeft");
   await waitFor(view, "document.querySelector('#home-heading') && scrollY === 0");
   expect(await view.evaluate("location.href")).toBe(homeUrl);
   await focused(view, "overview");

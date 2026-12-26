@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 
-export async function assertFocusMotion(view: Bun.WebView, directory: string) {
+export async function assertImmediateFocusRings(view: Bun.WebView, directory: string) {
   expect(
     await view.evaluate(
       "getComputedStyle(document.querySelector('[role=tab][aria-selected=true]')).backgroundColor",
@@ -15,81 +15,39 @@ export async function assertFocusMotion(view: Bun.WebView, directory: string) {
     { control: "#focus-input", ring: "#focus-input" },
     { control: "#focus-portrait", ring: "#focus-portrait [data-focus-ring]" },
   ];
-  await view.cdp("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
-  });
   await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
   await view.press("Tab");
-  for (const target of targets) {
-    expect(
-      await view.evaluate(`(() => {
-        const control = document.querySelector(${JSON.stringify(target.control)});
-        const ring = document.querySelector(${JSON.stringify(target.ring)});
-        control.blur();
-        const style = getComputedStyle(ring);
-        void style.outlineColor;
-        for (const animation of ring.getAnimations()) animation.finish();
-        const before = style.outlineColor;
-        control.focus();
-        void style.outlineColor;
-        const entering = ring.getAnimations().find(
-          (entry) => entry.transitionProperty === 'outline-color'
-        );
-        if (!entering) return { control: control.id, entering: false };
-        entering.pause();
-        entering.currentTime = 50;
-        const middle = style.outlineColor;
-        const offset = style.outlineOffset;
-        entering.finish();
-        const visible = style.outlineColor;
-        control.blur();
-        void style.outlineColor;
-        const leaving = ring.getAnimations().find(
-          (entry) => entry.transitionProperty === 'outline-color' &&
-            entry.playState !== 'finished'
-        );
-        if (!leaving) return { control: control.id, leaving: false };
-        leaving.finish();
-        return {
-          fadesIn: before !== middle && middle !== visible,
-          fadesOut: style.outlineColor === before,
-          visible: visible === 'rgb(136, 192, 208)',
-          stationary: style.outlineOffset === offset,
-          duration: entering.effect.getTiming().duration,
-        };
-      })()`),
-    ).toEqual({
-      fadesIn: true,
-      fadesOut: true,
-      visible: true,
-      stationary: true,
-      duration: 100,
+  for (const motion of ["no-preference", "reduce"]) {
+    await view.cdp("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: motion }],
     });
+    for (const target of targets) {
+      expect(
+        await view.evaluate(`(() => {
+          const control = document.querySelector(${JSON.stringify(target.control)});
+          const ring = document.querySelector(${JSON.stringify(target.ring)});
+          const style = getComputedStyle(ring);
+          control.blur();
+          const resting = style.outlineColor;
+          control.focus();
+          const focused = {
+            color: style.outlineColor,
+            outline: style.outlineStyle,
+            width: style.outlineWidth,
+            offset: style.outlineOffset,
+          };
+          control.blur();
+          return { control: control.id, resting, focused, blurred: style.outlineColor };
+        })()`),
+      ).toEqual({
+        control: target.control.slice(1),
+        resting: "rgba(0, 0, 0, 0)",
+        focused: { color: "rgb(136, 192, 208)", outline: "solid", width: "3px", offset: "5px" },
+        blurred: "rgba(0, 0, 0, 0)",
+      });
+    }
   }
-  await view.cdp("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-  });
-  for (const target of targets) {
-    expect(
-      await view.evaluate(`(() => {
-        const control = document.querySelector(${JSON.stringify(target.control)});
-        const ring = document.querySelector(${JSON.stringify(target.ring)});
-        control.focus();
-        const style = getComputedStyle(ring);
-        return {
-          control: control.id,
-          color: style.outlineColor,
-          outline: style.outlineStyle,
-          immediate: parseFloat(style.transitionDuration) < 0.001,
-        };
-      })()`),
-    ).toEqual({
-      control: target.control.slice(1),
-      color: "rgb(136, 192, 208)",
-      outline: "solid",
-      immediate: true,
-    });
-  }
+  await view.evaluate("document.querySelector('#focus-portrait').focus()");
   expect(
     await view.evaluate("getComputedStyle(document.querySelector('#focus-portrait')).outlineColor"),
   ).toBe("rgba(0, 0, 0, 0)");
