@@ -4,6 +4,8 @@ import type {
   CatalogOutput,
   DiscoveryInput,
   DiscoveryOutput,
+  ExploreInput,
+  ExploreOutput,
   FilmInput,
   FilmOutput,
   ShowInput,
@@ -16,6 +18,9 @@ import { make } from "./make";
 export { CatalogError, DiscoveryError, FilmError, ShowError } from "./errors";
 
 export interface MediaCatalogShape {
+  explore(
+    input: typeof ExploreInput.Type,
+  ): Effect.Effect<typeof ExploreOutput.Type, DiscoveryError>;
   readonly trendingToday: Effect.Effect<typeof DiscoveryOutput.Type, DiscoveryError>;
   readonly discovery: (
     input: typeof DiscoveryInput.Type,

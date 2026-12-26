@@ -7,6 +7,8 @@ import {
   CatalogOutput,
   DiscoveryInput,
   DiscoveryOutput,
+  ExploreInput,
+  ExploreOutput,
   TrendingTodayInput,
 } from "./schemas";
 import { ShowInput, ShowOutput } from "./show";
@@ -20,6 +22,8 @@ export { DiscoveryInput, DiscoveryItem, DiscoveryOutput, TrendingTodayInput } fr
 
 export { CatalogInput, CatalogOutput, MediaIdText } from "./schemas";
 
+export { ExploreInput, ExploreOutput, genres } from "./schemas";
+
 export { ShowInput, ShowOutput } from "./show";
 
 export { WeatherOutput, WeatherUnavailable } from "./weather";
@@ -27,6 +31,11 @@ export { WeatherOutput, WeatherUnavailable } from "./weather";
 export const MediaRecoveryRetry = "retry";
 
 export class MediaRpcs extends RpcGroup.make(
+  Rpc.make("Explore", {
+    payload: ExploreInput,
+    success: ExploreOutput,
+    error: MediaUnavailable,
+  }).annotate(Rpc.ParseOptions, { onExcessProperty: "error" }),
   Rpc.make("Catalog", {
     payload: CatalogInput,
     success: CatalogOutput,

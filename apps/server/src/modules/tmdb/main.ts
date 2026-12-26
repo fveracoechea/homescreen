@@ -1,6 +1,7 @@
 import { Context, Layer, type Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
 import type { DiscoveryReads } from "./discovery-reads";
+import type { explore } from "./explore";
 import type { TmdbError, TmdbFilmNotFound, TmdbShowNotFound } from "./errors";
 import { make } from "./make";
 import type {
@@ -51,6 +52,7 @@ interface VideoReads {
 }
 
 export interface TmdbShape {
+  readonly explore: ReturnType<typeof explore>;
   readonly trendingToday: Effect.Effect<typeof TrendingAllResponse.Type, TmdbError>;
   readonly discovery: DiscoveryReads;
   readonly videos: VideoReads;

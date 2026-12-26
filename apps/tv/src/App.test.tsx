@@ -110,7 +110,7 @@ test("settings edits pinned apps and shows credits without a companion connectio
   try {
     expect(page.root.querySelector("h1")?.id).toBe("home-heading");
     await act(async () =>
-      page.root.querySelector<HTMLAnchorElement>("nav a:nth-child(2)")?.click(),
+      page.root.querySelector<HTMLAnchorElement>("[data-nav-id=settings]")?.click(),
     );
     expect(page.root.querySelector("h1")?.textContent).toBe("Settings");
     expect(page.root.textContent).not.toContain("Not configured");
@@ -150,6 +150,8 @@ test("directional focus switches screens and stays in the navigation tabs", asyn
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("screen-tabs");
     expect(page.root.querySelector("h1")?.id).toBe("home-heading");
     await act(async () => move("ArrowRight"));
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("explore");
+    await act(async () => move("ArrowRight"));
     expect(page.root.querySelector("h1")?.textContent).toBe("Settings");
     expect(document.activeElement?.getAttribute("aria-current")).toBe("page");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
@@ -160,6 +162,7 @@ test("directional focus switches screens and stays in the navigation tabs", asyn
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("screen-tabs");
     expect(page.root.querySelector("h1")?.textContent).toBe("Settings");
 
+    await act(async () => move("ArrowLeft"));
     await act(async () => move("ArrowLeft"));
     expect(page.root.querySelector("h1")?.id).toBe("home-heading");
     expect(document.activeElement?.getAttribute("aria-current")).toBe("page");
@@ -199,7 +202,7 @@ test("unknown routes preserve Home and Settings navigation", async () => {
   try {
     expect(page.root.querySelector("h1")?.textContent).toBe("Screen not found");
     expect(page.root.textContent).toContain("Use Home or Settings to continue.");
-    expect(page.root.querySelectorAll("nav a")).toHaveLength(2);
+    expect(page.root.querySelectorAll("nav a")).toHaveLength(3);
     expect(page.root.querySelector("nav a")?.getAttribute("href")).toBe(
       "http://localhost/desktop/index.html",
     );
@@ -215,7 +218,7 @@ test("shell navigation and search-only history preserve content focus memory", a
     second?.focus();
     const id = second?.dataset.navId;
     await act(async () => {
-      const settings = page.root.querySelector<HTMLAnchorElement>("nav a:nth-child(2)");
+      const settings = page.root.querySelector<HTMLAnchorElement>("[data-nav-id=settings]");
       settings?.focus();
       settings?.click();
     });

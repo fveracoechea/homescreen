@@ -9,7 +9,7 @@ export const carouselImageSizes = {
 };
 
 const carousel = tv({
-  base: "carousel-track relative flex list-none py-6",
+  base: "carousel-track tile-collection relative flex list-none py-6",
   variants: {
     size: {
       seasons: "[--rail-columns:3]",
@@ -93,20 +93,29 @@ interface CarouselSkeletonProps {
   size: "wide" | "compact";
 }
 
+export function TileSkeleton(props: Pick<CarouselSkeletonProps, "size">) {
+  const { size } = props;
+  const { image, copy, title, subtitle } = skeletonCard({ size });
+  return (
+    <>
+      <Skeleton className={image()} />
+      <div className={copy()}>
+        <Skeleton className={title()} />
+        <Skeleton className={subtitle()} />
+      </div>
+    </>
+  );
+}
+
 export function CarouselSkeleton(props: CarouselSkeletonProps) {
   const { label, size } = props;
-  const { image, copy, title, subtitle } = skeletonCard({ size });
   return (
     <output className="block" aria-busy="true">
       <span className="sr-only">Loading {label.toLowerCase()}…</span>
       <Carousel size={size} aria-hidden="true">
         {Array.from({ length: size === "wide" ? 4 : 6 }, (_, index) => (
           <CarouselItem key={index}>
-            <Skeleton className={image()} />
-            <div className={copy()}>
-              <Skeleton className={title()} />
-              <Skeleton className={subtitle()} />
-            </div>
+            <TileSkeleton size={size} />
           </CarouselItem>
         ))}
       </Carousel>

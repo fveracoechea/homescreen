@@ -106,6 +106,110 @@ export const DiscoverMovieResponse = S.Struct({
 });
 
 /**
+ * Find TV shows using over 30 filters and sort options.
+ * @summary TV
+ */
+export const discoverTvResponsePageMin = -9007199254740991;
+
+export const discoverTvResponsePageMax = 9007199254740991;
+
+export const discoverTvResponsePageMultipleOf = 1;
+
+export const discoverTvResponseResultsItemGenreIdsItemMin = -9007199254740991;
+
+export const discoverTvResponseResultsItemGenreIdsItemMax = 9007199254740991;
+
+export const discoverTvResponseResultsItemGenreIdsItemMultipleOf = 1;
+
+export const discoverTvResponseResultsItemIdMin = -9007199254740991;
+
+export const discoverTvResponseResultsItemIdMax = 9007199254740991;
+
+export const discoverTvResponseResultsItemIdMultipleOf = 1;
+
+export const discoverTvResponseResultsItemVoteCountMin = -9007199254740991;
+
+export const discoverTvResponseResultsItemVoteCountMax = 9007199254740991;
+
+export const discoverTvResponseResultsItemVoteCountMultipleOf = 1;
+
+export const discoverTvResponseTotalPagesMin = -9007199254740991;
+
+export const discoverTvResponseTotalPagesMax = 9007199254740991;
+
+export const discoverTvResponseTotalPagesMultipleOf = 1;
+
+export const discoverTvResponseTotalResultsMin = -9007199254740991;
+
+export const discoverTvResponseTotalResultsMax = 9007199254740991;
+
+export const discoverTvResponseTotalResultsMultipleOf = 1;
+
+export const DiscoverTvResponse = S.Struct({
+  page: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(discoverTvResponsePageMin),
+      S.isLessThanOrEqualTo(discoverTvResponsePageMax),
+      S.isMultipleOf(discoverTvResponsePageMultipleOf),
+    ),
+  ),
+  results: S.optional(
+    S.Array(
+      S.Struct({
+        backdrop_path: S.optional(S.Union([S.String, S.Null])),
+        first_air_date: S.optional(S.String),
+        genre_ids: S.optional(
+          S.Array(
+            S.Finite.check(
+              S.isGreaterThanOrEqualTo(discoverTvResponseResultsItemGenreIdsItemMin),
+              S.isLessThanOrEqualTo(discoverTvResponseResultsItemGenreIdsItemMax),
+              S.isMultipleOf(discoverTvResponseResultsItemGenreIdsItemMultipleOf),
+            ),
+          ),
+        ),
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(discoverTvResponseResultsItemIdMin),
+            S.isLessThanOrEqualTo(discoverTvResponseResultsItemIdMax),
+            S.isMultipleOf(discoverTvResponseResultsItemIdMultipleOf),
+          ),
+        ),
+        name: S.optional(S.String),
+        origin_country: S.optional(S.Array(S.String)),
+        original_language: S.optional(S.String),
+        original_name: S.optional(S.String),
+        overview: S.optional(S.String),
+        popularity: S.optional(S.Finite),
+        poster_path: S.optional(S.Union([S.String, S.Null])),
+        vote_average: S.optional(S.Finite),
+        vote_count: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(discoverTvResponseResultsItemVoteCountMin),
+            S.isLessThanOrEqualTo(discoverTvResponseResultsItemVoteCountMax),
+            S.isMultipleOf(discoverTvResponseResultsItemVoteCountMultipleOf),
+          ),
+        ),
+        adult: S.optional(S.Boolean),
+      }),
+    ),
+  ),
+  total_pages: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(discoverTvResponseTotalPagesMin),
+      S.isLessThanOrEqualTo(discoverTvResponseTotalPagesMax),
+      S.isMultipleOf(discoverTvResponseTotalPagesMultipleOf),
+    ),
+  ),
+  total_results: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(discoverTvResponseTotalResultsMin),
+      S.isLessThanOrEqualTo(discoverTvResponseTotalResultsMax),
+      S.isMultipleOf(discoverTvResponseTotalResultsMultipleOf),
+    ),
+  ),
+});
+
+/**
  * Get a list of movies that are currently in theatres.
  * @summary Now Playing
  */
@@ -949,6 +1053,214 @@ export const MovieWatchProvidersResponse = S.Struct({
           ),
         ),
       }),
+    ),
+  ),
+});
+
+/**
+ * Search for movies by their original, translated and alternative titles.
+ * @summary Movie
+ */
+export const searchMovieResponsePageMin = -9007199254740991;
+
+export const searchMovieResponsePageMax = 9007199254740991;
+
+export const searchMovieResponsePageMultipleOf = 1;
+
+export const searchMovieResponseResultsItemGenreIdsItemMin = -9007199254740991;
+
+export const searchMovieResponseResultsItemGenreIdsItemMax = 9007199254740991;
+
+export const searchMovieResponseResultsItemGenreIdsItemMultipleOf = 1;
+
+export const searchMovieResponseResultsItemIdMin = -9007199254740991;
+
+export const searchMovieResponseResultsItemIdMax = 9007199254740991;
+
+export const searchMovieResponseResultsItemIdMultipleOf = 1;
+
+export const searchMovieResponseResultsItemVoteCountMin = -9007199254740991;
+
+export const searchMovieResponseResultsItemVoteCountMax = 9007199254740991;
+
+export const searchMovieResponseResultsItemVoteCountMultipleOf = 1;
+
+export const searchMovieResponseTotalPagesMin = -9007199254740991;
+
+export const searchMovieResponseTotalPagesMax = 9007199254740991;
+
+export const searchMovieResponseTotalPagesMultipleOf = 1;
+
+export const searchMovieResponseTotalResultsMin = -9007199254740991;
+
+export const searchMovieResponseTotalResultsMax = 9007199254740991;
+
+export const searchMovieResponseTotalResultsMultipleOf = 1;
+
+export const SearchMovieResponse = S.Struct({
+  page: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(searchMovieResponsePageMin),
+      S.isLessThanOrEqualTo(searchMovieResponsePageMax),
+      S.isMultipleOf(searchMovieResponsePageMultipleOf),
+    ),
+  ),
+  results: S.optional(
+    S.Array(
+      S.Struct({
+        adult: S.optional(S.Boolean),
+        backdrop_path: S.optional(S.Union([S.String, S.Null])),
+        genre_ids: S.optional(
+          S.Array(
+            S.Finite.check(
+              S.isGreaterThanOrEqualTo(searchMovieResponseResultsItemGenreIdsItemMin),
+              S.isLessThanOrEqualTo(searchMovieResponseResultsItemGenreIdsItemMax),
+              S.isMultipleOf(searchMovieResponseResultsItemGenreIdsItemMultipleOf),
+            ),
+          ),
+        ),
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(searchMovieResponseResultsItemIdMin),
+            S.isLessThanOrEqualTo(searchMovieResponseResultsItemIdMax),
+            S.isMultipleOf(searchMovieResponseResultsItemIdMultipleOf),
+          ),
+        ),
+        original_language: S.optional(S.String),
+        original_title: S.optional(S.String),
+        overview: S.optional(S.String),
+        popularity: S.optional(S.Finite),
+        poster_path: S.optional(S.Union([S.String, S.Null])),
+        release_date: S.optional(S.String),
+        title: S.optional(S.String),
+        video: S.optional(S.Boolean),
+        vote_average: S.optional(S.Finite),
+        vote_count: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(searchMovieResponseResultsItemVoteCountMin),
+            S.isLessThanOrEqualTo(searchMovieResponseResultsItemVoteCountMax),
+            S.isMultipleOf(searchMovieResponseResultsItemVoteCountMultipleOf),
+          ),
+        ),
+      }),
+    ),
+  ),
+  total_pages: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(searchMovieResponseTotalPagesMin),
+      S.isLessThanOrEqualTo(searchMovieResponseTotalPagesMax),
+      S.isMultipleOf(searchMovieResponseTotalPagesMultipleOf),
+    ),
+  ),
+  total_results: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(searchMovieResponseTotalResultsMin),
+      S.isLessThanOrEqualTo(searchMovieResponseTotalResultsMax),
+      S.isMultipleOf(searchMovieResponseTotalResultsMultipleOf),
+    ),
+  ),
+});
+
+/**
+ * Search for TV shows by their original, translated and also known as names.
+ * @summary TV
+ */
+export const searchTvResponsePageMin = -9007199254740991;
+
+export const searchTvResponsePageMax = 9007199254740991;
+
+export const searchTvResponsePageMultipleOf = 1;
+
+export const searchTvResponseResultsItemGenreIdsItemMin = -9007199254740991;
+
+export const searchTvResponseResultsItemGenreIdsItemMax = 9007199254740991;
+
+export const searchTvResponseResultsItemGenreIdsItemMultipleOf = 1;
+
+export const searchTvResponseResultsItemIdMin = -9007199254740991;
+
+export const searchTvResponseResultsItemIdMax = 9007199254740991;
+
+export const searchTvResponseResultsItemIdMultipleOf = 1;
+
+export const searchTvResponseResultsItemVoteCountMin = -9007199254740991;
+
+export const searchTvResponseResultsItemVoteCountMax = 9007199254740991;
+
+export const searchTvResponseResultsItemVoteCountMultipleOf = 1;
+
+export const searchTvResponseTotalPagesMin = -9007199254740991;
+
+export const searchTvResponseTotalPagesMax = 9007199254740991;
+
+export const searchTvResponseTotalPagesMultipleOf = 1;
+
+export const searchTvResponseTotalResultsMin = -9007199254740991;
+
+export const searchTvResponseTotalResultsMax = 9007199254740991;
+
+export const searchTvResponseTotalResultsMultipleOf = 1;
+
+export const SearchTvResponse = S.Struct({
+  page: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(searchTvResponsePageMin),
+      S.isLessThanOrEqualTo(searchTvResponsePageMax),
+      S.isMultipleOf(searchTvResponsePageMultipleOf),
+    ),
+  ),
+  results: S.optional(
+    S.Array(
+      S.Struct({
+        adult: S.optional(S.Boolean),
+        backdrop_path: S.optional(S.Union([S.String, S.Null])),
+        genre_ids: S.optional(
+          S.Array(
+            S.Finite.check(
+              S.isGreaterThanOrEqualTo(searchTvResponseResultsItemGenreIdsItemMin),
+              S.isLessThanOrEqualTo(searchTvResponseResultsItemGenreIdsItemMax),
+              S.isMultipleOf(searchTvResponseResultsItemGenreIdsItemMultipleOf),
+            ),
+          ),
+        ),
+        id: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(searchTvResponseResultsItemIdMin),
+            S.isLessThanOrEqualTo(searchTvResponseResultsItemIdMax),
+            S.isMultipleOf(searchTvResponseResultsItemIdMultipleOf),
+          ),
+        ),
+        origin_country: S.optional(S.Array(S.String)),
+        original_language: S.optional(S.String),
+        original_name: S.optional(S.String),
+        overview: S.optional(S.String),
+        popularity: S.optional(S.Finite),
+        poster_path: S.optional(S.Union([S.String, S.Null])),
+        first_air_date: S.optional(S.String),
+        name: S.optional(S.String),
+        vote_average: S.optional(S.Finite),
+        vote_count: S.optional(
+          S.Finite.check(
+            S.isGreaterThanOrEqualTo(searchTvResponseResultsItemVoteCountMin),
+            S.isLessThanOrEqualTo(searchTvResponseResultsItemVoteCountMax),
+            S.isMultipleOf(searchTvResponseResultsItemVoteCountMultipleOf),
+          ),
+        ),
+      }),
+    ),
+  ),
+  total_pages: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(searchTvResponseTotalPagesMin),
+      S.isLessThanOrEqualTo(searchTvResponseTotalPagesMax),
+      S.isMultipleOf(searchTvResponseTotalPagesMultipleOf),
+    ),
+  ),
+  total_results: S.optional(
+    S.Finite.check(
+      S.isGreaterThanOrEqualTo(searchTvResponseTotalResultsMin),
+      S.isLessThanOrEqualTo(searchTvResponseTotalResultsMax),
+      S.isMultipleOf(searchTvResponseTotalResultsMultipleOf),
     ),
   ),
 });

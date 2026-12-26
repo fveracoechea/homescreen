@@ -132,7 +132,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await view.reload();
     await waitFor(view, `${names}.length===2`);
     expect(await view.evaluate(names)).toEqual(["Netflix", "Aurora"]);
-    await click(view, "nav a:nth-child(2)");
+    await click(view, "[data-nav-id=settings]");
     await waitFor(view, "document.querySelector('h1').textContent==='Settings'");
     await view.evaluate("history.back()");
     await waitFor(view, "document.querySelector('#add-apps')!==null");
@@ -235,7 +235,7 @@ async function recovery(view: Bun.WebView, artifacts: string) {
   expect(await view.evaluate("document.querySelector('output').textContent")).toContain(
     "not saved",
   );
-  await click(view, "nav a:nth-child(2)");
+  await click(view, "[data-nav-id=settings]");
   await view.evaluate("history.back()");
   await waitFor(view, "document.querySelector('#add-apps')!==null");
   expect(await view.evaluate(names)).toEqual(["Netflix"]);

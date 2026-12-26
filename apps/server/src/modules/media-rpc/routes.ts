@@ -13,6 +13,7 @@ const mediaHandlers = MediaRpcs.toLayer(
     const catalog = yield* MediaCatalog;
     const weather = yield* Weather;
     return MediaRpcs.of({
+      Explore: (input) => redactMedia({ read: catalog.explore(input), procedure: "Explore" }),
       Discovery: (input) => redactMedia({ read: catalog.discovery(input), procedure: "Discovery" }),
       Film: (input) => redactDetail({ read: catalog.film(input), procedure: "Film", id: input.id }),
       Catalog: (input) => redactMedia({ read: catalog.catalog(input), procedure: "Catalog" }),

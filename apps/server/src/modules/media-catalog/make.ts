@@ -4,6 +4,7 @@ import { Tmdb } from "../tmdb/main";
 import { cardFields, type CardInput } from "./normalize";
 import { trendingCards } from "./discovery";
 import { discoveryRead } from "./discovery-read";
+import { exploreRead } from "./explore";
 import { CatalogError, DiscoveryError, toDiscoveryError } from "./errors";
 import { readFilm } from "./film";
 import { readShow } from "./show-read";
@@ -47,6 +48,7 @@ export const make = Effect.gen(function* () {
     trendingToday,
     catalog,
     discovery: discoveryRead(tmdb),
+    explore: yield* exploreRead(tmdb),
     film: readFilm(tmdb),
     show: readShow(tmdb),
   } satisfies MediaCatalogShape;

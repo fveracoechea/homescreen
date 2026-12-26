@@ -238,7 +238,7 @@
     transition-property: none;
   }
 
-  .carousel-track:focus-within > li:not(:focus-within) {
+  .tile-collection:focus-within > li:not(:focus-within) {
     opacity: 0.75;
   }
 
@@ -251,24 +251,28 @@
   }
 
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .carousel-track > li:hover {
+    .tile-collection > li:hover {
       z-index: 1;
       transform: scale(1.04);
     }
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    .card-reveal {
+      animation: card-reveal 140ms ease-out;
+    }
+
     .carousel-track[data-nav-slide] {
       transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .carousel-track > li {
+    .tile-collection > li {
       transition:
         transform 100ms ease-out,
         opacity 100ms ease-out;
     }
 
-    .carousel-track > li:focus-within {
+    .tile-collection > li:focus-within {
       z-index: 2;
       transform: scale(1.04);
     }

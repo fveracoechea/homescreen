@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
+import { Route as ExploreRouteImport } from "./routes/explore";
 import { Route as FavoritesRouteImport } from "./routes/favorites";
 import { Route as SettingsRouteImport } from "./routes/settings";
 import { Route as MoviesIdRouteImport } from "./routes/movies/$id";
@@ -18,6 +19,11 @@ import { Route as TvIdRouteImport } from "./routes/tv/$id";
 const IndexRoute = IndexRouteImport.update({
   id: "/",
   path: "/",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ExploreRoute = ExploreRouteImport.update({
+  id: "/explore",
+  path: "/explore",
   getParentRoute: () => rootRouteImport,
 } as any);
 const FavoritesRoute = FavoritesRouteImport.update({
@@ -43,6 +49,7 @@ const TvIdRoute = TvIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
+  "/explore": typeof ExploreRoute;
   "/favorites": typeof FavoritesRoute;
   "/settings": typeof SettingsRoute;
   "/movies/$id": typeof MoviesIdRoute;
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
+  "/explore": typeof ExploreRoute;
   "/favorites": typeof FavoritesRoute;
   "/settings": typeof SettingsRoute;
   "/movies/$id": typeof MoviesIdRoute;
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
+  "/explore": typeof ExploreRoute;
   "/favorites": typeof FavoritesRoute;
   "/settings": typeof SettingsRoute;
   "/movies/$id": typeof MoviesIdRoute;
@@ -65,14 +74,23 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/favorites" | "/settings" | "/movies/$id" | "/tv/$id";
+  fullPaths:
+    "/" | "/explore" | "/favorites" | "/settings" | "/movies/$id" | "/tv/$id";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/favorites" | "/settings" | "/movies/$id" | "/tv/$id";
-  id: "__root__" | "/" | "/favorites" | "/settings" | "/movies/$id" | "/tv/$id";
+  to: "/" | "/explore" | "/favorites" | "/settings" | "/movies/$id" | "/tv/$id";
+  id:
+    | "__root__"
+    | "/"
+    | "/explore"
+    | "/favorites"
+    | "/settings"
+    | "/movies/$id"
+    | "/tv/$id";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
+  ExploreRoute: typeof ExploreRoute;
   FavoritesRoute: typeof FavoritesRoute;
   SettingsRoute: typeof SettingsRoute;
   MoviesIdRoute: typeof MoviesIdRoute;
@@ -86,6 +104,13 @@ declare module "@tanstack/react-router" {
       path: "/";
       fullPath: "/";
       preLoaderRoute: typeof IndexRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/explore": {
+      id: "/explore";
+      path: "/explore";
+      fullPath: "/explore";
+      preLoaderRoute: typeof ExploreRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/favorites": {
@@ -121,6 +146,7 @@ declare module "@tanstack/react-router" {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ExploreRoute: ExploreRoute,
   FavoritesRoute: FavoritesRoute,
   SettingsRoute: SettingsRoute,
   MoviesIdRoute: MoviesIdRoute,

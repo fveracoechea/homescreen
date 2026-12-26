@@ -57,8 +57,65 @@ export const CatalogOutput = Schema.Struct({
 
 export const DiscoveryItem = Schema.Struct({
   ...CatalogItem.fields,
+  rating: Schema.optionalKey(Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 10 }))),
   kind: Schema.Literals(["movie", "tv"]),
   trailer: Schema.NullOr(Trailer),
+});
+
+const sharedGenres = {
+  Animation: 16,
+  Comedy: 35,
+  Crime: 80,
+  Documentary: 99,
+  Drama: 18,
+  Family: 10751,
+  Mystery: 9648,
+  Western: 37,
+};
+export const genres = {
+  movie: {
+    Action: 28,
+    Adventure: 12,
+    ...sharedGenres,
+    Fantasy: 14,
+    History: 36,
+    Horror: 27,
+    Music: 10402,
+    Romance: 10749,
+    "Science Fiction": 878,
+    "TV Movie": 10770,
+    Thriller: 53,
+    War: 10752,
+  },
+  tv: {
+    "Action & Adventure": 10759,
+    ...sharedGenres,
+    Kids: 10762,
+    News: 10763,
+    Reality: 10764,
+    "Sci-Fi & Fantasy": 10765,
+    Soap: 10766,
+    Talk: 10767,
+    "War & Politics": 10768,
+  },
+};
+
+export const ExploreInput = Schema.Struct({
+  kind: DiscoveryItem.fields.kind,
+  query: Schema.String.check(Schema.isMaxLength(160)),
+  genre: Schema.Int,
+  sort: Schema.Literals(["popularity", "rating", "newest"]),
+  page: Schema.Literals([1, 2, 3]),
+}).check(
+  Schema.makeFilter(
+    ({ genre, kind }) => genre === 0 || Object.values(genres[kind]).includes(genre),
+  ),
+);
+
+export const ExploreOutput = Schema.Struct({
+  source: Schema.Literal("live"),
+  total: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  items: Schema.Array(DiscoveryItem).check(Schema.isMaxLength(24)),
 });
 
 export const DiscoveryOutput = Schema.Struct({

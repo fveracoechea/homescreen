@@ -11,6 +11,7 @@ test("the catalog filters adult titles before applying its page limit", () =>
     layer: MediaCatalog.layerNoDeps.pipe(
       Layer.provide(
         Layer.mock(Tmdb, {
+          explore: () => unexpectedDiscoveryRead,
           discovery: {
             trendingWeek: unexpectedDiscoveryRead,
             onTheAir: unexpectedDiscoveryRead,

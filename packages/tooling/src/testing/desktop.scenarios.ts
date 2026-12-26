@@ -64,6 +64,7 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       ).toEqual([
         { page: "page", background: "rgb(236, 239, 244)" },
         { page: null, background: "rgba(0, 0, 0, 0)" },
+        { page: null, background: "rgba(0, 0, 0, 0)" },
       ]);
       await Bun.write(`${directory}/overview.png`, await view.screenshot());
       expect(await view.evaluate("document.activeElement.getAttribute('aria-label')")).toBe(
@@ -76,6 +77,8 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
           "getComputedStyle(document.querySelector('[role=toolbar]')).outlineColor",
         ),
       ).toBe("rgb(136, 192, 208)");
+      await view.press("ArrowRight");
+      await waitFor("document.querySelector('#explore-controls')");
       await view.press("ArrowRight");
       await heading("Settings");
       expect(await view.evaluate("document.activeElement?.textContent")).toBe(" Settings");
@@ -104,9 +107,11 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       ).toBe("rgba(0, 0, 0, 0)");
       await view.press("Tab", { modifiers: ["Shift"] });
       await view.press("ArrowLeft");
+      await waitFor("document.querySelector('#explore-controls')");
+      await view.press("ArrowLeft");
       await offlineHome();
       expect(await view.evaluate("document.activeElement?.textContent.trim()")).toBe("Home");
-      await view.press("ArrowRight");
+      await clickNavigation("[data-nav-id=settings]");
       await heading("Settings");
     } else {
       await view.reload();
@@ -114,7 +119,7 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       await clickNavigation("nav a");
       await offlineHome();
       expect(await view.evaluate("document.querySelectorAll('input').length")).toBe(0);
-      await clickNavigation("nav a:nth-child(2)");
+      await clickNavigation("[data-nav-id=settings]");
       await heading("Settings");
     }
     expect(
@@ -133,7 +138,7 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
     await heading("Settings");
     await clickNavigation("nav a");
     await offlineHome();
-    await clickNavigation("nav a:nth-child(2)");
+    await clickNavigation("[data-nav-id=settings]");
     await heading("Settings");
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
     expect([...scriptRequests]).toEqual([new URL("./main.js", url).href]);

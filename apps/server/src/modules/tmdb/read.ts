@@ -8,6 +8,8 @@ export const english = { language: "en-US" };
 export const englishPageOne = { ...english, page: 1 };
 
 type ReadOperation =
+  | "title-search"
+  | "title-browse"
   | "trending-today"
   | "trending-week"
   | "trending-movies"

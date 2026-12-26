@@ -28,13 +28,99 @@ afterEach(() => {
   mock.restore();
 });
 
-function catalog(payload: unknown) {
+function catalog(payload: unknown, tag = "Catalog") {
   return request("/media/rpc", {
     method: "POST",
     headers: { "content-type": "application/json", origin: "null" },
-    body: JSON.stringify({ _tag: "Request", id: 0, tag: "Catalog", payload, headers: [] }),
+    body: JSON.stringify({ _tag: "Request", id: 0, tag, payload, headers: [] }),
   });
 }
+
+test("Explore filters and orders all TV search matches before taking 24 titles", async () => {
+  upstream.push(
+    http.get("https://api.themoviedb.org/3/search/tv", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      expect(params.get("query")).toBe("Night");
+      const start = params.get("page") === "1" ? 1 : 21;
+      return HttpResponse.json({
+        total_pages: 2,
+        total_results: 28,
+        results: Array.from({ length: start === 1 ? 20 : 8 }, (_, i) => {
+          const id = start + i;
+          return {
+            id,
+            name: `Night ${id}`,
+            first_air_date: `2026-01-${String(id).padStart(2, "0")}`,
+            genre_ids: [id === 28 ? 35 : 18],
+            vote_average: 8.25,
+            adult: id === 27,
+          };
+        }),
+      });
+    }),
+  );
+  const response = await catalog(
+    { query: "Night", kind: "tv", genre: 18, sort: "newest", page: 1 },
+    "Explore",
+  );
+  const page = await readRpcSuccess(response);
+  expect(page).toHaveProperty("total", 26);
+  expect(page).toHaveProperty("items.length", 24);
+  expect(page).toHaveProperty("items.0.title", "Night 26");
+  expect(page).toHaveProperty("items.0.rating", 8.25);
+  expect(page).toHaveProperty("items.23.title", "Night 3");
+});
+
+test("Explore carries a movie genre and release ordering across upstream page boundaries", async () => {
+  const reads: number[] = [];
+  upstream.push(
+    http.get("https://api.themoviedb.org/3/discover/movie", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      expect(params.get("sort_by")).toBe("primary_release_date.desc");
+      expect(params.get("with_genres")).toBe("28");
+      const page = Number(params.get("page"));
+      reads.push(page);
+      return HttpResponse.json({
+        total_pages: 3,
+        total_results: 43,
+        results: Array.from({ length: page === 3 ? 3 : 20 }, (_, i) => ({
+          id: 20 * (page - 1) + i + 1,
+          title: "Action",
+        })),
+      });
+    }),
+  );
+  const filters = { kind: "movie", query: "", genre: 28, sort: "newest" };
+  const first = await readRpcSuccess(await catalog({ ...filters, page: 1 }, "Explore"));
+  expect(first).toHaveProperty("items.23.id", 24);
+  const second = await readRpcSuccess(await catalog({ ...filters, page: 2 }, "Explore"));
+  expect(second).toHaveProperty("items.0.id", 25);
+  expect(second).toHaveProperty("items.length", 19);
+  expect(reads).toEqual([1, 2, 3]);
+  expect((await catalog({ ...filters, page: 4 }, "Explore")).status).toBe(400);
+  expect((await catalog({ ...filters, kind: "tv", page: 1 }, "Explore")).status).toBe(400);
+});
+
+test("Explore fills the first page when TMDB repeats a movie across pages", async () => {
+  upstream.push(
+    http.get("https://api.themoviedb.org/3/discover/movie", ({ request }) => {
+      const first = new URL(request.url).searchParams.get("page") === "1";
+      return HttpResponse.json({
+        total_pages: 2,
+        total_results: 25,
+        results: Array.from({ length: first ? 20 : 5 }, (_, i) => ({
+          id: (first ? 1 : 20) + i,
+          title: "Movie",
+        })),
+      });
+    }),
+  );
+  const result = await readRpcSuccess(
+    await catalog({ kind: "movie", query: "", genre: 0, sort: "popularity", page: 1 }, "Explore"),
+  );
+  expect(result).toHaveProperty("items.23.id", 24);
+  expect(result).toHaveProperty("total", 24);
+});
 
 test("Catalog defaults to twenty non-adult weekly trending movies", async () => {
   upstream.push(

@@ -3,6 +3,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { Effect } from "effect";
 import type {
   DiscoveryInput,
+  ExploreInput,
   DiscoveryItem as DiscoveryItemSchema,
   TrendingTodayInput,
 } from "@homescreen/contracts/media/main";
@@ -47,7 +48,28 @@ function rail(input: DiscoveryQuery) {
   });
 }
 
-export const queryOptions = { rail };
+function explore(input: typeof ExploreInput.Type) {
+  return tanstackQueryOptions({
+    queryKey: ["live-media", "explore", input],
+    queryFn: ({ signal }) =>
+      runtime.runPromise(
+        MediaApi.readForQuery(
+          Effect.gen(function* () {
+            if (input.query && input.page === 1) yield* Effect.sleep("250 millis");
+            const api = yield* MediaApiService;
+            return yield* api.Explore(input);
+          }),
+        ),
+        { signal },
+      ),
+    staleTime: 120000,
+    networkMode: "always",
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export const queryOptions = { rail, explore };
 
 export function useDiscoveryRecovery() {
   const queryClient = useQueryClient();

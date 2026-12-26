@@ -1,6 +1,7 @@
 import { Config, Effect, flow, Option, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { discoveryReads } from "./discovery-reads";
+import { explore } from "./explore";
 import { TmdbFilmNotFound, TmdbShowNotFound } from "./errors";
 import type { TmdbShape } from "./main";
 import { english, makeRead } from "./read";
@@ -137,6 +138,7 @@ export const make = Effect.gen(function* () {
 
   return {
     trendingToday,
+    explore: explore(read),
     catalog,
     discovery,
     videos,
