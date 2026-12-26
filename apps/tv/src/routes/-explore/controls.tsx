@@ -1,5 +1,5 @@
 import { genres, type ExploreFilters } from "@homescreen/contracts/media/main";
-import type { RefObject, KeyboardEvent } from "react";
+import { useLayoutEffect, type RefObject, type KeyboardEvent } from "react";
 import { RotateCcw, Search } from "lucide-react";
 import { Button } from "../../components/button/button";
 import { Tabs } from "../../components/tabs/tabs";
@@ -46,6 +46,13 @@ function searchKey(event: KeyboardEvent<HTMLInputElement>) {
 export function Controls(props: ControlsProps) {
   const { filters, input, change, reset, total } = props;
   const { kind, query, genre, sort } = filters;
+  useLayoutEffect(
+    function syncSearchInput() {
+      const field = input.current;
+      if (field && field.value !== query) field.value = query;
+    },
+    [input, query],
+  );
   const options = Object.entries({ All: 0, ...genres[kind] }).sort(([a], [b]) =>
     a === "All" ? -1 : b === "All" ? 1 : a.localeCompare(b),
   );

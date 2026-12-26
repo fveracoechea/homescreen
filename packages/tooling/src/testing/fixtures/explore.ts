@@ -312,6 +312,24 @@ export const scenarios = [
             view,
             `${tiles}.length===48 && ${tiles}[47].textContent.includes('older 47')`,
           );
+          await view.evaluate(`(() => {
+            const link = document.createElement('a');
+            const url = new URL(location.href);
+            url.searchParams.set('route', '/explore?query=other');
+            link.href = url.href;
+            document.body.append(link);
+            link.click();
+            link.remove();
+          })()`);
+          const input = "document.querySelector('[data-nav-id=title-search]')";
+          await waitFor(view, `${tiles}[0]?.textContent.includes('other 0')`);
+          expect(await view.evaluate(`${input}.value`)).toBe("other");
+          await view.evaluate("history.back()");
+          await waitFor(
+            view,
+            `${tiles}.length===48 && ${tiles}[47].textContent.includes('older 47')`,
+          );
+          expect(await view.evaluate(`${input}.value`)).toBe("older");
         },
       };
     },
