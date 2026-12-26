@@ -27,6 +27,66 @@ async function waitFor(view: Bun.WebView, condition: string) {
 
 const point = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Number, y: Schema.Number }));
 
+async function checkDirectionalFocus(view: Bun.WebView) {
+  await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+  await view.press("Tab");
+  await view.evaluate(`(() => {
+    const [first, second, hidden, disabled, removed, original] =
+      document.querySelectorAll('#explore-results a');
+    const removedTile = removed.parentElement;
+    const replacement = original.cloneNode(true);
+    replacement.dataset.navId = 'replacement-poster';
+    first.focus({ preventScroll: true });
+    second.addEventListener('focus', () => {
+      hidden.parentElement.style.display = 'none';
+      disabled.setAttribute('aria-disabled', 'true');
+      removed.replaceWith(document.createComment('removed poster'));
+      original.replaceWith(replacement);
+    }, { once: true });
+    window.restorePosters = () => {
+      hidden.parentElement.style.removeProperty('display');
+      disabled.removeAttribute('aria-disabled');
+      removedTile.replaceChildren(removed);
+      replacement.replaceWith(original);
+      delete window.restorePosters;
+    };
+    delete window.firstFocusFrame;
+    second.addEventListener('focus', () => requestAnimationFrame(() => {
+      const ring = getComputedStyle(second);
+      const margin = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
+      const bounds = second.getBoundingClientRect();
+      window.firstFocusFrame = {
+        focused: document.activeElement === second,
+        visible: ring.outlineColor === 'rgb(136, 192, 208)' && ring.outlineStyle === 'solid',
+        cleared: getComputedStyle(first).outlineColor === 'rgba(0, 0, 0, 0)',
+        unclipped: bounds.left >= margin && bounds.right + margin <= innerWidth &&
+          bounds.top >= margin && bounds.bottom + margin <= innerHeight,
+      };
+    }), { once: true });
+  })()`);
+  const arrow = { key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 };
+  try {
+    await view.cdp("Input.dispatchKeyEvent", { ...arrow, type: "keyDown", autoRepeat: false });
+    await waitFor(view, "window.firstFocusFrame !== undefined");
+    expect(await view.evaluate("window.firstFocusFrame")).toEqual({
+      focused: true,
+      visible: true,
+      cleared: true,
+      unclipped: true,
+    });
+    await view.cdp("Input.dispatchKeyEvent", { ...arrow, type: "keyDown", autoRepeat: true });
+    await view.cdp("Input.dispatchKeyEvent", { ...arrow, type: "keyUp" });
+    expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("replacement-poster");
+    await view.evaluate("new Promise(resolve => setTimeout(resolve, 300))");
+    expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("replacement-poster");
+    await view.press("ArrowDown");
+    expect(await view.evaluate("document.activeElement.dataset.navRow")).toBe("posters-1");
+    expect(await view.evaluate("document.activeElement.dataset.navAction")).toBe("5");
+  } finally {
+    await view.evaluate("window.restorePosters()");
+  }
+}
+
 async function posterStates(view: Bun.WebView, selector: string) {
   const target = `document.querySelector(${JSON.stringify(selector)})`;
   const states = [];
@@ -206,6 +266,12 @@ export const scenarios = [
           expect(await view.evaluate(`${tiles}[23]===document.activeElement`)).toBe(true);
           await view.evaluate(`${tiles}[47].scrollIntoView()`);
           await waitFor(view, `${tiles}.length===72`);
+          for (const motion of ["no-preference", "reduce"]) {
+            await view.cdp("Emulation.setEmulatedMedia", {
+              features: [{ name: "prefers-reduced-motion", value: motion }],
+            });
+            await checkDirectionalFocus(view);
+          }
           await view.evaluate(`${tiles}[71].focus()`);
           const top = await view.evaluate("scrollY");
           await view.press("Enter");
@@ -234,6 +300,13 @@ export const scenarios = [
             `${tiles}[0]?.textContent.includes('older 0') && ${tiles}.length===24`,
           );
           expect(await view.evaluate("document.querySelector('input').value")).toBe("older");
+          await view.scrollTo("[data-nav-id=title-search]");
+          await view.click("[data-nav-id=title-search]");
+          await view.press("End");
+          await view.press("ArrowLeft");
+          expect(await view.evaluate("document.activeElement.selectionStart")).toBe(4);
+          await view.press("ArrowDown");
+          expect(await view.evaluate("document.activeElement.dataset.navRow")).toBe("genres");
           await view.evaluate(`${tiles}[23].focus()`);
           await waitFor(
             view,

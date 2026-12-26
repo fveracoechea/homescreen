@@ -425,6 +425,40 @@ export async function assertCarouselEdges(view: Bun.WebView, artifacts: string) 
       await Bun.write(`${artifacts}/start-${motion}-${width}.png`, await view.screenshot());
     }
   }
+  await checkRailEligibilityAfterFocus(view);
+}
+
+async function checkRailEligibilityAfterFocus(view: Bun.WebView) {
+  const rail = "document.querySelector('ol[aria-label=\"Trending titles\"]')";
+  await view.evaluate(`(() => {
+    const rail = ${rail};
+    const [first, second, ...tail] = rail.querySelectorAll('[data-nav-id]:not([data-nav-rail-end])');
+    first.focus({ preventScroll: true });
+    second.addEventListener('focus', () => {
+      for (const control of tail) control.inert = true;
+    }, { once: true });
+    window.restoreRail = () => {
+      for (const control of tail) control.inert = false;
+      delete window.restoreRail;
+    };
+  })()`);
+  try {
+    await view.press("ArrowRight");
+    expect(
+      await view.evaluate(`document.activeElement === ${rail}.children[1].querySelector('a')`),
+    ).toBe(true);
+    expect(
+      await view.evaluate(
+        `getComputedStyle(${rail}.querySelector('[data-nav-rail-end]')).visibility`,
+      ),
+    ).toBe("visible");
+    await view.press("ArrowRight");
+    expect(
+      await view.evaluate(`document.activeElement === ${rail}.children[0].querySelector('a')`),
+    ).toBe(true);
+  } finally {
+    await view.evaluate("window.restoreRail()");
+  }
 }
 
 export async function assertCarouselReturn(view: Bun.WebView, artifacts: string) {

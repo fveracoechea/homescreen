@@ -22,45 +22,65 @@ export type EntryFocus = string | EntryFocusRow;
 
 const controlSelector = "[data-nav-id][data-nav-row]";
 
-export function eligible(node: HTMLElement, root: HTMLElement) {
-  if (!node.isConnected || !root.contains(node) || node.matches(":disabled")) return false;
-  if (node.closest('[hidden], [inert], [aria-disabled="true"], [aria-busy="true"]')) return false;
-  const view = node.ownerDocument.defaultView;
-  for (let ancestor: HTMLElement | null = node; ancestor; ancestor = ancestor.parentElement) {
-    const style = view?.getComputedStyle(ancestor);
-    if (
-      style?.display === "none" ||
-      style?.visibility === "hidden" ||
-      style?.visibility === "collapse"
-    )
-      return false;
-  }
-  return true;
+function visible(node: HTMLElement, visibility: Map<HTMLElement, boolean> | undefined): boolean {
+  const cached = visibility?.get(node);
+  if (cached !== undefined) return cached;
+  const style = node.ownerDocument.defaultView?.getComputedStyle(node);
+  const shown =
+    style?.display !== "none" &&
+    style?.visibility !== "hidden" &&
+    style?.visibility !== "collapse" &&
+    (!node.parentElement || visible(node.parentElement, visibility));
+  visibility?.set(node, shown);
+  return shown;
 }
 
-function controls(root: HTMLElement) {
-  return Array.from(root.querySelectorAll<HTMLElement>(controlSelector)).reduce<Control[]>(
-    (result, node) => {
-      if (eligible(node, root))
-        result.push({
-          node,
-          id: node.dataset.navId ?? "",
-          row: node.dataset.navRow ?? "",
-          action: node.dataset.navAction ?? "",
-          group: node.dataset.navGroup,
-          selected: node.matches('[role="tab"][aria-selected="true"]'),
-          item: node.dataset.navItem,
-          shell: node.dataset.navShell !== undefined,
-        });
-      return result;
-    },
-    [],
-  );
+export function eligible(
+  node: HTMLElement,
+  root: HTMLElement,
+  visibility?: Map<HTMLElement, boolean>,
+) {
+  if (!node.isConnected || !root.contains(node) || node.matches(":disabled")) return false;
+  if (node.closest('[hidden], [inert], [aria-disabled="true"], [aria-busy="true"]')) return false;
+  return visible(node, visibility);
+}
+
+function control(node: HTMLElement): Control {
+  return {
+    node,
+    id: node.dataset.navId ?? "",
+    row: node.dataset.navRow ?? "",
+    action: node.dataset.navAction ?? "",
+    group: node.dataset.navGroup,
+    selected: node.matches('[role="tab"][aria-selected="true"]'),
+    item: node.dataset.navItem,
+    shell: node.dataset.navShell !== undefined,
+  };
+}
+
+function controls(
+  root: HTMLElement,
+  visibility?: Map<HTMLElement, boolean>,
+  selector = controlSelector,
+) {
+  const targets: Control[] = [];
+  for (const node of root.querySelectorAll<HTMLElement>(selector))
+    if (eligible(node, root, visibility)) targets.push(control(node));
+  return targets;
 }
 
 function activeControl(targets: readonly Control[], active: Element | null) {
   const control = active?.closest(controlSelector);
   return targets.find((target) => target.node === control);
+}
+
+function currentControl(root: HTMLElement) {
+  const node = root.ownerDocument.activeElement?.closest<HTMLElement>(controlSelector);
+  if (node?.closest(carousel)) {
+    const railTargets = controls(root);
+    return { active: activeControl(railTargets, node), railTargets };
+  }
+  return { active: node && eligible(node, root) ? control(node) : undefined };
 }
 
 const nearest: ScrollIntoViewOptions = { block: "nearest", inline: "nearest", behavior: "instant" };
@@ -242,10 +262,8 @@ export function ownFocus(root: HTMLElement) {
 
   function record() {
     motion.cancel();
-    const targets = controls(root);
-    const active = activeControl(targets, doc.activeElement);
-    if (active?.node.matches(railEnd) && wrapRail(active.node, targets)) return;
-    updateRailEnd(focusedControl, active, targets);
+    const { active, railTargets } = currentControl(root);
+    if (recordRail(active, railTargets)) return;
     focusedControl = active?.node;
     const section = focusedControl?.closest("section") ?? null;
     if (section !== observedSection) {
@@ -259,10 +277,16 @@ export function ownFocus(root: HTMLElement) {
         focusedControl === directionalReveal?.node ? directionalReveal : undefined,
         pointer,
       );
-    remember(active, targets);
+    remember(active, railTargets);
   }
 
-  function remember(active: Control | undefined, targets: readonly Control[]) {
+  function recordRail(active: Control | undefined, targets: readonly Control[] = []) {
+    if (active?.node.matches(railEnd) && wrapRail(active.node, targets)) return true;
+    updateRailEnd(focusedControl, active, targets);
+    return false;
+  }
+
+  function remember(active: Control | undefined, targets?: readonly Control[]) {
     if (!active || active.shell || path === undefined) return;
     lastContent = active.node;
     const rails = memory.get(path)?.rails ?? new Map<string, string>();
@@ -270,9 +294,16 @@ export function ownFocus(root: HTMLElement) {
     memory.set(path, {
       id: active.id,
       item: active.item,
-      items: [
-        ...new Set(targets.flatMap((target) => (target.item === undefined ? [] : [target.item]))),
-      ],
+      items:
+        active.item === undefined
+          ? []
+          : [
+              ...new Set(
+                (targets ?? controls(root, undefined, `${controlSelector}[data-nav-item]`)).flatMap(
+                  (target) => (target.item === undefined ? [] : [target.item]),
+                ),
+              ),
+            ],
       rails,
     });
   }
@@ -301,7 +332,8 @@ export function ownFocus(root: HTMLElement) {
     const key = event.key;
     if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "ArrowUp" && key !== "ArrowDown")
       return;
-    const targets = controls(root);
+    const visibility = active?.closest(carousel) ? undefined : new Map<HTMLElement, boolean>();
+    const targets = controls(root, visibility);
     const origin = activeControl(targets, active);
     if (!origin) return claimDirectionalFocus(event, active, targets);
     event.preventDefault();
