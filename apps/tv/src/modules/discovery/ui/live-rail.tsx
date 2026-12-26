@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { linkOptions, useLocation, useRouter } from "@tanstack/react-router";
 import { tv } from "tailwind-variants";
-import { ClapperboardIcon, StarIcon, TvIcon } from "lucide-react";
+import { CalendarIcon, ClapperboardIcon, StarIcon, TvIcon } from "lucide-react";
 import { CardLink } from "../../../components/card/card";
 import { CardCorner } from "../../../components/card/card-corner";
 import {
@@ -174,15 +174,21 @@ export function PosterCard(props: PosterCardProps) {
             {item.title}
           </Text>
         </div>
-        <div className="flex items-center gap-3 text-[length:var(--type-body)] leading-normal text-[var(--color-muted)]">
+        <div className="flex items-center gap-4 text-[length:var(--type-card-subtitle)] leading-normal text-[var(--color-muted)]">
           {item.rating !== undefined && (
             <span className="inline-flex items-center gap-1">
-              <StarIcon aria-hidden="true" className="size-4 fill-current text-amber-300" />
+              <StarIcon aria-hidden="true" className="size-[0.9em]" />
               <span className="sr-only">Audience score </span>
               {item.rating.toFixed(1)}
             </span>
           )}
-          {item.year}
+          {item.year && (
+            <span className="inline-flex items-center gap-1">
+              <CalendarIcon aria-hidden="true" className="size-[0.9em]" />
+              <span className="sr-only">Release year </span>
+              {item.year}
+            </span>
+          )}
         </div>
       </div>
     </CardLink>
