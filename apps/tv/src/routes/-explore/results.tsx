@@ -1,4 +1,4 @@
-import { useLocation, useRouter } from "@tanstack/react-router";
+import { useLocation, useRouter, type ParsedLocation } from "@tanstack/react-router";
 import { useLayoutEffect } from "react";
 import type { ExploreFilters } from "@homescreen/contracts/media/main";
 import { Button } from "../../components/button/button";
@@ -17,10 +17,14 @@ interface ResultsProps {
 
 let visit: { key: string | undefined; top: number; id: string } | undefined;
 
+function selectHistoryKey(location: ParsedLocation) {
+  return location.state.__TSR_key;
+}
+
 export function Results(props: ResultsProps) {
   const { items, filters, reset, pending, retry, append } = props;
   const router = useRouter();
-  const key = useLocation().state.__TSR_key;
+  const key = useLocation({ select: selectHistoryKey });
   useLayoutEffect(
     function restoreGrid() {
       const saved = visit;
