@@ -71,7 +71,7 @@ export function createFileHistory() {
   return history;
 }
 
-function browserOwnsClick(event: MouseEvent): boolean {
+export function browserOwnsClick(event: MouseEvent): boolean {
   return (
     event.defaultPrevented ||
     event.button !== 0 ||

@@ -24,7 +24,22 @@ export async function assertDetails(input: AssertDetailsInput) {
   await view.evaluate("document.querySelector('[data-nav-id=trending-movie-693134]').focus()");
   await view.press("Enter");
   await waitFor(view, "document.querySelector('#film-title')!==null");
-  expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("overview");
+  expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("detail-back");
+  expect(
+    await view.evaluate(`(() => {
+      const back = document.activeElement;
+      const button = back.getBoundingClientRect();
+      const poster = document.querySelector('[data-slot="detail-poster"]').getBoundingClientRect();
+      back.style.transition = "none";
+      const focusedColor = getComputedStyle(back).color;
+      back.blur();
+      const restingColor = getComputedStyle(back).color;
+      back.focus();
+      back.style.removeProperty("transition");
+      return Math.abs(button.left - poster.left) < 1 && button.bottom < poster.top &&
+        focusedColor !== restingColor && !document.querySelector('[data-slot="screen-tabs"]');
+    })()`),
+  ).toBe(true);
   expect(await view.evaluate("document.querySelector('[data-nav-id=back-to-films]')===null")).toBe(
     true,
   );
@@ -255,7 +270,7 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
     "(()=>{history.pushState(null,'','?route=%2Fmovies%2Fbad');dispatchEvent(new PopStateEvent('popstate'))})()",
   );
   await waitFor(view, "document.querySelector('h1')?.textContent==='Unable to load movie details'");
-  await view.scrollTo('[data-nav-id="overview"]');
-  await view.click('[data-nav-id="overview"]');
+  await view.scrollTo('[data-nav-id="detail-back"]');
+  await view.click('[data-nav-id="detail-back"]');
   await waitFor(view, "document.querySelector('#home-heading')!==null");
 }

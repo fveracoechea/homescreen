@@ -76,14 +76,24 @@ test("home film links navigate through the fixed-file router to live details and
     expect(root.querySelectorAll('article[data-nav-row="cast"]')).toHaveLength(10);
     expect(root.querySelector('[data-nav-row="cast"]')?.tagName).toBe("ARTICLE");
     expect(root.querySelector('[data-nav-row="cast"] button')).toBeNull();
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+    const back = root.querySelector<HTMLAnchorElement>('[data-nav-id="detail-back"]');
+    expect(document.activeElement).toBe(back);
+    expect(back?.textContent).toContain("Go back");
+    expect(back?.querySelector("svg")).not.toBeNull();
+    expect(root.querySelector('[data-slot="screen-tabs"]')).toBeNull();
     expect(root.querySelector('[data-nav-id="back-to-films"]') === null).toBe(true);
     expect(window.location.pathname).toBe("/desktop/index.html");
-    await act(async () =>
-      root.querySelector<HTMLAnchorElement>('[data-nav-id="overview"]')?.click(),
-    );
+    await act(async () => {
+      const popped = new Promise<void>((resolve) =>
+        fixture.browser.addEventListener("popstate", () => resolve(), { once: true }),
+      );
+      back?.click();
+      await popped;
+    });
     expect(root.querySelector("h1")?.id).toBe("home-heading");
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+    expect(document.activeElement).toBe(
+      root.querySelector('[data-nav-id="trending-movie-1368337"]'),
+    );
     await act(async () =>
       root.querySelector<HTMLAnchorElement>('[data-nav-id="trending-movie-693134"]')?.click(),
     );
@@ -103,8 +113,8 @@ test("movie deep links show US listings without a country selector or external o
   const fixture = await mount(`/movies/693134?region=GB&returnTo=${encodeURIComponent(home)}`);
   const { root } = fixture;
   try {
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
-    expect(root.querySelector("nav a")?.getAttribute("href")).toBe(
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("detail-back");
+    expect(root.querySelector('[data-nav-id="detail-back"]')?.getAttribute("href")).toBe(
       `http://localhost/desktop/index.html?route=${encodeURIComponent(home)}`,
     );
     expect(root.querySelector("#watch-heading")?.textContent).toBe("Where to watch");
@@ -149,7 +159,7 @@ test("unknown and malformed film links offer a useful return", async () => {
       });
       expect(fixture.root.querySelector("h1")?.textContent).toBe("Unable to load movie details");
       expect(fixture.root.querySelector('[data-nav-id="back-to-films"]') === null).toBe(true);
-      expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+      expect(document.activeElement?.getAttribute("data-nav-id")).toBe("detail-back");
     } finally {
       await fixture.dispose();
     }

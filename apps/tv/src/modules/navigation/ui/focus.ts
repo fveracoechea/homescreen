@@ -20,21 +20,7 @@ interface EntryFocusRow {
 
 export type EntryFocus = string | EntryFocusRow;
 
-const passiveFocus = new WeakSet<HTMLElement>();
-const currentScreen = '[data-nav-shell][aria-current="page"]';
-
-export function focusWithoutActivation(target: HTMLElement) {
-  passiveFocus.add(target);
-  try {
-    target.focus({ preventScroll: true });
-  } finally {
-    passiveFocus.delete(target);
-  }
-}
-
-export function activatesOnFocus(target: HTMLElement) {
-  return !passiveFocus.has(target);
-}
+const controlSelector = "[data-nav-id][data-nav-row]";
 
 export function eligible(node: HTMLElement, root: HTMLElement) {
   if (!node.isConnected || !root.contains(node) || node.matches(":disabled")) return false;
@@ -53,22 +39,28 @@ export function eligible(node: HTMLElement, root: HTMLElement) {
 }
 
 function controls(root: HTMLElement) {
-  return Array.from(root.querySelectorAll<HTMLElement>("[data-nav-id][data-nav-row]")).reduce<
-    Control[]
-  >((result, node) => {
-    if (eligible(node, root))
-      result.push({
-        node,
-        id: node.dataset.navId ?? "",
-        row: node.dataset.navRow ?? "",
-        action: node.dataset.navAction ?? "",
-        group: node.dataset.navGroup,
-        selected: node.matches(`[role="tab"][aria-selected="true"], ${currentScreen}`),
-        item: node.dataset.navItem,
-        shell: node.dataset.navShell !== undefined,
-      });
-    return result;
-  }, []);
+  return Array.from(root.querySelectorAll<HTMLElement>(controlSelector)).reduce<Control[]>(
+    (result, node) => {
+      if (eligible(node, root))
+        result.push({
+          node,
+          id: node.dataset.navId ?? "",
+          row: node.dataset.navRow ?? "",
+          action: node.dataset.navAction ?? "",
+          group: node.dataset.navGroup,
+          selected: node.matches('[role="tab"][aria-selected="true"]'),
+          item: node.dataset.navItem,
+          shell: node.dataset.navShell !== undefined,
+        });
+      return result;
+    },
+    [],
+  );
+}
+
+function activeControl(targets: readonly Control[], active: Element | null) {
+  const control = active?.closest(controlSelector);
+  return targets.find((target) => target.node === control);
 }
 
 const nearest: ScrollIntoViewOptions = { block: "nearest", inline: "nearest", behavior: "instant" };
@@ -251,7 +243,7 @@ export function ownFocus(root: HTMLElement) {
   function record() {
     motion.cancel();
     const targets = controls(root);
-    const active = targets.find((target) => target.node === doc.activeElement);
+    const active = activeControl(targets, doc.activeElement);
     if (active?.node.matches(railEnd) && wrapRail(active.node, targets)) return;
     updateRailEnd(focusedControl, active, targets);
     focusedControl = active?.node;
@@ -310,7 +302,7 @@ export function ownFocus(root: HTMLElement) {
     if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "ArrowUp" && key !== "ArrowDown")
       return;
     const targets = controls(root);
-    const origin = targets.find((target) => target.node === active);
+    const origin = activeControl(targets, active);
     if (!origin) return claimDirectionalFocus(event, active, targets);
     event.preventDefault();
     const next = destination(targets, origin, key);
@@ -376,14 +368,14 @@ export function ownFocus(root: HTMLElement) {
   function restoreRouteFocus(targets: readonly Control[], initial: boolean, nextPath: string) {
     const lost =
       lastContent !== undefined && !lastContent.isConnected && doc.activeElement === doc.body;
-    const active = targets.find((target) => target.node === doc.activeElement);
+    const active = activeControl(targets, doc.activeElement);
     const shouldRestore = historyReturn || (!pointer && lost && !active?.shell);
     if (!initial && shouldRestore) {
       const saved = memory.get(nextPath);
       if (saved && !targets.some((target) => target.id === saved.id))
         pendingRestore = { path: nextPath, id: saved.id };
       const target = fallback(targets, memory.get(nextPath));
-      if (target) focusWithoutActivation(target.node);
+      target?.node.focus({ preventScroll: true });
       return target !== undefined;
     }
     return false;
@@ -415,8 +407,8 @@ export function ownFocus(root: HTMLElement) {
       let restored = false;
       if (entry && !historyReturn) {
         if (rowEntry && !initial) scrollToTop();
-        if (!rowEntry || !doc.activeElement?.matches(currentScreen))
-          focusWithoutActivation(entry.node);
+        if (!rowEntry || !activeControl(targets, doc.activeElement)?.shell)
+          entry.node.focus({ preventScroll: true });
       } else restored = restoreRouteFocus(targets, initial, nextPath);
       record();
       const resetScroll = entry ? !rowEntry : !initial;

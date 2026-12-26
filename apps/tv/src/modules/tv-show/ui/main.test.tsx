@@ -330,7 +330,7 @@ test("live TV cards open internal details and Back restores the selected categor
     await act(async () => link?.click());
     await flush();
     expect(page.root.querySelector("#show-title")?.textContent).toBe("Live series");
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("detail-back");
     await act(async () => {
       page.browser.history.back();
       await page.browser.happyDOM.whenAsyncComplete();
@@ -350,12 +350,13 @@ test("live TV cards open internal details and Back restores the selected categor
       page.root.querySelector<HTMLAnchorElement>('[data-nav-id="popular-tv-22"]')?.click(),
     );
     await flush();
-    await act(async () =>
-      page.root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]')?.click(),
-    );
+    await act(async () => {
+      page.root.querySelector<HTMLAnchorElement>('[data-nav-id="detail-back"]')?.click();
+      await page.browser.happyDOM.whenAsyncComplete();
+    });
     await flush();
     expect(page.root.querySelector("#popular-tab-tv")?.getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("popular-tv-22");
   } finally {
     await page.dispose();
     wire.mockRestore();
@@ -400,7 +401,7 @@ test("TV details always use US availability and retain the Home return location"
     expect(regions).toEqual(["US"]);
     expect(page.root.querySelector('[data-nav-row="watch-region"]')).toBeNull();
     expect(page.root.textContent).not.toContain("GB Stream");
-    expect(page.root.querySelector('nav [data-nav-id="overview"]')?.getAttribute("href")).toContain(
+    expect(page.root.querySelector('[data-nav-id="detail-back"]')?.getAttribute("href")).toContain(
       "popular%3Dtv",
     );
   } finally {
@@ -418,7 +419,10 @@ test("TV loading and failure retain shell navigation and expose a working retry"
   try {
     expect(page.root.querySelector('[aria-label="Loading TV details"]') !== null).toBe(true);
     expect(page.root.querySelectorAll('[aria-busy="true"] [data-nav-id]')).toHaveLength(0);
-    expect(page.root.querySelectorAll("nav a")).toHaveLength(2);
+    expect(page.root.querySelector('[data-slot="screen-tabs"]')).toBeNull();
+    expect(page.root.querySelector('[data-nav-id="detail-back"]')?.textContent).toContain(
+      "Go back",
+    );
     pending.resolve(new Response("Unavailable", { status: 503 }));
     await flush();
     expect(page.root.querySelector('[role="alert"]')?.textContent).toContain(
@@ -459,7 +463,7 @@ test("unknown TV deep links retain an actionable home recovery", async () => {
   try {
     expect(root.querySelector("h1")?.textContent).toBe("Unable to load TV details");
     await act(async () =>
-      root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]')?.click(),
+      root.querySelector<HTMLAnchorElement>('[data-nav-id="detail-back"]')?.click(),
     );
     await flush();
     await flush();

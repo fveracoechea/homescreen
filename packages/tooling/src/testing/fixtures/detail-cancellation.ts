@@ -196,7 +196,7 @@ async function assertLeaving(input: DetailCheckInput<"leave" | "shared">) {
     await waitFor({ view, expression: `document.querySelector('#detail-observer ${loading}')` });
   await inspectErrors({ view, retry: title.retry });
   const leaving = performance.now();
-  await view.evaluate("document.querySelector('[data-nav-id=overview]').click()");
+  await view.evaluate("document.querySelector('[data-nav-id=detail-back]').click()");
   await waitFor({
     view,
     expression: `document.querySelector('#home-heading') && !document.querySelector('main ${loading}')`,
@@ -228,7 +228,7 @@ async function assertFailure(input: DetailCheckInput<Failure>) {
   await passRecoveryInterval(view);
   if (outcome !== "outage") {
     expect(upstream.events.starts).toBe(1);
-    await view.evaluate("document.querySelector('[data-nav-id=overview]').click()");
+    await view.evaluate("document.querySelector('[data-nav-id=detail-back]').click()");
     await waitFor({ view, expression: "document.querySelector('#home-heading')" });
     await view.evaluate("history.back()");
     await waitFor({ view, expression: retry });

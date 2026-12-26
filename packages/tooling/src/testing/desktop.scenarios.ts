@@ -70,9 +70,11 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
         "Preview YouTube",
       );
       await view.press("Tab", { modifiers: ["Shift"] });
-      expect(await view.evaluate("document.activeElement?.textContent.trim()")).toBe("Home");
+      expect(await view.evaluate("document.activeElement?.dataset.navId")).toBe("screen-tabs");
       expect(
-        await view.evaluate("getComputedStyle(document.querySelector('nav')).outlineColor"),
+        await view.evaluate(
+          "getComputedStyle(document.querySelector('[role=toolbar]')).outlineColor",
+        ),
       ).toBe("rgb(136, 192, 208)");
       await view.press("ArrowRight");
       await heading("Settings");
@@ -80,7 +82,7 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       expect(
         await view.evaluate(`(() => {
           const link = getComputedStyle(document.activeElement);
-          const nav = getComputedStyle(document.querySelector('nav'));
+           const nav = getComputedStyle(document.querySelector('[role=toolbar]'));
           return {
             linkOutline: link.outlineStyle,
             linkDecoration: link.textDecorationLine,
@@ -90,13 +92,15 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
         })()`),
       ).toEqual({
         linkOutline: "none",
-        linkDecoration: "underline",
+        linkDecoration: "none",
         navOutline: "solid",
         navColor: "rgb(136, 192, 208)",
       });
       await view.press("Tab");
       expect(
-        await view.evaluate("getComputedStyle(document.querySelector('nav')).outlineColor"),
+        await view.evaluate(
+          "getComputedStyle(document.querySelector('[role=toolbar]')).outlineColor",
+        ),
       ).toBe("rgba(0, 0, 0, 0)");
       await view.press("Tab", { modifiers: ["Shift"] });
       await view.press("ArrowLeft");

@@ -104,7 +104,12 @@ export const scenarios = [1920, 2560].map((width): BrowserScenario => ({
             window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
           })()`);
         await waitFor(view, "document.querySelector('[data-nav-row=popular]')");
-        await view.evaluate("document.querySelectorAll('[data-nav-row=popular]')[2].click()");
+        const previousCard = await view.evaluate(`(() => {
+          const card = document.querySelectorAll('[data-nav-row=popular]')[2];
+          card.focus();
+          card.click();
+          return card.dataset.navId;
+        })()`);
         await waitFor(view, "document.querySelector('[aria-label=\"Loading movie details\"]')");
         expect(
           await view.evaluate(
@@ -144,10 +149,13 @@ export const scenarios = [1920, 2560].map((width): BrowserScenario => ({
         ).toBe("none");
         await view.evaluate(`(()=>{
             window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
-            document.querySelector('[data-nav-id=overview]').click();
+            document.querySelector('[data-nav-id=detail-back]').click();
           })()`);
         await waitFor(view, "document.querySelector('#home-heading')");
-        expect(await view.evaluate("scrollY")).toBe(0);
+        await waitFor(
+          view,
+          `document.activeElement.dataset.navId === ${JSON.stringify(previousCard)}`,
+        );
       },
     };
   },

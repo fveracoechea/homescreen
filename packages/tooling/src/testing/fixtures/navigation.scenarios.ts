@@ -76,7 +76,7 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
   await waitFor(view, "window.detailRequests.films === 2");
   await view.evaluate("window.releaseFilm()");
   await waitFor(view, "document.querySelector('#film-title')");
-  await view.evaluate("document.querySelector('[data-nav-id=overview]').click()");
+  await view.evaluate("document.querySelector('[data-nav-id=detail-back]').click()");
   await waitFor(view, `document.querySelector(${JSON.stringify(show)})`);
 
   await view.evaluate(`document.querySelector(${JSON.stringify(show)}).focus()`);
@@ -316,7 +316,7 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
     await focused(view, "back-to-top");
     await focusVisible(view);
     await view.press("Enter");
-    await focused(view, "overview");
+    await focused(view, "screen-tabs");
     await waitFor(view, "scrollY===0");
     await Bun.write(`${artifacts}/back-to-top-${motion}.png`, await view.screenshot());
   }
@@ -470,14 +470,18 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.press("Enter");
   await waitFor(view, "document.querySelector('#film-title')!==null");
   expect(await view.evaluate(`${wallpaperElement}===null`)).toBe(true);
-  await focused(view, "overview");
-  await view.evaluate("history.back()");
+  await focused(view, "detail-back");
+  await view.press("Enter");
   await focused(view, "trending-movie-693134");
   expect(await view.evaluate(wallpaper)).toBe(initialWallpaper);
-  await view.evaluate("document.querySelector('[data-nav-id=overview]').focus()");
+  await view.press("ArrowUp");
+  await focused(view, "trending-tab-today");
+  await view.press("ArrowUp");
+  await focused(view, JSON.stringify(["youtube.leanback.v4", "preview"]));
+  await view.press("ArrowUp");
   await view.evaluate("window.scrollTo({top:0,behavior:'instant'})");
   await Bun.write(`${artifacts}/navigation-directional-start.png`, await view.screenshot());
-  await focused(view, "overview");
+  await focused(view, "screen-tabs");
   await view.press("ArrowLeft");
   await focused(view, "overview");
   await view.press("ArrowRight");
@@ -507,7 +511,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await Bun.write(`${artifacts}/navigation-film-rail.png`, await view.screenshot());
   await view.press("Enter");
   await waitFor(view, "document.querySelector('h1')?.textContent==='The Body'");
-  await focused(view, "overview");
+  await focused(view, "detail-back");
   await view.press("ArrowDown");
   await focused(view, "video-wl7uj7n7DoY");
   await focusVisible(view);
@@ -776,8 +780,8 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   );
   await focused(view, "add-apps");
   await view.press("Tab", { modifiers: ["Shift"] });
-  await waitFor(view, "document.querySelector('h1')?.textContent==='Settings'");
-  await focused(view, "settings");
+  await focused(view, "screen-tabs");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Edit pinned apps'");
   await click(view, "nav a");
   await focused(view, "overview");
   await view.press("ArrowRight");
@@ -787,6 +791,7 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
     "(()=>{history.pushState(null,'','?route=%2Fmissing');window.dispatchEvent(new PopStateEvent('popstate'))})()",
   );
   await waitFor(view, "document.querySelector('h1')?.textContent==='Screen not found'");
+  await focused(view, "screen-tabs");
   await view.press("ArrowLeft");
   await focused(view, "overview");
   await view.press("Enter");

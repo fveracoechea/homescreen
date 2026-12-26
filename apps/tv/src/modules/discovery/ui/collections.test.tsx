@@ -116,13 +116,14 @@ test("Home defaults, category URLs and detail return links work without URLSearc
     expect(root.textContent).toContain("First aired");
     expect(root.querySelector('[data-nav-id="back-to-films"]')).toBeNull();
     await act(async () => {
-      const home = root.querySelector<HTMLAnchorElement>('nav [data-nav-id="overview"]');
-      home?.focus();
-      home?.click();
+      root.querySelector<HTMLAnchorElement>('[data-nav-id="detail-back"]')?.click();
+      await browser.happyDOM.whenAsyncComplete();
     });
     expect(root.querySelector("h1")?.id).toBe("home-heading");
     expect(root.querySelector("#popular-tab-tv")?.getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(root.querySelector('nav [aria-current="page"]'));
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe(
+      show.getAttribute("data-nav-id"),
+    );
   } finally {
     if (size) Object.defineProperty(paramsPrototype, "size", size);
     await act(async () => rootView.unmount());

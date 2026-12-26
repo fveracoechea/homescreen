@@ -74,8 +74,9 @@ test.each(["/", "/settings", "/favorites", "/movies/693134", "/tv/213375", "/mis
       expect(button?.textContent).toContain("Go back to the top");
       button?.focus();
       await act(async () => button?.click());
+      const detail = path.startsWith("/movies/") || path.startsWith("/tv/");
       expect(document.activeElement?.getAttribute("data-nav-id")).toBe(
-        path === "/settings" ? "settings" : "overview",
+        detail ? "detail-back" : "screen-tabs",
       );
       expect(scroll).toHaveBeenLastCalledWith({ top: 0, left: 0, behavior: "instant" });
       expect(window.location.href).toBe(location);
@@ -145,7 +146,9 @@ test("directional focus switches screens and stays in the navigation tabs", asyn
   }
 
   try {
-    page.root.querySelector<HTMLElement>('[data-nav-id="overview"]')?.focus();
+    await act(async () => move("ArrowUp"));
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("screen-tabs");
+    expect(page.root.querySelector("h1")?.id).toBe("home-heading");
     await act(async () => move("ArrowRight"));
     expect(page.root.querySelector("h1")?.textContent).toBe("Settings");
     expect(document.activeElement?.getAttribute("aria-current")).toBe("page");
@@ -154,7 +157,8 @@ test("directional focus switches screens and stays in the navigation tabs", asyn
     await act(async () => move("ArrowDown"));
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("add-apps");
     await act(async () => move("ArrowUp"));
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("screen-tabs");
+    expect(page.root.querySelector("h1")?.textContent).toBe("Settings");
 
     await act(async () => move("ArrowLeft"));
     expect(page.root.querySelector("h1")?.id).toBe("home-heading");
@@ -164,6 +168,31 @@ test("directional focus switches screens and stays in the navigation tabs", asyn
     await page.close();
   }
 });
+
+test.each(["ArrowLeft", "ArrowRight", "Enter", " ", "click"])(
+  "%s on the screen list activates Home when no screen is selected",
+  async (input) => {
+    const page = await mount("/unknown");
+    try {
+      const list = page.root.querySelector<HTMLElement>('[role="toolbar"]');
+      list?.focus();
+      expect(document.activeElement).toBe(list);
+      expect(list?.querySelector("[aria-current]")).toBeNull();
+
+      await act(async () => {
+        if (input === "click") list?.click();
+        else
+          list?.dispatchEvent(
+            new window.KeyboardEvent("keydown", { key: input, bubbles: true, cancelable: true }),
+          );
+      });
+      expect(page.root.querySelector("h1")?.id).toBe("home-heading");
+      expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+    } finally {
+      await page.close();
+    }
+  },
+);
 
 test("unknown routes preserve Home and Settings navigation", async () => {
   const page = await mount("/unknown");
