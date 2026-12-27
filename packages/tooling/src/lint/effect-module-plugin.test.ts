@@ -1,7 +1,20 @@
 import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import config from "../../../../.oxlintrc.json";
 
 const root = Bun.fileURLToPath(new URL("../../../../", import.meta.url));
+const oxlint = Bun.fileURLToPath(
+  new URL("./bin/oxlint", import.meta.resolve("oxlint/package.json")),
+);
+const fixtureConfig = JSON.stringify({
+  ...config,
+  jsPlugins: config.jsPlugins.map((plugin) => ({
+    ...plugin,
+    specifier: join(root, plugin.specifier),
+  })),
+});
 const weatherService = `
 import { Context, type Effect } from "effect";
 
@@ -11,15 +24,17 @@ export class Weather extends Context.Service<Weather, { readonly hourly: () => E
 `;
 
 async function lintModule(files: Record<string, string>, entry: string) {
-  const directory = await mkdtemp(`${root}apps/server/src/modules/effect-shape-`);
+  const directory = await mkdtemp(join(tmpdir(), "homescreen-effect-shape-"));
+  const module = "apps/server/src/modules/effect-shape";
   try {
+    await Bun.write(join(directory, ".oxlintrc.json"), fixtureConfig);
     for (const [name, source] of Object.entries(files)) {
-      await Bun.write(`${directory}/${name}`, source);
+      await Bun.write(join(directory, module, name), source);
     }
     const lint = Bun.spawn(
-      [process.execPath, "run", "lint", "--format=agent", `${directory}/${entry}`],
+      [process.execPath, oxlint, "--threads=1", "-A", "all", "--format=agent", join(module, entry)],
       {
-        cwd: root,
+        cwd: directory,
         stdout: "pipe",
         stderr: "pipe",
       },

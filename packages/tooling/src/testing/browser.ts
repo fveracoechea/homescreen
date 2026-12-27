@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { buildDesktop } from "../build/build";
 import { StaticMedia } from "../build/static-media";
 import { runIsolated } from "./process";
@@ -122,25 +122,24 @@ export async function runBrowserSuite(signal?: AbortSignal) {
   await mkdir("/tmp/opencode", { recursive: true });
   const directory = await mkdtemp("/tmp/opencode/homescreen-browser-");
   console.log(`Browser evidence: ${directory}`);
-  await buildDesktop();
-  const file = Bun.pathToFileURL(`${process.cwd()}/apps/tv/dist/index.html`).href;
-  for (const [name, suffix] of [
+  const desktop = `${directory}/desktop`;
+  await buildDesktop(desktop);
+  const file = Bun.pathToFileURL(`${desktop}/index.html`).href;
+  const cases: CaseInput[] = [
     ["overview", ""],
     ["settings", "?route=%2Fsettings"],
     ["unknown", "?route=%2Fmissing"],
-  ]) {
-    const result = await runCase({
-      kind: "product",
-      url: file + suffix,
-      directory: `${directory}/${name}`,
-      signal,
-    });
-    if (result.exit !== 0 || result.timedOut)
-      throw new Error(`Product browser scenario failed. See ${directory}/${name}`);
-  }
+  ].map(([name, suffix]) => ({
+    kind: "product",
+    url: `${file}${suffix}`,
+    directory: `${directory}/${name}`,
+    signal,
+  }));
+
   for (const fixture of fixtures) {
+    signal?.throwIfAborted();
     await validateFixturePath(fixture.source, "browser");
-    const output = `${directory}/${fixture.kind}/page`;
+    const output = `${directory}/fixtures/${fixture.source}`;
     const result = await Bun.build({
       entrypoints: [fixture.source],
       outdir: output,
@@ -154,14 +153,14 @@ export async function runBrowserSuite(signal?: AbortSignal) {
     });
     if (!result.success) throw new Error("Browser fixture build failed");
     await Bun.write(`${output}/index.html`, Bun.file("apps/tv/index.html"));
-    await Bun.write(`${output}/styles.css`, Bun.file("apps/tv/dist/styles.css"));
+    await Bun.write(`${output}/styles.css`, Bun.file(`${desktop}/styles.css`));
     await StaticMedia.copy(output);
     const registered =
       fixture.kind === "scenario"
         ? declarations.filter(({ scenario }) => scenario.source === fixture.source)
         : [{ module: "", scenario: { name: fixture.kind } }];
     for (const entry of registered) {
-      const scenario = await runCase({
+      cases.push({
         kind: fixture.kind,
         url: Bun.pathToFileURL(`${output}/index.html`).href,
         directory: `${directory}/${entry.scenario.name}/run`,
@@ -171,10 +170,27 @@ export async function runBrowserSuite(signal?: AbortSignal) {
             : undefined,
         signal,
       });
-      if (scenario.exit !== 0 || scenario.timedOut)
-        throw new Error(`Browser fixture failed. See ${directory}/${entry.scenario.name}`);
     }
   }
+
+  const [, failures] = await Effect.runPromise(
+    Effect.partition(
+      cases,
+      (input) =>
+        Effect.tryPromise({
+          try: async () => {
+            const result = await runCase(input);
+            if (result.exit !== 0 || result.timedOut)
+              throw new Error(`Browser case exited with status ${result.exit}`);
+          },
+          catch: (cause) => new Error(`Browser case failed. See ${input.directory}`, { cause }),
+        }),
+      { concurrency: 2 },
+    ),
+  );
+  signal?.throwIfAborted();
+  if (failures.length)
+    throw new AggregateError(failures, `${failures.length} browser cases failed`);
   console.log(`Passed app browser scenarios. Evidence: ${directory}`);
 }
 
