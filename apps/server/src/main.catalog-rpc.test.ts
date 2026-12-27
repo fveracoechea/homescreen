@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { DateTime, Effect, Layer } from "effect";
+import { TestClock } from "effect/testing";
 import { getResponse, type HttpHandler } from "msw";
 import { http, HttpResponse } from "msw/http";
-import { mediaHttp, readRpcSuccess } from "./media-http.test-helper";
+import { EffectTest } from "./lib/effect-test";
+import { mediaHttp, mediaWebHandler, readRpcSuccess } from "./media-http.test-helper";
 
 const request = mediaHttp({ token: "catalog-test-token" });
 const upstream: HttpHandler[] = [];
@@ -50,7 +53,7 @@ test("Explore filters and orders all TV search matches before taking 24 titles",
           return {
             id,
             name: `Night ${id}`,
-            first_air_date: `2026-01-${String(id).padStart(2, "0")}`,
+            first_air_date: `2020-01-${String(id).padStart(2, "0")}`,
             genre_ids: [id === 28 ? 35 : 18],
             vote_average: 8.25,
             adult: id === 27,
@@ -89,6 +92,7 @@ test("Explore carries a movie genre and release ordering across upstream page bo
         results: Array.from({ length: page === 3 ? 3 : 20 }, (_, i) => ({
           id: 20 * (page - 1) + i + 1,
           title: "Action",
+          release_date: "2020-01-01",
         })),
       });
     }),
@@ -114,6 +118,7 @@ test("Explore fills the first page when TMDB repeats a movie across pages", asyn
         results: Array.from({ length: first ? 20 : 5 }, (_, i) => ({
           id: (first ? 1 : 20) + i,
           title: "Movie",
+          release_date: "2020-01-01",
         })),
       });
     }),
@@ -124,6 +129,58 @@ test("Explore fills the first page when TMDB repeats a movie across pages", asyn
   expect(result).toHaveProperty("items.23.id", 24);
   expect(result).toHaveProperty("total", 24);
 });
+
+test.each([
+  { kind: "movie", query: "" },
+  { kind: "tv", query: "" },
+  { kind: "movie", query: "Title" },
+  { kind: "tv", query: "Title" },
+])(
+  "Explore only returns released titles for $kind with query '$query'",
+  async ({ kind, query }) => {
+    const today = "2026-01-01";
+    const dateField = kind === "movie" ? "release_date" : "first_air_date";
+    const titleField = kind === "movie" ? "title" : "name";
+    const mode = query ? "search" : "discover";
+    upstream.push(
+      http.get(`https://api.themoviedb.org/3/${mode}/${kind}`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        const cutoff = kind === "movie" ? "primary_release_date.lte" : "first_air_date.lte";
+        expect(params.get(cutoff)).toBe(query ? null : today);
+        const dates = ["2020-01-01", today, "9999-12-31", undefined, "", "2020-02-30"];
+        return HttpResponse.json({
+          total_pages: 1,
+          total_results: dates.length,
+          results: dates.map((date, index) => ({
+            id: index + 1,
+            [titleField]: `Title ${index + 1}`,
+            [dateField]: date,
+          })),
+        });
+      }),
+    );
+    const { call, dispose } = mediaWebHandler({ token: "catalog-test-token" });
+    try {
+      const response = await EffectTest.run({
+        layer: Layer.empty,
+        effect: Effect.gen(function* () {
+          yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(today)));
+          return yield* call({
+            tag: "Explore",
+            payload: { kind, query, genre: 0, sort: "popularity", page: 1 },
+          });
+        }),
+      });
+      const result = await readRpcSuccess(response);
+      expect(result).toHaveProperty("total", 2);
+      expect(result).toHaveProperty("items.length", 2);
+      expect(result).toHaveProperty("items.0.id", 1);
+      expect(result).toHaveProperty("items.1.id", 2);
+    } finally {
+      await dispose();
+    }
+  },
+);
 
 test("Catalog defaults to twenty non-adult weekly trending movies", async () => {
   upstream.push(

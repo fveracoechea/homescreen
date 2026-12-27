@@ -1,4 +1,4 @@
-import { Cache, Effect, Schema } from "effect";
+import { Cache, DateTime, Effect, Option, Schema } from "effect";
 import {
   ExploreOutput,
   explorePageSize,
@@ -31,13 +31,19 @@ export const exploreRead = Effect.fnUntraced(function* (tmdb: Tmdb["Service"]) {
             ? item.first_air_date
             : "release_date" in item
               ? item.release_date
-              : "";
+              : undefined;
+        if (
+          !date ||
+          date > input.releasedThrough ||
+          !Option.contains(Option.map(DateTime.make(date), DateTime.formatIsoDateUtc), date)
+        )
+          return [];
         return [
           {
             ...cardFields({ ...item, title, release_date: date }),
             kind: input.kind,
             trailer: null,
-            date: date ?? "",
+            date,
             popularity: item.popularity ?? 0,
             genres: item.genre_ids ?? [],
           },
@@ -51,13 +57,14 @@ export const exploreRead = Effect.fnUntraced(function* (tmdb: Tmdb["Service"]) {
   return Effect.fn("MediaCatalog.explore")(
     function* (input: Input) {
       const query = input.query.trim();
+      const releasedThrough = DateTime.formatIsoDateUtc(yield* DateTime.now);
       const end = input.page * explorePageSize;
       const offset = end - explorePageSize;
       const filters = query
         ? { ...input, query, genre: 0, sort: "popularity" as const }
         : { ...input, query };
       function load(page: number) {
-        return Cache.get(pages, { ...filters, page });
+        return Cache.get(pages, { ...filters, page, releasedThrough });
       }
 
       const first = yield* load(1);

@@ -79,6 +79,7 @@
       rgba(var(--color-ink-rgb), 0) 65%,
       rgba(var(--color-ink-rgb), 0.35) 100%
     );
+    --type-label: 1.25rem;
     --type-caption: 1.35rem;
     --type-body: 1.6rem;
     --type-card-title: 1.65rem;
@@ -110,7 +111,7 @@
     --color-panel-hover: #434c5e;
     --color-control-track: #252a34;
     --color-text: #eceff4;
-    --color-muted: #d8dee9;
+    --color-muted: #b9c2d1;
     --color-focus: #88c0d0;
     --color-border: #69788f;
     --color-error: #e9a5ab;
