@@ -11,7 +11,8 @@ import { createProfileCommands, profileSchemaCommand } from "./plan-command";
 
 export function createCommand<R>(webOsLayer: (host: string) => Layer.Layer<WebOs, never, R>) {
   const host = Flag.String("host").pipe(
-    Flag.withDescription("OpenSSH host alias or hostname"),
+    Flag.withDescription("OpenSSH host alias or hostname (or set HOMESCREEN_TV_HOST)"),
+    Flag.withFallbackConfig(Config.String("HOMESCREEN_TV_HOST")),
     Flag.filter(
       (value) => /^[a-z\d][a-z\d._-]{0,252}$/i.test(value),
       () => "Use an OpenSSH host alias or hostname.",
