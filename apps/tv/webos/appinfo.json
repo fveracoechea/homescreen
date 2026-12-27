@@ -5,6 +5,7 @@
   "type": "web",
   "main": "index.html",
   "title": "Homescreen",
+  "appCategory": ["home"],
   "icon": "icon.png",
   "resolution": "1920x1080"
 }
