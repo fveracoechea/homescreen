@@ -73,6 +73,11 @@ interface StatusInput extends DnsObservations {
   readonly recordRebootBaseline: boolean;
 }
 
+interface ReadUpdateStatusInput extends DnsObservations {
+  readonly device: WebOsDevice;
+  readonly settings: ReadonlyArray<ReviewedOperation>;
+}
+
 interface RestoreOperation {
   readonly setting: typeof SettingPath.Type;
   readonly current: boolean;
@@ -167,10 +172,9 @@ export const makeRecovery = Effect.gen(function* () {
   });
 
   const readUpdateStatus = Effect.fn("TvProfile.readUpdateStatus")(function* (
-    device: WebOsDevice,
-    settings: ReadonlyArray<ReviewedOperation>,
-    { dns, externalDns }: DnsObservations,
+    input: ReadUpdateStatusInput,
   ) {
+    const { device, settings, dns, externalDns } = input;
     const observedAutoUpdate = settings.find(({ setting }) => setting === "autoUpdate");
     const autoUpdate =
       observedAutoUpdate?.observation ??
@@ -201,7 +205,7 @@ export const makeRecovery = Effect.gen(function* () {
   });
 
   const status = Effect.fn("TvProfile.status")(function* (input: StatusInput) {
-    const { profile, recordRebootBaseline } = input;
+    const { profile, recordRebootBaseline, dns, externalDns } = input;
     const device = yield* webOs.identify;
     const writer = recordRebootBaseline ? yield* (yield* journal.writer)(device) : null;
     const state = writer?.state ?? (yield* journal.read(device));
@@ -215,7 +219,7 @@ export const makeRecovery = Effect.gen(function* () {
       blocked: operation.blocked || (operation.required && operation.current !== operation.desired),
     }));
     const blocked = operations.some(({ blocked }) => blocked);
-    const updates = yield* readUpdateStatus(device, settings, input);
+    const updates = yield* readUpdateStatus({ device, settings, dns, externalDns });
     const reboot =
       writer && !blocked
         ? yield* recordReboot(device, writer, beforeBoot, operations)
