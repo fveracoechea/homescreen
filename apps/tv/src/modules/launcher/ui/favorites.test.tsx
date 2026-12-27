@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Favorites, Picker } from "./favorites";
 import { PinnedApps, type InventoryState } from "../pinned-apps/main";
 import type { Favorite } from "../schemas";
@@ -27,10 +28,19 @@ async function editor(input: EditorFixture) {
   if (favorites) browser.localStorage.setItem(key, JSON.stringify({ version: 1, favorites }));
   const root = document.createElement("div");
   const rootView = createRoot(root);
+  const client = new QueryClient();
   document.body.append(root);
   try {
     await act(async () =>
-      rootView.render(inventory ? <Picker inventory={inventory} /> : <Favorites />),
+      rootView.render(
+        inventory ? (
+          <QueryClientProvider client={client}>
+            <Picker inventory={inventory} />
+          </QueryClientProvider>
+        ) : (
+          <Favorites />
+        ),
+      ),
     );
     await run(root, browser, async () => {
       await act(async () => rootView.render(null));
@@ -38,6 +48,7 @@ async function editor(input: EditorFixture) {
     });
   } finally {
     await act(async () => rootView.unmount());
+    client.clear();
     await browser.happyDOM.close();
   }
 }
