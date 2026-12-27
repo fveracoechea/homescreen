@@ -1,5 +1,7 @@
-import { systemSettings } from "../ssh/main";
+import { Ssh } from "../ssh/main";
 import type { SettingName } from "./schemas";
+
+const { systemSettings } = Ssh;
 
 const privacySettings = {
   promotions: systemSettings.homePromotion,

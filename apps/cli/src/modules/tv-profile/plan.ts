@@ -1,5 +1,5 @@
 import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
-import { nativePrivacySetting, SettingName, type WebOsDevice } from "../web-os/main";
+import { WebOs, type SettingName, type WebOsDevice } from "../web-os/main";
 import { privacyPreferences } from "./privacy";
 import type { Profile } from "./schemas";
 
@@ -9,7 +9,7 @@ export type Preference = Pick<ReviewedOperation, "setting" | "desired" | "requir
 
 export interface PlanOperation {
   readonly setting: `privacy.${Setting}`;
-  readonly nativeSetting: ReturnType<typeof nativePrivacySetting>;
+  readonly nativeSetting: ReturnType<typeof WebOs.nativePrivacySetting>;
   readonly current: boolean | null;
   readonly desired: boolean;
   readonly required: boolean;
@@ -48,7 +48,7 @@ export function preferences(profile: Profile): Preference[] {
 function describe(operation: ReviewedOperation, history: RecoverySettings): PlanOperation {
   const { setting, desired, required, observation } = operation;
   const name = `privacy.${setting}` as const;
-  const nativeSetting = nativePrivacySetting(setting);
+  const nativeSetting = WebOs.nativePrivacySetting(setting);
   if (observation.status !== "available") {
     return {
       setting: name,

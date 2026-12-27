@@ -2,11 +2,10 @@ import { Context, Layer, type Effect, type Redacted } from "effect";
 import { Ssh } from "../ssh/main";
 import type { InspectionFailed, SettingWriteFailed } from "./errors";
 import { make } from "./make";
+import { nativePrivacySetting } from "./privacy";
 import type { PerformanceObservation, SettingName, SettingObservation } from "./schemas";
 
 export { InspectionFailed, SettingWriteFailed } from "./errors";
-
-export { nativePrivacySetting } from "./privacy";
 
 export { PerformanceObservation, SettingName, SettingObservation } from "./schemas";
 
@@ -74,6 +73,8 @@ export interface WebOsSettingObservation {
 }
 
 export class WebOs extends Context.Service<WebOs, WebOsShape>()("homescreen/modules/web-os/WebOs") {
+  static readonly nativePrivacySetting = nativePrivacySetting;
+
   static readonly layerNoDeps = Layer.effect(this, make);
 
   static readonly layer = (host: string) => WebOs.layerNoDeps.pipe(Layer.provide(Ssh.layer(host)));
