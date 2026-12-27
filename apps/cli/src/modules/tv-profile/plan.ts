@@ -1,13 +1,14 @@
 import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
-import { SettingName, type WebOsDevice } from "../web-os/main";
+import { PrivacySettingName, WebOs, type SettingName, type WebOsDevice } from "../web-os/main";
 import type { Profile } from "./schemas";
+import { settingPath, type SettingPath } from "./setting-path";
 
 export type Setting = typeof SettingName.Type;
 
 export type Preference = Pick<ReviewedOperation, "setting" | "desired" | "required">;
 
 export interface PlanOperation {
-  readonly setting: `privacy.${Setting}`;
+  readonly setting: typeof SettingPath.Type;
   readonly current: boolean | null;
   readonly desired: boolean;
   readonly required: boolean;
@@ -41,7 +42,7 @@ export interface Plan {
 
 export function preferences(profile: Profile): Preference[] {
   const managed: Preference[] = [];
-  for (const setting of SettingName.literals) {
+  for (const setting of PrivacySettingName.literals) {
     const preference = profile.privacy?.[setting];
     if (preference === undefined) continue;
     managed.push({
@@ -50,12 +51,21 @@ export function preferences(profile: Profile): Preference[] {
       required: typeof preference !== "boolean" && preference.required,
     });
   }
+  for (const { target, setting, scope } of WebOs.preloadSettings) {
+    const preference = profile.preloading?.[target];
+    if (preference === undefined) continue;
+    managed.push({
+      setting,
+      desired: false,
+      required: typeof preference !== "boolean" && preference.required && scope === "runtime",
+    });
+  }
   return managed;
 }
 
 function describe(operation: ReviewedOperation, history: RecoverySettings): PlanOperation {
   const { setting, desired, required, observation } = operation;
-  const name = `privacy.${setting}` as const;
+  const name = settingPath(setting);
   if (observation.status !== "available") {
     return {
       setting: name,

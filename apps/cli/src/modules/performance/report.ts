@@ -83,6 +83,16 @@ function shareable(input: ReportInput) {
           baselineSystem: baseline.observation.system,
         }
       : null,
+    preloading: {
+      current: current.observation.preloadSummary ?? null,
+      baseline: baseline?.observation.preloadSummary ?? null,
+      limits: [
+        "Unsupported means Homescreen has no recognized control for that target.",
+        "Runtime and persistent settings do not establish whether an app stopped.",
+        "App Manager does not account for all OS processes or background services.",
+        "A persistent entry does not establish behavior after reboot.",
+      ],
+    },
     metrics: metrics.map(([metric, unit]) => {
       const value = now[metric];
       if (!before) return { metric, unit, current: value };
@@ -129,6 +139,7 @@ function format(input: ReportInput) {
     ...formatInventory("Current", input.current.observation),
     ...(input.baseline ? formatInventory("Baseline", input.baseline.observation) : []),
     ...(report.saved ? ["Snapshot saved."] : []),
+    ...report.preloading.limits,
     "Resource use is not a measurement of startup or interaction latency.",
   ].join("\n");
 }
@@ -147,6 +158,12 @@ function formatInventory(label: string, observation: PerformanceObservation) {
       return `  ${appId}: ${enabled ? "enabled" : "disabled"}, ${permission}`;
     }) ?? ["  unavailable"]),
     ...(policies?.length === 0 ? ["  none"] : []),
+    `${label} reviewed preload targets:`,
+    ...(observation.preloadSummary?.map((entry) => {
+      const flag = (value: boolean | null) =>
+        value === null ? "unavailable" : value ? "yes" : "no";
+      return `  ${entry.target}: ${entry.control}; runtime enabled: ${flag(entry.runtimeEnabled)}; persistent allowed: ${flag(entry.persistentAllowed)}; listed by App Manager: ${flag(entry.appManagerRunning)}`;
+    }) ?? ["  unavailable"]),
   ];
 }
 
