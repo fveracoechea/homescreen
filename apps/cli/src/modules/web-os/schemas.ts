@@ -119,6 +119,7 @@ export const SystemSettingReply = Schema.fromJsonString(
   Schema.Union([
     Schema.Struct({
       returnValue: Schema.Literal(true),
+      category: Schema.optionalKey(Schema.String),
       settings: Schema.Record(Schema.String, Schema.Unknown),
     }),
     LunaFailure,

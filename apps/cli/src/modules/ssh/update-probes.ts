@@ -1,12 +1,10 @@
 const checkRoot = `test "$(id -u)" = 0 || exit 46; `;
-const getSupportSetting = (key: "automaticUpdate" | "softwareUpdateEnable") =>
-  checkRoot +
-  `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
-  `luna://com.webos.settingsservice/getSystemSettings '{"category":"support","keys":["${key}"]}'`;
 
 export const updateProbes = {
-  automaticUpdate: getSupportSetting("automaticUpdate"),
-  softwareUpdateEnable: getSupportSetting("softwareUpdateEnable"),
+  softwareUpdateEnable:
+    checkRoot +
+    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
+    `luna://com.webos.settingsservice/getSystemSettings '{"category":"support","keys":["softwareUpdateEnable"]}'`,
   homebrewUpdateConfig:
     checkRoot +
     `exec luna-send -w 5000 -n 1 -a org.webosbrew.hbchannel ` +
