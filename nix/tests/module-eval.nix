@@ -37,11 +37,17 @@ let
   };
   configuredSite = configured.services.caddy.virtualHosts."media.example.com";
   managementConsumer =
-    profile:
+    {
+      profile,
+      cli ? { },
+    }:
     consumer homescreen.nixosModules.default {
       services.homescreen = {
         enable = true;
-        cli.enable = true;
+        cli = {
+          enable = true;
+        }
+        // cli;
         tv = {
           host = "offline.example.test";
           inherit profile;
@@ -49,8 +55,20 @@ let
       };
     };
   generatedJson = config: config.environment.etc."homescreen/tv-profile.json".text;
-  generatedProfile = profile: builtins.fromJSON (generatedJson (managementConsumer profile));
-  invalidProfile = profile: !(builtins.tryEval (generatedJson (managementConsumer profile))).success;
+  generatedProfile =
+    profile:
+    builtins.fromJSON (
+      generatedJson (managementConsumer {
+        inherit profile;
+      })
+    );
+  invalidProfile =
+    profile:
+    !(builtins.tryEval (
+      generatedJson (managementConsumer {
+        inherit profile;
+      })
+    )).success;
   fullProfile = {
     version = 1;
     enforcement.afterBoot = "deferred";
@@ -86,7 +104,16 @@ let
     };
     updates.firmware = false;
   };
-  management = managementConsumer fullProfile;
+  management = managementConsumer { profile = fullProfile; };
+  managementWithoutGlobalCli = managementConsumer {
+    profile = fullProfile;
+    cli.installGlobal = false;
+  };
+  hasGlobalCli =
+    config:
+    builtins.any (
+      package: nixpkgs.lib.getName package == "homescreen"
+    ) config.environment.systemPackages;
 in
 assert !(disabled.systemd.services ? homescreen);
 assert !(disabled.systemd.tmpfiles.settings ? homescreen);
@@ -113,6 +140,13 @@ assert !(nixpkgs.lib.hasInfix "reverse_proxy" configuredSite.extraConfig);
 assert management.users.users.homescreen-manager.isSystemUser;
 assert !(management.systemd.services ? homescreen-manager);
 assert management.systemd.tmpfiles.settings.homescreen."/var/lib/homescreen".d.mode == "0710";
+assert hasGlobalCli management;
+assert !(hasGlobalCli managementWithoutGlobalCli);
+assert generatedJson managementWithoutGlobalCli == generatedJson management;
+assert managementWithoutGlobalCli.users.users.homescreen-manager.isSystemUser;
+assert
+  managementWithoutGlobalCli.systemd.services.homescreen.serviceConfig.ExecStart
+  == management.systemd.services.homescreen.serviceConfig.ExecStart;
 assert generatedProfile fullProfile == fullProfile;
 assert generatedProfile { } == { version = 1; };
 assert

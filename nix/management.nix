@@ -57,7 +57,14 @@ let
 in
 {
   options.services.homescreen = {
-    cli.enable = lib.mkEnableOption "the Homescreen management CLI and private state";
+    cli = {
+      enable = lib.mkEnableOption "Homescreen TV management and private state";
+      installGlobal = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Install the Homescreen CLI on the system PATH when TV management is enabled.";
+      };
+    };
     tv = {
       host = mkOption {
         type = types.nullOr (types.strMatching "[a-zA-Z0-9][a-zA-Z0-9._-]{0,252}");
@@ -132,6 +139,6 @@ in
           };
         });
     environment.etc.${profilePath}.text = builtins.toJSON profileJson;
-    environment.systemPackages = [ command ];
+    environment.systemPackages = lib.optional cfg.cli.installGlobal command;
   };
 }
