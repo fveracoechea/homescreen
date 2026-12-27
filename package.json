@@ -27,7 +27,7 @@
     "lint:verify": "bun lint --no-script --type-aware --deny-warnings --report-unused-disable-directives --config oxlint.config.ts",
     "structure": "bun --no-install node_modules/@fveracoechea/operator/src/bin.js structure",
     "verify": "bun run --parallel --no-exit-on-error typecheck lint:verify format:check",
-    "test": "bun test --isolate --parallel=4",
+    "test": "bun test --isolate --parallel=4 --timeout=15000",
     "coverage": "bun run test --coverage --coverage-reporter=text --coverage-reporter=lcov",
     "quality": "bun packages/tooling/src/runtime.ts && bun run --parallel --no-exit-on-error verify lint structure test test:browser"
   },

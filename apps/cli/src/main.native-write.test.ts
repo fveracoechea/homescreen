@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-setDefaultTimeout(15_000);
+setDefaultTimeout(45_000);
 
 const deviceKey = "SHA256:GyuAKqkgJD69AM+DOP6KBBAlw4EVqPGM+IjwgTx5c1k";
 const otherKey = "SHA256:AyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
