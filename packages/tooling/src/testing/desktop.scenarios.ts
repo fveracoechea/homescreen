@@ -65,6 +65,7 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
         { page: "page", background: "rgb(236, 239, 244)" },
         { page: null, background: "rgba(0, 0, 0, 0)" },
         { page: null, background: "rgba(0, 0, 0, 0)" },
+        { page: null, background: "rgba(0, 0, 0, 0)" },
       ]);
       await Bun.write(`${directory}/overview.png`, await view.screenshot());
       expect(await view.evaluate("document.activeElement.getAttribute('aria-label')")).toBe(
@@ -140,6 +141,20 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
     await offlineHome();
     await clickNavigation("[data-nav-id=settings]");
     await heading("Settings");
+    if (!initial) {
+      await view.press("ArrowRight");
+      await heading("Inputs");
+      await waitFor("document.querySelector('[data-nav-id=input-HDMI_1]')");
+      expect(await view.evaluate("document.activeElement?.dataset.navId")).toBe("inputs");
+      await view.press("ArrowDown");
+      expect(await view.evaluate("document.activeElement?.dataset.navId")).toBe("input-HDMI_1");
+      expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe(
+        "/inputs",
+      );
+      await view.reload();
+      await heading("Inputs");
+      await waitFor("document.querySelector('[data-nav-id=input-HDMI_1]')");
+    }
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
     expect([...scriptRequests]).toEqual([new URL("./main.js", url).href]);
     expect(requests).toEqual([]);
