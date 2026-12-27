@@ -1,56 +1,82 @@
-import { tv } from "tailwind-variants";
+import { Icon } from "../../../components/icon/icon";
 import { Text } from "../../../components/typography/typography";
 import { nordWallpapers } from "../../../design-tokens/theme";
 
-const credits = tv({ base: "flex flex-wrap items-center gap-5 py-8" });
-const logo = tv({ base: "h-auto w-24 shrink-0" });
-
 export function Credits() {
   return (
-    <aside aria-label="Credits" className={credits()}>
-      <img src="./media/9d542417b6d70776.svg" alt="TMDB" className={logo()} loading="lazy" />
-      <Text as="p" size="caption" tone="muted">
-        This product uses the TMDB API but is not endorsed or certified by TMDB.
-      </Text>
-      <Text as="p" size="caption" tone="muted">
-        Watch availability supplied by JustWatch via TMDB.
-      </Text>
-      <Text as="p" size="caption" tone="muted" data-slot="wallpaper-credits">
-        Nord wallpaper photos on Pexels:{" "}
-        {nordWallpapers.map(({ source, title, author }, index) => (
-          <span key={source}>
-            {index > 0 && "; "}
-            <a
-              className="underline"
-              href={source}
-              target="_blank"
-              rel="noreferrer"
-              data-nav-id={`wallpaper-credit-${index}`}
-              data-nav-row="wallpaper-credits"
-              data-focus-ring=""
-            >
-              {title}
-            </a>{" "}
-            by {author}
-          </span>
-        ))}
-        .
-      </Text>
-      <Text as="p" size="caption" tone="muted">
-        Weather data by{" "}
-        <a
-          className="underline"
-          href="https://open-meteo.com/en/licence"
-          target="_blank"
-          rel="noreferrer"
-          data-nav-id="weather-credit"
-          data-nav-row="weather-credit"
-          data-focus-ring=""
-        >
-          Open-Meteo (CC BY 4.0)
-        </a>
-        . Homescreen rounds temperatures and shows selected hours.
-      </Text>
-    </aside>
+    <div className="settings-credits">
+      <div className="settings-credit-group">
+        <Text as="h3" size="cardTitle" className="font-semibold">
+          Movies and TV
+        </Text>
+        <div className="settings-credit-details">
+          <img
+            src="./media/9d542417b6d70776.svg"
+            alt="TMDB"
+            className="h-auto w-24"
+            loading="lazy"
+          />
+          <Text as="p" size="caption" tone="muted">
+            This product uses the TMDB API but is not endorsed or certified by TMDB.
+          </Text>
+          <Text as="p" size="caption" tone="muted">
+            Watch availability supplied by JustWatch via TMDB.
+          </Text>
+        </div>
+      </div>
+      <div className="settings-credit-group">
+        <div>
+          <Text as="h3" size="cardTitle" className="font-semibold">
+            Nord wallpapers
+          </Text>
+          <Text as="p" size="caption" tone="muted">
+            Photography from Pexels
+          </Text>
+        </div>
+        <ul data-slot="wallpaper-credits" className="settings-photo-credits">
+          {nordWallpapers.map(({ source, title, author }, index) => (
+            <li key={source}>
+              <a
+                className="settings-credit-link"
+                href={source}
+                target="_blank"
+                rel="noreferrer"
+                data-nav-id={`wallpaper-credit-${index}`}
+                data-nav-row={`wallpaper-credit-${index}`}
+                data-focus-ring=""
+              >
+                <span>{title}</span>
+                <Icon name="external" />
+              </a>
+              <Text as="span" size="caption" tone="muted">
+                {author}
+              </Text>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="settings-credit-group">
+        <Text as="h3" size="cardTitle" className="font-semibold">
+          Weather
+        </Text>
+        <div className="settings-credit-details">
+          <a
+            className="settings-credit-link"
+            href="https://open-meteo.com/en/licence"
+            target="_blank"
+            rel="noreferrer"
+            data-nav-id="weather-credit"
+            data-nav-row="weather-credit"
+            data-focus-ring=""
+          >
+            <span>Open-Meteo (CC BY 4.0)</span>
+            <Icon name="external" />
+          </a>
+          <Text as="p" size="caption" tone="muted">
+            Homescreen rounds temperatures and shows selected hours.
+          </Text>
+        </div>
+      </div>
+    </div>
   );
 }

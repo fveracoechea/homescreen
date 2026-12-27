@@ -98,6 +98,18 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await view.press("Enter");
     await view.press("ArrowDown");
     expect(await view.evaluate("document.activeElement.id")).toBe("app-search");
+    await view.press("Escape");
+    await waitFor(view, "document.querySelector('#app-picker').hidden");
+    expect(await view.evaluate("document.activeElement.id")).toBe("add-apps");
+    await view.press("Enter");
+    await view.press("ArrowDown");
+    await view.evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {
+      keyCode: 461, bubbles: true, cancelable: true
+    }))`);
+    await waitFor(view, "document.querySelector('#app-picker').hidden");
+    expect(await view.evaluate("document.activeElement.id")).toBe("add-apps");
+    await view.press("Enter");
+    await view.press("ArrowDown");
     await view.type("net");
     await view.press("ArrowLeft");
     expect(await view.evaluate("document.activeElement.selectionStart")).toBe(2);

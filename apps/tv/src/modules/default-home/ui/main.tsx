@@ -27,7 +27,7 @@ function Prerequisites(props: PrerequisitesProps) {
   const { apiVersion, root, permitted, isSelectedHome } = info;
   return (
     <>
-      <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
+      <dl className="settings-facts">
         <div>
           <Text as="dt" size="label" tone="muted">
             Home Chooser
@@ -104,7 +104,11 @@ export function Settings() {
     <Section title="Default Home" headingId="default-home-heading">
       <Stack space="tight">
         {tvHost.kind === "unsupported" && <Text as="p">Available on a supported webOS TV.</Text>}
-        {tvHost.kind === "demo" && <Text as="p">Simulated Home Chooser status</Text>}
+        {tvHost.kind === "demo" && (
+          <Text as="p" size="caption" tone="muted">
+            Simulated Home Chooser status
+          </Text>
+        )}
         {tvHost.kind !== "unsupported" && isPending && <Text as="p">Checking Home Chooser…</Text>}
         {error && <output>{statusFailure(error)}</output>}
         {!error && data && <Prerequisites info={data} />}

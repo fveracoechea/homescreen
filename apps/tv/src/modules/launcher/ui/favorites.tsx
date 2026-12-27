@@ -1,38 +1,23 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowDownIcon, ArrowUpIcon, PinIcon, XIcon } from "lucide-react";
-import { tv } from "tailwind-variants";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 import { Result } from "effect";
 import { Button } from "../../../components/button/button";
-import { Card } from "../../../components/card/card";
 import { Field, Input } from "../../../components/form/form";
-import { Section } from "../../../components/section/section";
+import { Icon } from "../../../components/icon/icon";
 import { Text } from "../../../components/typography/typography";
+import { webosBack } from "../../../lib/remote-keys";
 import { PinnedApps, type CatalogApp, type InventoryState } from "../pinned-apps/main";
 import type { Favorite } from "../schemas";
 import { tvHost } from "../../../runtime";
 import type { TvAdapter } from "../query-options/main";
 import { AppLogo } from "./app-logo";
 import { editFailureMessage, preferenceWarnings } from "./edit-feedback";
-
-const styles = tv({
-  slots: {
-    column: "min-w-0 space-y-4",
-    search: "flex max-w-2xl items-center gap-3",
-    searchField: "min-w-0 flex-1",
-    list: "max-w-[54rem] space-y-4",
-    row: "flex flex-wrap items-center gap-4 p-4",
-    identity: "flex min-w-[10rem] flex-1 items-center gap-4",
-    name: "min-w-0 flex-1 break-words",
-    icon: [
-      "flex h-14 w-14 shrink-0 items-center justify-center",
-      "rounded-[var(--radius-card)] bg-[var(--color-ink)] p-2",
-    ],
-    controls: "flex flex-wrap gap-2",
-    iconButton: "px-4",
-    notice: "min-h-[1.5em] text-[length:var(--type-caption)]",
-  },
-});
-const classes = styles();
 
 interface FocusTarget {
   appId: string;
@@ -88,7 +73,7 @@ function VisibilityButton(props: VisibilityButtonProps) {
   const action = hidden ? "Show" : "Hide";
   return (
     <Button
-      variant="secondary"
+      variant="ghost"
       data-app-id={app.appId}
       data-action="visibility"
       data-nav-id={JSON.stringify([app.appId, "visibility"])}
@@ -107,16 +92,16 @@ function VisibilityButton(props: VisibilityButtonProps) {
 function AppIdentity(props: AppIdentityProps) {
   const { app, subtitle } = props;
   return (
-    <div className={classes.identity()}>
-      <span className={classes.icon()} aria-hidden="true">
+    <div className="settings-app-identity">
+      <span className="settings-app-logo" aria-hidden="true">
         <AppLogo
           appId={app.appId}
           fallback={app.name.slice(0, 1).toLocaleUpperCase()}
           native={app.classification ? app : undefined}
         />
       </span>
-      <div className={classes.name()}>
-        <Text as="h3" size="body">
+      <div className="min-w-0 break-words">
+        <Text as="h3" size="cardTitle" className="font-semibold">
           {app.name}
         </Text>
         {subtitle && (
@@ -151,60 +136,62 @@ function PinnedApp(props: PinnedAppProps) {
     "data-nav-group": "pinned-apps",
   };
   return (
-    <li>
-      <Card className={classes.row()}>
+    <li className="settings-app-row settings-pin-row">
+      <div className="settings-pin-identity">
+        <span className="settings-pin-position" aria-hidden="true">
+          {index + 1}
+        </span>
         <AppIdentity
           app={metadata ? { ...metadata, name: app.name } : app}
           {...(subtitle ? { subtitle } : {})}
         />
-        <div className={classes.controls()}>
-          <Button
-            {...navigation}
-            variant="secondary"
-            className={classes.iconButton()}
-            data-action="earlier"
-            data-nav-id={JSON.stringify([app.appId, "earlier"])}
-            data-nav-action="earlier"
-            disabled={index === 0}
-            aria-label={`Move ${app.name} earlier`}
-            onClick={() => move({ appId: app.appId, direction: -1 })}
-          >
-            <ArrowUpIcon aria-hidden="true" className="size-6" />
-          </Button>
-          <Button
-            {...navigation}
-            variant="secondary"
-            className={classes.iconButton()}
-            data-action="later"
-            data-nav-id={JSON.stringify([app.appId, "later"])}
-            data-nav-action="later"
-            disabled={index === total - 1}
-            aria-label={`Move ${app.name} later`}
-            onClick={() => move({ appId: app.appId, direction: 1 })}
-          >
-            <ArrowDownIcon aria-hidden="true" className="size-6" />
-          </Button>
-          <Button
-            {...navigation}
-            variant="secondary"
-            data-action="remove"
-            data-nav-id={JSON.stringify([app.appId, "remove"])}
-            data-nav-action="remove"
-            aria-label={`Unpin ${app.name}`}
-            onClick={() => unpin(app.appId)}
-          >
-            <XIcon aria-hidden="true" className="size-6" />
-            Unpin
-          </Button>
-          <VisibilityButton
-            app={app}
-            hidden={hidden}
-            row={navigation["data-nav-row"]}
-            group={navigation["data-nav-group"]}
-            setHidden={setHidden}
-          />
-        </div>
-      </Card>
+      </div>
+      <div className="settings-app-controls">
+        <Button
+          {...navigation}
+          variant="secondary"
+          size="square"
+          data-action="earlier"
+          data-nav-id={JSON.stringify([app.appId, "earlier"])}
+          data-nav-action="earlier"
+          disabled={index === 0}
+          aria-label={`Move ${app.name} earlier`}
+          onClick={() => move({ appId: app.appId, direction: -1 })}
+        >
+          <Icon name="up" />
+        </Button>
+        <Button
+          {...navigation}
+          variant="secondary"
+          size="square"
+          data-action="later"
+          data-nav-id={JSON.stringify([app.appId, "later"])}
+          data-nav-action="later"
+          disabled={index === total - 1}
+          aria-label={`Move ${app.name} later`}
+          onClick={() => move({ appId: app.appId, direction: 1 })}
+        >
+          <Icon name="down" />
+        </Button>
+        <Button
+          {...navigation}
+          variant="ghost"
+          data-action="remove"
+          data-nav-id={JSON.stringify([app.appId, "remove"])}
+          data-nav-action="remove"
+          aria-label={`Unpin ${app.name}`}
+          onClick={() => unpin(app.appId)}
+        >
+          Unpin
+        </Button>
+        <VisibilityButton
+          app={app}
+          hidden={hidden}
+          row={navigation["data-nav-row"]}
+          group={navigation["data-nav-group"]}
+          setHidden={setHidden}
+        />
+      </div>
     </li>
   );
 }
@@ -221,48 +208,146 @@ function CatalogRows(props: CatalogRowsProps) {
   const label = hidden ? "Hidden apps" : "Available apps";
   const group = hidden ? "hidden-apps" : "available-apps";
   return (
-    <ul className={classes.list()} aria-label={label}>
+    <ul className="settings-app-list" aria-label={label}>
       {apps.map((app, index) => {
         const row = `${group}-row-${index}`;
         return (
-          <li key={app.appId}>
-            <Card className={classes.row()}>
-              <AppIdentity
+          <li key={app.appId} className="settings-app-row">
+            <AppIdentity
+              app={app}
+              {...(app.classification === "unknown" ? { subtitle: "App type not reported" } : {})}
+            />
+            <div className="settings-app-controls settings-catalog-controls">
+              {!hidden && (
+                <Button
+                  variant="secondary"
+                  data-app-id={app.appId}
+                  data-action="pin"
+                  data-nav-id={JSON.stringify([app.appId, "pin"])}
+                  data-nav-row={row}
+                  data-nav-action="pin"
+                  data-nav-group={group}
+                  aria-label={`Pin ${app.name}`}
+                  onClick={() => pin(app)}
+                >
+                  <Icon name="pin" />
+                  Pin
+                </Button>
+              )}
+              <VisibilityButton
                 app={app}
-                {...(app.classification === "unknown"
-                  ? { subtitle: "Installation classification unknown" }
-                  : {})}
+                hidden={hidden === true}
+                row={row}
+                group={group}
+                setHidden={setHidden}
               />
-              <div className={classes.controls()}>
-                {!hidden && (
-                  <Button
-                    variant="secondary"
-                    data-app-id={app.appId}
-                    data-action="pin"
-                    data-nav-id={JSON.stringify([app.appId, "pin"])}
-                    data-nav-row={row}
-                    data-nav-action="pin"
-                    data-nav-group={group}
-                    aria-label={`Pin ${app.name}`}
-                    onClick={() => pin(app)}
-                  >
-                    <PinIcon aria-hidden="true" className="size-6" />
-                    Pin
-                  </Button>
-                )}
-                <VisibilityButton
-                  app={app}
-                  hidden={hidden === true}
-                  row={row}
-                  group={group}
-                  setHidden={setHidden}
-                />
-              </div>
-            </Card>
+            </div>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+interface AppPickerProps {
+  inventory: InventoryState;
+  search: string;
+  searchInput: RefObject<HTMLInputElement | null>;
+  hasAvailable: boolean;
+  matches: readonly CatalogApp[];
+  hidden: readonly CatalogApp[];
+  onSearch(this: void, value: string): void;
+  pin(this: void, app: Favorite): void;
+  setHidden(this: void, app: Favorite, hidden: boolean): void;
+}
+
+function AppPicker(props: AppPickerProps) {
+  const {
+    inventory,
+    search,
+    searchInput,
+    hasAvailable,
+    matches,
+    hidden,
+    onSearch,
+    pin,
+    setHidden,
+  } = props;
+  const canBrowse = PinnedApps.inventory.canBrowse(inventory);
+  const reading = inventory.availability === "loading" || inventory.availability === "refreshing";
+  return (
+    <>
+      <div className="settings-picker-intro">
+        <Text as="h3" size="cardTitle" className="font-semibold">
+          {inventory.availability === "preview" ? "Preview app list" : "Installed apps"}
+        </Text>
+        <output className="settings-inventory-note" data-unavailable={!canBrowse && !reading}>
+          <Text as="span" tone="muted" size={canBrowse ? "caption" : "body"}>
+            {PinnedApps.inventory.note(inventory)}
+          </Text>
+        </output>
+      </div>
+      {canBrowse && (
+        <div className="settings-search">
+          <div className="min-w-0 flex-1">
+            <Field htmlFor="app-search" label="Search available apps">
+              <Input
+                ref={searchInput}
+                id="app-search"
+                data-nav-id="app-search"
+                data-nav-row="app-search"
+                data-nav-vertical=""
+                maxLength={80}
+                placeholder="Enter an app name"
+                value={search}
+                onInput={(event) => onSearch(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    event.currentTarget
+                      .closest("#app-picker")
+                      ?.querySelector<HTMLButtonElement>("button[data-action]:enabled")
+                      ?.focus();
+                  }
+                }}
+              />
+            </Field>
+          </div>
+          <Button
+            variant="ghost"
+            aria-label="Clear search"
+            data-nav-id="clear-app-search"
+            data-nav-row="app-search"
+            disabled={search === ""}
+            onClick={() => {
+              onSearch("");
+              searchInput.current?.focus();
+            }}
+          >
+            Clear
+          </Button>
+        </div>
+      )}
+      {matches.length > 0 && <CatalogRows apps={matches} pin={pin} setHidden={setHidden} />}
+      {canBrowse && matches.length === 0 && (
+        <div className="settings-empty">
+          <Text as="p">{hasAvailable ? "No apps match your search." : "No apps to add."}</Text>
+          {hasAvailable && (
+            <Text as="p" tone="muted" size="caption">
+              Try another name or clear the search.
+            </Text>
+          )}
+        </div>
+      )}
+      {hidden.length > 0 && (
+        <>
+          <Text as="h3" size="cardTitle" className="font-semibold">
+            Hidden apps
+          </Text>
+          <CatalogRows apps={hidden} hidden pin={pin} setHidden={setHidden} />
+        </>
+      )}
+    </>
   );
 }
 
@@ -302,7 +387,28 @@ export function Picker(props: PickerProps) {
   const hidden = unpinned.filter(
     (app) => isHidden(app.appId) && app.name.toLocaleLowerCase().includes(term),
   );
-  const canBrowse = PinnedApps.inventory.canBrowse(inventory);
+  useEffect(
+    function closePickerOnBack() {
+      if (!adding) return;
+
+      function back(event: KeyboardEvent) {
+        if (
+          event.defaultPrevented ||
+          event.isComposing ||
+          (event.key !== "Escape" && event.keyCode !== webosBack)
+        )
+          return;
+        event.preventDefault();
+        if (event.repeat) return;
+        pendingFocus.current = "add-apps";
+        setAdding(false);
+      }
+
+      window.addEventListener("keydown", back, true);
+      return () => window.removeEventListener("keydown", back, true);
+    },
+    [adding],
+  );
 
   useLayoutEffect(function restorePickerFocus() {
     let target = pendingFocus.current;
@@ -417,107 +523,74 @@ export function Picker(props: PickerProps) {
     setNotice(`${app.name} ${hide ? "hidden from" : "shown in"} Launcher.`);
   }
 
-  function browse() {
-    section.current
-      ?.querySelector<HTMLButtonElement>(
-        'button[data-action="pin"]:not(:disabled), button[data-action="remove"]',
-      )
-      ?.focus();
-  }
-
   return (
-    <Section
+    <section
       ref={section}
-      title="Pinned apps"
-      headingId="favorites-heading"
-      actions={
-        <Button
-          id="add-apps"
-          variant="secondary"
-          data-nav-id="add-apps"
-          data-nav-row="add-apps"
-          data-nav-fallback="content"
-          aria-expanded={adding}
-          aria-controls="app-picker"
-          onClick={() => setAdding(!adding)}
-        >
-          {adding ? "Close app picker" : "Add apps"}
-        </Button>
-      }
+      aria-labelledby="favorites-heading"
+      className="settings-editor"
       onFocusCapture={() => {
         focusedControl.current =
           section.current?.querySelector<HTMLButtonElement>("button:focus") ?? null;
       }}
     >
-      {warning && <output>{preferenceWarnings[warning]}</output>}
-      {error && <p role="alert">{error}</p>}
-      <div id="app-picker" hidden={!adding}>
+      <header className="settings-editor-header">
+        <div>
+          <Text as="h2" size="heading" id="favorites-heading">
+            Pinned apps
+          </Text>
+          <Text as="p" size="caption" tone="muted">
+            Arrange the shortcuts you see on Home.
+          </Text>
+        </div>
+        <Button
+          id="add-apps"
+          variant={adding ? "secondary" : "primary"}
+          data-nav-id="add-apps"
+          data-nav-row="add-apps"
+          data-nav-fallback="content"
+          aria-expanded={adding}
+          aria-controls="app-picker"
+          onClick={() => {
+            if (adding) pendingFocus.current = "add-apps";
+            setAdding(!adding);
+          }}
+        >
+          <Icon name={adding ? "close" : "plus"} />
+          {adding ? "Close app picker" : "Add apps"}
+        </Button>
+      </header>
+      {warning && <output className="settings-message">{preferenceWarnings[warning]}</output>}
+      {error && (
+        <p role="alert" className="settings-message">
+          {error}
+        </p>
+      )}
+      <output className="settings-feedback">{notice}</output>
+      <div id="app-picker" hidden={!adding} className="settings-picker">
         {adding && (
-          <div className={classes.column()}>
-            <output className="block">
-              <Text as="span" size="caption" tone="muted">
-                {PinnedApps.inventory.note(inventory)}
-              </Text>
-            </output>
-            {canBrowse && (
-              <div className={classes.search()}>
-                <div className={classes.searchField()}>
-                  <Field htmlFor="app-search" label="Search available apps">
-                    <Input
-                      ref={searchInput}
-                      id="app-search"
-                      data-nav-id="app-search"
-                      data-nav-row="app-search"
-                      data-nav-vertical=""
-                      maxLength={80}
-                      value={search}
-                      onInput={(event) => setSearch(event.currentTarget.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                          event.preventDefault();
-                          browse();
-                        }
-                      }}
-                    />
-                  </Field>
-                </div>
-                <Button
-                  variant="secondary"
-                  aria-label="Clear search"
-                  data-nav-id="clear-app-search"
-                  data-nav-row="app-search"
-                  disabled={search === ""}
-                  onClick={() => {
-                    setSearch("");
-                    searchInput.current?.focus();
-                  }}
-                >
-                  Clear
-                </Button>
-              </div>
-            )}
-            {matches.length > 0 && <CatalogRows apps={matches} pin={pin} setHidden={setHidden} />}
-            {canBrowse && matches.length === 0 && (
-              <Text as="p" tone="muted">
-                {available.length === 0 ? "No apps to add." : "No apps match your search."}
-              </Text>
-            )}
-            {hidden.length > 0 && (
-              <>
-                <Text as="h2" size="heading">
-                  Hidden apps
-                </Text>
-                <CatalogRows apps={hidden} hidden pin={pin} setHidden={setHidden} />
-              </>
-            )}
-          </div>
+          <AppPicker
+            inventory={inventory}
+            search={search}
+            searchInput={searchInput}
+            hasAvailable={available.length > 0}
+            matches={matches}
+            hidden={hidden}
+            onSearch={setSearch}
+            pin={pin}
+            setHidden={setHidden}
+          />
         )}
       </div>
-      <div className={classes.column()}>
-        <Text as="p" size="caption" tone="muted">
-          Your Home order. Changes save automatically on this device.
-        </Text>
-        <ol className={classes.list()} aria-label="Pinned apps">
+      <div className="settings-queue">
+        <div className="settings-queue-header">
+          <Text as="h3" size="cardTitle" className="font-semibold">
+            Home order
+          </Text>
+          <Text as="p" size="caption" tone="muted">
+            Changes save automatically on this device.
+          </Text>
+        </div>
+        <ol className="settings-app-list" aria-label="Pinned apps">
           {favorites.map((app, index) => (
             <PinnedApp
               key={app.appId}
@@ -536,12 +609,11 @@ export function Picker(props: PickerProps) {
           ))}
         </ol>
         {favorites.length === 0 && (
-          <Text as="p" tone="muted">
+          <Text as="p" tone="muted" className="settings-empty">
             No pinned apps yet. Choose Add apps to pin one.
           </Text>
         )}
       </div>
-      <output className={classes.notice()}>{notice}</output>
-    </Section>
+    </section>
   );
 }
