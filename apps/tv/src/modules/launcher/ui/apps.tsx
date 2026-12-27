@@ -3,7 +3,7 @@ import { tv } from "tailwind-variants";
 import { CardButton } from "../../../components/card/card";
 import { Button } from "../../../components/button/button";
 import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
-import { PinnedApps } from "../pinned-apps/main";
+import { PinnedApps, type CatalogApp } from "../pinned-apps/main";
 import { tvHost } from "../../../runtime";
 import { Checks, useAppCheck } from "./checks";
 import { scopeFor, type TvAdapter } from "../query-options/main";
@@ -62,26 +62,42 @@ interface AppTilesProps {
 
 function AppTiles(props: AppTilesProps) {
   const { adapter } = props;
-  const store = PinnedApps.favoritesFor(window);
-  const { favorites, warning } = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const store = PinnedApps.favoritesFor(window, adapter.kind === "demo");
+  const { favorites, preview, warning } = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const inventory = PinnedApps.useInventory(adapter);
+  const catalog = "apps" in inventory ? inventory.apps : [];
+  const native = adapter.kind === "native" && preview;
+  const apps = native ? catalog.filter((app) => app.classification !== "system") : favorites;
+  const byId = new Map(catalog.map((app) => [app.appId, app]));
   return (
     <section aria-label="Your Apps" className="min-w-0">
-      {favorites.length ? (
+      {apps.length ? (
         <Carousel
           size="apps"
           aria-label="Your Apps"
           navigationRow={adapter.kind === "unsupported" ? undefined : appTileRow}
         >
-          {favorites.map((app) => (
-            <AppTile key={app.appId} app={app} adapter={adapter} />
+          {apps.map((app) => (
+            <AppTile
+              key={app.appId}
+              app={app}
+              metadata={adapter.kind === "native" ? byId.get(app.appId) : undefined}
+              adapter={adapter}
+              checkInstallation={!native}
+            />
           ))}
         </Carousel>
       ) : (
-        <p>No pinned apps. Choose apps in Settings.</p>
+        <p>
+          {native && inventory.availability === "available"
+            ? "No launchable TV apps were found. You can add a custom app in Settings."
+            : "No pinned apps. Choose apps in Settings."}
+        </p>
       )}
-      {favorites.length > 0 && adapter.kind === "unsupported" && (
-        <p>App launching is unavailable on this device.</p>
+      {native && inventory.availability !== "available" && (
+        <p>{PinnedApps.inventory.note(inventory)}</p>
       )}
+      {adapter.kind === "unsupported" && <p>App launching is unavailable on this device.</p>}
       {warning && <output className={classes.notice()}>{preferenceWarnings[warning]}</output>}
     </section>
   );
@@ -89,18 +105,20 @@ function AppTiles(props: AppTilesProps) {
 
 interface AppTileProps {
   app: Favorite;
+  metadata: CatalogApp | undefined;
   adapter: TvAdapter;
+  checkInstallation: boolean;
 }
 
 function AppTile(props: AppTileProps) {
-  const { app, adapter } = props;
+  const { app, adapter, metadata, checkInstallation } = props;
   const tile = useRef<HTMLButtonElement>(null);
   const simulated = adapter.kind === "demo";
   const supported = adapter.kind !== "unsupported";
   const catalog = PinnedApps.lookup(app.appId);
-  const check = useAppCheck(adapter, app);
+  const check = useAppCheck(adapter, app, checkInstallation);
   const { mutation: launch, start } = useLaunch(adapter, app.appId);
-  const missing = check.isSuccess && check.data === "missing";
+  const missing = checkInstallation && check.isSuccess && check.data === "missing";
   return (
     <CarouselItem>
       <CardButton
@@ -117,9 +135,12 @@ function AppTile(props: AppTileProps) {
         onClick={() => start()}
       >
         <span className={classes.logo()}>
-          <AppLogo appId={app.appId} fallback={app.name} />
+          <AppLogo appId={app.appId} fallback={app.name} native={metadata} />
         </span>
       </CardButton>
+      {!checkInstallation && metadata?.classification === "unknown" && (
+        <p className={classes.notice()}>Installation classification unknown</p>
+      )}
       {missing && <p className={classes.notice()}>Not installed</p>}
       {check.isError && (
         <p className={classes.notice()} role="alert">
@@ -142,15 +163,27 @@ function AppTile(props: AppTileProps) {
           Retry {app.name} check
         </Button>
       )}
-      {launch.isError && <p role="alert">{hostErrorMessage(launch.error)}</p>}
-      {launch.isPending && <output>Opening {app.name}</output>}
-      {launch.isSuccess && (
-        <output className={classes.notice()}>
-          {simulated
-            ? `${app.name} preview only. Simulated launch; no app was launched.`
-            : `${app.name} launch requested.`}
-        </output>
-      )}
+      <LaunchFeedback name={app.name} launch={launch} simulated={simulated} />
     </CarouselItem>
+  );
+}
+
+interface LaunchFeedbackProps {
+  name: string;
+  launch: ReturnType<typeof useLaunch>["mutation"];
+  simulated: boolean;
+}
+
+function LaunchFeedback(props: LaunchFeedbackProps) {
+  const { launch, name, simulated } = props;
+  if (launch.isError) return <p role="alert">{hostErrorMessage(launch.error)}</p>;
+  if (launch.isPending) return <output>Opening {name}</output>;
+  if (!launch.isSuccess) return null;
+  return (
+    <output className={classes.notice()}>
+      {simulated
+        ? `${name} preview only. Simulated launch; no app was launched.`
+        : `${name} launch requested.`}
+    </output>
   );
 }

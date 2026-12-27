@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Stream } from "effect";
 import { TvHostError } from "./errors";
 import type { TvHostShape } from "./main";
 import type { LaunchTarget } from "./native";
@@ -23,5 +23,6 @@ export function demoOperations(mixed: boolean) {
     permitted: true,
     isSelectedHome: false,
   });
-  return { check, launch, homeInfo } satisfies TvHostShape;
+  const apps = Stream.empty;
+  return { check, launch, homeInfo, apps } satisfies TvHostShape;
 }

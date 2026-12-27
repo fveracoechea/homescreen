@@ -28,6 +28,7 @@ function scopeKey(adapter: TvAdapter) {
 interface CheckInput {
   adapter: TvAdapter;
   appId: string;
+  enabled?: boolean;
 }
 
 function check(input: CheckInput) {
@@ -44,7 +45,7 @@ function check(input: CheckInput) {
         { signal },
       );
     },
-    enabled: adapter.kind !== "unsupported",
+    enabled: input.enabled !== false && adapter.kind !== "unsupported",
     networkMode: "always",
     retry: false,
     staleTime: Infinity,

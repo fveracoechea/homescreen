@@ -1,4 +1,5 @@
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Stream } from "effect";
+import type { InstalledApp } from "./apps";
 import { TvHostError } from "./errors";
 import {
   nativeOperations,
@@ -11,6 +12,8 @@ import { demoOperations } from "./demo";
 export { TvHostError } from "./errors";
 
 export type { HomeInfo, LaunchTarget } from "./native";
+
+export type { InstalledApp } from "./apps";
 
 interface BrowserHost {
   location?: { search: string };
@@ -33,6 +36,7 @@ export interface TvHostShape {
   readonly check: (appId: string) => Effect.Effect<"installed" | "missing", TvHostError>;
   readonly launch: (target: LaunchTarget) => Effect.Effect<void, TvHostError>;
   readonly homeInfo: Effect.Effect<HomeInfo, TvHostError>;
+  readonly apps: Stream.Stream<readonly InstalledApp[], TvHostError>;
 }
 
 export class TvHost extends Context.Service<TvHost, TvHostShape>()(
@@ -50,6 +54,7 @@ export class TvHost extends Context.Service<TvHost, TvHostShape>()(
     check: () => Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
     launch: () => Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
     homeInfo: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
+    apps: Stream.fail(new TvHostError({ reason: "UnsupportedHost" })),
   });
 
   static select(input: SelectInput) {

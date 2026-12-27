@@ -21,3 +21,14 @@ export class TvHostError extends Schema.TaggedError<
     "UnsupportedHost",
   ]),
 }) {}
+
+export function homeChooserFailure(reply: Record<string, unknown>) {
+  const { returnValue, errorCode, errorText } = reply;
+  if (returnValue !== false) return new TvHostError({ reason: "InvalidResponse" });
+  const details = typeof errorText === "string" ? errorText : "";
+  if (errorCode === "ServiceUnknown" || /serviceunknown|service does not exist/i.test(details))
+    return new TvHostError({ reason: "HomeChooserMissing" });
+  if (errorCode === "UnknownMethod" || /unknown method|method does not exist/i.test(details))
+    return new TvHostError({ reason: "HomeChooserApiUnsupported" });
+  return new TvHostError({ reason: "RequestDenied" });
+}

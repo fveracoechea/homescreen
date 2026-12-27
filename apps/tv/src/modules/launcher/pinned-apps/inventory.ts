@@ -1,13 +1,15 @@
 import { parseFavorite, type Favorite } from "../schemas";
+import type { InstalledApp } from "../../tv-host/main";
 import { catalogApps, catalogByTarget } from "./catalog";
+
+export type CatalogApp = Favorite & Partial<Pick<InstalledApp, "classification" | "icon">>;
 
 type InventoryOutput =
   | { availability: "available"; apps: Favorite[] }
   | { availability: "unsupported" | "unconfigured" | "denied" };
 export type InventoryState =
-  | InventoryOutput
-  | { availability: "preview"; apps: readonly Favorite[] }
-  | { availability: "catalog"; apps: readonly Favorite[] }
+  | { availability: "unsupported" | "unconfigured" | "denied" }
+  | { availability: "preview" | "available" | "stale"; apps: readonly CatalogApp[] }
   | { availability: "loading" | "error" };
 
 /** A future approved adapter supplies normalized records, never resource URLs. */
@@ -30,10 +32,6 @@ interface AvailableInput {
 export const Inventory = {
   preview: {
     availability: "preview",
-    apps: catalogApps.map(({ name, appId }) => ({ name, appId })),
-  } satisfies InventoryState,
-  catalog: {
-    availability: "catalog",
     apps: catalogApps.map(({ name, appId }) => ({ name, appId })),
   } satisfies InventoryState,
   async read(input: ReadInput): Promise<InventoryOutput> {
@@ -84,8 +82,8 @@ export const Inventory = {
     switch (inventory.availability) {
       case "preview":
         return "Preview apps. Not read from your TV. Installation is simulated; TV app listing is unsupported.";
-      case "catalog":
-        return "Supported-app catalog, not a complete installed-app list. Candidate IDs are source-backed; C3 compatibility is unverified.";
+      case "stale":
+        return "TV apps could not be refreshed. Showing the last available list.";
       case "unsupported":
         return "TV app listing is unsupported. Your pinned apps are kept; installation is not checked.";
       case "unconfigured":
