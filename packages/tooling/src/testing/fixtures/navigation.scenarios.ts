@@ -41,6 +41,139 @@ async function focusVisible(view: Bun.WebView) {
   );
 }
 
+export async function assertRemoteHome(view: Bun.WebView) {
+  await view.cdp("Page.addScriptToEvaluateOnNewDocument", {
+    source: `
+      window.PalmSystem = {};
+      window.PalmServiceBridge = class {
+        call(uri, payload) {
+          if (uri.endsWith('/launch')) window.openedApp = JSON.parse(payload);
+          this.onservicecallback('{"returnValue":true,"exist":true}');
+        }
+        cancel() {}
+      };
+    `,
+  });
+  await view.cdp("Network.emulateNetworkConditions", {
+    offline: true,
+    latency: 0,
+    downloadThroughput: -1,
+    uploadThroughput: -1,
+  });
+  await view.reload();
+  const homeUrl = await view.evaluate("location.href");
+  const firstApp = JSON.stringify(["youtube.leanback.v4", "preview"]);
+  await focused(view, firstApp);
+  await view.evaluate(`(() => {
+    window.shell = document.querySelector('#app');
+    window.homeKey = () => document.dispatchEvent(new Event('webOSRelaunch'));
+    window.remoteKey = keyCode => !document.activeElement.dispatchEvent(
+      new KeyboardEvent('keydown', { keyCode, bubbles:true, cancelable:true })
+    );
+    const detail = document.createElement('a');
+    detail.href = '?route=%2Fmovies%2F693134';
+    document.body.append(detail);
+    detail.click();
+    detail.remove();
+  })()`);
+  await focused(view, "detail-back");
+  await view.evaluate(`(() => {
+    Object.defineProperty(document, 'hidden', { configurable:true, value:true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document, 'hidden', { configurable:true, value:false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  })()`);
+  await focused(view, "detail-back");
+  expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe(
+    "/movies/693134",
+  );
+  expect(await view.evaluate("window.remoteKey(461)")).toBe(true);
+  await focused(view, firstApp);
+
+  await view.evaluate("history.forward()");
+  await focused(view, "detail-back");
+  const entryCount = await view.evaluate("history.length");
+  await view.evaluate("(window.homeKey(), window.homeKey())");
+  await focused(view, firstApp);
+  expect(await view.evaluate("location.href")).toBe(homeUrl);
+  expect(await view.evaluate("history.length")).toBe(entryCount);
+  await view.press("ArrowRight");
+  await focused(view, JSON.stringify(["netflix", "preview"]));
+  expect(await view.evaluate("window.remoteKey(461)")).toBe(true);
+  await focused(view, JSON.stringify(["netflix", "preview"]));
+  await view.evaluate("window.homeKey()");
+  await focused(view, firstApp);
+  expect(await view.evaluate("history.length")).toBe(entryCount);
+  expect(await view.evaluate("location.href")).toBe(homeUrl);
+  expect(await view.evaluate("window.shell === document.querySelector('#app')")).toBe(true);
+  expect(
+    await view.evaluate("[403, 447, 448, 449, 457].every(code => !window.remoteKey(code))"),
+  ).toBe(true);
+  await view.press("Enter");
+  await waitFor(view, "window.openedApp");
+  expect(await view.evaluate("window.openedApp")).toEqual({ id: "youtube.leanback.v4" });
+}
+
+export async function assertDefaultHomeSettings(view: Bun.WebView) {
+  await view.cdp("Page.addScriptToEvaluateOnNewDocument", {
+    source: `
+      window.PalmSystem = {};
+      window.homeChooserReply = { returnValue: true, apiVersion: 3, root: true,
+        permitted: true, isSelectedHome: false };
+      window.WebOSServiceBridge = class {
+        call(uri, payload) {
+          if (uri === 'luna://org.webosbrew.homechooser.service/getInfo' && payload === '{}')
+            this.onservicecallback(JSON.stringify(window.homeChooserReply));
+          if (uri === 'luna://com.webos.applicationManager/launch') {
+            window.openedApp = JSON.parse(payload);
+            this.onservicecallback('{"returnValue":true}');
+          }
+        }
+        cancel() {}
+      };
+    `,
+  });
+  await view.reload();
+  const panel = "document.querySelector('[aria-labelledby=default-home-heading]')";
+  await waitFor(view, `${panel}?.textContent.includes('Not selected')`);
+  expect(await view.evaluate(`${panel}.textContent`)).toContain("API level 3");
+  expect(await view.evaluate(`${panel}.textContent`)).toContain("Root service available");
+  expect(await view.evaluate(`${panel}.textContent`)).toContain("Permission granted");
+
+  await view.evaluate("document.querySelector('#add-custom-app').focus()");
+  await view.press("ArrowDown");
+  await waitFor(view, `document.activeElement.textContent === 'Open Home Chooser'`);
+  await view.press("Enter");
+  await waitFor(view, "window.openedApp");
+  expect(await view.evaluate("window.openedApp")).toEqual({ id: "org.webosbrew.homechooser" });
+
+  await view.evaluate(`(() => {
+    window.returnToSettings = reply => {
+      window.homeChooserReply = reply;
+      Object.defineProperty(document, 'hidden', { configurable:true, value:true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      Object.defineProperty(document, 'hidden', { configurable:true, value:false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+  })()`);
+  await view.evaluate(
+    "window.returnToSettings({ ...window.homeChooserReply, isSelectedHome:true })",
+  );
+  await waitFor(view, `${panel}.textContent.includes('Selected as Default Home')`);
+  await view.evaluate(
+    "window.returnToSettings({ ...window.homeChooserReply, root:false, permitted:false })",
+  );
+  await waitFor(view, `${panel}.textContent.includes('Root service unavailable')`);
+  expect(await view.evaluate(`${panel}.textContent`)).toContain("Permission missing");
+  await view.evaluate("window.returnToSettings({ returnValue: true, apiVersion: 0 })");
+  await waitFor(view, `${panel}.textContent.includes('Update Home Chooser')`);
+  await view.evaluate("window.returnToSettings({ returnValue:false, errorCode:'ServiceUnknown' })");
+  await waitFor(view, `${panel}.textContent.includes('Home Chooser is missing')`);
+  await view.evaluate("window.returnToSettings({ returnValue:false, errorCode:'forbidden' })");
+  await waitFor(view, `${panel}.textContent.includes('Could not read Home Chooser status')`);
+  expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe("/settings");
+}
+
 export async function assertDetailPrefetch(view: Bun.WebView) {
   const film = "[data-nav-id=trending-movie-693134]";
   const show = "[data-nav-id=trending-tv-291507]";

@@ -17,5 +17,11 @@ export function demoOperations(mixed: boolean) {
       return yield* new TvHostError({ reason: "DemoLaunchFailed" });
     }
   });
-  return { check, launch } satisfies TvHostShape;
+  const homeInfo = Effect.succeed({
+    apiVersion: 3,
+    root: true,
+    permitted: true,
+    isSelectedHome: false,
+  });
+  return { check, launch, homeInfo } satisfies TvHostShape;
 }

@@ -11,6 +11,8 @@ export function hostErrorMessage(error: Error) {
     Match.when("RequestDenied", () => "The TV request failed or permission was denied. Try again."),
     Match.when("InvalidResponse", () => "Invalid TV response. Try again."),
     Match.when("InvalidInstallationStatus", () => "Invalid installation response. Try again."),
+    Match.when("HomeChooserMissing", () => "Home Chooser is missing."),
+    Match.when("HomeChooserApiUnsupported", () => "Update Home Chooser to use this feature."),
     Match.when("BridgeFailed", () => "TV integration failed. Try again."),
     Match.when("TimedOut", () => "TV request timed out. Try again."),
     Match.when("DemoCheckFailed", () => "Simulated check failure. Installation is unknown."),

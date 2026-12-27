@@ -146,10 +146,18 @@ Build the IPK with Nix:
 nix build .#tv-ipk --out-link result-tv
 ```
 
-After the owner approves device access, install the resulting IPK through Dev Manager.
-Keep Developer Mode credentials and passphrases in Dev Manager, never in this repository or issue comments.
-Open Homescreen from the TV launcher.
-The app selects native integration when `PalmSystem` and `PalmServiceBridge` are available.
+On webOS 11, use an already-rooted TV with Homebrew Channel 0.8.0 or later and root access enabled for it.
+Install [Home Chooser](https://github.com/webosbrew/home-chooser) and open it once to complete setup **before** installing the Homescreen IPK.
+If installation fails with `Not allowed permission is used`, finish setup in Home Chooser and reinstall Homescreen.
+Install the single IPK with `just tv-install` using your configured root SSH destination, or through Dev Manager.
+
+Open Home Chooser from the TV's app launcher and note the currently selected Default Home.
+Before switching, rehearse opening Home Chooser without relying on Homescreen: try an LG Quick Access remote shortcut for Home Chooser from another app if the TV offers it.
+An independent fallback is `ares-launch --device <configured-device> org.webosbrew.homechooser` from an authorized computer.
+In Home Chooser, choose **Homescreen** and confirm. To restore the previous Default Home, open Home Chooser and select the choice you recorded (usually **LG Home**); then press Home to verify it.
+From Homescreen's **Settings → Default Home**, **Open Home Chooser** opens the same chooser, and the panel reports its API level, root service, permission and current selection.
+
+The app selects native integration when `PalmSystem` and `WebOSServiceBridge` (or `PalmServiceBridge`) are available.
 Development browsers show an explicit simulation; `mode="runtime"` rejects unsupported browsers instead.
 Production reports unavailable integration when the native bridge is absent.
 In development, explicit `mode="demo"` never sends TV requests, even on a supported TV.
@@ -166,8 +174,7 @@ The [LG service contract](https://webostv.developer.lge.com/develop/references/a
 defines these methods, but does not prove permission on a retail C3.
 The bridge transport follows [LG's service implementation](https://webos-devrel.github.io/webOS.js/service.js.html).
 `youtube.leanback.v4` is a source-backed candidate, not a C3-verified ID.
-Package installation, C3 permissions, actual launch, remote navigation, foreground return, persistence, and computer-off operation remain physically unverified.
-Home-button interception and cross-app Back behavior are not implemented or promised.
+The permission-bearing package, Home and Back behavior, native remote controls, the independent recovery route and computer-off operation need physical acceptance on the LG C3.
 
 ## Media server
 

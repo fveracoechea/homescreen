@@ -21,6 +21,7 @@ const runnerMessage =
 const chromeMessage = "Use APIs available in Chromium 94.";
 const matchMessage = "Use exhaustive Match instead of $match.";
 const queryOptionFiles = new Set([
+  "modules/default-home/query-options/main.ts",
   "modules/launcher/query-options/main.ts",
   "modules/discovery/query-options/main.ts",
   "modules/movie/query-options/main.ts",
