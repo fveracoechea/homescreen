@@ -47,8 +47,19 @@ export async function assertRemoteHome(view: Bun.WebView) {
       window.PalmSystem = {};
       window.PalmServiceBridge = class {
         call(uri, payload) {
-          if (uri.endsWith('/launch')) window.openedApp = JSON.parse(payload);
-          this.onservicecallback('{"returnValue":true,"exist":true}');
+          const method = uri.slice(uri.lastIndexOf('/') + 1);
+          const reply = { returnValue: true, apiVersion: 3 };
+          if (method === 'getInfo') Object.assign(reply, { root: true, permitted: true });
+          if (method === 'listApps') Object.assign(reply, {
+            subscribed: true,
+            apps: [
+              { id: 'youtube.leanback.v4', title: 'YouTube', visible: true, systemApp: false },
+              { id: 'netflix', title: 'Netflix', visible: true, systemApp: false },
+            ],
+          });
+          if (method === 'listLaunchPoints') Object.assign(reply, { subscribed: true, launchPoints: [] });
+          if (method === 'launch') window.openedApp = JSON.parse(payload);
+          this.onservicecallback(JSON.stringify(reply));
         }
         cancel() {}
       };
