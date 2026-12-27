@@ -90,7 +90,7 @@ export function Controls(props: ControlsProps) {
               defaultValue={query}
               onKeyDown={searchKey}
               onChange={(event) => change({ query: event.currentTarget.value })}
-              className="min-w-0 flex-1 self-stretch bg-transparent text-[var(--color-text)] outline-none placeholder:text-[var(--color-muted)] [&::-webkit-search-cancel-button]:hidden"
+              className="min-w-0 flex-1 self-stretch bg-transparent text-[length:var(--type-caption)] text-[var(--color-text)] outline-none placeholder:text-[var(--color-muted)] [&::-webkit-search-cancel-button]:hidden"
             />
             {query ? (
               <Button
