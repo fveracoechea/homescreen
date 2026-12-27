@@ -9,6 +9,21 @@
         "@fveracoechea/operator": "npm:@jsr/fveracoechea__operator@6.0.3",
       },
     },
+    "apps/cli": {
+      "name": "@homescreen/cli",
+      "version": "0.0.0",
+      "bin": {
+        "homescreen": "./src/main.ts",
+      },
+      "dependencies": {
+        "@effect/platform-bun": "catalog:",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@homescreen/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
+      },
+    },
     "apps/server": {
       "name": "@homescreen/server",
       "version": "0.0.0",
@@ -340,6 +355,8 @@
     "@gar/promise-retry": ["@gar/promise-retry@1.0.3", "", {}, "sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA=="],
 
     "@graphql-typed-document-node/core": ["@graphql-typed-document-node/core@3.3.0", "", { "peerDependencies": { "graphql": "^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0 || ^0.12.0 || ^0.13.0 || ^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0" } }, "sha512-crK4T0JUWj6LdSnXeSRgjXk3oJ36YfeTkJSDDjCv/K7n6gW9Nb+hzfzMaaJLuR3rQNduQQY8LywKILaK0UmWVQ=="],
+
+    "@homescreen/cli": ["@homescreen/cli@workspace:apps/cli"],
 
     "@homescreen/contracts": ["@homescreen/contracts@workspace:packages/contracts"],
 
