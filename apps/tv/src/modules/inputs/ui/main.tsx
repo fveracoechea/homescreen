@@ -100,25 +100,36 @@ function InputList(props: InputListProps) {
   );
 }
 
-function useInputDiscovery() {
-  const query = useQuery(discoveredInputs);
+export function useInputDiscovery(enabled = true) {
+  const active = enabled && tvHost.kind !== "unsupported";
+  const query = useQuery({ ...discoveredInputs, enabled: active, gcTime: 0 });
   const client = useQueryClient();
-  const { refetch } = query;
   useEffect(
     function refreshInputsOnVisibleReturn() {
-      if (tvHost.kind !== "native") return;
+      if (!active || tvHost.kind !== "native") return;
+      const filter = { queryKey: discoveredInputs.queryKey };
       let wasHidden = document.hidden;
+
+      function refresh() {
+        client.resetQueries(filter).catch(() => {});
+      }
+
       function onVisibility() {
         const hidden = document.hidden;
-        if (hidden) client.cancelQueries({ queryKey: discoveredInputs.queryKey }).catch(() => {});
-        else if (wasHidden) refetch().catch(() => {});
+        if (hidden) client.cancelQueries(filter).catch(() => {});
+        else if (wasHidden) refresh();
         wasHidden = hidden;
       }
 
       document.addEventListener("visibilitychange", onVisibility);
-      return () => document.removeEventListener("visibilitychange", onVisibility);
+      document.addEventListener("webOSRelaunch", refresh);
+      return () => {
+        document.removeEventListener("visibilitychange", onVisibility);
+        document.removeEventListener("webOSRelaunch", refresh);
+        client.cancelQueries(filter).catch(() => {});
+      };
     },
-    [client, refetch],
+    [active, client],
   );
   return query;
 }
