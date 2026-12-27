@@ -21,6 +21,16 @@ const commands = {
   homeChooser:
     `exec luna-send -w 5000 -n 1 -a org.webosbrew.homechooser ` +
     `luna://org.webosbrew.homechooser.service/getInfo '{}'`,
+  memory: "exec cat /proc/meminfo",
+  uptime: "exec cat /proc/uptime",
+  storage: "exec df -kP /var /media",
+  processes: "exec ps -e -o pid=",
+  runningApps:
+    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
+    `luna://com.webos.applicationManager/running '{}'`,
+  preloadPolicies:
+    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
+    `luna://com.webos.service.preloadmanager/getPreloadPolicy '{}'`,
   homePromotion:
     `test "$(id -u)" = 0 || exit 46; ` +
     `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +

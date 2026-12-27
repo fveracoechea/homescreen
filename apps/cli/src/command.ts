@@ -6,6 +6,7 @@ import { inspection } from "./inspection";
 import { RecoveryJournal } from "./modules/recovery-journal/main";
 import { TvProfile } from "./modules/tv-profile/main";
 import type { WebOs } from "./modules/web-os/main";
+import { performanceCommand } from "./performance-command";
 import { createProfileCommands, profileSchemaCommand } from "./plan-command";
 
 export function createCommand<R>(webOsLayer: (host: string) => Layer.Layer<WebOs, never, R>) {
@@ -22,12 +23,13 @@ export function createCommand<R>(webOsLayer: (host: string) => Layer.Layer<WebOs
   );
   const profileLayer = (host: string, directory: Option.Option<string>) => {
     const defaultState = Effect.gen(function* () {
-      const override = yield* Config.option(Config.String("HOMESCREEN_STATE_DIR"));
-      if (Option.isSome(override)) return override.value;
+      const override = yield* Config.option(Config.String("HOMESCREEN_STATE_ROOT"));
+      if (Option.isSome(override)) return join(override.value, "recovery");
       const xdg = yield* Config.option(Config.String("XDG_STATE_HOME"));
       return join(
         Option.getOrElse(xdg, () => join(homedir(), ".local", "state")),
         "homescreen",
+        "recovery",
       );
     }).pipe(Effect.orDie);
     return Layer.unwrap(
@@ -59,7 +61,9 @@ export function createCommand<R>(webOsLayer: (host: string) => Layer.Layer<WebOs
   return Command.make("homescreen").pipe(
     Command.withSubcommands([
       subcommand("doctor", "Check access and required webOS capabilities"),
-      subcommand("inspect", "Read webOS device information and capabilities"),
+      subcommand("inspect", "Read webOS device information and capabilities").pipe(
+        Command.withSubcommands([performanceCommand({ host, json: jsonFlag, webOsLayer })]),
+      ),
       ...createProfileCommands({ host, json: jsonFlag, stateDir, profileLayer }),
       profileSchemaCommand,
     ]),

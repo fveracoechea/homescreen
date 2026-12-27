@@ -38,10 +38,10 @@ export function Targets(props: TargetsProps) {
               data-nav-id={JSON.stringify([catalog.appId, target.appId, "target"])}
               data-nav-row={`targets-${catalog.appId}`}
               onClick={() => {
-                const result = PinnedApps.favoritesFor(window).selectTarget(
-                  app.appId,
-                  target.appId,
-                );
+                const result = PinnedApps.favoritesFor(
+                  window,
+                  adapter.kind === "demo",
+                ).selectTarget(app.appId, target.appId);
                 setError(Result.isFailure(result) ? editFailureMessage(result.failure) : "");
               }}
             >

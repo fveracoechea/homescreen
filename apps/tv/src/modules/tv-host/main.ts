@@ -1,5 +1,7 @@
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Stream } from "effect";
+import type { InstalledApp } from "./apps";
 import { TvHostError } from "./errors";
+import type { HdmiInput } from "./inputs";
 import {
   nativeOperations,
   type BridgeConstructor,
@@ -11,6 +13,10 @@ import { demoOperations } from "./demo";
 export { TvHostError } from "./errors";
 
 export type { HomeInfo, LaunchTarget } from "./native";
+
+export type { HdmiInput } from "./inputs";
+
+export type { InstalledApp } from "./apps";
 
 export type AllSettingsDestination = "allSettings" | "remoteInstructions";
 
@@ -35,6 +41,9 @@ export interface TvHostShape {
   readonly check: (appId: string) => Effect.Effect<"installed" | "missing", TvHostError>;
   readonly launch: (target: LaunchTarget) => Effect.Effect<void, TvHostError>;
   readonly homeInfo: Effect.Effect<HomeInfo, TvHostError>;
+  readonly inputs: Stream.Stream<readonly HdmiInput[], TvHostError>;
+  readonly openInputPicker: Effect.Effect<void, TvHostError>;
+  readonly apps: Stream.Stream<readonly InstalledApp[], TvHostError>;
   readonly allSettingsDestination: Effect.Effect<AllSettingsDestination>;
   readonly openAllSettings: Effect.Effect<void, TvHostError>;
 }
@@ -54,6 +63,9 @@ export class TvHost extends Context.Service<TvHost, TvHostShape>()(
     check: () => Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
     launch: () => Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
     homeInfo: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
+    inputs: Stream.fail(new TvHostError({ reason: "UnsupportedHost" })),
+    openInputPicker: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
+    apps: Stream.fail(new TvHostError({ reason: "UnsupportedHost" })),
     allSettingsDestination: Effect.succeed<AllSettingsDestination>("remoteInstructions"),
     openAllSettings: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
   });

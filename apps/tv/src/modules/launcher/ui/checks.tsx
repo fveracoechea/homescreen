@@ -10,11 +10,11 @@ import { queryOptions, type TvAdapter } from "../query-options/main";
 import { PinnedApps } from "../pinned-apps/main";
 import type { Favorite } from "../schemas";
 
-export function useAppCheck(adapter: TvAdapter, app: Favorite) {
+export function useAppCheck(adapter: TvAdapter, app: Favorite, enabled: boolean) {
   const catalog = PinnedApps.lookup(app.appId);
-  const check = useQuery(queryOptions.check({ adapter, appId: app.appId }));
+  const check = useQuery(queryOptions.check({ adapter, appId: app.appId, enabled }));
   useQueries({
-    queries: (catalog?.targets ?? [])
+    queries: (enabled ? (catalog?.targets ?? []) : [])
       .filter((target) => target.appId !== app.appId)
       .map((target) => queryOptions.check({ adapter, appId: target.appId })),
   });

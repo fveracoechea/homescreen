@@ -124,9 +124,7 @@ test("an unsupported runtime never substitutes simulation in the UI", async () =
     const adapter = TvHost.select({ host: browser, mode: "runtime", allowDemo: true });
     await act(async () => rootView.render(<Launcher.UI.Apps adapter={adapter} />));
     expect(root.textContent).toContain("App launching is unavailable on this device");
-    const button = root.querySelector<HTMLButtonElement>('[aria-label="Open YouTube"]');
-    expect(button).not.toBeNull();
-    expect(button?.disabled).toBe(true);
+    expect(root.querySelector('[aria-label="Open YouTube"]')).toBeNull();
     expect(root.textContent).not.toContain("simulated");
     expect(root.textContent).not.toContain("preview only");
   } finally {
