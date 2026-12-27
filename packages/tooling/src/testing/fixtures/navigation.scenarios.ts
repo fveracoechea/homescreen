@@ -990,7 +990,11 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     await view.press("ArrowRight");
     await focused(view, favorite(1));
     await view.press("Tab");
+    await focused(view, favorite(1, "visibility"));
+    await view.press("Tab");
     await focused(view, favorite(2, "earlier"));
+    await view.press("Tab", { modifiers: ["Shift"] });
+    await focused(view, favorite(1, "visibility"));
     await view.press("Tab", { modifiers: ["Shift"] });
     await focused(view, favorite(1));
     const probe = await measureRepeatedDown(view);
