@@ -248,7 +248,9 @@ test("legacy pins preserve configured names/IDs/order and render text safely", a
         ...root.querySelectorAll<HTMLButtonElement>('[aria-label="Pinned apps"] button'),
       ].filter((button) => button.dataset.navItem === appId);
       expect(buttons.map((button) => button.dataset.navId)).toEqual(
-        ["earlier", "later", "remove"].map((action) => JSON.stringify([appId, action])),
+        ["earlier", "later", "remove", "visibility"].map((action) =>
+          JSON.stringify([appId, action]),
+        ),
       );
       await click(root, "Pin YouTube");
       expect(PinnedApps.preferences.read(browser.localStorage)?.favorites.slice(0, 2)).toEqual(

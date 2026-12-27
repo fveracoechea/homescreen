@@ -132,6 +132,33 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await view.reload();
     await waitFor(view, `${names}.length===2`);
     expect(await view.evaluate(names)).toEqual(["Netflix", "Aurora"]);
+    await click(view, '[aria-label="Hide Aurora"]');
+    await focus(view, "Show Aurora");
+    await view.reload();
+    await waitFor(view, `document.querySelector('[aria-label="Show Aurora"]')!==null`);
+    expect(await view.evaluate(names)).toEqual(["Netflix", "Aurora"]);
+    await click(view, "nav a");
+    await waitFor(view, "document.querySelector('[aria-label=\"Preview Netflix\"]')!==null");
+    expect(
+      await view.evaluate("document.querySelector('[aria-label=\"Preview Aurora\"]')===null"),
+    ).toBe(true);
+    await view.evaluate("history.back()");
+    await waitFor(view, `document.querySelector('[aria-label="Unpin Aurora"]')!==null`);
+    await view.evaluate("document.querySelector('[aria-label=\"Unpin Aurora\"]').focus()");
+    await view.press("ArrowRight");
+    await focus(view, "Show Aurora");
+    await view.press("Enter");
+    await focus(view, "Hide Aurora");
+    await click(view, "#add-apps");
+    await click(view, '[aria-label="Hide Twitch"]');
+    await focus(view, "Show Twitch");
+    expect(await view.evaluate(available)).not.toContain("Twitch");
+    await view.reload();
+    await waitFor(view, "document.querySelector('#add-apps')!==null");
+    await click(view, "#add-apps");
+    await click(view, '[aria-label="Show Twitch"]');
+    await focus(view, "Hide Twitch");
+    expect(await view.evaluate(available)).toContain("Twitch");
     await click(view, "[data-nav-id=settings]");
     await waitFor(view, "document.querySelector('h1').textContent==='Settings'");
     await view.evaluate("history.back()");

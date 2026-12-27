@@ -40,7 +40,7 @@ const classes = styles();
 
 interface FocusTarget {
   appId: string;
-  action: "pin" | "remove" | "earlier" | "later" | "edit" | "delete";
+  action: "pin" | "remove" | "earlier" | "later" | "edit" | "delete" | "visibility";
 }
 
 interface PickerProps {
@@ -80,6 +80,36 @@ interface AppIdentityProps {
   subtitle?: string;
 }
 
+interface VisibilityButtonProps {
+  app: Favorite;
+  hidden: boolean;
+  row: string;
+  group: string;
+  setHidden(this: void, app: Favorite, hidden: boolean): void;
+}
+
+function VisibilityButton(props: VisibilityButtonProps) {
+  const { app, hidden, row, group, setHidden } = props;
+  if (!PinnedApps.visibility.canHide(app.appId)) return null;
+  const action = hidden ? "Show" : "Hide";
+  return (
+    <Button
+      variant="secondary"
+      data-app-id={app.appId}
+      data-action="visibility"
+      data-nav-id={JSON.stringify([app.appId, "visibility"])}
+      data-nav-row={row}
+      data-nav-item={app.appId}
+      data-nav-group={group}
+      data-nav-action="visibility"
+      aria-label={`${action} ${app.name}`}
+      onClick={() => setHidden(app, !hidden)}
+    >
+      {action}
+    </Button>
+  );
+}
+
 function AppIdentity(props: AppIdentityProps) {
   const { app, subtitle } = props;
   return (
@@ -111,12 +141,14 @@ interface PinnedAppProps {
   total: number;
   adapter?: TvAdapter | undefined;
   metadata: CatalogApp | undefined;
+  hidden: boolean;
+  setHidden(this: void, app: Favorite, hidden: boolean): void;
   move(this: void, input: { appId: string; direction: -1 | 1 }): void;
   unpin(this: void, appId: string): void;
 }
 
 function PinnedApp(props: PinnedAppProps) {
-  const { app, index, total, adapter, metadata, move, unpin } = props;
+  const { app, index, total, adapter, metadata, hidden, setHidden, move, unpin } = props;
   const [showTargets, setShowTargets] = useState(false);
   const catalog = PinnedApps.lookup(app.appId);
   const canChooseTarget = adapter && catalog && catalog.targets.length > 1;
@@ -130,7 +162,10 @@ function PinnedApp(props: PinnedAppProps) {
   return (
     <li>
       <Card className={classes.row()}>
-        <AppIdentity app={metadata ? { ...metadata, name: app.name } : app} />
+        <AppIdentity
+          app={metadata ? { ...metadata, name: app.name } : app}
+          {...(hidden ? { subtitle: "Hidden from Launcher" } : {})}
+        />
         <div className={classes.controls()}>
           <Button
             {...navigation}
@@ -170,6 +205,13 @@ function PinnedApp(props: PinnedAppProps) {
             <XIcon aria-hidden="true" className="size-6" />
             Unpin
           </Button>
+          <VisibilityButton
+            app={app}
+            hidden={hidden}
+            row={navigation["data-nav-row"]}
+            group={navigation["data-nav-group"]}
+            setHidden={setHidden}
+          />
           {canChooseTarget && (
             <Button
               {...navigation}
@@ -192,6 +234,63 @@ function PinnedApp(props: PinnedAppProps) {
         )}
       </Card>
     </li>
+  );
+}
+
+interface CatalogRowsProps {
+  apps: readonly CatalogApp[];
+  hidden?: true;
+  pin(this: void, app: Favorite): void;
+  setHidden(this: void, app: Favorite, hidden: boolean): void;
+}
+
+function CatalogRows(props: CatalogRowsProps) {
+  const { apps, hidden, pin, setHidden } = props;
+  const label = hidden ? "Hidden apps" : "Available apps";
+  const group = hidden ? "hidden-apps" : "available-apps";
+  return (
+    <ul className={classes.list()} aria-label={label}>
+      {apps.map((app, index) => {
+        const row = `${group}-row-${index}`;
+        return (
+          <li key={app.appId}>
+            <Card className={classes.row()}>
+              <AppIdentity
+                app={app}
+                {...(app.classification === "unknown"
+                  ? { subtitle: "Installation classification unknown" }
+                  : {})}
+              />
+              <div className={classes.controls()}>
+                {!hidden && (
+                  <Button
+                    variant="secondary"
+                    data-app-id={app.appId}
+                    data-action="pin"
+                    data-nav-id={JSON.stringify([app.appId, "pin"])}
+                    data-nav-row={row}
+                    data-nav-action="pin"
+                    data-nav-group={group}
+                    aria-label={`Pin ${app.name}`}
+                    onClick={() => pin(app)}
+                  >
+                    <PinIcon aria-hidden="true" className="size-6" />
+                    Pin
+                  </Button>
+                )}
+                <VisibilityButton
+                  app={app}
+                  hidden={hidden === true}
+                  row={row}
+                  group={group}
+                  setHidden={setHidden}
+                />
+              </div>
+            </Card>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -295,7 +394,7 @@ export function Favorites(props: FavoritesProps) {
 export function Picker(props: PickerProps) {
   const { inventory, adapter } = props;
   const store = PinnedApps.favoritesFor(window, (adapter ?? tvHost).kind === "demo");
-  const { favorites, customApps, warning } = useSyncExternalStore(
+  const { favorites, customApps, visibility, warning } = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
   );
@@ -311,19 +410,24 @@ export function Picker(props: PickerProps) {
   const previousFavorites = useRef(favorites);
   const discovered = "apps" in inventory ? inventory.apps : [];
   const byId = new Map(discovered.map((app) => [app.appId, app]));
+  const isHidden = PinnedApps.visibility.hiddenBy(visibility);
   const customById = new Map(customApps.map((app) => [app.appId, app]));
   const pickerInventory: InventoryState = {
     availability: inventory.availability === "preview" ? "preview" : "available",
     apps: [
-      ...discovered.filter((app) => app.classification !== "system" && !customById.has(app.appId)),
-      ...customApps,
+      ...discovered.filter(
+        (app) => PinnedApps.visibility.inCatalog(app) && !customById.has(app.appId),
+      ),
+      ...customApps.map((app) => ({ ...byId.get(app.appId), ...app })),
     ],
   };
-  const available = PinnedApps.inventory.available({
+  const unpinned = PinnedApps.inventory.available({
     inventory: pickerInventory,
     favorites,
     search,
   });
+  const available = unpinned.filter((app) => !isHidden(app.appId));
+  const hidden = unpinned.filter((app) => isHidden(app.appId));
 
   useLayoutEffect(function restorePickerFocus() {
     let target = pendingFocus.current;
@@ -376,7 +480,7 @@ export function Picker(props: PickerProps) {
         favorites: store.getSnapshot().favorites,
         search,
       })
-      .some((item) => item.appId === appId);
+      .some((item) => item.appId === appId && !isHidden(item.appId));
     pendingFocus.current = next
       ? { appId: next.appId, action: "remove" }
       : adding && visible
@@ -411,6 +515,18 @@ export function Picker(props: PickerProps) {
     pendingFocus.current = { appId, action };
     setError("");
     setNotice(`${favorite.name} moved to position ${position}.`);
+  }
+
+  function setHidden(app: Favorite, hide: boolean) {
+    const result = store.setVisibility({ appId: app.appId, hidden: hide });
+    if (Result.isFailure(result)) {
+      setError(editFailureMessage(result.failure));
+      setNotice("");
+      return;
+    }
+    setError("");
+    pendingFocus.current = { appId: app.appId, action: "visibility" };
+    setNotice(`${app.name} ${hide ? "hidden from" : "shown in"} Launcher.`);
   }
 
   function browse() {
@@ -530,42 +646,19 @@ export function Picker(props: PickerProps) {
                 Clear
               </Button>
             </div>
-            <ul className={classes.list()} aria-label="Available apps">
-              {available.map((app, index) => (
-                <li key={app.appId}>
-                  <Card className={classes.row()}>
-                    <AppIdentity
-                      app={app}
-                      {...(app.classification === "unknown"
-                        ? { subtitle: "Installation classification unknown" }
-                        : {})}
-                    />
-                    <Button
-                      variant="secondary"
-                      data-app-id={app.appId}
-                      data-action="pin"
-                      data-nav-id={JSON.stringify([app.appId, "pin"])}
-                      data-nav-row={`available-row-${index}`}
-                      data-nav-action="pin"
-                      data-nav-group="available-apps"
-                      aria-label={`Pin ${app.name}`}
-                      onClick={() => pin(app)}
-                    >
-                      <PinIcon aria-hidden="true" className="size-6" />
-                      Pin
-                    </Button>
-                  </Card>
-                </li>
-              ))}
-            </ul>
+            <CatalogRows apps={available} pin={pin} setHidden={setHidden} />
             {available.length === 0 && (
               <Text as="p" tone="muted">
-                {search.trim()
-                  ? "No apps match your search."
-                  : "apps" in inventory && inventory.apps.length > 0
-                    ? "All apps in the catalog are pinned."
-                    : "No apps to add."}
+                {search.trim() ? "No apps match your search." : "No apps to add."}
               </Text>
+            )}
+            {hidden.length > 0 && (
+              <>
+                <Text as="h2" size="heading">
+                  Hidden apps
+                </Text>
+                <CatalogRows apps={hidden} hidden pin={pin} setHidden={setHidden} />
+              </>
             )}
           </div>
         )}
@@ -583,6 +676,8 @@ export function Picker(props: PickerProps) {
               total={favorites.length}
               adapter={adapter}
               metadata={byId.get(app.appId)}
+              hidden={isHidden(app.appId, true)}
+              setHidden={setHidden}
               move={move}
               unpin={unpin}
             />
