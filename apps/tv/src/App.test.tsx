@@ -180,6 +180,20 @@ test("settings edits pinned apps and shows credits without a companion connectio
   }
 });
 
+test("Settings gives remote directions when no native settings destination is available", async () => {
+  const page = await mount("/settings");
+  try {
+    const settings = page.root.querySelector('[aria-labelledby="tv-settings-heading"]');
+    expect(settings?.textContent).toContain("Hold Settings on your LG remote");
+    expect(settings?.textContent).toContain("Sound Out");
+    expect(settings?.textContent).toContain("Press Input");
+    expect(settings?.textContent).toContain("AirPlay");
+    expect(settings?.querySelector("button")).toBeNull();
+  } finally {
+    await page.close();
+  }
+});
+
 test("directional focus switches screens and stays in the navigation tabs", async () => {
   const page = await mount();
   function move(key: string) {

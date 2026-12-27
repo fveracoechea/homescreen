@@ -10,6 +10,7 @@ import {
   assertWallpaperLoading,
   assertWallpaperRotation,
   assertDefaultHomeSettings,
+  assertNativeSettings,
   assertRemoteHome,
 } from "./navigation.scenarios";
 import type { BrowserScenario } from "../scenario";
@@ -34,6 +35,17 @@ export const scenarios = [
       return {
         url: `${fileUrl}?route=%2Fsettings`,
         run: assertDefaultHomeSettings,
+        stop() {},
+      };
+    },
+  },
+  {
+    name: "native-tv-settings",
+    source: "apps/tv/src/testing/navigation.browser.tsx",
+    async setup({ fileUrl }) {
+      return {
+        url: `${fileUrl}?route=%2Fsettings`,
+        run: assertNativeSettings,
         stop() {},
       };
     },
