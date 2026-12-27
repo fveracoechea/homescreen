@@ -1,16 +1,22 @@
 import { Context, Effect, Layer } from "effect";
 import { TvHostError } from "./errors";
-import { nativeOperations, type BridgeConstructor, type LaunchTarget } from "./native";
+import {
+  nativeOperations,
+  type BridgeConstructor,
+  type HomeInfo,
+  type LaunchTarget,
+} from "./native";
 import { demoOperations } from "./demo";
 
 export { TvHostError } from "./errors";
 
-export type { LaunchTarget } from "./native";
+export type { HomeInfo, LaunchTarget } from "./native";
 
 interface BrowserHost {
   location?: { search: string };
   PalmSystem?: unknown;
   PalmServiceBridge?: BridgeConstructor;
+  WebOSServiceBridge?: BridgeConstructor;
 }
 
 const unsupportedHost = { kind: "unsupported", scope: "unsupported" } as const;
@@ -26,6 +32,7 @@ export type HostSelection = ReturnType<typeof TvHost.select>;
 export interface TvHostShape {
   readonly check: (appId: string) => Effect.Effect<"installed" | "missing", TvHostError>;
   readonly launch: (target: LaunchTarget) => Effect.Effect<void, TvHostError>;
+  readonly homeInfo: Effect.Effect<HomeInfo, TvHostError>;
 }
 
 export class TvHost extends Context.Service<TvHost, TvHostShape>()(
@@ -42,12 +49,15 @@ export class TvHost extends Context.Service<TvHost, TvHostShape>()(
   static readonly layerUnsupported = Layer.succeed(this, {
     check: () => Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
     launch: () => Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
+    homeInfo: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
   });
 
   static select(input: SelectInput) {
     const { host, allowDemo, mode = "auto" } = input;
     if (!host) return unsupportedHost;
-    const { PalmSystem, PalmServiceBridge: Bridge } = host;
+    const { PalmSystem, PalmServiceBridge, WebOSServiceBridge } = host;
+    const Bridge =
+      typeof WebOSServiceBridge === "function" ? WebOSServiceBridge : PalmServiceBridge;
     if (
       mode !== "demo" &&
       PalmSystem !== null &&

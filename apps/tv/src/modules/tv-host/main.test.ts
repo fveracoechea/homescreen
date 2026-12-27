@@ -4,6 +4,31 @@ import { TestClock } from "effect/testing";
 import { EffectTest } from "../../testing/effect-test";
 import { TvHost } from "./main";
 
+test("Home Chooser reports its actual API, root, permission and Home selection", async () => {
+  const calls: { uri: string; parameters: unknown }[] = [];
+  class Bridge {
+    onservicecallback = (_message: string) => {};
+    call(uri: string, parameters: string) {
+      calls.push({ uri, parameters: JSON.parse(parameters) });
+      this.onservicecallback(
+        '{"returnValue":true,"apiVersion":3,"root":true,"permitted":false,"isSelectedHome":false,"version":"0.3.0"}',
+      );
+    }
+    cancel() {}
+  }
+  const info = await EffectTest.run({
+    layer: TvHost.layerNative(Bridge),
+    effect: Effect.gen(function* () {
+      const host = yield* TvHost;
+      return yield* host.homeInfo;
+    }),
+  });
+  expect(info).toEqual({ apiVersion: 3, root: true, permitted: false, isSelectedHome: false });
+  expect(calls).toEqual([
+    { uri: "luna://org.webosbrew.homechooser.service/getInfo", parameters: {} },
+  ]);
+});
+
 test.each([
   [true, "installed"],
   [false, "missing"],

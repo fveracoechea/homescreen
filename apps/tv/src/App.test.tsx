@@ -105,6 +105,49 @@ test("a fresh home focuses the first app and accepts directional input", async (
   }
 });
 
+test("webOS relaunch returns from details and restores the Home entry focus", async () => {
+  const page = await mount("/movies/693134");
+  try {
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("detail-back");
+    await act(async () => document.dispatchEvent(new window.Event("webOSRelaunch")));
+    expect(window.location.pathname).toBe("/desktop/index.html");
+    expect(new URL(window.location.href).searchParams.has("route")).toBe(false);
+    expect(page.root.querySelector("h1")?.id).toBe("home-heading");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
+  } finally {
+    await page.close();
+  }
+});
+
+test("the remote Back key traverses within Homescreen and stops at Home", async () => {
+  const page = await mount();
+  async function back() {
+    const event = new window.KeyboardEvent("keydown", {
+      keyCode: 461,
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(async () => {
+      document.activeElement?.dispatchEvent(event);
+      await page.browser.happyDOM.whenAsyncComplete();
+    });
+    expect(event.defaultPrevented).toBe(true);
+  }
+
+  try {
+    await act(async () =>
+      page.root.querySelector<HTMLAnchorElement>("[data-nav-id=settings]")?.click(),
+    );
+    expect(page.root.querySelector("h1")?.textContent).toBe("Settings");
+    await back();
+    expect(page.root.querySelector("h1")?.id).toBe("home-heading");
+    await back();
+    expect(page.root.querySelector("h1")?.id).toBe("home-heading");
+  } finally {
+    await page.close();
+  }
+});
+
 test("settings edits pinned apps and shows credits without a companion connection", async () => {
   const page = await mount();
   try {

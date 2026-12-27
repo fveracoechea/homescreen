@@ -9,11 +9,35 @@ import {
   assertDetailPrefetch,
   assertWallpaperLoading,
   assertWallpaperRotation,
+  assertDefaultHomeSettings,
+  assertRemoteHome,
 } from "./navigation.scenarios";
 import type { BrowserScenario } from "../scenario";
 import { serveMediaFixture } from "../media-server";
 
 export const scenarios = [
+  {
+    name: "default-home-remote",
+    source: "apps/tv/src/testing/navigation.browser.tsx",
+    async setup({ fileUrl }) {
+      return {
+        url: fileUrl,
+        run: assertRemoteHome,
+        stop() {},
+      };
+    },
+  },
+  {
+    name: "default-home-settings",
+    source: "apps/tv/src/testing/navigation.browser.tsx",
+    async setup({ fileUrl }) {
+      return {
+        url: `${fileUrl}?route=%2Fsettings`,
+        run: assertDefaultHomeSettings,
+        stop() {},
+      };
+    },
+  },
   {
     name: "detail-prefetch",
     source: "apps/tv/src/testing/navigation.browser.tsx",
