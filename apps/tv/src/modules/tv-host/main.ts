@@ -15,6 +15,8 @@ export type { HomeInfo, LaunchTarget } from "./native";
 
 export type { HdmiInput } from "./inputs";
 
+export type AllSettingsDestination = "allSettings" | "remoteInstructions";
+
 interface BrowserHost {
   location?: { search: string };
   PalmSystem?: unknown;
@@ -38,6 +40,8 @@ export interface TvHostShape {
   readonly homeInfo: Effect.Effect<HomeInfo, TvHostError>;
   readonly inputs: Stream.Stream<readonly HdmiInput[], TvHostError>;
   readonly openInputPicker: Effect.Effect<void, TvHostError>;
+  readonly allSettingsDestination: Effect.Effect<AllSettingsDestination>;
+  readonly openAllSettings: Effect.Effect<void, TvHostError>;
 }
 
 export class TvHost extends Context.Service<TvHost, TvHostShape>()(
@@ -57,6 +61,8 @@ export class TvHost extends Context.Service<TvHost, TvHostShape>()(
     homeInfo: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
     inputs: Stream.fail(new TvHostError({ reason: "UnsupportedHost" })),
     openInputPicker: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
+    allSettingsDestination: Effect.succeed<AllSettingsDestination>("remoteInstructions"),
+    openAllSettings: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
   });
 
   static select(input: SelectInput) {

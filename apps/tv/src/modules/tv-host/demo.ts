@@ -44,5 +44,13 @@ export function demoOperations(mixed: boolean) {
   ];
   const inputs = Stream.make(demoInputs);
   const openInputPicker = Effect.void;
-  return { check, launch, homeInfo, inputs, openInputPicker } satisfies TvHostShape;
+  return {
+    check,
+    launch,
+    homeInfo,
+    inputs,
+    openInputPicker,
+    allSettingsDestination: Effect.succeed("remoteInstructions"),
+    openAllSettings: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
+  } satisfies TvHostShape;
 }
