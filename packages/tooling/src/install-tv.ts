@@ -15,7 +15,8 @@ const installReply = Schema.fromJsonString(
   }),
 );
 
-const host = Bun.env.TV_HOST || "lg-c3";
+const installedStatus = 30;
+const host = Bun.argv[3] ?? "";
 const ssh = [
   "ssh",
   "-T",
@@ -54,7 +55,7 @@ async function install(remoteIpk: string): Promise<void> {
         if (reply.returnValue === false || reply.details?.errorCode !== undefined) {
           throw new Error(`webOS rejected the install: ${line}`);
         }
-        if (reply.statusValue === 30) {
+        if (reply.statusValue === installedStatus) {
           if (reply.details?.packageId !== appInfo.id) {
             throw new Error(`webOS reported an unexpected installed package: ${line}`);
           }
@@ -98,6 +99,7 @@ async function deploy(directory: string): Promise<void> {
 try {
   const directory = Bun.argv[2];
   if (!directory) throw new Error("Usage: just tv-install");
+  if (!host.trim()) throw new Error("Expected a nonempty SSH destination");
   await deploy(directory);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

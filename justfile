@@ -1,3 +1,5 @@
+set positional-arguments
+
 ipk_build := "nix build .#tv-ipk --out-link result-tv --print-out-paths"
 
 [default]
@@ -9,6 +11,6 @@ recipes:
 tv-ipk:
     {{ipk_build}}
 
-[doc('Build and install over root SSH (TV_HOST defaults to lg-c3)')]
-tv-install:
-    out=$({{ipk_build}}) && bun --no-env-file packages/tooling/src/install-tv.ts "$out"
+[doc('Build and install over root SSH (host defaults to TV_HOST or lg-c3)')]
+tv-install host=env_var_or_default("TV_HOST", "lg-c3"):
+    out=$({{ipk_build}}) && bun --no-env-file packages/tooling/src/install-tv.ts "$out" "$1"
