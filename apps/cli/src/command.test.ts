@@ -18,7 +18,7 @@ test("inspect reports the current TV and capabilities as shareable JSON", () =>
     layer: BunServices.layer,
     effect: Effect.gen(function* () {
       const device = yield* Ref.make(c3);
-      const cli = createCommand(() => Layer.succeed(WebOs, { inspect: Ref.get(device) }));
+      const cli = createCommand(() => Layer.mock(WebOs, { inspect: Ref.get(device) }));
       const run = Command.runWith(cli, { version: "0.0.0" });
       const args = ["inspect", "--host", "living-room-private", "--json"];
       yield* run(args);
@@ -49,9 +49,7 @@ test("doctor distinguishes failed SSH access from missing TV prerequisites", () 
         Effect.succeed(c3),
       );
       const run = Command.runWith(
-        createCommand(() =>
-          Layer.succeed(WebOs, { inspect: Ref.get(device).pipe(Effect.flatten) }),
-        ),
+        createCommand(() => Layer.mock(WebOs, { inspect: Ref.get(device).pipe(Effect.flatten) })),
         { version: "0.0.0" },
       );
       const doctor = run(["doctor", "--host", "living-room"]);
