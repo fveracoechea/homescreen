@@ -20,9 +20,9 @@ export async function waitFor(view: Bun.WebView, expression: string) {
 }
 
 async function click(view: Bun.WebView, selector: string) {
-  await view.evaluate(
-    `document.querySelector(${JSON.stringify(selector)}).focus({preventScroll:true})`,
-  );
+  const element = `document.querySelector(${JSON.stringify(selector)})`;
+  await waitFor(view, element);
+  await view.evaluate(`${element}.focus({preventScroll:true})`);
   await view.evaluate(
     "new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
   );
@@ -113,6 +113,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await view.type("net");
     await view.press("ArrowLeft");
     expect(await view.evaluate("document.activeElement.selectionStart")).toBe(2);
+    await waitFor(view, `JSON.stringify(${available}) === '["Netflix"]'`);
     expect(await view.evaluate(available)).toEqual(["Netflix"]);
     await view.press("ArrowDown");
     await focus(view, "Pin Netflix");

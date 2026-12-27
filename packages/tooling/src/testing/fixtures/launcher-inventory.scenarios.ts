@@ -1,6 +1,13 @@
 import { expect } from "bun:test";
 
 const key = "homescreen.launcher.favorites";
+const legacy = { name: "My player", appId: "owner.player" };
+const missing = { name: "Old player", appId: "owner.old" };
+const initialPreferences = JSON.stringify({
+  version: 2,
+  favorites: [missing, legacy],
+  customApps: [legacy, missing],
+});
 const available =
   "[...document.querySelectorAll('[aria-label=\"Available apps\"] h3')].map(row => row.textContent)";
 const pinned =
@@ -9,20 +16,11 @@ const home =
   "[...document.querySelectorAll('[aria-label=\"Your Apps\"] button[aria-label^=\"Open \"]')].map(button => button.getAttribute('aria-label'))";
 
 const bridge = `
-  const legacy = { name: "My player", appId: "owner.player" };
-  const missing = { name: "Old player", appId: "owner.old" };
-  if (!localStorage.getItem('${key}')) {
-    localStorage.setItem('${key}', JSON.stringify({
-      version: 2,
-      favorites: [missing, legacy],
-      customApps: [legacy, missing],
-    }));
-  }
   const entry = (id, title, systemApp = false) => ({ id, title, systemApp, visible: true });
   const lgStore = entry("com.webos.app.discovery", "Apps", true);
   const bookmark = entry("owner.bookmark", "Bookmark");
   const catalog = [
-    entry(legacy.appId, "Media Player"),
+    entry(${JSON.stringify(legacy.appId)}, "Media Player"),
     lgStore,
     entry("org.webosbrew.hbchannel", "Homebrew Channel"),
     { ...entry("owner.music1", "Music Player"), largeIcon: "large.png" },
@@ -115,6 +113,9 @@ export async function assertInstalledApps(view: Bun.WebView) {
     downloadThroughput: -1,
     uploadThroughput: -1,
   });
+  await view.evaluate(
+    `localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(initialPreferences)})`,
+  );
   await view.reload();
   await waitFor(view, "window.inventory?.reads === 1");
   expect(await view.evaluate("inventory.icons")).toEqual([]);
@@ -214,9 +215,16 @@ export async function assertInstalledApps(view: Bun.WebView) {
   await view.evaluate(`document.querySelector('[aria-label="Unpin Apps"]').focus()`);
   await view.press("Enter");
   await waitFor(view, `${pinned}.length === 3`);
+  const remembered = `JSON.parse(localStorage.getItem(${JSON.stringify(key)}))?.favorites.map(app => app.name)`;
+  const expected = ["Old player", "My player", "Homebrew Channel"];
+  expect(await view.evaluate(remembered)).toEqual(expected);
   await view.reload();
+  await waitFor(
+    view,
+    `JSON.stringify(${remembered}) === ${JSON.stringify(JSON.stringify(expected))}`,
+  );
   await waitFor(view, `${pinned}.length === 3`);
-  expect(await view.evaluate(pinned)).toEqual(["Old player", "My player", "Homebrew Channel"]);
+  expect(await view.evaluate(pinned)).toEqual(expected);
   await click(view, backHome);
   await waitFor(view, `${home}.length === 3`);
   expect(await view.evaluate(home)).toEqual([
