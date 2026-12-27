@@ -52,6 +52,10 @@ test("vertical navigation returns to the selected tab from above and below", asy
     await press("ArrowDown");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("below");
     await press("ArrowUp");
+    expect(document.activeElement?.id).toBe("films-tab-a");
+    expect(root.querySelector('[aria-selected="true"]')?.id).toBe("films-tab-a");
+    await press("ArrowRight");
+    await act(async () => root.querySelector<HTMLButtonElement>("#films-tab-b")?.click());
     expect(document.activeElement?.id).toBe("films-tab-b");
     expect(root.querySelector('[aria-selected="true"]')?.id).toBe("films-tab-b");
     await press("ArrowUp");

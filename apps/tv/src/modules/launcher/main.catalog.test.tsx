@@ -58,6 +58,8 @@ test("fresh catalog checks all supported candidates independently without hiding
         "com.peacock.tv",
         "twitch.adamffdev.v1",
         "com.tbsniller.smarttwitchwebostv",
+        "org.webosbrew.hbchannel",
+        "com.webos.app.discovery",
       ].sort(),
     );
     const logos = [...root.querySelectorAll('[aria-label^="Open "] img')];

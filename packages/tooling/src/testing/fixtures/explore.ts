@@ -217,13 +217,19 @@ async function checkFilters(view: Bun.WebView) {
     view,
     `document.querySelector('[data-nav-id=genre-18][aria-pressed=true]') && document.querySelector('#kind-tab-tv[aria-selected=true]')`,
   );
+  const beforeFocus = await view.evaluate("location.href");
   await view.press("ArrowRight");
   await view.press("ArrowRight");
   await waitFor(
     view,
-    `document.activeElement.id==='sort-tab-rating' && document.activeElement.ariaSelected==='true'`,
+    `document.activeElement.id==='sort-tab-rating' && document.activeElement.ariaSelected==='false'`,
   );
-  expect(await view.evaluate("getComputedStyle(document.activeElement).outlineStyle")).toBe("none");
+  expect(await view.evaluate("location.href")).toBe(beforeFocus);
+  expect(await view.evaluate("getComputedStyle(document.activeElement).backgroundColor")).toBe(
+    "rgb(67, 76, 94)",
+  );
+  await view.press("Enter");
+  await waitFor(view, `document.querySelector('#sort-tab-rating[aria-selected=true]')`);
   await view.click("[data-nav-id=title-search]");
   await view.type("fail");
   await waitFor(view, "document.body.innerText.includes('Titles unavailable')");

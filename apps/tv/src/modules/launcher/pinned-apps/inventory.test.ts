@@ -3,7 +3,7 @@ import { Inventory } from "./inventory";
 
 test("preview inventory is explicitly not a TV installation claim", () => {
   expect(Inventory.preview.availability).toBe("preview");
-  expect(Inventory.preview.apps).toHaveLength(9);
+  expect(Inventory.preview.apps).toHaveLength(11);
   expect(Inventory.note(Inventory.preview)).toContain("Preview apps");
   expect(Inventory.note(Inventory.preview)).toContain("unsupported");
 });
@@ -88,7 +88,18 @@ test("columns search names only, exclude pinned IDs and retain configured names 
     Inventory.available({ inventory: Inventory.preview, favorites, search: "" }).map(
       (app) => app.name,
     ),
-  ).toEqual(["Aurora", "HBO Max", "Peacock", "Prime Video", "Spotify", "Twitch", "ViX", "YouTube"]);
+  ).toEqual([
+    "Aurora",
+    "HBO Max",
+    "Homebrew Channel",
+    "LG Content Store",
+    "Peacock",
+    "Prime Video",
+    "Spotify",
+    "Twitch",
+    "ViX",
+    "YouTube",
+  ]);
   expect(favorites).toEqual([
     { name: "My Netflix", appId: "netflix" },
     { name: "Unknown", appId: "old" },

@@ -35,6 +35,8 @@ test("fresh launcher shows the owner's ordered favorites without writing prefere
       "Preview ViX",
       "Preview Peacock",
       "Preview Twitch",
+      "Preview Homebrew Channel",
+      "Preview LG Content Store",
     ]);
     expect(
       [...root.querySelectorAll('[aria-label="Pinned apps"] h3')].map(
@@ -50,6 +52,8 @@ test("fresh launcher shows the owner's ordered favorites without writing prefere
       "ViX",
       "Peacock",
       "Twitch",
+      "Homebrew Channel",
+      "LG Content Store",
     ]);
     expect(browser.localStorage.length).toBe(0);
     const tile = root.querySelector('[aria-label="Preview Netflix"]');
@@ -171,6 +175,8 @@ test("default edits update Home and a new window retains the exact order after r
       "Preview ViX",
       "Preview Peacock",
       "Preview Twitch",
+      "Preview Homebrew Channel",
+      "Preview LG Content Store",
     ]);
     const saved = browser.localStorage.getItem(key);
     const reloaded = new Window({ url: "https://desktop.invalid" });
@@ -195,6 +201,8 @@ test("default edits update Home and a new window retains the exact order after r
         "Preview ViX",
         "Preview Peacock",
         "Preview Twitch",
+        "Preview Homebrew Channel",
+        "Preview LG Content Store",
       ]);
       await act(async () => nextView.unmount());
     } finally {

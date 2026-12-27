@@ -69,3 +69,25 @@ test("writes v2 preferences synchronously for the next launcher session", async 
     await Promise.all([browser.happyDOM.close(), reloaded.happyDOM.close()]);
   }
 });
+
+test("apps promoted to the catalog keep their saved pins and no longer appear as custom", async () => {
+  const browser = new Window();
+  const homebrew = { name: "My Homebrew", appId: "org.webosbrew.hbchannel" };
+  const store = { name: "My Store", appId: "com.webos.app.discovery" };
+  const local = { name: "Local", appId: "app.local" };
+  const raw = JSON.stringify({
+    version: 2,
+    favorites: [local, homebrew],
+    customApps: [homebrew, store, local],
+  });
+  try {
+    browser.localStorage.setItem(Preferences.key, raw);
+    expect(Preferences.read(browser.localStorage)).toEqual({
+      favorites: [local, homebrew],
+      customApps: [local],
+    });
+    expect(browser.localStorage.getItem(Preferences.key)).toBe(raw);
+  } finally {
+    await browser.happyDOM.close();
+  }
+});
