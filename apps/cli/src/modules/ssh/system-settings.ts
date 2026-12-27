@@ -24,9 +24,7 @@ export function isSystemSetting(probe: string): probe is SystemSettingKey {
   return Object.hasOwn(systemSettings, probe);
 }
 
-const checkRoot = `test "$(id -u)" = 0 || exit 46; `;
-const settingsService = "luna://com.webos.settingsservice";
-const writeCommand = `${checkRoot}exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service`;
+const settingsCommand = `test "$(id -u)" = 0 || exit 46; ${lunaSend} luna://com.webos.settingsservice/`;
 
 export function readSystemSetting(setting: SystemSettingKey) {
   const { category, key } = systemSettings[setting];
@@ -38,11 +36,11 @@ export function readSystemSettings(
   keys: readonly SystemSettingKey[],
 ) {
   const request = JSON.stringify({ category, keys });
-  return `${checkRoot}${lunaSend} ${settingsService}/getSystemSettings '${request}'`;
+  return `${settingsCommand}getSystemSettings '${request}'`;
 }
 
 export function writeSystemSetting(setting: SystemSettingKey, value: boolean) {
   const { category, key } = systemSettings[setting];
   const request = JSON.stringify({ category, settings: { [key]: value ? "on" : "off" } });
-  return `${writeCommand} ${settingsService}/setSystemSettings '${request}'`;
+  return `${settingsCommand}setSystemSettings '${request}'`;
 }

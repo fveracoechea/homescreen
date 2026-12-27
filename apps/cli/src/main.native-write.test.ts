@@ -58,9 +58,13 @@ if (command === rootCheck + luna + "-a org.webosbrew.hbchannel luna://org.webosb
   process.exit(0);
 }
 const settingsService = "luna://com.webos.settingsservice";
-const start = writing
-  ? rootCheck + "exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service " + settingsService + "/setSystemSettings '"
-  : rootCheck + luna + settingsService + "/getSystemSettings '";
+if (writing && command.includes("-m org.webosbrew.hbchannel.service")) {
+  console.error("LUNASERVICE ERROR -1028: Attempted to register for a service name that already exists");
+  process.exit(1);
+}
+if (writing && !command.includes("</dev/null")) process.exit(0);
+const method = writing ? "setSystemSettings" : "getSystemSettings";
+const start = rootCheck + luna + settingsService + "/" + method + " '";
 if (!command.startsWith(start) || !command.endsWith("'")) process.exit(93);
 const request = JSON.parse(command.slice(start.length, -1));
 const [setting] = writing ? Object.keys(request.settings) : request.keys;
