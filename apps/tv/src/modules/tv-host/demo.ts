@@ -23,5 +23,11 @@ export function demoOperations(mixed: boolean) {
     permitted: true,
     isSelectedHome: false,
   });
-  return { check, launch, homeInfo } satisfies TvHostShape;
+  return {
+    check,
+    launch,
+    homeInfo,
+    allSettingsDestination: Effect.succeed("remoteInstructions"),
+    openAllSettings: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
+  } satisfies TvHostShape;
 }
