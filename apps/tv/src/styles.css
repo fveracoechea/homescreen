@@ -63,8 +63,8 @@
     --focus-offset: 0.3125rem;
     --page-gutter: 5.5rem;
     --control-size: 3.5rem;
-    --screen-bar-height: max(5rem, 44px);
-    --screen-content-gap: max(3rem, 16px);
+    --screen-bar-height: max(4.5rem, 44px);
+    --screen-content-gap: max(3.5rem, 20px);
     --header-height: calc(var(--screen-bar-height) + var(--screen-content-gap));
     --artwork-shade: linear-gradient(
       90deg,
@@ -241,7 +241,7 @@
     gap: max(0.75rem, 6px);
     padding-inline: max(1.25rem, 7px);
     color: var(--color-muted);
-    font-size: max(var(--type-body), 12px);
+    font-size: max(1.375rem, 12px);
     font-weight: 600;
     line-height: 1.15;
   }
