@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Schema, type Duration } from "effect";
 import { TvHostError } from "./errors";
 import type { TvHostShape } from "./main";
 
@@ -17,14 +17,22 @@ export interface LaunchTarget {
 
 const decodeReply = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
-    Schema.Struct({
-      returnValue: Schema.Unknown,
-      errorCode: Schema.optionalKey(Schema.Unknown),
-      exist: Schema.optionalKey(Schema.Unknown),
-    }),
+    Schema.StructWithRest(Schema.Struct({ returnValue: Schema.Unknown }), [
+      Schema.Record(Schema.String, Schema.Unknown),
+    ]),
   ),
 );
 const decodeInstallation = Schema.decodeUnknownEffect(Schema.Boolean);
+const homeInfoSchema = Schema.Struct({
+  apiVersion: Schema.optionalKey(Schema.Int),
+  root: Schema.optionalKey(Schema.Boolean),
+  permitted: Schema.optionalKey(Schema.Boolean),
+  isSelectedHome: Schema.optionalKey(Schema.Boolean),
+});
+const decodeHomeInfo = Schema.decodeUnknownEffect(homeInfoSchema);
+export type HomeInfo = typeof homeInfoSchema.Type;
+
+const applicationManager = "luna://com.webos.applicationManager";
 
 function serviceFailure(code: unknown): TvHostError {
   switch (code) {
@@ -43,14 +51,14 @@ function serviceFailure(code: unknown): TvHostError {
 }
 
 interface RequestInput {
-  method: "getAppLoadStatus" | "launch";
+  uri: string;
   parameters: object;
 }
 
-function nativeRequest(Bridge: BridgeConstructor) {
+function nativeRequest(Bridge: BridgeConstructor, duration: Duration.Input) {
   return Effect.fnUntraced(
     function* (input: RequestInput) {
-      const { method, parameters } = input;
+      const { uri, parameters } = input;
       const message = yield* Effect.acquireUseRelease(
         Effect.try({
           try: () => new Bridge(),
@@ -60,10 +68,7 @@ function nativeRequest(Bridge: BridgeConstructor) {
           Effect.callback<string, TvHostError>((resume) => {
             try {
               bridge.onservicecallback = (reply) => resume(Effect.succeed(reply));
-              bridge.call(
-                `luna://com.webos.applicationManager/${method}`,
-                JSON.stringify(parameters),
-              );
+              bridge.call(uri, JSON.stringify(parameters));
             } catch {
               resume(Effect.fail(new TvHostError({ reason: "BridgeFailed" })));
             }
@@ -80,25 +85,42 @@ function nativeRequest(Bridge: BridgeConstructor) {
             catch: () => undefined,
           }).pipe(Effect.ignore),
       );
-      const reply = yield* decodeReply(message).pipe(
+      return yield* decodeReply(message).pipe(
         Effect.mapError(() => new TvHostError({ reason: "InvalidResponse" })),
       );
-      if (reply.returnValue !== true || (reply.errorCode !== undefined && reply.errorCode !== 0)) {
-        return yield* serviceFailure(reply.errorCode);
-      }
-      return reply;
     },
     Effect.timeoutOrElse({
-      duration: "5 seconds",
+      duration,
       orElse: () => Effect.fail(new TvHostError({ reason: "TimedOut" })),
     }),
   );
 }
 
+function homeChooserFailure(reply: Record<string, unknown>) {
+  const { returnValue, errorCode, errorText } = reply;
+  if (returnValue !== false) return new TvHostError({ reason: "InvalidResponse" });
+  const details = typeof errorText === "string" ? errorText : "";
+  if (errorCode === "ServiceUnknown" || /serviceunknown|service does not exist/i.test(details))
+    return new TvHostError({ reason: "HomeChooserMissing" });
+  if (errorCode === "UnknownMethod" || /unknown method|method does not exist/i.test(details))
+    return new TvHostError({ reason: "HomeChooserApiUnsupported" });
+  return new TvHostError({ reason: "RequestDenied" });
+}
+
 export function nativeOperations(Bridge: BridgeConstructor) {
-  const request = nativeRequest(Bridge);
+  const request = nativeRequest(Bridge, "5 seconds");
+  const requestHomeChooser = nativeRequest(Bridge, "70 seconds");
+  const requestAppManager = Effect.fnUntraced(function* (input: RequestInput) {
+    const reply = yield* request(input);
+    if (reply.returnValue !== true || (reply.errorCode !== undefined && reply.errorCode !== 0))
+      return yield* serviceFailure(reply.errorCode);
+    return reply;
+  });
   const check = Effect.fn("TvHost.check")(function* (appId: string) {
-    const reply = yield* request({ method: "getAppLoadStatus", parameters: { appId } });
+    const reply = yield* requestAppManager({
+      uri: `${applicationManager}/getAppLoadStatus`,
+      parameters: { appId },
+    });
     const installed = yield* decodeInstallation(reply.exist).pipe(
       Effect.mapError(() => new TvHostError({ reason: "InvalidInstallationStatus" })),
     );
@@ -106,7 +128,20 @@ export function nativeOperations(Bridge: BridgeConstructor) {
   });
   const launch = Effect.fn("TvHost.launch")(function* (target: LaunchTarget) {
     const { appId, params } = target;
-    yield* request({ method: "launch", parameters: { id: appId, params } });
+    yield* requestAppManager({
+      uri: `${applicationManager}/launch`,
+      parameters: { id: appId, params },
+    });
   });
-  return { check, launch } satisfies TvHostShape;
+  const homeInfo = Effect.gen(function* () {
+    const reply = yield* requestHomeChooser({
+      uri: "luna://org.webosbrew.homechooser.service/getInfo",
+      parameters: {},
+    });
+    if (reply.returnValue !== true) return yield* homeChooserFailure(reply);
+    return yield* decodeHomeInfo(reply).pipe(
+      Effect.mapError(() => new TvHostError({ reason: "InvalidResponse" })),
+    );
+  }).pipe(Effect.withSpan("TvHost.homeInfo"));
+  return { check, launch, homeInfo } satisfies TvHostShape;
 }

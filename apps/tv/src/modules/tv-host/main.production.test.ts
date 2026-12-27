@@ -4,7 +4,7 @@ import { EffectTest } from "../../testing/effect-test";
 import { TvHost } from "./main";
 
 test.each(["auto", "demo", "runtime"] as const)(
-  "production %s cannot report simulated installation or launch success",
+  "production %s cannot report simulated TV capabilities",
   async (mode) => {
     const host = { document: {}, location: { search: "" } };
     const selection = TvHost.select({ host, mode, allowDemo: false });
@@ -15,10 +15,15 @@ test.each(["auto", "demo", "runtime"] as const)(
         const tv = yield* TvHost;
         const check = yield* tv.check("netflix").pipe(Effect.flip);
         const launch = yield* tv.launch({ appId: "netflix" }).pipe(Effect.flip);
-        return { check: check.reason, launch: launch.reason };
+        const homeInfo = yield* tv.homeInfo.pipe(Effect.flip);
+        return { check: check.reason, launch: launch.reason, homeInfo: homeInfo.reason };
       }),
     });
-    expect(failure).toEqual({ check: "UnsupportedHost", launch: "UnsupportedHost" });
+    expect(failure).toEqual({
+      check: "UnsupportedHost",
+      launch: "UnsupportedHost",
+      homeInfo: "UnsupportedHost",
+    });
   },
 );
 

@@ -66,6 +66,7 @@ export default {
     },
     {
       files: [
+        "apps/tv/src/modules/default-home/ui/main.tsx",
         "apps/tv/src/modules/discovery/ui/live-rail.tsx",
         "apps/tv/src/modules/launcher/ui/checks.tsx",
         "apps/tv/src/modules/launcher/ui/custom-editor.tsx",

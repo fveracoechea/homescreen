@@ -6,6 +6,8 @@
   "main": "index.html",
   "title": "Homescreen",
   "appCategory": ["home"],
+  "disableBackHistoryAPI": true,
+  "requiredPermissions": ["org.webosbrew.homechooser.applications"],
   "icon": "icon.png",
   "resolution": "1920x1080"
 }

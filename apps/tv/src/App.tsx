@@ -7,7 +7,7 @@ import {
   type RouterState,
 } from "@tanstack/react-router";
 import type { ParsedHistoryState } from "@tanstack/history";
-import type { KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { Compass } from "lucide-react";
 import { Page } from "./components/layout/layout";
 import { ButtonLink } from "./components/button/button";
@@ -31,6 +31,7 @@ const screenLink = "flex min-h-11 min-w-32 items-center justify-center gap-2";
 const screenTabs = "screen-tabs";
 const detailBack = "detail-back";
 const homeEntryFocus = { row: Launcher.appTileRow };
+const webosBack = 461;
 
 interface TraversalContext {
   readonly isHistoryTraversal: (state: ParsedHistoryState) => boolean;
@@ -182,6 +183,33 @@ function ScreenTabs(props: ScreenTabsProps) {
 }
 
 export function App() {
+  const router = useRouter();
+  const [homeRelaunches, setHomeRelaunches] = useState(0);
+  useEffect(
+    function subscribeToRemoteNavigation() {
+      function relaunch() {
+        if (router.history.location.href !== "/")
+          router.navigate({ to: "/", search: {}, replace: true }).catch(() => {});
+        setHomeRelaunches((count) => count + 1);
+      }
+
+      function back(event: globalThis.KeyboardEvent) {
+        if (event.keyCode !== webosBack) return;
+        event.preventDefault();
+        if (event.repeat || router.history.location.pathname === "/") return;
+        if (router.history.canGoBack()) router.history.back();
+        else relaunch();
+      }
+
+      document.addEventListener("webOSRelaunch", relaunch);
+      document.addEventListener("keydown", back, true);
+      return () => {
+        document.removeEventListener("webOSRelaunch", relaunch);
+        document.removeEventListener("keydown", back, true);
+      };
+    },
+    [router],
+  );
   const isHistoryTraversal = useRouteContext({
     from: "__root__",
     select: selectTraversal,
@@ -204,7 +232,12 @@ export function App() {
   const entryFocus = home ? homeEntryFocus : mediaDetails ? detailBack : undefined;
 
   return (
-    <Navigation.UI.Scope path={path} entryFocus={entryFocus} historyTraversal={historyTraversal}>
+    <Navigation.UI.Scope
+      path={path}
+      entryFocus={entryFocus}
+      historyTraversal={historyTraversal}
+      focusReset={home ? homeRelaunches : undefined}
+    >
       <Page>
         <header
           data-slot="screen-header"

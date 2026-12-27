@@ -507,6 +507,21 @@ export function ownFocus(root: HTMLElement) {
     view?.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }
 
+  function resetFocus(input: RouteFocusInput) {
+    path = input.path;
+    historyReturn = false;
+    pendingRestore = undefined;
+    pointer = false;
+    memory.clear();
+    motion.cancel();
+    scrollToTop();
+    const targets = controls({ root });
+    const target =
+      entryTarget({ targets, entry: input.entryFocus }) ?? fallback({ targets, memory: undefined });
+    target?.node.focus({ preventScroll: true });
+    record();
+  }
+
   doc.addEventListener("keydown", keydown);
   root.addEventListener("focusin", record);
   root.addEventListener("pointerdown", pointerdown);
@@ -514,6 +529,7 @@ export function ownFocus(root: HTMLElement) {
   doc.addEventListener("wheel", motion.cancel, { passive: true });
   view.addEventListener("popstate", popstate);
   return {
+    resetFocus,
     route(input: RouteFocusInput) {
       const { path: nextPath, entryFocus, historyTraversal = historyReturn } = input;
       if (path === nextPath) {

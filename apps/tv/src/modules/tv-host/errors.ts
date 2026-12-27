@@ -12,6 +12,8 @@ export class TvHostError extends Schema.TaggedError<
     "RequestDenied",
     "InvalidResponse",
     "InvalidInstallationStatus",
+    "HomeChooserMissing",
+    "HomeChooserApiUnsupported",
     "BridgeFailed",
     "TimedOut",
     "DemoCheckFailed",
