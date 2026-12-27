@@ -15,3 +15,10 @@ export class InspectionFailed extends Schema.TaggedError<
     "device-identity",
   ]),
 }) {}
+
+export class HomePromotionWriteFailed extends Schema.TaggedError<
+  HomePromotionWriteFailed,
+  { readonly brand: unique symbol }
+>()("WebOs.HomePromotionWriteFailed", {
+  reason: Schema.Literal("write-unconfirmed"),
+}) {}

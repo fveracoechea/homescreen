@@ -41,7 +41,15 @@ test("plan is deterministic for the same TV state and leaves promotions unchange
         ),
         { version: "0.0.0" },
       );
-      const args = ["plan", "--host", "private-tv-alias", "--profile", profile];
+      const args = [
+        "plan",
+        "--host",
+        "private-tv-alias",
+        "--profile",
+        profile,
+        "--state-dir",
+        directory,
+      ];
       yield* run([...args, "--json"]);
       yield* run([...args, "--json"]);
       yield* run(args);
@@ -95,7 +103,7 @@ test("plan skips optional unsupported settings and fails unmet requirements", ()
         ),
         { version: "0.0.0" },
       );
-      const plan = run(["plan", "--profile", profile, "--json"]);
+      const plan = run(["plan", "--profile", profile, "--state-dir", directory, "--json"]);
       yield* Effect.promise(() =>
         Bun.write(profile, '{"version":1,"privacy":{"promotions":false}}'),
       );

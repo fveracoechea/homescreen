@@ -1,11 +1,14 @@
 import { Context, Effect, Layer } from "effect";
 import { WebOs, type InspectionFailed, type WebOsInspection } from "../web-os/main";
 import { planProfile, type Plan } from "./plan";
+import { makeRecovery } from "./recovery";
 import type { Profile } from "./schemas";
 
 export type { Plan, PlanReport } from "./plan";
 
-export { ProfileInputFailed } from "./errors";
+export { ChangeFailed, ProfileInputFailed } from "./errors";
+
+export type { RestoreReport } from "./recovery";
 
 export { decodeTvProfile, profileEditorSchema, type Profile } from "./schemas";
 
@@ -16,7 +19,7 @@ export interface Inspection extends WebOsInspection {
   readonly defaultHome: { readonly status: "unknown" };
 }
 
-export interface TvProfileShape {
+interface TvProfileShape extends Effect.Success<ReturnType<typeof makeRecovery>> {
   readonly inspect: Effect.Effect<Inspection, InspectionFailed>;
   readonly plan: (profile: Profile) => Effect.Effect<Plan, InspectionFailed>;
 }
@@ -38,6 +41,7 @@ export class TvProfile extends Context.Service<TvProfile, TvProfileShape>()(
       });
       return {
         plan,
+        ...(yield* makeRecovery(plan)),
         inspect: webOs.inspect.pipe(
           Effect.map((observed): Inspection => ({
             connectivity: "reachable",
