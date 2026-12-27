@@ -111,20 +111,32 @@ async function expectFirstTileVisible(view: Bun.WebView) {
       const active = document.activeElement;
       const style = getComputedStyle(active);
       const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const rail = active.closest('[data-nav-carousel]').parentElement.getBoundingClientRect();
-      return Array.from(active.closest('ol').querySelectorAll('[data-nav-row="app-tiles"]:not([data-nav-rail-end])'))
-        .slice(0, 8).every(button => {
+      const tiles = Array.from(active.closest('ol').querySelectorAll('[data-nav-row="app-tiles"]:not([data-nav-rail-end])'))
+        .slice(0, 8).map(button => {
           const r = button.getBoundingClientRect();
+          const width = parseFloat(getComputedStyle(button).width);
           const logo = button.querySelector('img')?.getBoundingClientRect();
-          const contained = !logo || (
-            logo.top > r.top && logo.bottom < r.bottom &&
-            logo.left > r.left && logo.right < r.right
-          );
-          return contained && r.left - ring >= rail.left && r.right + ring <= rail.right &&
-            r.top - ring >= rail.top && r.bottom + ring <= Math.min(rail.bottom, innerHeight);
-        }) && active.matches(':focus-visible') && scrollY === 0;
+          return {
+            square: Math.abs(r.width - r.height) < 1 && Math.abs(width / rem - 7) < 0.01,
+            contained: !logo || (
+              logo.top >= r.top && logo.bottom <= r.bottom &&
+              logo.left >= r.left && logo.right <= r.right
+            ),
+            ringFits: r.left - ring >= rail.left && r.right + ring <= rail.right &&
+              r.top - ring >= rail.top && r.bottom + ring <= Math.min(rail.bottom, innerHeight)
+          };
+        });
+      return {
+        squares: tiles.every(tile => tile.square),
+        contained: tiles.every(tile => tile.contained),
+        ringsFit: tiles.every(tile => tile.ringFits),
+        focusVisible: active.matches(':focus-visible'),
+        scrollY
+      };
     })()`),
-  ).toBe(true);
+  ).toEqual({ squares: true, contained: true, ringsFit: true, focusVisible: true, scrollY: 0 });
 }
 
 export const scenarios = [1920, 2560, 3840].map((width): BrowserScenario => ({

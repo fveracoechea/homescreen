@@ -98,8 +98,6 @@
     --welcome-row: 20rem;
     --forecast-row: 15rem;
     --wallpaper-text-shadow: 0 0.125rem 0.75rem rgb(0 0 0 / 85%);
-    --launcher-card-radius: 0.75rem;
-    --launcher-logo-width: 72%;
   }
 
   :root:not([data-theme]),

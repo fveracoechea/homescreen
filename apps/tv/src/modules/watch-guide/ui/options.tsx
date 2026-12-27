@@ -1,6 +1,7 @@
 import { MonitorPlayIcon } from "lucide-react";
 import { tv } from "tailwind-variants";
 import { Stack } from "../../../components/layout/layout";
+import { LogoTile, logoTileImage } from "../../../components/logo-tile/logo-tile";
 import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
 import type { WatchAvailability } from "../schemas";
@@ -10,11 +11,6 @@ const styles = tv({
   slots: {
     groups: "flex flex-wrap items-start gap-x-8 gap-y-6",
     providers: "flex list-none flex-wrap gap-4",
-    tile: [
-      "relative grid size-24 place-items-center overflow-hidden rounded-[var(--radius-card)]",
-      "border border-[var(--color-border)] bg-[var(--color-panel)] text-[var(--color-muted)]",
-    ],
-    logo: "absolute inset-0 size-full bg-[var(--color-panel)] object-cover",
   },
 });
 const classes = styles();
@@ -59,16 +55,17 @@ function ProviderGroups(props: WatchOptionsProps) {
             {availability?.[key]?.map((provider) => {
               const src = logo(provider.logo);
               return (
-                <li
+                <LogoTile
+                  as="li"
+                  size="small"
                   key={provider.id}
-                  className={classes.tile()}
                   aria-label={provider.name}
                   title={provider.name}
                 >
                   <MonitorPlayIcon className="size-12" aria-hidden="true" />
                   {src && (
                     <img
-                      className={classes.logo()}
+                      className={logoTileImage()}
                       src={src}
                       alt=""
                       loading="lazy"
@@ -77,7 +74,7 @@ function ProviderGroups(props: WatchOptionsProps) {
                       }}
                     />
                   )}
-                </li>
+                </LogoTile>
               );
             })}
           </ul>

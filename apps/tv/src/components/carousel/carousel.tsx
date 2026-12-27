@@ -8,6 +8,12 @@ export const carouselImageSizes = {
   compact: "17vw",
 };
 
+const fixedTrack = [
+  "[--rail-card-width:min(100%,var(--rail-fixed-card-width))]",
+  "[--rail-gap:var(--rail-fixed-gap)]",
+  "[--rail-step:calc(min(100%_-_2_*_var(--rail-padding),var(--rail-fixed-card-width))_+_var(--rail-gap))]",
+];
+
 const carousel = tv({
   slots: {
     window: "carousel-window",
@@ -18,14 +24,16 @@ const carousel = tv({
       seasons: { track: "[--rail-columns:3]" },
       wide: { track: "[--rail-columns:4]" },
       compact: { track: "[--rail-columns:6]" },
-      apps: { track: "[--rail-columns:8]" },
+      apps: {
+        track: [
+          ...fixedTrack,
+          "[--rail-fixed-card-width:theme(spacing.28)]",
+          "[--rail-fixed-gap:theme(spacing.4)]",
+        ],
+      },
       trailers: {
         window: "[--rail-inset:2rem]",
-        track: [
-          "[--rail-card-width:min(100%,var(--rail-fixed-card-width))]",
-          "[--rail-gap:var(--rail-fixed-gap)]",
-          "[--rail-step:calc(min(100%_-_2_*_var(--rail-padding),var(--rail-fixed-card-width))_+_var(--rail-gap))]",
-        ],
+        track: fixedTrack,
       },
     },
   },
@@ -37,6 +45,11 @@ const endCard = tv({
     "grid h-full min-h-28 w-full cursor-pointer place-content-center gap-2 p-4 text-center",
     "rounded-[var(--radius-card)] text-[length:var(--type-caption)] text-[var(--color-muted)] hover:text-[var(--color-text)]",
   ],
+  variants: {
+    size: {
+      apps: "h-28 gap-1 p-1 leading-tight",
+    },
+  },
 });
 const skeletonCard = tv({
   slots: {
@@ -83,7 +96,7 @@ export function Carousel(props: CarouselProps) {
             <button
               type="button"
               tabIndex={-1}
-              className={endCard()}
+              className={endCard({ size: size === "apps" ? size : undefined })}
               data-nav-id={`carousel-end:${navigationRow}`}
               data-nav-row={navigationRow}
               data-nav-rail-end=""

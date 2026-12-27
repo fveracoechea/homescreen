@@ -6,10 +6,11 @@ interface AppLogoProps {
   appId: string;
   fallback: string;
   native?: Pick<CatalogApp, "icon"> | undefined;
+  imageClassName?: string;
 }
 
 export function AppLogo(props: AppLogoProps) {
-  const { appId, fallback, native } = props;
+  const { appId, fallback, native, imageClassName = "h-full w-full object-contain" } = props;
   const logo = PinnedApps.lookup(appId)?.logo;
   const icon = useAppIcon(native?.icon);
   const src = native ? icon : logo && `./media/${logo}`;
@@ -18,14 +19,14 @@ export function AppLogo(props: AppLogoProps) {
     <img
       src={src}
       alt=""
-      className="h-full w-full object-contain"
+      className={imageClassName}
       decoding="async"
       onError={() => setFailedLogo(src)}
     />
   ) : (
     <span
       aria-hidden="true"
-      className="line-clamp-2 min-w-0 break-words text-center text-[length:var(--type-card-title)] font-semibold leading-tight"
+      className="line-clamp-2 w-full min-w-0 break-words text-center text-[length:var(--type-card-title)] font-semibold leading-tight"
     >
       {fallback}
     </span>
