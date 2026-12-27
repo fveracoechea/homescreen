@@ -101,7 +101,6 @@ function InputList(props: InputListProps) {
 }
 
 function useInputDiscovery() {
-  // oxlint-disable-next-line operator/suspending-query -- Home Chooser keeps the subscription open and the native picker must work while it is pending.
   const query = useQuery(discoveredInputs);
   const client = useQueryClient();
   const { refetch } = query;
