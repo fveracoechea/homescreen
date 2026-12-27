@@ -155,6 +155,7 @@ function ScreenTabs(props: ScreenTabsProps) {
   const settings = Navigation.settings.destination(path) !== undefined;
   const explore = path === "/explore";
   const inputs = path === "/inputs";
+  const activeIndex = [home, explore, settings, inputs].indexOf(true);
   return (
     <nav aria-label="Screens" className="screen-navigation">
       <div
@@ -190,6 +191,14 @@ function ScreenTabs(props: ScreenTabsProps) {
         <ScreenTab href="/inputs" id="inputs" label="Inputs" selected={inputs}>
           <Cable aria-hidden="true" />
         </ScreenTab>
+        <span
+          aria-hidden="true"
+          className="screen-tab-indicator"
+          style={{
+            opacity: activeIndex < 0 ? 0 : 1,
+            transform: `translateX(${Math.max(0, activeIndex) * 100}%)`,
+          }}
+        />
       </div>
     </nav>
   );

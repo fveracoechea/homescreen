@@ -226,8 +226,10 @@
   }
 
   .screen-tab-list {
+    --screen-columns: 4;
+    position: relative;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--screen-columns), minmax(0, 1fr));
     overflow: hidden;
     min-height: var(--screen-bar-height);
     border-radius: 0 0 var(--screen-curve) var(--screen-curve);
@@ -246,10 +248,6 @@
     line-height: 1.15;
   }
 
-  .screen-tab + .screen-tab {
-    border-inline-start: 1px solid var(--color-control-track);
-  }
-
   .screen-tab > svg {
     width: max(1.625rem, 15px);
     height: max(1.625rem, 15px);
@@ -257,15 +255,36 @@
   }
 
   .screen-tab[aria-current="page"] {
-    background: var(--color-control-track);
     color: var(--color-text);
-    box-shadow: inset 0 calc(-1 * var(--screen-indicator)) var(--color-focus);
+  }
+
+  .screen-tab-indicator {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: calc(100% / var(--screen-columns));
+    height: var(--screen-indicator);
+    background: var(--color-focus);
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .screen-tab-indicator {
+      transition:
+        transform 200ms ease-out,
+        opacity 150ms ease-out;
+    }
+  }
+
+  .screen-tab:focus-visible {
+    background: var(--color-panel-hover);
+    color: var(--color-text);
   }
 
   .screen-tab:hover,
-  .screen-tab:focus-visible,
+  .screen-tab[aria-current="page"]:focus-visible,
   .screen-tab-list:focus-visible .screen-tab[aria-current="page"] {
-    background: var(--color-panel-hover);
+    background: var(--color-control-track);
     color: var(--color-text);
   }
 

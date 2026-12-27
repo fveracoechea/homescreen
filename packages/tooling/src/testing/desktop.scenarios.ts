@@ -147,16 +147,17 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
         await view.evaluate(`(() => {
           const nav = document.querySelector('nav[aria-label="Screens"]');
           const wallpaper = document.querySelector('[data-slot=home-wallpapers]');
-          const marked = Array.from(nav.querySelectorAll('a')).filter(
-            link => getComputedStyle(link).boxShadow !== 'none'
-          );
+          const current = nav.querySelector('a[aria-current="page"]');
+          const indicator = nav.querySelector('.screen-tab-indicator');
           return {
             navTop: nav.getBoundingClientRect().top,
             wallpaperTop: wallpaper.getBoundingClientRect().top,
-             marked: marked.map(link => [link.textContent.trim(), link.getAttribute('aria-current')]),
+            current: current.textContent.trim(),
+            marked: getComputedStyle(indicator).opacity === '1' &&
+              Math.abs(indicator.getBoundingClientRect().left - current.getBoundingClientRect().left) < 1,
           };
         })()`),
-      ).toEqual({ navTop: 0, wallpaperTop: 0, marked: [["Home", "page"]] });
+      ).toEqual({ navTop: 0, wallpaperTop: 0, current: "Home", marked: true });
       await Bun.write(`${directory}/overview.png`, await view.screenshot());
       expect(await view.evaluate("document.activeElement.getAttribute('aria-label')")).toBe(
         "Preview YouTube",
@@ -169,9 +170,22 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
           const current = toolbar.querySelector('[aria-current="page"]');
           return [getComputedStyle(toolbar).outlineStyle, getComputedStyle(current).backgroundColor];
         })()`),
-      ).toEqual(["none", "rgb(67, 76, 94)"]);
+      ).toEqual(["none", "rgb(37, 42, 52)"]);
+      await view.cdp("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+      });
+      await view.evaluate(`(() => {
+        const indicator = document.querySelector('.screen-tab-indicator');
+        indicator.addEventListener('transitionrun', event => {
+          if (event.propertyName === 'transform') indicator.dataset.sliding = 'true';
+        });
+      })()`);
       await view.press("ArrowRight");
       await waitFor("document.querySelector('#explore-controls')");
+      await waitFor("document.querySelector('.screen-tab-indicator[data-sliding]')");
+      await view.cdp("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+      });
       await view.press("ArrowRight");
       await heading("Settings");
       expect(await view.evaluate("document.activeElement?.textContent.trim()")).toBe("Settings");
@@ -186,15 +200,22 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
         })()`),
       ).toEqual({
         outline: "none",
-        background: "rgb(67, 76, 94)",
+        background: "rgb(37, 42, 52)",
         decoration: "none",
       });
       await view.press("Tab");
       expect(
-        await view.evaluate(
-          `getComputedStyle(document.querySelector('.screen-tab[aria-current="page"]')).backgroundColor`,
-        ),
-      ).toBe("rgb(37, 42, 52)");
+        await view.evaluate(`(() => {
+          const list = document.querySelector('.screen-tab-list');
+          const current = list.querySelector('[aria-current="page"]');
+          return {
+            bar: getComputedStyle(list).backgroundColor,
+            current: getComputedStyle(current).backgroundColor,
+            hasDividers: Array.from(list.querySelectorAll('a')).some(tab =>
+              parseFloat(getComputedStyle(tab).borderInlineStartWidth) > 0),
+          };
+        })()`),
+      ).toEqual({ bar: "rgb(9, 17, 29)", current: "rgba(0, 0, 0, 0)", hasDividers: false });
       await view.press("Tab", { modifiers: ["Shift"] });
       await view.press("ArrowLeft");
       await waitFor("document.querySelector('#explore-controls')");
@@ -215,9 +236,11 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
     expect(
       await view.evaluate(`(() => {
         const link = document.querySelector('nav[aria-label="Screens"] a[aria-current=page]');
+        const indicator = link.parentElement.querySelector('.screen-tab-indicator');
         return {
-           label: link.textContent.trim(),
-          marked: getComputedStyle(link).boxShadow !== 'none',
+          label: link.textContent.trim(),
+          marked: getComputedStyle(indicator).opacity === '1' &&
+            Math.abs(indicator.getBoundingClientRect().left - link.getBoundingClientRect().left) < 1,
           gradient: getComputedStyle(document.querySelector('#main').parentElement)
             .backgroundImage.startsWith('radial-gradient('),
         };
