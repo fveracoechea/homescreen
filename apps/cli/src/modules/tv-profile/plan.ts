@@ -1,5 +1,6 @@
 import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
-import { SettingName, type WebOsDevice } from "../web-os/main";
+import { nativePrivacySetting, SettingName, type WebOsDevice } from "../web-os/main";
+import { privacyPreferences } from "./privacy";
 import type { Profile } from "./schemas";
 
 export type Setting = typeof SettingName.Type;
@@ -8,6 +9,7 @@ export type Preference = Pick<ReviewedOperation, "setting" | "desired" | "requir
 
 export interface PlanOperation {
   readonly setting: `privacy.${Setting}`;
+  readonly nativeSetting: ReturnType<typeof nativePrivacySetting>;
   readonly current: boolean | null;
   readonly desired: boolean;
   readonly required: boolean;
@@ -40,25 +42,17 @@ export interface Plan {
 }
 
 export function preferences(profile: Profile): Preference[] {
-  const managed: Preference[] = [];
-  for (const setting of SettingName.literals) {
-    const preference = profile.privacy?.[setting];
-    if (preference === undefined) continue;
-    managed.push({
-      setting,
-      desired: typeof preference === "boolean" ? preference : preference.value,
-      required: typeof preference !== "boolean" && preference.required,
-    });
-  }
-  return managed;
+  return profile.privacy ? privacyPreferences(profile.privacy) : [];
 }
 
 function describe(operation: ReviewedOperation, history: RecoverySettings): PlanOperation {
   const { setting, desired, required, observation } = operation;
   const name = `privacy.${setting}` as const;
+  const nativeSetting = nativePrivacySetting(setting);
   if (observation.status !== "available") {
     return {
       setting: name,
+      nativeSetting,
       current: null,
       desired,
       required,
@@ -79,6 +73,7 @@ function describe(operation: ReviewedOperation, history: RecoverySettings): Plan
   const drift = current !== verified;
   return {
     setting: name,
+    nativeSetting,
     current,
     desired,
     required,

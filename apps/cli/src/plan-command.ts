@@ -23,6 +23,8 @@ const reasons = {
   "already-matches": "Current value matches the profile.",
   "value-differs": "Current value differs from the profile.",
   "not-supported": "This setting is unsupported.",
+  "voice-not-separable":
+    "No separate hands-free switch was verified; combined voice settings are unchanged. Dictation may use network speech services.",
   drifted: "Current value differs from the last verified apply.",
   "conflicting-values": "webOS returned conflicting values for this setting.",
   denied: "The webOS settings service denied the read.",
@@ -34,6 +36,13 @@ const settingLabels = {
   "privacy.promotions": "Home Promotion",
   "privacy.adCookie": "Advertising cookies",
   "privacy.livePlus": "Live Plus",
+  "privacy.welcomeFeature": "Welcome Feature",
+  "privacy.sportsAlarm": "Sports Alert",
+  "privacy.livePromotion": "Live TV Promotion",
+  "privacy.webOSPromotionVideo": "webOS Promotion Video",
+  "privacy.promotionStreamer": "Promotion Streamer",
+  "privacy.contentRecommendation": "Content Recommendations",
+  "privacy.handsFreeVoice": "Hands-free Voice",
 } satisfies Record<PlanReport["operations"][number]["setting"], string>;
 
 function describeValue(value: boolean | null): string {
@@ -44,10 +53,11 @@ function describeValue(value: boolean | null): string {
 function format(report: PlanReport): string {
   if (report.operations.length === 0) return "No settings are managed by this TV Profile.";
   return report.operations
-    .map(({ setting, current, desired, status, operation, reason, blocked }) => {
+    .map(({ setting, current, desired, status, operation, reason, blocked, nativeSetting }) => {
       const summary = `${settingLabels[setting]}: ${describeValue(current)} → ${describeValue(desired)}`;
       const decision = `[${status.replace("-", " ")}; ${operation}]`;
-      return `${summary} ${decision} ${reasons[reason]}${blocked ? " Blocks application." : ""}`;
+      const native = nativeSetting ? ` (${nativeSetting.category}/${nativeSetting.key})` : "";
+      return `${summary} ${decision}${native} ${reasons[reason]}${blocked ? " Blocks application." : ""}`;
     })
     .join("\n");
 }

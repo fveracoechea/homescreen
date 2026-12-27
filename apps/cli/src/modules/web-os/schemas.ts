@@ -1,10 +1,24 @@
 import { Schema } from "effect";
 
-export const SettingName = Schema.Literals(["promotions", "adCookie", "livePlus"]);
+export const SettingName = Schema.Literals([
+  "promotions",
+  "adCookie",
+  "livePlus",
+  "welcomeFeature",
+  "sportsAlarm",
+  "livePromotion",
+  "webOSPromotionVideo",
+  "promotionStreamer",
+  "contentRecommendation",
+  "handsFreeVoice",
+]);
 
 export const SettingObservation = Schema.Union([
   Schema.Struct({ status: Schema.Literal("available"), value: Schema.Boolean }),
-  Schema.Struct({ status: Schema.Literal("unsupported"), reason: Schema.Literal("not-supported") }),
+  Schema.Struct({
+    status: Schema.Literal("unsupported"),
+    reason: Schema.Literals(["not-supported", "voice-not-separable"]),
+  }),
   Schema.Struct({
     status: Schema.Literal("unknown"),
     reason: Schema.Literals(["denied", "invalid-response", "read-failed"]),
@@ -63,13 +77,13 @@ export const HomeChooserReply = Schema.fromJsonString(
 
 export const UserId = Schema.Trim.check(Schema.isPattern(/^\d{1,10}$/));
 
-export const HomePromotionReply = Schema.fromJsonString(
+export const OnOff = Schema.Literals(["on", "off"]);
+
+export const SystemSettingReply = Schema.fromJsonString(
   Schema.Union([
     Schema.Struct({
       returnValue: Schema.Literal(true),
-      settings: Schema.Struct({
-        homePromotion: Schema.optionalKey(Schema.Literals(["on", "off"])),
-      }),
+      settings: Schema.Record(Schema.String, Schema.Unknown),
     }),
     LunaFailure,
   ]),

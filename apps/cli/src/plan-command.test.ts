@@ -22,7 +22,7 @@ test("plan is deterministic for the same TV state and leaves promotions unchange
       const directory = yield* tempDirectory;
       const profile = join(directory, "living-room.json");
       yield* Effect.promise(() =>
-        Bun.write(profile, '{"version":1,"privacy":{"promotions":false}}'),
+        Bun.write(profile, '{"version":1,"privacy":{"homePromotion":false}}'),
       );
       const device = yield* Ref.make<typeof SettingObservation.Type>({
         status: "available",
@@ -65,6 +65,7 @@ test("plan is deterministic for the same TV state and leaves promotions unchange
         operations: [
           {
             setting: "privacy.promotions",
+            nativeSetting: { category: "general", key: "homePromotion" },
             current: true,
             desired: false,
             required: false,
@@ -107,13 +108,13 @@ test("plan skips optional unsupported settings and fails unmet requirements", ()
       );
       const plan = run(["plan", "--profile", profile, "--state-dir", directory, "--json"]);
       yield* Effect.promise(() =>
-        Bun.write(profile, '{"version":1,"privacy":{"promotions":false}}'),
+        Bun.write(profile, '{"version":1,"privacy":{"homePromotion":false}}'),
       );
       yield* plan;
       yield* Effect.promise(() =>
         Bun.write(
           profile,
-          '{"version":1,"privacy":{"promotions":{"value":false,"required":true}}}',
+          '{"version":1,"privacy":{"homePromotion":{"value":false,"required":true}}}',
         ),
       );
       expect((yield* Effect.flip(plan)).message).toContain("required setting");

@@ -6,6 +6,8 @@ export { SshReadFailed } from "./errors";
 
 export type { SshProbe, SshReply } from "./make";
 
+export { systemSettings, type SystemSettingKey } from "./system-settings";
+
 export interface SshShape {
   readonly read: (probe: SshProbe) => Effect.Effect<SshReply, SshReadFailed>;
 }

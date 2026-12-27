@@ -1,27 +1,11 @@
 import { Schema } from "effect";
+import { Privacy } from "./privacy";
 
 const strict = { onExcessProperty: "error" } as const;
 
-const Preference = Schema.Union([
-  Schema.Boolean,
-  Schema.Struct({ value: Schema.Boolean, required: Schema.Boolean }),
-]);
-
 const TvProfileSchema = Schema.Struct({
   version: Schema.Literal(1),
-  privacy: Schema.optionalKey(
-    Schema.Struct({
-      promotions: Schema.optionalKey(
-        Preference.annotate({ description: "Home Promotion. Omit to leave it unmanaged." }),
-      ),
-      adCookie: Schema.optionalKey(
-        Preference.annotate({ description: "Advertising cookies. Requires device support." }),
-      ),
-      livePlus: Schema.optionalKey(
-        Preference.annotate({ description: "Live Plus. Requires device support." }),
-      ),
-    }),
-  ),
+  privacy: Schema.optionalKey(Privacy),
 }).annotate({ title: "Homescreen TV Profile" });
 
 export type Profile = typeof TvProfileSchema.Type;

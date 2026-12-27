@@ -6,6 +6,8 @@ import type { PerformanceObservation, SettingName, SettingObservation } from "./
 
 export { InspectionFailed, SettingWriteFailed } from "./errors";
 
+export { nativePrivacySetting } from "./privacy";
+
 export { PerformanceObservation, SettingName, SettingObservation } from "./schemas";
 
 interface Unavailable {
