@@ -2,7 +2,6 @@ const connectSdk =
   "https://github.com/ConnectSDK/Connect-SDK-Android-Core/blob/master/src/com/connectsdk/service/WebOSTVService.java";
 const manufacturer = "https://help.snapone.com/sb-v4-ig/Content/Topics/IP%20Control%20Guide.htm";
 
-/** Source-backed candidates, not IDs verified on the owner's C3. */
 export const catalogApps = [
   {
     name: "YouTube",
@@ -87,6 +86,31 @@ export const catalogApps = [
       {
         appId: "com.tbsniller.smarttwitchwebostv",
         source: "https://repo.webosbrew.org/apps/com.tbsniller.smarttwitchwebostv/",
+      },
+    ],
+  },
+  {
+    name: "Homebrew Channel",
+    appId: "org.webosbrew.hbchannel",
+    brand: undefined,
+    logo: undefined,
+    targets: [
+      {
+        appId: "org.webosbrew.hbchannel",
+        source: "https://repo.webosbrew.org/apps/org.webosbrew.hbchannel/",
+      },
+    ],
+  },
+  {
+    name: "LG Content Store",
+    appId: "com.webos.app.discovery",
+    brand: undefined,
+    logo: undefined,
+    targets: [
+      {
+        appId: "com.webos.app.discovery",
+        source:
+          "https://forum.webostv.developer.lge.com/t/is-it-possible-to-launch-lg-store-directly-to-the-publisher-app/325/2",
       },
     ],
   },

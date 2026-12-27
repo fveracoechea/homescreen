@@ -50,9 +50,6 @@ export function Tabs<Value extends string>(props: TabsProps<Value>) {
           data-nav-id={`${id}-tab-${option.value}`}
           data-nav-row={navigationRow ?? `${id}-tabs`}
           data-nav-group={navigationRow && id}
-          onFocus={() => {
-            if (value !== option.value) onSelect(option.value);
-          }}
           onClick={() => onSelect(option.value)}
         >
           {option.label}

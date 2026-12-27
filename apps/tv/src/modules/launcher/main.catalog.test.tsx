@@ -37,6 +37,8 @@ test("saved favorites check their legacy targets independently without hiding fa
         { name: "ViX", appId: "vix" },
         { name: "Peacock", appId: "com.peacock.tv" },
         { name: "Twitch", appId: "twitch.adamffdev.v1" },
+        { name: "Homebrew Channel", appId: "org.webosbrew.hbchannel" },
+        { name: "LG Content Store", appId: "com.webos.app.discovery" },
       ],
     }),
   );
@@ -75,6 +77,8 @@ test("saved favorites check their legacy targets independently without hiding fa
         "com.peacock.tv",
         "twitch.adamffdev.v1",
         "com.tbsniller.smarttwitchwebostv",
+        "org.webosbrew.hbchannel",
+        "com.webos.app.discovery",
       ].sort(),
     );
     const logos = [...root.querySelectorAll('[aria-label^="Open "] img')];

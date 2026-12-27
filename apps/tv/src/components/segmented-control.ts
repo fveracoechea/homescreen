@@ -15,7 +15,12 @@ export const segmentedControl = tv({
   variants: {
     selected: {
       true: { item: "bg-[var(--color-text)] text-[var(--color-ink)]" },
-      false: { item: "hover:bg-[var(--color-panel-hover)]" },
+      false: {
+        item: [
+          "hover:bg-[var(--color-panel-hover)]",
+          "focus-visible:aria-[selected=false]:bg-[var(--color-panel-hover)]",
+        ],
+      },
     },
   },
 });

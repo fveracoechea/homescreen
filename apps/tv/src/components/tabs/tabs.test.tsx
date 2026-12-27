@@ -5,7 +5,7 @@ import { useState, act } from "react";
 import { Window } from "happy-dom";
 import { Tabs } from "./tabs";
 
-test("tabs activate on focus and keep selection in sync with keyboard navigation", async () => {
+test("arrows move tab focus and only activation changes selection", async () => {
   const browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
@@ -47,6 +47,12 @@ test("tabs activate on focus and keep selection in sync with keyboard navigation
       );
     });
     expect(document.activeElement?.id).toBe("films-tab-b");
+    expect(selections).toEqual([]);
+    expect(second.getAttribute("aria-selected")).toBe("false");
+    expect(second.tabIndex).toBe(-1);
+    expect(first.getAttribute("aria-selected")).toBe("true");
+    expect(first.tabIndex).toBe(0);
+    await act(async () => second.click());
     expect(selections).toEqual(["b"]);
     expect(second.getAttribute("aria-selected")).toBe("true");
     expect(second.tabIndex).toBe(0);
@@ -59,11 +65,11 @@ test("tabs activate on focus and keep selection in sync with keyboard navigation
       );
     });
     expect(document.activeElement?.id).toBe("films-tab-a");
+    expect(first.getAttribute("aria-selected")).toBe("false");
+    expect(selections).toEqual(["b"]);
+    await act(async () => first.click());
     expect(first.getAttribute("aria-selected")).toBe("true");
     expect(selections).toEqual(["b", "a"]);
-    await act(async () => second.click());
-    expect(second.getAttribute("aria-selected")).toBe("true");
-    expect(selections).toEqual(["b", "a", "b"]);
   } finally {
     await act(async () => rootView.unmount());
   }

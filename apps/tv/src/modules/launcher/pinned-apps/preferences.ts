@@ -4,6 +4,7 @@ import { AppVisibilitySchema, FavoriteSchema, customAppLimit, pinLimit } from ".
 
 const key = "homescreen.launcher.favorites";
 const maxLength = 65536;
+const promotedAppIds = new Set(["org.webosbrew.hbchannel", "com.webos.app.discovery"]);
 
 const uniqueAppIds = Schema.makeFilter(
   (apps: readonly { appId: string }[]) =>
@@ -13,12 +14,13 @@ const Favorites = Schema.Array(FavoriteSchema).check(Schema.isMaxLength(pinLimit
 const CustomApps = Schema.Array(FavoriteSchema).check(
   Schema.isMaxLength(customAppLimit),
   uniqueAppIds,
-  Schema.makeFilter((apps) => apps.every((app) => !catalogByTarget.has(app.appId))),
 );
 const Visibility = Schema.Array(AppVisibilitySchema).check(uniqueAppIds);
 const Current = Schema.Struct({
   favorites: Favorites,
-  customApps: CustomApps,
+  customApps: CustomApps.check(
+    Schema.makeFilter((apps) => apps.every((app) => !catalogByTarget.has(app.appId))),
+  ),
   visibility: Schema.optionalKey(Visibility),
   initialCatalog: Schema.optionalKey(Schema.Literal(true)),
 });
@@ -28,13 +30,20 @@ const Version2 = Schema.Struct({
   favorites: Favorites,
   customApps: CustomApps,
 });
-const Version3 = Schema.Struct({ version: Schema.Literal(3), ...Current.fields });
+const Version3 = Schema.Struct({
+  version: Schema.Literal(3),
+  ...Current.fields,
+  customApps: CustomApps,
+});
 const StoredPreferences = Schema.fromJsonString(
   Schema.Union([Version1, Version2, Version3]).pipe(
     Schema.decodeTo(Current, {
       decode: SchemaGetter.transform((value) => ({
         favorites: value.favorites,
-        customApps: value.version === 1 ? [] : value.customApps,
+        customApps:
+          value.version === 1
+            ? []
+            : value.customApps.filter((app) => !promotedAppIds.has(app.appId)),
         ...(value.version === 3 && value.visibility ? { visibility: value.visibility } : {}),
         ...(value.version === 3 && value.initialCatalog
           ? { initialCatalog: value.initialCatalog }

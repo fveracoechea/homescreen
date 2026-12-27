@@ -76,6 +76,8 @@ test("empty editor offers searchable A-Z preview apps without name/ID entry or a
       expect(names(root, "Available apps")).toEqual([
         "Aurora",
         "HBO Max",
+        "Homebrew Channel",
+        "LG Content Store",
         "Netflix",
         "Peacock",
         "Prime Video",
@@ -112,7 +114,7 @@ test("search matches display names, no results is distinct, clear restores searc
       await click(root, "Clear search");
       expect(search.value).toBe("");
       expect(document.activeElement?.id).toBe("app-search");
-      expect(names(root, "Available apps")).toHaveLength(9);
+      expect(names(root, "Available apps")).toHaveLength(11);
     },
   });
 });

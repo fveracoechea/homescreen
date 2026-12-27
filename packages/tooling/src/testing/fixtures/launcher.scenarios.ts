@@ -55,6 +55,8 @@ export async function assertIsolatedFavorites(view: Bun.WebView) {
     "ViX",
     "Peacock",
     "Twitch",
+    "Homebrew Channel",
+    "LG Content Store",
   ]);
   expect(await view.evaluate(available)).toEqual([]);
   expect(await view.evaluate("document.querySelector('#app-search')===null")).toBe(true);
@@ -65,7 +67,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     features: [{ name: "prefers-reduced-motion", value: "reduce" }],
   });
   await assertIsolatedFavorites(view);
-  await Bun.write(`${artifacts}/fresh-nine-favorites.png`, await view.screenshot());
+  await Bun.write(`${artifacts}/fresh-favorites.png`, await view.screenshot());
   await view.evaluate(
     `localStorage.setItem(${JSON.stringify(key)},'{"version":1,"favorites":[]}')`,
   );

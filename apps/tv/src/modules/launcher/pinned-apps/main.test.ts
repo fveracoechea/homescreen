@@ -247,6 +247,8 @@ test("one owned-key listener reconciles stable snapshots, notifies edits and rel
       "ViX",
       "Peacock",
       "Twitch",
+      "Homebrew Channel",
+      "LG Content Store",
     ]);
     expect(calls).toBe(5);
     browser.localStorage.setItem("homescreen.launcher.favorites", "bad");
