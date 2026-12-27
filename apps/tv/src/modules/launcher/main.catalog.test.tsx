@@ -20,9 +20,26 @@ async function openLaunchOptions(root: HTMLElement, name: string) {
   );
 }
 
-test("fresh catalog checks all supported candidates independently without hiding failed or missing favorites", async () => {
+test("saved favorites check their legacy targets independently without hiding failed or missing apps", async () => {
   const browser = new Window({ url: "file:///apps/index.html" });
   Object.assign(globalThis, { document: browser.document, window: browser });
+  browser.localStorage.setItem(
+    "homescreen.launcher.favorites",
+    JSON.stringify({
+      version: 1,
+      favorites: [
+        { name: "YouTube", appId: "youtube.leanback.v4" },
+        { name: "Netflix", appId: "netflix" },
+        { name: "Prime Video", appId: "amazon" },
+        { name: "Spotify", appId: "spotify-beehive" },
+        { name: "HBO Max", appId: "com.wbd.stream" },
+        { name: "Aurora", appId: "com.aurora.gamestream" },
+        { name: "ViX", appId: "vix" },
+        { name: "Peacock", appId: "com.peacock.tv" },
+        { name: "Twitch", appId: "twitch.adamffdev.v1" },
+      ],
+    }),
+  );
   const root = document.createElement("div");
   const rootView = createRoot(root);
   document.body.append(root);

@@ -1,6 +1,7 @@
-import { Effect, Schema, type Duration } from "effect";
-import { TvHostError } from "./errors";
+import { Deferred, Effect, Queue, Schema, Stream, type Duration } from "effect";
+import { homeChooserFailure, TvHostError } from "./errors";
 import type { AllSettingsDestination, TvHostShape } from "./main";
+import { installedApps } from "./apps";
 
 interface ServiceBridge {
   onservicecallback: (message: string) => void;
@@ -51,9 +52,35 @@ function serviceFailure(code: unknown): TvHostError {
   }
 }
 
-interface RequestInput {
+export interface RequestInput {
   uri: string;
   parameters: object;
+}
+
+function acquireBridge(Bridge: BridgeConstructor) {
+  return Effect.try({
+    try: () => new Bridge(),
+    catch: () => new TvHostError({ reason: "BridgeFailed" }),
+  });
+}
+
+function cancelBridge(bridge: ServiceBridge) {
+  return Effect.try({
+    try: () => {
+      try {
+        bridge.onservicecallback = () => {};
+      } finally {
+        bridge.cancel();
+      }
+    },
+    catch: () => undefined,
+  }).pipe(Effect.ignore);
+}
+
+function parseReply(message: string) {
+  return decodeReply(message).pipe(
+    Effect.mapError(() => new TvHostError({ reason: "InvalidResponse" })),
+  );
 }
 
 function nativeRequest(Bridge: BridgeConstructor, duration: Duration.Input) {
@@ -61,10 +88,7 @@ function nativeRequest(Bridge: BridgeConstructor, duration: Duration.Input) {
     function* (input: RequestInput) {
       const { uri, parameters } = input;
       const message = yield* Effect.acquireUseRelease(
-        Effect.try({
-          try: () => new Bridge(),
-          catch: () => new TvHostError({ reason: "BridgeFailed" }),
-        }),
+        acquireBridge(Bridge),
         (bridge) =>
           Effect.callback<string, TvHostError>((resume) => {
             try {
@@ -74,21 +98,9 @@ function nativeRequest(Bridge: BridgeConstructor, duration: Duration.Input) {
               resume(Effect.fail(new TvHostError({ reason: "BridgeFailed" })));
             }
           }),
-        (bridge) =>
-          Effect.try({
-            try: () => {
-              try {
-                bridge.onservicecallback = () => {};
-              } finally {
-                bridge.cancel();
-              }
-            },
-            catch: () => undefined,
-          }).pipe(Effect.ignore),
+        cancelBridge,
       );
-      return yield* decodeReply(message).pipe(
-        Effect.mapError(() => new TvHostError({ reason: "InvalidResponse" })),
-      );
+      return yield* parseReply(message);
     },
     Effect.timeoutOrElse({
       duration,
@@ -97,15 +109,34 @@ function nativeRequest(Bridge: BridgeConstructor, duration: Duration.Input) {
   );
 }
 
-function homeChooserFailure(reply: Record<string, unknown>) {
-  const { returnValue, errorCode, errorText } = reply;
-  if (returnValue !== false) return new TvHostError({ reason: "InvalidResponse" });
-  const details = typeof errorText === "string" ? errorText : "";
-  if (errorCode === "ServiceUnknown" || /serviceunknown|service does not exist/i.test(details))
-    return new TvHostError({ reason: "HomeChooserMissing" });
-  if (errorCode === "UnknownMethod" || /unknown method|method does not exist/i.test(details))
-    return new TvHostError({ reason: "HomeChooserApiUnsupported" });
-  return new TvHostError({ reason: "RequestDenied" });
+function nativeSubscription(Bridge: BridgeConstructor, input: RequestInput) {
+  return Stream.callback<string, TvHostError>(
+    (queue) =>
+      Effect.gen(function* () {
+        const bridge = yield* Effect.acquireRelease(acquireBridge(Bridge), cancelBridge);
+        const firstReply = yield* Deferred.make<void>();
+        yield* Effect.try({
+          try: () => {
+            bridge.onservicecallback = (message) => {
+              Queue.offerUnsafe(queue, message);
+              Deferred.doneUnsafe(firstReply, Effect.void);
+            };
+            bridge.call(input.uri, JSON.stringify(input.parameters));
+          },
+          catch: () => new TvHostError({ reason: "BridgeFailed" }),
+        });
+        yield* Deferred.await(firstReply).pipe(
+          Effect.timeoutOrElse({
+            duration: "70 seconds",
+            orElse: () => Effect.fail(new TvHostError({ reason: "TimedOut" })),
+          }),
+        );
+      }),
+    { bufferSize: 8, strategy: "sliding" },
+  ).pipe(
+    Stream.mapEffect(parseReply),
+    Stream.takeUntil((reply) => reply.subscribed !== true),
+  );
 }
 
 export function nativeOperations(Bridge: BridgeConstructor) {
@@ -144,6 +175,11 @@ export function nativeOperations(Bridge: BridgeConstructor) {
       Effect.mapError(() => new TvHostError({ reason: "InvalidResponse" })),
     );
   }).pipe(Effect.withSpan("TvHost.homeInfo"));
+  const apps = installedApps({
+    homeInfo,
+    request: requestHomeChooser,
+    subscribe: (input) => nativeSubscription(Bridge, input),
+  });
   const allSettingsDestination = check(allSettingsAppId).pipe(
     Effect.map((status): AllSettingsDestination =>
       status === "installed" ? "allSettings" : "remoteInstructions",
@@ -152,5 +188,12 @@ export function nativeOperations(Bridge: BridgeConstructor) {
     Effect.withSpan("TvHost.allSettingsDestination"),
   );
   const openAllSettings = launch({ appId: allSettingsAppId });
-  return { check, launch, homeInfo, allSettingsDestination, openAllSettings } satisfies TvHostShape;
+  return {
+    check,
+    launch,
+    homeInfo,
+    apps,
+    allSettingsDestination,
+    openAllSettings,
+  } satisfies TvHostShape;
 }

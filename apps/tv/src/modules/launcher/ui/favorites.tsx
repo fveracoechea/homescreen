@@ -7,7 +7,7 @@ import { Card } from "../../../components/card/card";
 import { Field, Input } from "../../../components/form/form";
 import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
-import { PinnedApps, type InventoryState } from "../pinned-apps/main";
+import { PinnedApps, type CatalogApp, type InventoryState } from "../pinned-apps/main";
 import type { Favorite } from "../schemas";
 import { tvHost } from "../../../runtime";
 import { scopeFor, type TvAdapter } from "../query-options/main";
@@ -76,7 +76,7 @@ function focusControl(input: FocusControlInput) {
 }
 
 interface AppIdentityProps {
-  app: Favorite;
+  app: CatalogApp;
   subtitle?: string;
 }
 
@@ -85,7 +85,11 @@ function AppIdentity(props: AppIdentityProps) {
   return (
     <div className={classes.identity()}>
       <span className={classes.icon()} aria-hidden="true">
-        <AppLogo appId={app.appId} fallback={app.name.slice(0, 1).toLocaleUpperCase()} />
+        <AppLogo
+          appId={app.appId}
+          fallback={app.name.slice(0, 1).toLocaleUpperCase()}
+          native={app.classification ? app : undefined}
+        />
       </span>
       <div className={classes.name()}>
         <Text as="h3" size="body">
@@ -106,12 +110,13 @@ interface PinnedAppProps {
   index: number;
   total: number;
   adapter?: TvAdapter | undefined;
+  metadata: CatalogApp | undefined;
   move(this: void, input: { appId: string; direction: -1 | 1 }): void;
   unpin(this: void, appId: string): void;
 }
 
 function PinnedApp(props: PinnedAppProps) {
-  const { app, index, total, adapter, move, unpin } = props;
+  const { app, index, total, adapter, metadata, move, unpin } = props;
   const [showTargets, setShowTargets] = useState(false);
   const catalog = PinnedApps.lookup(app.appId);
   const canChooseTarget = adapter && catalog && catalog.targets.length > 1;
@@ -125,7 +130,7 @@ function PinnedApp(props: PinnedAppProps) {
   return (
     <li>
       <Card className={classes.row()}>
-        <AppIdentity app={app} />
+        <AppIdentity app={metadata ? { ...metadata, name: app.name } : app} />
         <div className={classes.controls()}>
           <Button
             {...navigation}
@@ -278,14 +283,10 @@ function CustomManagement(props: CustomManagementProps) {
 
 export function Favorites(props: FavoritesProps) {
   const { adapter = tvHost } = props;
+  const inventory = PinnedApps.useInventory(adapter);
   return (
     <Checks key={scopeFor(adapter)} adapter={adapter}>
-      <Picker
-        inventory={
-          adapter.kind === "demo" ? PinnedApps.inventory.preview : PinnedApps.inventory.catalog
-        }
-        adapter={adapter}
-      />
+      <Picker inventory={inventory} adapter={adapter} />
     </Checks>
   );
 }
@@ -293,7 +294,7 @@ export function Favorites(props: FavoritesProps) {
 /** Inventory never reconciles or renames the user's saved shortcuts. */
 export function Picker(props: PickerProps) {
   const { inventory, adapter } = props;
-  const store = PinnedApps.favoritesFor(window);
+  const store = PinnedApps.favoritesFor(window, (adapter ?? tvHost).kind === "demo");
   const { favorites, customApps, warning } = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
@@ -308,9 +309,15 @@ export function Picker(props: PickerProps) {
   const pendingFocus = useRef<FocusTarget | "add-apps" | "add-custom" | null>(null);
   const focusedControl = useRef<HTMLButtonElement | null>(null);
   const previousFavorites = useRef(favorites);
+  const discovered = "apps" in inventory ? inventory.apps : [];
+  const byId = new Map(discovered.map((app) => [app.appId, app]));
+  const customById = new Map(customApps.map((app) => [app.appId, app]));
   const pickerInventory: InventoryState = {
     availability: inventory.availability === "preview" ? "preview" : "available",
-    apps: [...("apps" in inventory ? inventory.apps : []), ...customApps],
+    apps: [
+      ...discovered.filter((app) => app.classification !== "system" && !customById.has(app.appId)),
+      ...customApps,
+    ],
   };
   const available = PinnedApps.inventory.available({
     inventory: pickerInventory,
@@ -343,7 +350,7 @@ export function Picker(props: PickerProps) {
   });
 
   function pin(app: Favorite) {
-    const result = store.add(app);
+    const result = store.add({ appId: app.appId, name: app.name });
     if (Result.isFailure(result)) {
       setError(editFailureMessage(result.failure));
       return;
@@ -485,6 +492,9 @@ export function Picker(props: PickerProps) {
       <div id="app-picker" hidden={!adding}>
         {adding && (
           <div className={classes.column()}>
+            <Text as="p" size="caption" tone="muted">
+              {PinnedApps.inventory.note(inventory)}
+            </Text>
             <div className={classes.search()}>
               <div className={classes.searchField()}>
                 <Field htmlFor="app-search" label="Search available apps">
@@ -524,7 +534,12 @@ export function Picker(props: PickerProps) {
               {available.map((app, index) => (
                 <li key={app.appId}>
                   <Card className={classes.row()}>
-                    <AppIdentity app={app} />
+                    <AppIdentity
+                      app={app}
+                      {...(app.classification === "unknown"
+                        ? { subtitle: "Installation classification unknown" }
+                        : {})}
+                    />
                     <Button
                       variant="secondary"
                       data-app-id={app.appId}
@@ -567,6 +582,7 @@ export function Picker(props: PickerProps) {
               index={index}
               total={favorites.length}
               adapter={adapter}
+              metadata={byId.get(app.appId)}
               move={move}
               unpin={unpin}
             />

@@ -11,17 +11,25 @@ test("startup keeps one native host for local checks and launches without a medi
     parameters: string;
     respond: (message: string) => void;
   }[] = [];
+  let discoveryAttempts = 0;
   let cancelled = 0;
   Object.assign(browser, {
     PalmSystem: {},
     PalmServiceBridge: class {
       onservicecallback = (_message: string) => {};
+      appManager = false;
       call(uri: string, parameters: string) {
+        if (uri.endsWith("/getInfo")) {
+          discoveryAttempts += 1;
+          this.onservicecallback('{"returnValue":false,"errorCode":"ServiceUnknown"}');
+          return;
+        }
+        this.appManager = true;
         requests.push({ uri, parameters, respond: this.onservicecallback });
         if (uri.endsWith("/launch")) this.onservicecallback('{"returnValue":true}');
       }
       cancel() {
-        cancelled += 1;
+        if (this.appManager) cancelled += 1;
       }
     },
   });
@@ -68,6 +76,7 @@ test("startup keeps one native host for local checks and launches without a medi
     });
     expect(root.textContent).toContain("Netflix launch requested.");
     expect(cancelled).toBe(3);
+    expect(discoveryAttempts).toBe(2);
   } finally {
     await act(async () => view.unmount());
     root.remove();

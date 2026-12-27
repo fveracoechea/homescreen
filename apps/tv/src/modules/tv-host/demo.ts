@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Stream } from "effect";
 import { TvHostError } from "./errors";
 import type { TvHostShape } from "./main";
 import type { LaunchTarget } from "./native";
@@ -27,6 +27,7 @@ export function demoOperations(mixed: boolean) {
     check,
     launch,
     homeInfo,
+    apps: Stream.empty,
     allSettingsDestination: Effect.succeed("remoteInstructions"),
     openAllSettings: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
   } satisfies TvHostShape;
