@@ -141,23 +141,34 @@ Retain the integrated changes. #143's compiler renders cost less in the separate
 
 ## Reproduction
 
-Use Bun 1.5.0 and explicitly select Chromium 159.0.8154.112 in the pinned development shell. The shared evidence at `/tmp/opencode/homescreen-spec142/evidence/147` contains the captured JSON, matching commands, adapted workloads, and patches against the #143, #146 and #148 probes. From the ticket worktree at the integrated revision:
+Run the [comparison harness](../../packages/tooling/src/testing/fixtures/performance/reproduce.sh) from the repository root.
+Use Bun 1.5.0 and explicitly select Chromium 159.0.8154.112 in the locked development shell.
 
 ```sh
-E=/tmp/opencode/homescreen-spec142/evidence/147
+H=packages/tooling/src/testing/fixtures/performance
 export BUN_CHROME_PATH=/path/to/chromium-159.0.8154.112/bin/chromium
 nix develop --no-update-lock-file --command env BUN_CHROME_PATH="$BUN_CHROME_PATH" \
-  bash "$E/reproduce.sh" /tmp/opencode/homescreen-147-repeat
+  bash "$H/reproduce.sh" integrated /tmp/homescreen-integrated-repeat
 ```
 
-The driver archives the two controls at their fixed revisions, builds the actual Nix packages with default and test origins, verifies and unpacks the archives, and creates and trusts an isolated HTTPS certificate. It runs the reduced-motion HTTPS launch workload 21 times per arm, the normal-motion packaged interaction workload nine times, its reduced-motion equivalent four times, and the presentation trace four times. It also repeats 21 normal-motion launches, two delayed normal-motion launches and two failed reduced-motion launches per default-package arm. One diagnostic profiling build per arm is sampled five times, separately from the production timings. The default-origin runs replace all app-side HTTP responses with fixtures or block them. The HTTPS and production Explore fixtures use local ports 31481, 31482 and 39145.
+The driver archives all three revisions, builds their packages, and creates and trusts an isolated HTTPS certificate.
+It samples 21 reduced-motion HTTPS launches, nine normal-motion interactions, four reduced-motion interactions and four presentation traces per arm.
+It also repeats 21 normal-motion launches, two delayed normal-motion launches and two failed reduced-motion launches per default-package arm.
+One diagnostic profiling build per arm is sampled five times.
+The default-origin runs replace network responses with fixtures or block them.
+The HTTPS fixture uses loopback ports 31481 and 31482.
+The checked-in harness covers the core comparisons; the original follow-up diagnostics and production traces are summarized above.
 
-For the older-browser smoke, use Playwright 1.14.1's archived Chromium Linux build `907428` (archive SHA-256 `b2c07e742f59f5eb364d943c6a2810b960282c0721f1ba16cf68c65c87874a0c`) with a working Chromium 94 runtime. On NixOS the downloaded binary was pointed at the host's glibc loader and library paths. It ran with the same sandbox checks and private browser session, with no certificate bypass.
+For the older-browser smoke, use Playwright 1.14.1's [archived Chromium Linux build `907428`](https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/907428/chromium-linux.zip).
+The archive SHA-256 is `b2c07e742f59f5eb364d943c6a2810b960282c0721f1ba16cf68c65c87874a0c`.
+On NixOS the downloaded binary was pointed at the host's glibc loader and library paths.
+It ran with the same sandbox checks and private browser session, with no certificate bypass.
 
 ```sh
-P=usr/palm/applications/com.homescreen.launcher/index.html
+ENTRY=usr/palm/applications/com.homescreen.launcher/index.html
 BUN_CHROME_PATH=/path/to/chromium-94/chrome \
-  bun "$E/../146/workload.ts" compare fail reduce 1 "$E/chrome94-file.json" "$E/default-integrated/$P"
+  bun --no-env-file "$H/workload.ts" compare fail reduce 1 /tmp/chrome94-file.json \
+    "/tmp/homescreen-integrated-repeat/integrated/$ENTRY"
 ```
 
 ## Refreshed webOS 0.2.4 candidate
@@ -204,14 +215,61 @@ Both integrated packages still launched the Favorite before delayed media became
 
 On `3f28f6c`, `bun run quality` passed **534 tests and 45 browser cases**, and `bun run verify` passed. The package scenarios rechecked content-height Explore tiles, page retry, pointer and remote navigation, Movie and TV show Back restoration, cancellation of stale searches and updated Favorites. #150's Clear search removed only the query, preserved Rating sort and returned focus to the input. The quality gate covers the server's released-only catalog cases. Chromium 94.0.4595.0 repeated rapid screen reversal, Favorite launch with media unavailable and Explore deep-link reload against the final IPK's fixed file entry; only `main.js` was requested.
 
-From the refreshed ticket worktree, use the same current browser as above and the disposable HTTPS fixture certificate directory. At `8572dc0`, `verify.sh` rebuilds and unpacks the 0.2.4 IPK with default, HTTPS and HTTP fixture origins and rebuilds the app-server executable. It runs the paired check of the two integrated packages, both with #148. Run `verify-final.sh` from `3f28f6c` to rebuild after the lint fix, compare the package contents and repeat the final artifact checks. Both write their evidence under `$E/landing`.
+The [comparison harness](../../packages/tooling/src/testing/fixtures/performance/reproduce.sh) also reproduces the core refreshed pair.
+It packages `9f94056` and `8572dc0`, then runs the launch, interaction, failure and presentation workloads on both.
 
 ```sh
-E=/tmp/opencode/homescreen-spec142/evidence/147
+H=packages/tooling/src/testing/fixtures/performance
 nix develop --no-update-lock-file --command env BUN_CHROME_PATH="$BUN_CHROME_PATH" \
-  HOMESCREEN_TEST_TLS=/path/to/disposable-fixture-tls-directory \
-  bash "$E/landing/verify.sh"
+  bash "$H/reproduce.sh" refreshed /tmp/homescreen-refreshed-repeat
+```
+
+## Review-fixed webOS 0.2.4 candidate
+
+The post-review product revision is `ef3b85af7fa01aea5b3558631fddb872015ac7b6`, based on integration `710e8d2`.
+Its packaged `appinfo.json` has `appCategory: ["home"]`.
+The production archive SHA-256 is `0665fbe65ab4a2156fa715b63a6f48c4f7a94449129f1c0d3b368a90315bb315`.
+The entry script SHA-256 is `c2ef798c7c5e8edb07cc0cb5ac35ea6e2475084cba703be3e983d4a537f23f49`.
+
+| Default production artifact |   Bytes |
+| --------------------------- | ------: |
+| IPK                         | 278,234 |
+| Unpacked TV app             | 847,341 |
+| Entry JavaScript, raw       | 791,159 |
+| Entry JavaScript, gzip 9    | 248,611 |
+| Bundled full wallpapers     |       0 |
+
+The entry is 13,533 gzip bytes under the 256 KiB cap.
+The package contains one Chrome 94 classic IIFE, five inline previews and 99 numeric React compiler-cache calls.
+The compiler logger reported 103 successful transforms, including the shell, Home wallpaper, Explore controls, result grid and pagination hook.
+The Vite preview also emitted compiler runtime calls for the shell and Launcher hook.
+Chromium 94.0.4595.0 opened the production `file:` entry, launched a Favorite through the fixture bridge while media failed, handled rapid tab reversals and reloaded an Explore deep link through the same filename.
+Only `main.js` was requested as a script.
+
+Chromium 159.0.8154.112 ran the production Explore scenario from the extracted `file:` entry with a loopback media fixture.
+It passed page hold, failure and retry, verified `1, 2, 2, 3, 3` request order, and restored loaded pages, scroll and poster focus on Back from Movie and TV show details.
+The scenario also exercised filter changes, stale search cancellation and restoring another search with the same title count.
+The scroll-triggered append after that last Back exposed a detached observer target in the previous IPK and passed after the observer began tracking the current result pages.
+
+A separate test-origin rebuild used the packaged app server through locally trusted HTTPS.
+It completed the 254,094-byte selected photo and the 546,758-byte next preload; the first full photo decoded at 283.7 ms in that single launch.
+The test also held the selected image open and observed the next photo while that response was still pending.
+The controlled-clock Home test checks the exact eight-second boundary and verifies the late response cannot overwrite the visible next photo.
+The suite also checks that a saved legacy filename still excludes the previously picked photo.
+`bun --no-env-file run quality` passed 536 tests and 45 browser cases, and `bun --no-env-file run verify` passed.
+The archived comparisons above remain frozen; the final smoke checks do not establish new timing distributions, deployed-origin behavior or performance on the TV.
+
+ImageMagick 7.1.2-36 is supplied by the locked development shell.
+Regenerating from the five original JPEGs with Bun 1.5.0 produced byte-identical WebPs and reference files.
+
+Run the candidate gate from the product revision with the harness path from the current checkout.
+It builds default, HTTPS and HTTP fixture variants, verifies the package inventory and compiler, runs the browser scenarios, then runs both repository gates.
+Python 3, the two Chromium executables and the locked development shell are required; fixture servers bind loopback ports 31481, 31482 and 39145.
+
+```sh
+H="$(pwd)/packages/tooling/src/testing/fixtures/performance"
+export BUN_CHROME_PATH=/path/to/chromium-159.0.8154.112/bin/chromium
+export CHROME94_PATH=/path/to/chromium-94/chrome
 nix develop --no-update-lock-file --command env BUN_CHROME_PATH="$BUN_CHROME_PATH" \
-  HOMESCREEN_TEST_TLS=/path/to/disposable-fixture-tls-directory \
-  bash "$E/landing/verify-final.sh"
+  CHROME94_PATH="$CHROME94_PATH" bash "$H/reproduce.sh" candidate /tmp/homescreen-candidate-repeat
 ```
