@@ -26,6 +26,8 @@ export const PreloadSettingName = Schema.TemplateLiteral([
 export const SettingName = Schema.Literals([
   ...PrivacySettingName.literals,
   ...preloadSettings.map(({ setting }) => setting),
+  "autoUpdate",
+  "homebrewBlockUpdates",
 ]);
 
 export const SettingObservation = Schema.Union([
@@ -38,6 +40,11 @@ export const SettingObservation = Schema.Union([
       "missing-block-list",
       "app-not-installed",
     ]),
+  }),
+  Schema.Struct({
+    status: Schema.Literal("unsupported"),
+    reason: Schema.Literal("irreversible-side-effects"),
+    current: Schema.optionalKey(Schema.Boolean),
   }),
   Schema.Struct({
     status: Schema.Literal("unknown"),

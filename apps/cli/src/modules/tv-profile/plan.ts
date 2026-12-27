@@ -16,6 +16,8 @@ function regionOf(setting: string) {
 
 export type Preference = Pick<ReviewedOperation, "setting" | "desired" | "required">;
 
+type UnavailableObservation = Exclude<ReviewedOperation["observation"], { status: "available" }>;
+
 export interface PlanOperation {
   readonly setting: typeof SettingPath.Type;
   readonly nativeSetting?: ReturnType<typeof WebOs.nativePrivacySetting>;
@@ -61,24 +63,32 @@ export function preferences(profile: Profile): Preference[] {
       required: typeof preference !== "boolean" && preference.required && scope === "runtime",
     });
   }
+  const firmware = profile.updates?.firmware;
+  if (firmware !== undefined) {
+    managed.push(
+      { setting: "autoUpdate", desired: firmware, required: false },
+      { setting: "homebrewBlockUpdates", desired: !firmware, required: false },
+    );
+  }
   return managed;
+}
+
+function skip(operation: ReviewedOperation, observation: UnavailableObservation): PlanOperation {
+  return {
+    setting: settingPath(operation.setting),
+    current: "current" in observation ? (observation.current ?? null) : null,
+    desired: operation.desired,
+    required: operation.required,
+    status: observation.status,
+    operation: "skip",
+    reason: observation.reason,
+    blocked: operation.required || observation.status === "conflict",
+  };
 }
 
 function describe(operation: ReviewedOperation, history: RecoverySettings): PlanOperation {
   const { setting, desired, required, observation } = operation;
-  const name = settingPath(setting);
-  if (observation.status !== "available") {
-    return {
-      setting: name,
-      current: null,
-      desired,
-      required,
-      status: observation.status,
-      operation: "skip",
-      reason: observation.reason,
-      blocked: required || observation.status === "conflict",
-    };
-  }
+  if (observation.status !== "available") return skip(operation, observation);
   const current = observation.value;
   const compliant = current === desired;
   const entry = history[setting];
@@ -89,7 +99,7 @@ function describe(operation: ReviewedOperation, history: RecoverySettings): Plan
       : (entry?.verified ?? current);
   const drift = current !== verified;
   return {
-    setting: name,
+    setting: settingPath(setting),
     current,
     desired,
     required,

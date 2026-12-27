@@ -10,6 +10,8 @@ export type { SshProbe, SshReply } from "./make";
 
 export type { SystemSettingKey } from "./system-settings";
 
+export type { UpdateProbe } from "./update-probes";
+
 export interface SshShape {
   readonly read: (probe: SshProbe) => Effect.Effect<SshReply, SshReadFailed>;
   readonly compareAndSwapPromotionalList?: (

@@ -13,6 +13,7 @@ import { planReport, preferences, type Plan, type PlanReport, type Preference } 
 import { promotionalPreferences } from "./promotional-apps";
 import type { Profile } from "./schemas";
 import { settingPath, type SettingPath } from "./setting-path";
+import { updateStatus, type DnsObservations } from "./update-status";
 
 function matchesReview(proposed: ReadonlyArray<ReviewedOperation>, state: JournalState) {
   const { review, settings } = state;
@@ -113,7 +114,10 @@ export const makeRecovery = Effect.gen(function* () {
     return { ...observed, report: planReport(observed.settings, state.settings) };
   });
 
-  const status = Effect.fn("TvProfile.status")(function* (profile?: Profile) {
+  const status = Effect.fn("TvProfile.status")(function* (
+    profile: Profile | undefined,
+    dns: DnsObservations,
+  ) {
     const device = yield* webOs.identify;
     const state = yield* journal.read(device);
     const { settings } = profile
@@ -124,10 +128,22 @@ export const makeRecovery = Effect.gen(function* () {
       ...operation,
       blocked: operation.blocked || (operation.required && operation.current !== operation.desired),
     }));
+    const observedAutoUpdate = settings.find(({ setting }) => setting === "autoUpdate");
+    const autoUpdate =
+      observedAutoUpdate?.observation ??
+      (yield* observe(device, "autoUpdate").pipe(
+        Effect.catchTag("WebOs.InspectionFailed", () => Effect.succeed(null)),
+      ));
+    const protection = yield* webOs.observeUpdateProtection(device);
     return {
       ...report,
       operations,
       blocked: operations.some(({ blocked }) => blocked),
+      ...updateStatus({
+        ...protection,
+        ...dns,
+        autoUpdate: autoUpdate?.status === "available" ? autoUpdate.value : null,
+      }),
     } satisfies PlanReport;
   });
 

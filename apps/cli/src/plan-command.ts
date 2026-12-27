@@ -6,11 +6,13 @@ import {
   ProfileInputFailed,
   TvProfile,
   decodeTvProfile,
+  DnsEvidence,
   profileEditorSchema,
   type PlanReport,
   type ExecutionFailed,
   type ExecutionCause,
   type RestoreReport,
+  type UpdateStatus,
 } from "./modules/tv-profile/main";
 import { PromotionalMembership, type PromotionalSetting } from "./modules/web-os/main";
 
@@ -31,6 +33,8 @@ const reasons = {
   "invalid-block-lists": "The regional block-list layout is malformed.",
   "ambiguous-block-lists": "The regional block lists do not identify one region.",
   "regional-list-changed": "The selected region differs from the Recovery Journal.",
+  "irreversible-side-effects":
+    "Homebrew blocking changes another update setting and can delete downloaded update metadata on boot.",
   drifted: "Current value differs from the last verified apply.",
   "conflicting-values": "webOS returned conflicting values for this setting.",
   denied: "The webOS settings service denied the read.",
@@ -49,6 +53,8 @@ const settingLabels = {
   "privacy.promotionStreamer": "Promotion Streamer",
   "privacy.contentRecommendation": "Content Recommendations",
   "privacy.handsFreeVoice": "Hands-free Voice",
+  "updates.autoUpdate": "LG Auto Update",
+  "updates.homebrew": "Homebrew blocking",
   "preloading.browser.persistent": "Browser preload (persistent)",
   "preloading.browser.runtime": "Browser preload (runtime)",
   "preloading.assistant.persistent": "Google Assistant preload (persistent)",
@@ -167,6 +173,26 @@ function formatRestore(report: RestoreReport) {
   return `${settings}\nRestore Default Home separately in Home Chooser.`;
 }
 
+const homebrewLabels = {
+  unknown: "unknown",
+  disabled: "disabled",
+  pendingReboot: "configured; pending reboot",
+  configuredUnverified: "configured; blocking unverified",
+  observedBlocked: "configured; local blocking observed",
+} satisfies Record<UpdateStatus["homebrew"], string>;
+
+function formatUpdateStatus(report: UpdateStatus) {
+  return [
+    `LG Auto Update: ${report.autoUpdate}`,
+    `Homebrew blocking: ${homebrewLabels[report.homebrew]}`,
+    `TV-local update host mappings: ${report.localHosts === "notObserved" ? "not observed" : report.localHosts}`,
+    `LG softwareUpdateEnable: ${report.softwareUpdateEnable}`,
+    `TV resolver DNS evidence: ${report.dns}`,
+    `Homelab resolver DNS evidence: ${report.externalDns}`,
+    ...report.updateLimitations,
+  ].join("\n");
+}
+
 interface ProfileCommandInput<R> {
   readonly host: Flag.Flag<string>;
   readonly json: Flag.Flag<boolean>;
@@ -184,9 +210,21 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
     Flag.withDescription("TV Profile JSON file (or set HOMESCREEN_TV_PROFILE)"),
     Flag.withFallbackConfig(Config.String("HOMESCREEN_TV_PROFILE")),
   );
+  const tvDnsEvidence = Flag.Literals("tv-dns-evidence", DnsEvidence.literals).pipe(
+    Flag.withDescription(
+      "Passive DNS evidence for queries from this TV, e.g. from its resolver log",
+    ),
+    Flag.withDefault("unverified" as const),
+  );
+  const externalDnsEvidence = Flag.Literals("external-dns-evidence", DnsEvidence.literals).pipe(
+    Flag.withDescription(
+      "Passive DNS evidence for a lookup from the homelab, independent of the TV",
+    ),
+    Flag.withDefault("unverified" as const),
+  );
   const reportPlan =
-    (json: boolean, suffix = "") =>
-    (report: PlanReport) =>
+    (json: boolean) =>
+    (report: PlanReport, suffix = "") =>
       Effect.gen(function* () {
         yield* Console.log(json ? JSON.stringify(report) : `${format(report)}${suffix}`);
         if (report.blocked) {
@@ -208,7 +246,9 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
       });
       return operation.pipe(
         Effect.catch(reportFailure(json)),
-        Effect.flatMap(reportPlan(json, name === "apply" ? "\nTV Profile applied." : "")),
+        Effect.flatMap((report) =>
+          reportPlan(json)(report, name === "apply" ? "\nTV Profile applied." : ""),
+        ),
       );
     }).pipe(
       Command.withDescription(description),
@@ -242,13 +282,19 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
   );
   const status = Command.make(
     "status",
-    { ...common, profile: profile.pipe(Flag.optional) },
-    ({ json, profile }) =>
+    { ...common, profile: profile.pipe(Flag.optional), tvDnsEvidence, externalDnsEvidence },
+    ({ json, profile, tvDnsEvidence, externalDnsEvidence }) =>
       Effect.gen(function* () {
         const profiles = yield* TvProfile;
         const desired = Option.isSome(profile) ? yield* readProfile(profile.value) : undefined;
-        return yield* profiles.status(desired);
-      }).pipe(Effect.catch(reportFailure(json)), Effect.flatMap(reportPlan(json))),
+        return yield* profiles.status(desired, {
+          dns: tvDnsEvidence,
+          externalDns: externalDnsEvidence,
+        });
+      }).pipe(
+        Effect.catch(reportFailure(json)),
+        Effect.flatMap((report) => reportPlan(json)(report, `\n${formatUpdateStatus(report)}`)),
+      ),
   ).pipe(
     Command.withDescription("Compare live settings with a TV Profile or the last reviewed Plan"),
     Command.provide(({ host, stateDir }) => profileLayer(host, stateDir)),

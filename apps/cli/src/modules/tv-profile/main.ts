@@ -8,7 +8,9 @@ export { ChangeFailed, ExecutionFailed, ProfileInputFailed, type ExecutionCause 
 
 export type { RestoreReport } from "./recovery";
 
-export { decodeTvProfile, profileEditorSchema, type Profile } from "./schemas";
+export { decodeTvProfile, DnsEvidence, profileEditorSchema, type Profile } from "./schemas";
+
+export type { UpdateStatus } from "./update-status";
 
 export interface Inspection extends WebOsInspection {
   readonly connectivity: "reachable";

@@ -3,6 +3,8 @@ import { Privacy } from "./privacy";
 
 const strict = { onExcessProperty: "error" } as const;
 
+export const DnsEvidence = Schema.Literals(["blocked", "resolved", "mixed"]);
+
 const Preference = Schema.Union([
   Schema.Boolean,
   Schema.Struct({ value: Schema.Boolean, required: Schema.Boolean }),
@@ -21,6 +23,15 @@ const TvProfileSchema = Schema.Struct({
     }),
   ),
   privacy: Schema.optionalKey(Privacy),
+  updates: Schema.optionalKey(
+    Schema.Struct({
+      firmware: Schema.optionalKey(
+        Schema.Boolean.annotate({
+          description: "Allow automatic firmware updates. Omit to leave update settings unmanaged.",
+        }),
+      ),
+    }),
+  ),
   preloading: Schema.optionalKey(
     Schema.Struct({
       browser: Schema.optionalKey(DisablePreload),

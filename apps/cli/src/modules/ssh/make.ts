@@ -4,6 +4,7 @@ import { SshReadFailed } from "./errors";
 import type { SshShape } from "./main";
 import { promotionalAppProbes } from "./promotional-apps";
 import { isSystemSetting, readSystemSetting, type SystemSettingKey } from "./system-settings";
+import { updateProbes } from "./update-probes";
 
 const homebrewManifest =
   "/media/developer/apps/usr/palm/applications/org.webosbrew.hbchannel/appinfo.json";
@@ -12,6 +13,7 @@ const preloadFile = "/var/preferences/webos-preload-manager-conf.json";
 const rootOnly = `test "$(id -u)" = 0 || exit 46; `;
 const commands = {
   ...promotionalAppProbes,
+  ...updateProbes,
   identity: readUserId,
   profileIdentity: readUserId,
   system:
@@ -48,6 +50,14 @@ const commands = {
 } as const;
 
 export type SshProbe = keyof typeof commands | SystemSettingKey;
+
+const hostKeyProbes = new Set([
+  "profileIdentity",
+  "installedApps",
+  "preloadPolicies",
+  "preloadConfiguration",
+  ...Object.keys(updateProbes),
+]);
 
 export interface SshReply {
   readonly stdout: string;
@@ -125,13 +135,7 @@ export const make = (host: string, timeout: Duration.Input) =>
       function* (probe: SshProbe) {
         const systemSetting = isSystemSetting(probe);
         const promotionalProbe = Object.hasOwn(promotionalAppProbes, probe);
-        const observeHostKey =
-          promotionalProbe ||
-          systemSetting ||
-          probe === "profileIdentity" ||
-          probe === "installedApps" ||
-          probe === "preloadPolicies" ||
-          probe === "preloadConfiguration";
+        const observeHostKey = promotionalProbe || systemSetting || hostKeyProbes.has(probe);
         const command = systemSetting ? readSystemSetting(probe) : commands[probe];
         const extendedOutput = promotionalProbe || probe === "installedApps";
         const options = observeHostKey ? ["-v", "-o", "FingerprintHash=sha256"] : [];

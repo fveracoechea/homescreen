@@ -13,11 +13,13 @@ import {
   HomeChooserReply,
   OnOff,
   PreloadSettingName,
+  PrivacySettingName,
   SystemReply,
   SystemSettingReply,
   UserId,
   type LunaFailure,
 } from "./schemas";
+import { makeUpdateProtection } from "./update-protection";
 
 type ReadFailure = SshReadFailed | Schema.SchemaError;
 type System = WebOsInspection["system"];
@@ -139,6 +141,7 @@ const verifyRoot = Effect.fn("WebOs.verifyRoot")(function* (reply: SshReply) {
 
 export const make = Effect.gen(function* () {
   const ssh = yield* Ssh;
+  const updates = makeUpdateProtection(ssh);
   const identify = Effect.gen(function* () {
     const reply = yield* ssh.read("profileIdentity").pipe(Effect.mapError(inspectionFailure));
     yield* verifyRoot(reply);
@@ -205,14 +208,29 @@ export const make = Effect.gen(function* () {
   const observeSetting = Effect.fn("WebOs.observeSetting")(function* (
     setting: typeof SettingName.Type,
   ) {
+    if (Schema.is(PrivacySettingName)(setting)) {
+      const native = nativePrivacySetting(setting);
+      if (native) return yield* observeSystemSetting(native.key);
+    }
+    const device = yield* identify;
     if (Schema.is(PreloadSettingName)(setting)) {
-      const device = yield* identify;
       return { device, observation: yield* observePreloadSetting(ssh, device, setting) };
     }
-    const native = nativePrivacySetting(setting);
-    if (native) return yield* observeSystemSetting(native.key);
+    if (setting === "autoUpdate")
+      return { device, observation: yield* updates.support(device, "automaticUpdate") };
+    if (setting === "homebrewBlockUpdates") {
+      const config = yield* updates.observeHomebrewConfig(device);
+      return {
+        device,
+        observation: {
+          status: "unsupported",
+          reason: "irreversible-side-effects",
+          ...(config ? { current: config.blockUpdates } : {}),
+        } as const,
+      };
+    }
     return {
-      device: yield* identify,
+      device,
       observation: { status: "unsupported", reason: "voice-not-separable" } as const,
     };
   });
@@ -222,6 +240,7 @@ export const make = Effect.gen(function* () {
     observeSetting,
     performance,
     ...makePromotionalApps(ssh),
+    observeUpdateProtection: updates.observeUpdateProtection,
   } satisfies WebOsShape;
 });
 

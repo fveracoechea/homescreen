@@ -6,6 +6,7 @@ import { preloadSettings } from "./preload-settings";
 import { nativePrivacySetting } from "./privacy";
 import type { PromotionalSetting } from "./promotional-schemas";
 import type { PerformanceObservation, SettingName, SettingObservation } from "./schemas";
+import type { UpdateProtectionObservation } from "./update-protection";
 
 export { InspectionFailed, SettingWriteFailed } from "./errors";
 
@@ -19,6 +20,8 @@ export {
 } from "./schemas";
 
 export type { PromotionalSetting } from "./promotional-schemas";
+
+export type { UpdateProtectionObservation } from "./update-protection";
 
 interface Unavailable {
   readonly status: "unavailable";
@@ -67,6 +70,9 @@ export interface WebOsShape {
   readonly inspect: Effect.Effect<WebOsInspection, InspectionFailed>;
   readonly performance: Effect.Effect<PerformanceObservation, InspectionFailed>;
   readonly identify: Effect.Effect<WebOsDevice, InspectionFailed>;
+  readonly observeUpdateProtection: (
+    device: WebOsDevice,
+  ) => Effect.Effect<UpdateProtectionObservation>;
   readonly observeSetting: (
     setting: typeof SettingName.Type,
   ) => Effect.Effect<WebOsSettingObservation, InspectionFailed>;
