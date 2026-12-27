@@ -1,5 +1,5 @@
 import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
-import { SettingName, type WebOsDevice } from "../web-os/main";
+import { PrivacySettingName, WebOs, type SettingName, type WebOsDevice } from "../web-os/main";
 import type { Profile } from "./schemas";
 import { settingPath, type SettingPath } from "./setting-path";
 
@@ -44,14 +44,22 @@ export interface Plan {
 
 export function preferences(profile: Profile): Preference[] {
   const managed: Preference[] = [];
-  for (const setting of SettingName.literals) {
-    if (setting === "autoUpdate" || setting === "homebrewBlockUpdates") continue;
+  for (const setting of PrivacySettingName.literals) {
     const preference = profile.privacy?.[setting];
     if (preference === undefined) continue;
     managed.push({
       setting,
       desired: typeof preference === "boolean" ? preference : preference.value,
       required: typeof preference !== "boolean" && preference.required,
+    });
+  }
+  for (const { target, setting, scope } of WebOs.preloadSettings) {
+    const preference = profile.preloading?.[target];
+    if (preference === undefined) continue;
+    managed.push({
+      setting,
+      desired: false,
+      required: typeof preference !== "boolean" && preference.required && scope === "runtime",
     });
   }
   const firmware = profile.updates?.firmware;

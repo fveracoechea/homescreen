@@ -1,9 +1,18 @@
 import { Schema } from "effect";
+import { PreloadSummary, PreloadTarget, preloadSettings } from "./preload-settings";
+
+export const PrivacySettingName = Schema.Literals(["promotions", "adCookie", "livePlus"]);
+
+export const PreloadSettingName = Schema.TemplateLiteral([
+  "preloading.",
+  PreloadTarget,
+  ".",
+  Schema.Literals(["persistent", "runtime"]),
+]);
 
 export const SettingName = Schema.Literals([
-  "promotions",
-  "adCookie",
-  "livePlus",
+  ...PrivacySettingName.literals,
+  ...preloadSettings.map(({ setting }) => setting),
   "autoUpdate",
   "homebrewBlockUpdates",
 ]);
@@ -34,7 +43,7 @@ const Model = Schema.String.check(
   Schema.isPattern(/^(?:OLED)?\d{2}[A-Z][A-Z\d]{2,17}(?:\.[A-Z\d]{1,8})?$/),
 );
 
-const LunaFailure = Schema.Struct({
+export const LunaFailure = Schema.Struct({
   returnValue: Schema.Literal(false),
   errorCode: Schema.optionalKey(Schema.Union([Schema.String, Schema.Finite])),
   errorText: Schema.optionalKey(Schema.String),
@@ -112,6 +121,7 @@ export const PerformanceObservation = Schema.Struct({
   osProcessCount: Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   runningApps: Schema.NullOr(Schema.Array(AppId)),
   preloadPolicies: Schema.NullOr(Schema.Array(PreloadPolicy)),
+  preloadSummary: Schema.optionalKey(Schema.Array(PreloadSummary)),
 });
 
 export type PerformanceObservation = typeof PerformanceObservation.Type;

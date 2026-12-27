@@ -40,6 +40,12 @@ const settingLabels = {
   "privacy.livePlus": "Live Plus",
   "updates.autoUpdate": "LG Auto Update",
   "updates.homebrew": "Homebrew blocking",
+  "preloading.browser.persistent": "Browser preload (persistent)",
+  "preloading.browser.runtime": "Browser preload (runtime)",
+  "preloading.assistant.persistent": "Google Assistant preload (persistent)",
+  "preloading.assistant.runtime": "Google Assistant preload (runtime)",
+  "preloading.tips.persistent": "Tips preload (persistent)",
+  "preloading.tips.runtime": "Tips preload (runtime)",
 } satisfies Record<PlanReport["operations"][number]["setting"], string>;
 
 function describeValue(value: boolean | null): string {
