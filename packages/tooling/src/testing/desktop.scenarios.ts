@@ -164,10 +164,12 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       await view.press("Tab", { modifiers: ["Shift"] });
       expect(await view.evaluate("document.activeElement?.dataset.navId")).toBe("screen-tabs");
       expect(
-        await view.evaluate(
-          "getComputedStyle(document.querySelector('[role=toolbar]')).outlineColor",
-        ),
-      ).toBe("rgb(136, 192, 208)");
+        await view.evaluate(`(() => {
+          const toolbar = document.activeElement;
+          const current = toolbar.querySelector('[aria-current="page"]');
+          return [getComputedStyle(toolbar).outlineStyle, getComputedStyle(current).backgroundColor];
+        })()`),
+      ).toEqual(["none", "rgb(67, 76, 94)"]);
       await view.press("ArrowRight");
       await waitFor("document.querySelector('#explore-controls')");
       await view.press("ArrowRight");
@@ -176,26 +178,23 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       expect(
         await view.evaluate(`(() => {
           const link = getComputedStyle(document.activeElement);
-           const nav = getComputedStyle(document.querySelector('[role=toolbar]'));
-           return {
-             linkOutline: link.outlineStyle,
-             linkColor: link.outlineColor,
-             linkDecoration: link.textDecorationLine,
-             navColor: nav.outlineColor,
+          return {
+            outline: link.outlineStyle,
+            background: link.backgroundColor,
+            decoration: link.textDecorationLine,
           };
         })()`),
       ).toEqual({
-        linkOutline: "solid",
-        linkColor: "rgb(136, 192, 208)",
-        linkDecoration: "none",
-        navColor: "rgba(0, 0, 0, 0)",
+        outline: "none",
+        background: "rgb(67, 76, 94)",
+        decoration: "none",
       });
       await view.press("Tab");
       expect(
         await view.evaluate(
-          "getComputedStyle(document.querySelector('[role=toolbar]')).outlineColor",
+          `getComputedStyle(document.querySelector('.screen-tab[aria-current="page"]')).backgroundColor`,
         ),
-      ).toBe("rgba(0, 0, 0, 0)");
+      ).toBe("rgb(37, 42, 52)");
       await view.press("Tab", { modifiers: ["Shift"] });
       await view.press("ArrowLeft");
       await waitFor("document.querySelector('#explore-controls')");

@@ -63,7 +63,7 @@
     --focus-offset: 0.3125rem;
     --page-gutter: 5.5rem;
     --control-size: 3.5rem;
-    --screen-bar-height: max(4.5rem, 44px);
+    --screen-bar-height: max(4rem, 44px);
     --screen-content-gap: max(3.5rem, 20px);
     --header-height: calc(var(--screen-bar-height) + var(--screen-content-gap));
     --artwork-shade: linear-gradient(
@@ -220,7 +220,7 @@
 
   .screen-navigation {
     --screen-curve: max(1.5rem, 10px);
-    --screen-focus: max(var(--focus-width), 2px);
+    --screen-indicator: max(var(--focus-width), 2px);
     width: min(max(60rem, 550px), calc(100% - 2 * var(--screen-curve)));
     align-self: flex-start;
   }
@@ -241,7 +241,7 @@
     gap: max(0.75rem, 6px);
     padding-inline: max(1.25rem, 7px);
     color: var(--color-muted);
-    font-size: max(1.375rem, 12px);
+    font-size: max(var(--type-label), 12px);
     font-weight: 600;
     line-height: 1.15;
   }
@@ -256,20 +256,22 @@
     flex-shrink: 0;
   }
 
-  .screen-tab:hover,
   .screen-tab[aria-current="page"] {
     background: var(--color-control-track);
     color: var(--color-text);
+    box-shadow: inset 0 calc(-1 * var(--screen-indicator)) var(--color-focus);
   }
 
-  .screen-tab[aria-current="page"] {
-    box-shadow: inset 0 calc(-1 * var(--screen-focus)) var(--color-focus);
+  .screen-tab:hover,
+  .screen-tab:focus-visible,
+  .screen-tab-list:focus-visible .screen-tab[aria-current="page"] {
+    background: var(--color-panel-hover);
+    color: var(--color-text);
   }
 
   .screen-tab:focus-visible,
   .screen-tab-list:focus-visible {
-    outline: var(--screen-focus) solid var(--color-focus);
-    outline-offset: calc(-1 * var(--screen-focus));
+    outline: none;
   }
 
   @media (max-width: 420px) {
