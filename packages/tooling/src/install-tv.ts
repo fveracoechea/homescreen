@@ -10,6 +10,7 @@ const installReply = Schema.fromJsonString(
       Schema.Struct({
         errorCode: Schema.optionalKey(Schema.Unknown),
         packageId: Schema.optionalKey(Schema.String),
+        state: Schema.optionalKey(Schema.String),
       }),
     ),
   }),
@@ -17,6 +18,7 @@ const installReply = Schema.fromJsonString(
 
 const installedStatus = 30;
 const host = Bun.argv[3] ?? "";
+const identityFile = Bun.argv[4];
 const ssh = [
   "ssh",
   "-T",
@@ -32,9 +34,46 @@ const ssh = [
   "ServerAliveCountMax=3",
   "-l",
   "root",
+  ...(identityFile ? ["-i", identityFile] : []),
   "--",
   host,
 ];
+
+function isInstallConfirmation(line: string): boolean {
+  const reply = Schema.decodeUnknownSync(installReply)(line);
+  const state = (reply.details?.state ?? "").toUpperCase();
+  if (
+    reply.returnValue === false ||
+    reply.details?.errorCode !== undefined ||
+    state.includes("FAILED")
+  ) {
+    throw new Error(`webOS rejected the install: ${line}`);
+  }
+  if (
+    reply.statusValue !== installedStatus &&
+    state !== "INSTALLED" &&
+    !state.startsWith("SUCCESS")
+  ) {
+    return false;
+  }
+  const packageId = reply.details?.packageId;
+  if (packageId !== undefined && packageId !== appInfo.id) {
+    throw new Error(`webOS reported an unexpected installed package: ${line}`);
+  }
+  return true;
+}
+
+async function confirmInstall(output: ReadableStream<string>): Promise<void> {
+  let pending = "";
+  for await (const chunk of output) {
+    const lines = (pending + chunk).split("\n");
+    pending = lines.pop() ?? "";
+    for (const line of lines) {
+      if (isInstallConfirmation(line)) return;
+    }
+  }
+  throw new Error("No install confirmation from webOS");
+}
 
 async function install(remoteIpk: string): Promise<void> {
   const request = JSON.stringify({
@@ -42,32 +81,17 @@ async function install(remoteIpk: string): Promise<void> {
     ipkUrl: remoteIpk,
     subscribe: true,
   });
-  const command = `luna-send -i -w 120000 -m org.webosbrew.hbchannel.service luna://com.webos.appInstallService/dev/install '${request}'`;
+  const command = `luna-send-pub -i -w 120000 luna://com.webos.appInstallService/dev/install '${request}'`;
   const child = spawn([...ssh, command], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
 
+  let exitCode: number;
   try {
-    let pending = "";
-    for await (const chunk of child.stdout.pipeThrough(new TextDecoderStream())) {
-      const lines = (pending + chunk).split("\n");
-      pending = lines.pop() ?? "";
-      for (const line of lines) {
-        const reply = Schema.decodeUnknownSync(installReply)(line);
-        if (reply.returnValue === false || reply.details?.errorCode !== undefined) {
-          throw new Error(`webOS rejected the install: ${line}`);
-        }
-        if (reply.statusValue === installedStatus) {
-          if (reply.details?.packageId !== appInfo.id) {
-            throw new Error(`webOS reported an unexpected installed package: ${line}`);
-          }
-          return;
-        }
-      }
-    }
-    throw new Error(`No install confirmation from webOS (SSH exit ${await child.exited})`);
+    await confirmInstall(child.stdout.pipeThrough(new TextDecoderStream()));
   } finally {
     await child.stdin.end();
-    await child.exited;
+    exitCode = await child.exited;
   }
+  if (exitCode !== 0) throw new Error(`Install SSH session exited with status ${exitCode}`);
 }
 
 async function deploy(directory: string): Promise<void> {
