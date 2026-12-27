@@ -50,8 +50,9 @@ The collection of movies and TV shows from which Homescreen draws title details 
 **Launcher**:
 The section of **Home** and its editor for finding, pinning and opening TV apps and HDMI inputs.
 
-**Favorite**:
-An app or HDMI input pinned to the **Launcher**. Its position reflects the owner's chosen order.
+**Pinned app**:
+An installed TV app selected to appear on **Home** in the owner's chosen order.
+_Avoid_: Favorite
 
 **HDMI input**:
 A selectable source on the TV corresponding to an HDMI port.
