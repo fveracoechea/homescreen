@@ -9,7 +9,6 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { Effect, Schema } from "effect";
-import { useRef } from "react";
 import { Page } from "../components/layout/layout";
 import { Discovery } from "../modules/discovery/main";
 import { Controls } from "./-explore/controls";
@@ -69,7 +68,7 @@ function combineTitles(results: readonly UseQueryResult<typeof ExploreOutput.Typ
   const end = results.length * explorePageSize;
   const reserved = Math.max(0, Math.min(total ?? end, end) - pages.length * explorePageSize);
   const more = !next && results.length < explorePages.length && total !== undefined && total > end;
-  return { pages, total, itemCount, more, reserved, retry };
+  return { pages, itemCount, more, reserved, retry };
 }
 
 function useTitles(filters: ExploreFilters, page: number) {
@@ -85,8 +84,7 @@ function Explore() {
   const filters = Route.useSearch({ select: resolve, structuralSharing: true });
   const page = Route.useSearch({ select: selectPage });
   const navigate = Route.useNavigate();
-  const input = useRef<HTMLInputElement>(null);
-  const { pages, itemCount, total, more, reserved, retry } = useTitles(filters, page);
+  const { pages, itemCount, more, reserved, retry } = useTitles(filters, page);
 
   function change(patch: Partial<ExploreFilters>) {
     navigate({
@@ -105,14 +103,6 @@ function Explore() {
     }).catch(() => {});
   }
 
-  function reset() {
-    change({ query: "", genre: 0, sort: "popularity" });
-    if (input.current) {
-      input.current.value = "";
-      input.current.focus();
-    }
-  }
-
   function append() {
     navigate({
       replace: true,
@@ -123,12 +113,11 @@ function Explore() {
 
   return (
     <Page className="min-h-[85vh] pb-12 pt-[var(--space-section)]">
-      <Controls filters={filters} input={input} change={change} reset={reset} total={total} />
+      <Controls filters={filters} change={change} />
       <Results
         pages={pages}
         itemCount={itemCount}
         filters={filters}
-        reset={reset}
         reserved={reserved}
         retry={
           retry

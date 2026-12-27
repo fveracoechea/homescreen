@@ -15,7 +15,6 @@ interface ResultsProps {
   pages: readonly (PageProps & { number: number })[];
   itemCount: number;
   filters: ExploreFilters;
-  reset: () => void;
   reserved: number;
   retry: (() => void) | undefined;
   append: (() => void) | undefined;
@@ -55,13 +54,15 @@ function ResultPage({ items, offset }: PageProps) {
   });
 }
 
-function Recovery({ retry, action }: { retry: boolean; action: () => void }) {
+function Recovery({ retry }: { retry: (() => void) | undefined }) {
   return (
     <div className="grid justify-items-center gap-5 py-12">
       <h2>{retry ? "Titles unavailable" : "No matches"}</h2>
-      <Button data-nav-id="explore-recovery" data-nav-row="recovery" onClick={action}>
-        {retry ? "Try again" : "Show all titles"}
-      </Button>
+      {retry ? (
+        <Button data-nav-id="explore-recovery" data-nav-row="recovery" onClick={retry}>
+          Try again
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -70,13 +71,17 @@ function Placeholders({ count, retry }: { count: number; retry: (() => void) | u
   return Array.from({ length: count }, (_, index) => {
     const recover = index === 0 ? retry : undefined;
     return (
-      <li key={index} aria-hidden={recover ? undefined : true} className="relative min-w-0">
+      <li
+        key={index}
+        aria-hidden={recover ? undefined : true}
+        className="relative min-w-0 [--poster-copy-height:calc(1.25rem+3.9*var(--type-card-title)+1.5*var(--type-card-subtitle))]"
+      >
         <div className={retry ? "invisible" : undefined}>
           <TileSkeleton size="compact" />
         </div>
         {recover ? (
           <div className="absolute inset-0 grid place-content-center text-center">
-            <Recovery retry action={recover} />
+            <Recovery retry={recover} />
           </div>
         ) : null}
       </li>
@@ -89,7 +94,7 @@ function selectHistoryKey(location: ParsedLocation) {
 }
 
 export function Results(props: ResultsProps) {
-  const { pages, itemCount, filters, reset, reserved, retry, append } = props;
+  const { pages, itemCount, filters, reserved, retry, append } = props;
   const grid = useRef<HTMLOListElement>(null);
   const lastFocused = useRef<HTMLAnchorElement>(null);
   const key = useLocation({ select: selectHistoryKey });
@@ -151,10 +156,7 @@ export function Results(props: ResultsProps) {
   );
 
   function recover() {
-    if (!retry) {
-      reset();
-      return;
-    }
+    if (!retry) return;
     const poster = lastFocused.current;
     if (poster && grid.current?.contains(poster)) poster.focus();
     else document.querySelector<HTMLElement>("[data-nav-id=title-search]")?.focus();
@@ -170,7 +172,8 @@ export function Results(props: ResultsProps) {
     >
       <ol
         ref={grid}
-        className="tile-collection grid grid-cols-6 gap-x-5 gap-y-8 [--poster-copy-height:calc(1.25rem+3.9*var(--type-card-title)+1.5*var(--type-card-subtitle))]"
+        aria-busy={pending && itemCount === 0}
+        className="tile-collection grid grid-cols-6 items-start gap-x-6 gap-y-10"
       >
         {pages.map((page) => (
           <ResultPage key={page.number} items={page.items} offset={page.offset} />
@@ -184,9 +187,8 @@ export function Results(props: ResultsProps) {
         <output aria-label="Loading titles" className="sr-only">
           {itemCount ? "Loading more titles…" : "Loading titles…"}
         </output>
-      ) : null}
-      {!pending && !retryInGrid && (retry || !itemCount) ? (
-        <Recovery retry={!!retry} action={recover} />
+      ) : !retryInGrid && (retry || !itemCount) ? (
+        <Recovery retry={retry ? recover : undefined} />
       ) : null}
     </div>
   );

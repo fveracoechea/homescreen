@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { tv } from "tailwind-variants";
 import { focusRing } from "../focus";
+import { Text } from "../typography/typography";
 
 const form = tv({
   base: "flex max-w-2xl flex-col gap-[var(--space-stack)]",
@@ -8,7 +9,6 @@ const form = tv({
 const field = tv({
   slots: {
     root: "flex flex-col gap-2 text-[length:var(--type-body)]",
-    label: "font-medium",
     hint: "text-[length:var(--type-caption)] text-[var(--color-muted)]",
   },
 });
@@ -47,8 +47,10 @@ export function Field(props: FieldProps) {
   const { htmlFor, label, hint, children } = props;
   return (
     <div className={styles.root()}>
-      <label className={styles.label()} htmlFor={htmlFor}>
-        {label}
+      <label htmlFor={htmlFor}>
+        <Text as="span" size="label" tone="muted">
+          {label}
+        </Text>
       </label>
       {children}
       {hint && (
