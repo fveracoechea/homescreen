@@ -5,7 +5,7 @@ import { LogoTile, logoTileImage } from "../../../components/logo-tile/logo-tile
 import { Skeleton } from "../../../components/skeleton/skeleton";
 import { PinnedApps, type CatalogApp, type InventoryState } from "../pinned-apps/main";
 import { tvHost } from "../../../runtime";
-import { Checks, useAppCheck } from "./checks";
+import { Checks, useAppChecks } from "./checks";
 import { scopeFor, type TvAdapter } from "../query-options/main";
 import { useLaunch } from "./use-launch";
 import { shortcutId, type Shortcut } from "../schemas";
@@ -53,9 +53,9 @@ function CatalogNotice(props: CatalogNoticeProps) {
   return <p>{PinnedApps.inventory.note(inventory)}</p>;
 }
 
-function emptyRow(hasHiddenApps: boolean, hasCatalog: boolean) {
+function emptyRow(hasHiddenApps: boolean, noLaunchableApps: boolean) {
   if (hasHiddenApps) return "All apps in this row are hidden. Show them in Settings.";
-  if (hasCatalog) return "No launchable TV apps were found.";
+  if (noLaunchableApps) return "No launchable TV apps were found.";
   return "No pinned apps. Choose apps in Settings.";
 }
 
@@ -63,10 +63,11 @@ interface EmptyAppsProps {
   inventory: InventoryState;
   showCatalog: boolean;
   hasHiddenApps: boolean;
+  hasMissingApps: boolean;
 }
 
 function EmptyApps(props: EmptyAppsProps) {
-  const { inventory, showCatalog, hasHiddenApps } = props;
+  const { inventory, showCatalog, hasHiddenApps, hasMissingApps } = props;
   if (showCatalog && inventory.availability === "loading") {
     return (
       <Carousel size="apps" aria-hidden="true">
@@ -78,7 +79,26 @@ function EmptyApps(props: EmptyAppsProps) {
       </Carousel>
     );
   }
-  return <p>{emptyRow(hasHiddenApps, showCatalog && inventory.availability === "available")}</p>;
+  const noLaunchableApps =
+    hasMissingApps || (showCatalog && inventory.availability === "available");
+  return <p>{emptyRow(hasHiddenApps, noLaunchableApps)}</p>;
+}
+
+function useAppAvailability(
+  adapter: TvAdapter,
+  apps: readonly Shortcut[],
+  installedIds: ReadonlySet<string> | undefined,
+) {
+  const checks = useAppChecks(
+    adapter,
+    installedIds ? [] : apps.flatMap((app) => ("appId" in app ? [app.appId] : [])),
+  );
+  const available = apps.filter((app) => {
+    if ("inputId" in app) return true;
+    if (installedIds) return installedIds.has(app.appId);
+    return checks.get(app.appId)?.data !== "missing";
+  });
+  return { available, checks };
 }
 
 function AppTiles(props: AppTilesProps) {
@@ -98,6 +118,7 @@ function AppTiles(props: AppTilesProps) {
   const apps = source.filter((app) => "inputId" in app || !isHidden(app.appId, !showCatalog));
   const byId = new Map(catalog.map((app) => [app.appId, app]));
   const installedIds = native && "installedIds" in inventory ? inventory.installedIds : undefined;
+  const { available, checks } = useAppAvailability(adapter, apps, installedIds);
   const section = useRef<HTMLElement>(null);
   useLayoutEffect(function focusDiscoveredApps() {
     if (!showCatalog || document.activeElement !== document.body) return;
@@ -107,25 +128,23 @@ function AppTiles(props: AppTilesProps) {
   });
   return (
     <section ref={section} aria-label="Your Apps" className="min-w-0">
-      {apps.length ? (
+      {available.length ? (
         <Carousel
           size="apps"
           aria-label="Your Apps"
           navigationRow={adapter.kind === "unsupported" ? undefined : appTileRow}
         >
-          {apps.map((app) => {
+          {available.map((app) => {
             const id = shortcutId(app);
-            const appShortcut = "appId" in app;
             return (
               <AppTile
                 key={id}
                 id={id}
                 name={app.name}
-                metadata={appShortcut ? byId.get(id) : undefined}
+                metadata={"appId" in app ? byId.get(id) : undefined}
                 target={launchTarget(app, byInputId)}
                 adapter={adapter}
-                checkInstallation={appShortcut && !showCatalog && !installedIds}
-                missingFromInventory={appShortcut && installedIds?.has(id) === false}
+                check={checks.get(id)}
               />
             );
           })}
@@ -134,7 +153,8 @@ function AppTiles(props: AppTilesProps) {
         <EmptyApps
           inventory={inventory}
           showCatalog={showCatalog}
-          hasHiddenApps={source.length > 0}
+          hasHiddenApps={apps.length === 0 && source.length > 0}
+          hasMissingApps={apps.length > 0}
         />
       )}
       {native && <CatalogNotice inventory={inventory} showCatalog={showCatalog} />}
@@ -171,19 +191,17 @@ interface AppTileProps {
   metadata: CatalogApp | undefined;
   target: TileTarget;
   adapter: TvAdapter;
-  checkInstallation: boolean;
-  missingFromInventory: boolean;
+  check: AppCheck;
 }
 
+type AppCheck = ReturnType<ReturnType<typeof useAppChecks>["get"]>;
+
 function AppTile(props: AppTileProps) {
-  const { id, name, adapter, metadata, target, checkInstallation, missingFromInventory } = props;
+  const { id, name, adapter, metadata, target, check } = props;
   const tile = useRef<HTMLButtonElement>(null);
   const simulated = adapter.kind === "demo";
   const supported = adapter.kind !== "unsupported";
-  const check = useAppCheck(adapter, id, checkInstallation);
   const { mutation: launch, start } = useLaunch(adapter, target.appId);
-  const missing =
-    missingFromInventory || (checkInstallation && check.isSuccess && check.data === "missing");
   return (
     <CarouselItem className="break-words">
       <LogoTile
@@ -192,7 +210,7 @@ function AppTile(props: AppTileProps) {
         ref={tile}
         aria-label={`${simulated ? "Preview" : "Open"} ${name}`}
         title={name}
-        disabled={!supported || missing}
+        disabled={!supported}
         aria-disabled={Boolean(target.unavailable)}
         aria-busy={launch.isPending}
         data-nav-id={JSON.stringify([id, "preview"])}
@@ -209,10 +227,9 @@ function AppTile(props: AppTileProps) {
           imageClassName={logoTileImage({ class: metadata ? undefined : "object-contain" })}
         />
       </LogoTile>
-      {!checkInstallation && metadata?.classification === "unknown" && (
+      {!check && metadata?.classification === "unknown" && (
         <p className={notice}>Installation classification unknown</p>
       )}
-      {missing && <p className={notice}>Not installed</p>}
       {target.unavailable && <output>{target.unavailable}</output>}
       <CheckFeedback check={check}>
         {!simulated && (
@@ -225,26 +242,26 @@ function AppTile(props: AppTileProps) {
             data-nav-action="retry-check"
             onClick={() => {
               tile.current?.focus({ preventScroll: true });
-              check.refetch().catch(() => {});
+              check?.refetch().catch(() => {});
             }}
           >
             Retry {name} check
           </Button>
         )}
       </CheckFeedback>
-      <LaunchFeedback name={name} launch={launch} simulated={simulated} />
+      {launch.isError && <p role="alert">{hostErrorMessage(launch.error)}</p>}
     </CarouselItem>
   );
 }
 
 interface CheckFeedbackProps {
-  check: ReturnType<typeof useAppCheck>;
+  check: AppCheck;
   children: ReactNode;
 }
 
 function CheckFeedback(props: CheckFeedbackProps) {
   const { check, children } = props;
-  if (!check.isError) return null;
+  if (!check?.isError) return null;
   return (
     <>
       <p className={notice} role="alert">
@@ -252,25 +269,5 @@ function CheckFeedback(props: CheckFeedbackProps) {
       </p>
       {children}
     </>
-  );
-}
-
-interface LaunchFeedbackProps {
-  name: string;
-  launch: ReturnType<typeof useLaunch>["mutation"];
-  simulated: boolean;
-}
-
-function LaunchFeedback(props: LaunchFeedbackProps) {
-  const { launch, name, simulated } = props;
-  if (launch.isError) return <p role="alert">{hostErrorMessage(launch.error)}</p>;
-  if (launch.isPending) return <output>Opening {name}</output>;
-  if (!launch.isSuccess) return null;
-  return (
-    <output className={notice}>
-      {simulated
-        ? `${name} preview only. Simulated launch; no app was launched.`
-        : `${name} launch requested.`}
-    </output>
   );
 }

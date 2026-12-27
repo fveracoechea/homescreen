@@ -1,19 +1,26 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { QueryClient, QueryClientProvider, useQuery, useQueries } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueries } from "@tanstack/react-query";
 import { queryOptions, type TvAdapter } from "../query-options/main";
 import { PinnedApps } from "../pinned-apps/main";
-export function useAppCheck(adapter: TvAdapter, appId: string, enabled: boolean) {
-  const catalog = PinnedApps.lookup(appId);
-  const check = useQuery({
-    ...queryOptions.check({ adapter, appId, enabled }),
-    staleTime: 0,
+export function useAppChecks(adapter: TvAdapter, appIds: readonly string[]) {
+  const checks = useQueries({
+    queries: appIds.map((appId) => ({
+      ...queryOptions.check({ adapter, appId }),
+      staleTime: 0,
+    })),
   });
+  const mainIds = new Set(appIds);
+  const alternateIds = new Set(
+    appIds.flatMap(
+      (appId) => PinnedApps.lookup(appId)?.targets.map((target) => target.appId) ?? [],
+    ),
+  );
   useQueries({
-    queries: (enabled ? (catalog?.targets ?? []) : [])
-      .filter((target) => target.appId !== appId)
-      .map((target) => queryOptions.check({ adapter, appId: target.appId })),
+    queries: [...alternateIds]
+      .filter((appId) => !mainIds.has(appId))
+      .map((appId) => queryOptions.check({ adapter, appId })),
   });
-  return check;
+  return new Map(appIds.map((appId, index) => [appId, checks[index]]));
 }
 
 interface ChecksProps {

@@ -97,8 +97,7 @@ test("a custom Favorite keeps its label and position through discovery, refresh 
     apps = [player, background];
     await act(async () => browser.document.dispatchEvent(new browser.Event("webOSRelaunch")));
     await act(async () => Bun.sleep(10));
-    expect(favorite()?.disabled).toBe(true);
-    expect(root.querySelector('[aria-label="Your Apps"]')?.textContent).toContain("Not installed");
+    expect(favorite()).toBeNull();
     expect(root.querySelector('[aria-label="Unpin Game streaming"]')).not.toBeNull();
     expect(browser.localStorage.getItem(storageKey)).toBe(saved);
 

@@ -14,7 +14,7 @@ async function settle() {
   });
 }
 
-test("saved favorites check their legacy targets independently without hiding failed or missing apps", async () => {
+test("saved favorites check legacy targets independently and hide only confirmed missing apps", async () => {
   const browser = new Window({ url: "file:///apps/index.html" });
   Object.assign(globalThis, { document: browser.document, window: browser });
   browser.localStorage.setItem(
@@ -76,11 +76,11 @@ test("saved favorites check their legacy targets independently without hiding fa
       ].sort(),
     );
     const logos = [...root.querySelectorAll('[aria-label^="Open "] img')];
-    expect(logos).toHaveLength(9);
-    expect(new Set(logos.map((logo) => logo.getAttribute("src"))).size).toBe(9);
+    expect(logos).toHaveLength(8);
+    expect(new Set(logos.map((logo) => logo.getAttribute("src"))).size).toBe(8);
     const max = root.querySelector<HTMLButtonElement>('[aria-label="Open HBO Max"]');
     const netflix = root.querySelector<HTMLButtonElement>('[aria-label="Open Netflix"]');
-    expect(max?.disabled).toBe(true);
+    expect(max).toBeNull();
     expect(netflix?.disabled).toBe(false);
     expect(root.textContent).toContain("Netflix check denied");
     expect(root.textContent).not.toContain("Retry YouTube check");
@@ -202,9 +202,7 @@ test("mixed browser preview demonstrates absent, unknown and failed launch outco
       ),
     );
     await settle();
-    expect(root.querySelector<HTMLButtonElement>('[aria-label="Preview Netflix"]')?.disabled).toBe(
-      true,
-    );
+    expect(root.querySelector('[aria-label="Preview Netflix"]')).toBeNull();
     expect(root.querySelector<HTMLButtonElement>('[aria-label="Preview Spotify"]')?.disabled).toBe(
       false,
     );
@@ -215,7 +213,7 @@ test("mixed browser preview demonstrates absent, unknown and failed launch outco
       preview?.click();
     });
     await settle();
-    expect(root.textContent).toContain("YouTube preview only");
+    expect(preview?.closest("li")?.querySelector("output")).toBeNull();
     expect(document.activeElement).toBe(preview);
     expect(browser.localStorage.length).toBe(0);
     await act(async () =>

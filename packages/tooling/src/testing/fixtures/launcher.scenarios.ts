@@ -194,13 +194,13 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await click(view, '[aria-label="Preview Netflix"]');
     await waitFor(
       view,
-      `document.querySelector('section[aria-label="Your Apps"] output')?.textContent.includes('Simulated launch')`,
+      `document.activeElement.matches('[aria-label="Preview Netflix"][aria-busy="false"]')`,
     );
     expect(
       await view.evaluate(
-        `document.querySelector('section[aria-label="Your Apps"] output').textContent`,
+        `document.activeElement.closest('li').querySelector('output, [role=alert]')===null`,
       ),
-    ).toContain("Simulated launch; no app was launched");
+    ).toBe(true);
     await view.evaluate("history.back()");
     await waitFor(view, "document.querySelector('#add-apps')!==null");
     await click(view, '[aria-label="Unpin Netflix"]');

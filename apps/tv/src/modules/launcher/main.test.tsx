@@ -243,7 +243,7 @@ test("a failed save stays visible on Home even after a simulated launch", async 
     });
     const home = root.querySelector('section[aria-label="Your Apps"]');
     expect(home?.textContent).toContain("Changes are not saved");
-    expect(home?.textContent).toContain("Netflix preview only");
+    expect(home?.querySelector("li output")).toBeNull();
   } finally {
     await act(async () => rootView.unmount());
     await browser.happyDOM.close();

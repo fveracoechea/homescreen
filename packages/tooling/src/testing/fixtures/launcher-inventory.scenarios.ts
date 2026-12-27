@@ -162,14 +162,12 @@ export async function assertInstalledApps(view: Bun.WebView) {
   expect(await view.evaluate("inventory.launches")).toEqual([]);
 
   await click(view, backHome);
-  await waitFor(view, `${home}.length === 4`);
+  await waitFor(view, `${home}.length === 3`);
   expect(await view.evaluate(home)).toEqual([
-    "Open Old player",
     "Open My player",
     "Open Homebrew Channel",
     "Open Apps",
   ]);
-  await waitFor(view, `document.querySelector('[aria-label="Open Old player"]')?.disabled`);
   for (const [index, name] of ["Apps", "Homebrew Channel"].entries()) {
     const button = `document.querySelector('[aria-label="Open ${name}"]:enabled')`;
     await waitFor(view, button);
@@ -226,10 +224,6 @@ export async function assertInstalledApps(view: Bun.WebView) {
   await waitFor(view, `${pinned}.length === 3`);
   expect(await view.evaluate(pinned)).toEqual(expected);
   await click(view, backHome);
-  await waitFor(view, `${home}.length === 3`);
-  expect(await view.evaluate(home)).toEqual([
-    "Open Old player",
-    "Open My player",
-    "Open Homebrew Channel",
-  ]);
+  await waitFor(view, `${home}.length === 2`);
+  expect(await view.evaluate(home)).toEqual(["Open My player", "Open Homebrew Channel"]);
 }

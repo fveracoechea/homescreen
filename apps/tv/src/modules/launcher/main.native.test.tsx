@@ -65,10 +65,12 @@ test("an offline app launch keeps focus and ignores a second activation before p
     });
     await settle();
     expect(launches).toBe(1);
-    expect(app.root.textContent).toContain("Opening YouTube");
+    expect(button?.getAttribute("aria-busy")).toBe("true");
+    expect(button?.closest("li")?.querySelector("output")).toBeNull();
     completion.resolve();
     await settle();
-    expect(app.root.textContent).toContain("YouTube launch requested.");
+    expect(button?.getAttribute("aria-busy")).toBe("false");
+    expect(button?.closest("li")?.querySelector("output")).toBeNull();
     expect(document.activeElement === button).toBe(true);
   } finally {
     onlineManager.setOnline(online);
@@ -76,7 +78,7 @@ test("an offline app launch keeps focus and ignores a second activation before p
   }
 });
 
-test("missing stays visible and disabled while an unknown app can launch and recover without losing focus", async () => {
+test("missing apps are hidden while an unknown app can launch and recover without losing focus", async () => {
   let attempts = 0;
   const app = await mount({
     scope: "statuses",
@@ -94,8 +96,8 @@ test("missing stays visible and disabled while an unknown app can launch and rec
     await settle();
     const missing = app.root.querySelector<HTMLButtonElement>('[aria-label="Open Netflix"]');
     const youtube = app.root.querySelector<HTMLButtonElement>('[aria-label="Open YouTube"]');
-    expect(missing?.disabled).toBe(true);
-    expect(app.root.textContent).toContain("Not installed");
+    expect(missing).toBeNull();
+    expect(app.root.querySelector("[data-nav-rail-end]")).toBeNull();
     expect(app.root.textContent).toContain("Permission denied");
     expect(youtube?.disabled).toBe(false);
     await act(async () => {
@@ -109,9 +111,8 @@ test("missing stays visible and disabled while an unknown app can launch and rec
     expect(document.activeElement).toBe(youtube);
     await act(async () => youtube?.click());
     await settle();
-    expect(app.root.textContent).toContain("YouTube launch requested");
     expect(app.root.textContent).not.toContain("The app is locked.");
-    expect(app.root.querySelectorAll('[aria-label^="Open "]').length).toBe(2);
+    expect(app.root.querySelectorAll('[aria-label^="Open "]').length).toBe(1);
     expect(attempts).toBe(2);
   } finally {
     await app.close();
@@ -211,7 +212,7 @@ test("changed targets and same-named runtimes cannot inherit late checks or laun
     const youtube = app.root.querySelector<HTMLButtonElement>('[aria-label="Open YouTube"]');
     await act(async () => youtube?.click());
     await settle();
-    expect(app.root.textContent).toContain("Opening YouTube");
+    expect(youtube?.getAttribute("aria-busy")).toBe("true");
     const key = "homescreen.launcher.favorites";
     app.browser.localStorage.setItem(
       key,

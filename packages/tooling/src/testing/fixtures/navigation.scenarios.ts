@@ -353,7 +353,7 @@ export async function assertWallpaperLoading(input: WallpaperLoadingInput) {
   expect(await view.evaluate(`document.activeElement !== ${favorite}`)).toBe(true);
   await view.press("ArrowLeft");
   await view.press("Enter");
-  await waitFor(view, `${favorite}.parentElement.textContent.includes('Simulated launch')`);
+  await waitFor(view, `${favorite}.getAttribute('aria-busy')==='false'`);
   await Bun.write(`${artifacts}/wallpaper-preview.png`, await view.screenshot());
 
   release();
@@ -504,8 +504,12 @@ export async function assertCarouselSnapping(view: Bun.WebView, artifacts: strin
         expect(await view.evaluate(active)).toBe(id);
       }
       if (width === 1920 && label === "Your Apps") {
-        await view.click(`${selector} > li:nth-child(3) button`);
-        await waitFor(view, `${rail}.textContent.includes('preview only. Simulated launch')`);
+        const tile = `${selector} > li:nth-child(3) button`;
+        await view.click(tile);
+        await waitFor(
+          view,
+          `document.activeElement.matches(${JSON.stringify(`${tile}[aria-busy="false"]`)})`,
+        );
       }
     }
     await Bun.write(`${artifacts}/carousel-${width}.png`, await view.screenshot());

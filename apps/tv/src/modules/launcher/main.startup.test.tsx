@@ -74,7 +74,7 @@ test("startup keeps one native host for local checks and launches without a medi
       uri: "luna://com.webos.applicationManager/launch",
       parameters: '{"id":"netflix"}',
     });
-    expect(root.textContent).toContain("Netflix launch requested.");
+    expect(button?.closest("li")?.querySelector("output")).toBeNull();
     expect(cancelled).toBe(3);
     expect(discoveryAttempts).toBe(2);
   } finally {

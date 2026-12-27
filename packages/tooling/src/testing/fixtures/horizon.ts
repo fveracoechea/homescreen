@@ -217,10 +217,7 @@ export const scenarios = [1920, 2560, 3840].map((width): BrowserScenario => ({
         expect(await view.evaluate(tileTop)).toBe(initialTop);
         await Bun.write(`${artifacts}/home-weather-unavailable.png`, await view.screenshot());
         await view.press("Enter");
-        await waitFor(
-          view,
-          `document.querySelector('${tile}').parentElement.textContent.includes('Simulated launch')`,
-        );
+        await waitFor(view, `document.activeElement.matches('${tile}[aria-busy="false"]')`);
       },
     };
   },
