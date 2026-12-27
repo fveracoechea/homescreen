@@ -9,7 +9,7 @@ const frame = tv({
     "bg-[var(--color-panel)] text-[var(--color-muted)]",
   ],
   variants: {
-    size: { small: "size-24", large: "size-28" },
+    size: { small: "size-24", large: "size-32" },
   },
 });
 

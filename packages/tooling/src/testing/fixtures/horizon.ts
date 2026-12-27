@@ -112,14 +112,20 @@ async function expectFirstTileVisible(view: Bun.WebView) {
       const style = getComputedStyle(active);
       const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      const rail = active.closest('[data-nav-carousel]').parentElement.getBoundingClientRect();
-      const tiles = Array.from(active.closest('ol').querySelectorAll('[data-nav-row="app-tiles"]:not([data-nav-rail-end])'))
-        .slice(0, 8).map(button => {
+      const track = active.closest('[data-nav-carousel]');
+      const rail = track.parentElement.getBoundingClientRect();
+      const gap = parseFloat(getComputedStyle(track).columnGap);
+      const tiles = Array.from(track.querySelectorAll('[data-nav-row="app-tiles"]:not([data-nav-rail-end])'))
+        .slice(0, 8).map((button, index, buttons) => {
           const r = button.getBoundingClientRect();
           const width = parseFloat(getComputedStyle(button).width);
           const logo = button.querySelector('img')?.getBoundingClientRect();
+          const slot = button.parentElement;
+          const previous = buttons[index - 1]?.parentElement;
           return {
-            square: Math.abs(r.width - r.height) < 1 && Math.abs(width / rem - 7) < 0.01,
+            square: Math.abs(r.width - r.height) < 1 && Math.abs(width / rem - 8) < 0.01,
+            spaced: Math.abs(slot.offsetWidth - width) < 1 && (!previous ||
+              Math.abs(slot.offsetLeft - previous.offsetLeft - previous.offsetWidth - gap) <= 1),
             contained: !logo || (
               logo.top >= r.top && logo.bottom <= r.bottom &&
               logo.left >= r.left && logo.right <= r.right
@@ -130,13 +136,21 @@ async function expectFirstTileVisible(view: Bun.WebView) {
         });
       return {
         squares: tiles.every(tile => tile.square),
+        spaced: tiles.every(tile => tile.spaced),
         contained: tiles.every(tile => tile.contained),
         ringsFit: tiles.every(tile => tile.ringFits),
         focusVisible: active.matches(':focus-visible'),
         scrollY
       };
     })()`),
-  ).toEqual({ squares: true, contained: true, ringsFit: true, focusVisible: true, scrollY: 0 });
+  ).toEqual({
+    squares: true,
+    spaced: true,
+    contained: true,
+    ringsFit: true,
+    focusVisible: true,
+    scrollY: 0,
+  });
 }
 
 export const scenarios = [1920, 2560, 3840].map((width): BrowserScenario => ({

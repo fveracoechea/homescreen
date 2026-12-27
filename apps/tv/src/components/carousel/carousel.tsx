@@ -27,7 +27,7 @@ const carousel = tv({
       apps: {
         track: [
           ...fixedTrack,
-          "[--rail-fixed-card-width:theme(spacing.28)]",
+          "[--rail-fixed-card-width:theme(spacing.32)]",
           "[--rail-fixed-gap:theme(spacing.4)]",
         ],
       },
@@ -47,7 +47,7 @@ const endCard = tv({
   ],
   variants: {
     size: {
-      apps: "h-28 gap-1 p-1 leading-tight",
+      apps: "aspect-square h-auto min-h-0 gap-1 p-1 leading-tight",
     },
   },
 });
