@@ -2,6 +2,8 @@ import { Schema } from "effect";
 
 const strict = { onExcessProperty: "error" } as const;
 
+export const DnsEvidence = Schema.Literals(["blocked", "resolved", "mixed"]);
+
 const Preference = Schema.Union([
   Schema.Boolean,
   Schema.Struct({ value: Schema.Boolean, required: Schema.Boolean }),
@@ -19,6 +21,15 @@ const TvProfileSchema = Schema.Struct({
       ),
       livePlus: Schema.optionalKey(
         Preference.annotate({ description: "Live Plus. Requires device support." }),
+      ),
+    }),
+  ),
+  updates: Schema.optionalKey(
+    Schema.Struct({
+      firmware: Schema.optionalKey(
+        Schema.Boolean.annotate({
+          description: "Allow automatic firmware updates. Omit to leave update settings unmanaged.",
+        }),
       ),
     }),
   ),

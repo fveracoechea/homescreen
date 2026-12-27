@@ -3,10 +3,13 @@ import { Ssh } from "../ssh/main";
 import type { InspectionFailed, SettingWriteFailed } from "./errors";
 import { make } from "./make";
 import type { PerformanceObservation, SettingName, SettingObservation } from "./schemas";
+import type { UpdateProtectionObservation } from "./update-protection";
 
 export { InspectionFailed, SettingWriteFailed } from "./errors";
 
 export { PerformanceObservation, SettingName, SettingObservation } from "./schemas";
+
+export type { UpdateProtectionObservation } from "./update-protection";
 
 interface Unavailable {
   readonly status: "unavailable";
@@ -55,6 +58,9 @@ export interface WebOsShape {
   readonly inspect: Effect.Effect<WebOsInspection, InspectionFailed>;
   readonly performance: Effect.Effect<PerformanceObservation, InspectionFailed>;
   readonly identify: Effect.Effect<WebOsDevice, InspectionFailed>;
+  readonly observeUpdateProtection: (
+    device: WebOsDevice,
+  ) => Effect.Effect<UpdateProtectionObservation>;
   readonly observeSetting: (
     setting: typeof SettingName.Type,
   ) => Effect.Effect<WebOsSettingObservation, InspectionFailed>;

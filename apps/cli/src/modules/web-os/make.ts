@@ -13,6 +13,7 @@ import {
   UserId,
   type LunaFailure,
 } from "./schemas";
+import { makeUpdateProtection } from "./update-protection";
 
 type ReadFailure = SshReadFailed | Schema.SchemaError;
 type System = WebOsInspection["system"];
@@ -132,6 +133,7 @@ const verifyRoot = Effect.fn("WebOs.verifyRoot")(function* (reply: SshReply) {
 
 export const make = Effect.gen(function* () {
   const ssh = yield* Ssh;
+  const updates = makeUpdateProtection(ssh);
   const identify = Effect.gen(function* () {
     const reply = yield* ssh.read("profileIdentity").pipe(Effect.mapError(inspectionFailure));
     yield* verifyRoot(reply);
@@ -197,12 +199,32 @@ export const make = Effect.gen(function* () {
     setting: typeof SettingName.Type,
   ) {
     if (setting === "promotions") return yield* observeHomePromotion;
+    const device = yield* identify;
+    if (setting === "autoUpdate")
+      return { device, observation: yield* updates.support(device, "automaticUpdate") };
+    if (setting === "homebrewBlockUpdates") {
+      const config = yield* updates.observeHomebrewConfig(device);
+      return {
+        device,
+        observation: {
+          status: "unsupported",
+          reason: "irreversible-side-effects",
+          ...(config ? { current: config.blockUpdates } : {}),
+        } as const,
+      };
+    }
     return {
-      device: yield* identify,
+      device,
       observation: { status: "unsupported", reason: "not-supported" } as const,
     };
   });
-  return { inspect, identify, observeSetting, performance } satisfies WebOsShape;
+  return {
+    inspect,
+    identify,
+    observeSetting,
+    performance,
+    observeUpdateProtection: updates.observeUpdateProtection,
+  } satisfies WebOsShape;
 });
 
 function unknownEffect(error: ReadFailure) {

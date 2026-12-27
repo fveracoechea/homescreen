@@ -1,13 +1,16 @@
 import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
 import { SettingName, type WebOsDevice } from "../web-os/main";
 import type { Profile } from "./schemas";
+import { settingPath, type SettingPath } from "./setting-path";
 
 export type Setting = typeof SettingName.Type;
 
 export type Preference = Pick<ReviewedOperation, "setting" | "desired" | "required">;
 
+type UnavailableObservation = Exclude<ReviewedOperation["observation"], { status: "available" }>;
+
 export interface PlanOperation {
-  readonly setting: `privacy.${Setting}`;
+  readonly setting: typeof SettingPath.Type;
   readonly current: boolean | null;
   readonly desired: boolean;
   readonly required: boolean;
@@ -42,6 +45,7 @@ export interface Plan {
 export function preferences(profile: Profile): Preference[] {
   const managed: Preference[] = [];
   for (const setting of SettingName.literals) {
+    if (setting === "autoUpdate" || setting === "homebrewBlockUpdates") continue;
     const preference = profile.privacy?.[setting];
     if (preference === undefined) continue;
     managed.push({
@@ -50,24 +54,32 @@ export function preferences(profile: Profile): Preference[] {
       required: typeof preference !== "boolean" && preference.required,
     });
   }
+  const firmware = profile.updates?.firmware;
+  if (firmware !== undefined) {
+    managed.push(
+      { setting: "autoUpdate", desired: firmware, required: false },
+      { setting: "homebrewBlockUpdates", desired: !firmware, required: false },
+    );
+  }
   return managed;
+}
+
+function skip(operation: ReviewedOperation, observation: UnavailableObservation): PlanOperation {
+  return {
+    setting: settingPath(operation.setting),
+    current: "current" in observation ? (observation.current ?? null) : null,
+    desired: operation.desired,
+    required: operation.required,
+    status: observation.status,
+    operation: "skip",
+    reason: observation.reason,
+    blocked: operation.required || observation.status === "conflict",
+  };
 }
 
 function describe(operation: ReviewedOperation, history: RecoverySettings): PlanOperation {
   const { setting, desired, required, observation } = operation;
-  const name = `privacy.${setting}` as const;
-  if (observation.status !== "available") {
-    return {
-      setting: name,
-      current: null,
-      desired,
-      required,
-      status: observation.status,
-      operation: "skip",
-      reason: observation.reason,
-      blocked: required || observation.status === "conflict",
-    };
-  }
+  if (observation.status !== "available") return skip(operation, observation);
   const current = observation.value;
   const compliant = current === desired;
   const entry = history[setting];
@@ -78,7 +90,7 @@ function describe(operation: ReviewedOperation, history: RecoverySettings): Plan
       : (entry?.verified ?? current);
   const drift = current !== verified;
   return {
-    setting: name,
+    setting: settingPath(setting),
     current,
     desired,
     required,

@@ -2,6 +2,7 @@ import { Effect, Redacted, Stream, type Duration, type PlatformError } from "eff
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SshReadFailed } from "./errors";
 import type { SshShape } from "./main";
+import { updateProbes } from "./update-probes";
 
 const homebrewManifest =
   "/media/developer/apps/usr/palm/applications/org.webosbrew.hbchannel/appinfo.json";
@@ -35,6 +36,7 @@ const commands = {
     `test "$(id -u)" = 0 || exit 46; ` +
     `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
     `luna://com.webos.settingsservice/getSystemSettings '{"category":"general","keys":["homePromotion"]}'`,
+  ...updateProbes,
 } as const;
 
 export type SshProbe = keyof typeof commands;
@@ -112,7 +114,10 @@ export const make = (host: string, timeout: Duration.Input) =>
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
     const read = Effect.fn("Ssh.read")(
       function* (probe: SshProbe) {
-        const observeHostKey = probe === "homePromotion" || probe === "profileIdentity";
+        const observeHostKey =
+          probe === "homePromotion" ||
+          probe === "profileIdentity" ||
+          Object.hasOwn(updateProbes, probe);
         const options = observeHostKey ? ["-v", "-o", "FingerprintHash=sha256"] : [];
         const process = yield* processes.spawn(
           ChildProcess.make("ssh", [...options, ...sshOptions, "--", host, commands[probe]], {

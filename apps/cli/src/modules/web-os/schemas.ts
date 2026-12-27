@@ -1,10 +1,24 @@
 import { Schema } from "effect";
 
-export const SettingName = Schema.Literals(["promotions", "adCookie", "livePlus"]);
+export const SettingName = Schema.Literals([
+  "promotions",
+  "adCookie",
+  "livePlus",
+  "autoUpdate",
+  "homebrewBlockUpdates",
+]);
 
 export const SettingObservation = Schema.Union([
   Schema.Struct({ status: Schema.Literal("available"), value: Schema.Boolean }),
-  Schema.Struct({ status: Schema.Literal("unsupported"), reason: Schema.Literal("not-supported") }),
+  Schema.Struct({
+    status: Schema.Literal("unsupported"),
+    reason: Schema.Literal("not-supported"),
+  }),
+  Schema.Struct({
+    status: Schema.Literal("unsupported"),
+    reason: Schema.Literal("irreversible-side-effects"),
+    current: Schema.optionalKey(Schema.Boolean),
+  }),
   Schema.Struct({
     status: Schema.Literal("unknown"),
     reason: Schema.Literals(["denied", "invalid-response", "read-failed"]),

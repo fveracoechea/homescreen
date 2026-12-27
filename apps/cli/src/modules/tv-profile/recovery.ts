@@ -11,6 +11,8 @@ import { ChangeFailed } from "./errors";
 import { makeExecution } from "./execution";
 import { planReport, preferences, type Plan, type PlanReport, type Preference } from "./plan";
 import type { Profile } from "./schemas";
+import { settingPath, type SettingPath } from "./setting-path";
+import { updateStatus, type DnsObservations } from "./update-status";
 
 function matchesReview(proposed: ReadonlyArray<ReviewedOperation>, state: JournalState) {
   const { review, settings } = state;
@@ -49,7 +51,7 @@ interface RestoreInput {
 }
 
 interface RestoreOperation {
-  readonly setting: `privacy.${typeof SettingName.Type}`;
+  readonly setting: typeof SettingPath.Type;
   readonly current: boolean;
   readonly original: boolean;
   readonly status: "compliant" | "change-required" | "restored";
@@ -94,7 +96,10 @@ export const makeRecovery = Effect.gen(function* () {
     return { ...observed, report: planReport(observed.settings, state.settings) };
   });
 
-  const status = Effect.fn("TvProfile.status")(function* (profile?: Profile) {
+  const status = Effect.fn("TvProfile.status")(function* (
+    profile: Profile | undefined,
+    dns: DnsObservations,
+  ) {
     const device = yield* webOs.identify;
     const state = yield* journal.read(device);
     const desired = profile ? preferences(profile) : (state.review?.settings ?? []);
@@ -104,10 +109,22 @@ export const makeRecovery = Effect.gen(function* () {
       ...operation,
       blocked: operation.blocked || (operation.required && operation.current !== operation.desired),
     }));
+    const observedAutoUpdate = settings.find(({ setting }) => setting === "autoUpdate");
+    const autoUpdate =
+      observedAutoUpdate?.observation ??
+      (yield* observe(device, "autoUpdate").pipe(
+        Effect.catchTag("WebOs.InspectionFailed", () => Effect.succeed(null)),
+      ));
+    const protection = yield* webOs.observeUpdateProtection(device);
     return {
       ...report,
       operations,
       blocked: operations.some(({ blocked }) => blocked),
+      ...updateStatus({
+        ...protection,
+        ...dns,
+        autoUpdate: autoUpdate?.status === "available" ? autoUpdate.value : null,
+      }),
     } satisfies PlanReport;
   });
 
@@ -191,7 +208,7 @@ export const makeRecovery = Effect.gen(function* () {
       yield* execute({ writer, device, steps, action: "restore" });
     }
     const operations = steps.map(({ setting, before, target }): RestoreOperation => ({
-      setting: `privacy.${setting}`,
+      setting: settingPath(setting),
       current: before,
       original: target,
       status: before === target ? "compliant" : dryRun ? "change-required" : "restored",

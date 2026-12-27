@@ -26,6 +26,7 @@ const setHomePromotion = ({ state, before, value }) => Effect.promise(async () =
 });
 const observeSetting = (setting) => Effect.promise(async () => {
   const state = await Bun.file(file).json();
+  if (setting === "autoUpdate") return { device, observation: { status: "unsupported", reason: "not-supported" } };
   const value = state.settings ? state.settings[setting] : state.value;
   const observation = typeof value === "boolean" ? { status: "available", value } : value;
   return { device, observation };
@@ -47,6 +48,9 @@ const setSetting = (setting, { device: expected, before, value }) => Effect.gen(
 });
 const cli = createCommand(() => Layer.mock(WebOs, {
   identify: Effect.succeed(device),
+  observeUpdateProtection: () => Effect.succeed({
+    softwareUpdateEnable: null, homebrewFlag: null, localHosts: "unknown", changedThisBoot: null,
+  }),
   observeSetting,
   setSetting,
 }));
