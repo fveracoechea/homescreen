@@ -1,6 +1,7 @@
 import { assertFavorites, assertIsolatedFavorites } from "./launcher.scenarios";
 import type { BrowserScenario } from "../scenario";
 import { assertInstalledApps } from "./launcher-inventory.scenarios";
+import { assertHdmiFavorites } from "./hdmi.scenarios";
 
 export const scenarios = [
   {
@@ -21,6 +22,17 @@ export const scenarios = [
       return {
         url: `${fileUrl}?route=%2Ffavorites`,
         run: (view) => assertFavorites(view, artifacts),
+        stop() {},
+      };
+    },
+  },
+  {
+    name: "launcher-hdmi",
+    source: "apps/tv/src/modules/launcher/favorites.browser.tsx",
+    async setup({ fileUrl, artifacts }) {
+      return {
+        url: `${fileUrl}?route=%2Ffavorites`,
+        run: (view) => assertHdmiFavorites(view, artifacts),
         stop() {},
       };
     },

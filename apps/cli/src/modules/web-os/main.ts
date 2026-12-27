@@ -1,12 +1,27 @@
 import { Context, Layer, type Effect, type Redacted } from "effect";
 import { Ssh } from "../ssh/main";
-import type { HomePromotionWriteFailed, InspectionFailed } from "./errors";
+import type { InspectionFailed, SettingWriteFailed } from "./errors";
 import { make } from "./make";
-import type { PerformanceObservation } from "./schemas";
+import { preloadSettings } from "./preload-settings";
+import { nativePrivacySetting } from "./privacy";
+import type { PromotionalSetting } from "./promotional-schemas";
+import type { PerformanceObservation, SettingName, SettingObservation } from "./schemas";
+import type { UpdateProtectionObservation } from "./update-protection";
 
-export { HomePromotionWriteFailed, InspectionFailed } from "./errors";
+export { InspectionFailed, SettingWriteFailed } from "./errors";
 
-export { PerformanceObservation } from "./schemas";
+export {
+  PerformanceObservation,
+  PreloadSettingName,
+  PrivacySettingName,
+  PromotionalMembership,
+  SettingName,
+  SettingObservation,
+} from "./schemas";
+
+export type { PromotionalSetting } from "./promotional-schemas";
+
+export type { UpdateProtectionObservation } from "./update-protection";
 
 interface Unavailable {
   readonly status: "unavailable";
@@ -45,7 +60,7 @@ export interface WebOsInspection {
   }>;
 }
 
-export interface HomePromotionChange {
+export interface SettingChange {
   readonly device: WebOsDevice;
   readonly before: boolean;
   readonly value: boolean;
@@ -55,28 +70,44 @@ export interface WebOsShape {
   readonly inspect: Effect.Effect<WebOsInspection, InspectionFailed>;
   readonly performance: Effect.Effect<PerformanceObservation, InspectionFailed>;
   readonly identify: Effect.Effect<WebOsDevice, InspectionFailed>;
-  readonly observeHomePromotion: Effect.Effect<WebOsProfileObservation, InspectionFailed>;
-  readonly setHomePromotion?: (
-    change: HomePromotionChange,
-  ) => Effect.Effect<void, HomePromotionWriteFailed>;
+  readonly observeUpdateProtection: (
+    device: WebOsDevice,
+  ) => Effect.Effect<UpdateProtectionObservation>;
+  readonly observeSetting: (
+    setting: typeof SettingName.Type,
+  ) => Effect.Effect<WebOsSettingObservation, InspectionFailed>;
+  readonly setSetting?: (
+    setting: typeof SettingName.Type,
+    change: SettingChange,
+  ) => Effect.Effect<void, SettingWriteFailed>;
+  readonly observePromotionalApps?: Effect.Effect<
+    {
+      readonly device: WebOsDevice;
+      readonly observations: ReadonlyArray<{
+        readonly setting: PromotionalSetting;
+        readonly observation: typeof SettingObservation.Type;
+      }>;
+    },
+    InspectionFailed
+  >;
+  readonly setPromotionalMembership?: (
+    setting: PromotionalSetting,
+    change: SettingChange,
+  ) => Effect.Effect<void, SettingWriteFailed>;
 }
 
 export type WebOsDevice = Redacted.Redacted<string>;
 
-export type HomePromotionObservation =
-  | { readonly status: "available"; readonly value: boolean }
-  | { readonly status: "unsupported"; readonly reason: "not-supported" }
-  | {
-      readonly status: "unknown";
-      readonly reason: "denied" | "invalid-response" | "read-failed";
-    };
-
-export interface WebOsProfileObservation {
+export interface WebOsSettingObservation {
   readonly device: WebOsDevice;
-  readonly homePromotion: HomePromotionObservation;
+  readonly observation: typeof SettingObservation.Type;
 }
 
 export class WebOs extends Context.Service<WebOs, WebOsShape>()("homescreen/modules/web-os/WebOs") {
+  static readonly preloadSettings = preloadSettings;
+
+  static readonly nativePrivacySetting = nativePrivacySetting;
+
   static readonly layerNoDeps = Layer.effect(this, make);
 
   static readonly layer = (host: string) => WebOs.layerNoDeps.pipe(Layer.provide(Ssh.layer(host)));

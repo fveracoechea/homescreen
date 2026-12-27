@@ -1,18 +1,20 @@
 import { readFile } from "node:fs/promises";
-import { Console, Effect, Layer, type Option } from "effect";
+import { Config, Console, Effect, Layer, Option, Schema } from "effect";
 import { CliError, Command, Flag } from "effect/cli";
 import { inspection } from "./inspection";
-import type { JournalFailed } from "./modules/recovery-journal/main";
 import {
   ProfileInputFailed,
   TvProfile,
   decodeTvProfile,
+  DnsEvidence,
   profileEditorSchema,
   type PlanReport,
-  type ChangeFailed,
+  type ExecutionFailed,
+  type ExecutionCause,
   type RestoreReport,
+  type UpdateStatus,
 } from "./modules/tv-profile/main";
-import type { HomePromotionWriteFailed, InspectionFailed } from "./modules/web-os/main";
+import { PromotionalMembership, type PromotionalSetting } from "./modules/web-os/main";
 
 const inputDiagnostics = {
   "unreadable-profile": "Could not read the TV Profile.",
@@ -23,24 +25,82 @@ const inputDiagnostics = {
 const reasons = {
   "already-matches": "Current value matches the profile.",
   "value-differs": "Current value differs from the profile.",
-  "not-supported": "The Home Promotion setting is unsupported.",
+  "not-supported": "This setting is unsupported.",
+  "voice-not-separable":
+    "No separate hands-free switch was verified; combined voice settings are unchanged. Dictation may use network speech services.",
+  "missing-block-list": "No existing regional block list of this type was found.",
+  "app-not-installed": "App is not installed.",
+  "invalid-block-lists": "The regional block-list layout is malformed.",
+  "ambiguous-block-lists": "The regional block lists do not identify one region.",
+  "regional-list-changed": "The selected region differs from the Recovery Journal.",
+  "irreversible-side-effects":
+    "Homebrew blocking changes another update setting and can delete downloaded update metadata on boot.",
+  drifted: "Current value differs from the last verified apply.",
+  "conflicting-values": "webOS returned conflicting values for this setting.",
   denied: "The webOS settings service denied the read.",
-  "invalid-response": "webOS did not return a recognized Home Promotion value.",
-  "read-failed": "The Home Promotion read did not complete.",
+  "invalid-response": "webOS did not return a recognized setting value.",
+  "read-failed": "The setting read did not complete.",
 };
 
-function describeValue(value: boolean | null): string {
+const settingLabels = {
+  "privacy.promotions": "Home Promotion",
+  "privacy.adCookie": "Advertising cookies",
+  "privacy.livePlus": "Live Plus",
+  "privacy.welcomeFeature": "Welcome Feature",
+  "privacy.sportsAlarm": "Sports Alert",
+  "privacy.livePromotion": "Live TV Promotion",
+  "privacy.webOSPromotionVideo": "webOS Promotion Video",
+  "privacy.promotionStreamer": "Promotion Streamer",
+  "privacy.contentRecommendation": "Content Recommendations",
+  "privacy.handsFreeVoice": "Hands-free Voice",
+  "updates.autoUpdate": "LG Auto Update",
+  "updates.homebrew": "Homebrew blocking",
+  "preloading.browser.persistent": "Browser preload (persistent)",
+  "preloading.browser.runtime": "Browser preload (runtime)",
+  "preloading.assistant.persistent": "Google Assistant preload (persistent)",
+  "preloading.assistant.runtime": "Google Assistant preload (runtime)",
+  "preloading.tips.persistent": "Tips preload (persistent)",
+  "preloading.tips.runtime": "Tips preload (runtime)",
+} satisfies Record<
+  Exclude<PlanReport["operations"][number]["setting"], PromotionalSetting>,
+  string
+>;
+
+const promotionalLabels = {
+  advertisingApp: "Advertising App",
+  brandShop: "Brand Shop",
+  storeDemo: "Store Demo",
+  syncDemo: "Sync Demo",
+};
+
+function settingLabel(setting: PlanReport["operations"][number]["setting"]) {
+  const labels: Readonly<Partial<Record<typeof setting, string>>> = settingLabels;
+  const label = labels[setting];
+  if (label) return label;
+  const membership = Schema.decodeUnknownOption(PromotionalMembership)(setting);
+  if (Option.isNone(membership)) return setting;
+  const [, kind, , app, , region] = membership.value;
+  const list = region === "-" ? `${kind} list` : `${region} ${kind} list`;
+  return `${promotionalLabels[app]} (${list})`;
+}
+
+function describeValue(
+  value: boolean | null,
+  setting: PlanReport["operations"][number]["setting"],
+) {
   if (value === null) return "unknown";
+  if (setting.startsWith("applications.")) return value ? "hidden" : "visible";
   return value ? "on" : "off";
 }
 
 function format(report: PlanReport): string {
   if (report.operations.length === 0) return "No settings are managed by this TV Profile.";
   return report.operations
-    .map(({ current, desired, status, operation, reason, blocked }) => {
-      const summary = `Home Promotion: ${describeValue(current)} → ${describeValue(desired)}`;
+    .map(({ setting, current, desired, status, operation, reason, blocked, nativeSetting }) => {
+      const summary = `${settingLabel(setting)}: ${describeValue(current, setting)} → ${describeValue(desired, setting)}`;
       const decision = `[${status.replace("-", " ")}; ${operation}]`;
-      return `${summary} ${decision} ${reasons[reason]}${blocked ? " Required; blocks application." : ""}`;
+      const native = nativeSetting ? ` (${nativeSetting.category}/${nativeSetting.key})` : "";
+      return `${summary} ${decision}${native} ${reasons[reason]}${blocked ? " Blocks application." : ""}`;
     })
     .join("\n");
 }
@@ -60,25 +120,34 @@ const changeDiagnostics = {
   locked: "Another command is writing the Recovery Journal.",
   "invalid-journal": "The Recovery Journal or its backup is invalid. Preserve it for recovery.",
   "wrong-device": "The verified TV does not match the Recovery Journal.",
+  "invalid-backup": "The recovery backup is missing, invalid or not private.",
+  "backup-conflict": "The recovery backup conflicts with first originals already recorded locally.",
+  conflict: "Observed settings or verified TV identities conflict.",
+  "stale-precondition": "A reviewed setting changed during execution. Review a fresh Plan.",
   "review-required": "Run homescreen plan and review the current proposal before applying.",
   "required-setting": "The TV cannot meet a required setting.",
   "unsafe-observation":
-    "Home Promotion could not be read safely. Pending recovery remains unresolved.",
-  unverified: "Home Promotion did not verify. Check the TV state before retrying or restoring.",
+    "A recorded setting could not be read safely. Pending recovery remains unresolved.",
+  unverified: "The setting did not verify. Check the TV state before retrying or restoring.",
   "writes-disabled": "TV writes are disabled pending an owner-approved rehearsal.",
   "write-unconfirmed":
     "The write was not confirmed. Check the TV state before retrying or restoring.",
-} satisfies Record<(ChangeFailed | JournalFailed | HomePromotionWriteFailed)["reason"], string>;
+} satisfies Record<Exclude<ExecutionCause, { _tag: "WebOs.InspectionFailed" }>["reason"], string>;
 
 function reportFailure(json: boolean) {
   return (
-    error:
-      | InspectionFailed
-      | ProfileInputFailed
-      | ChangeFailed
-      | JournalFailed
-      | HomePromotionWriteFailed,
-  ) => {
+    error: ExecutionCause | ExecutionFailed | ProfileInputFailed,
+  ): Effect.Effect<never, CliError.UserError> => {
+    if (error._tag === "TvProfile.ExecutionFailed") {
+      const { failure, progress } = error;
+      return Effect.gen(function* () {
+        const output = json
+          ? JSON.stringify({ error: failure.reason, progress })
+          : progress.map(({ setting, status }) => `${settingLabel(setting)}: ${status}`).join("\n");
+        yield* Console.log(output);
+        return yield* reportFailure(false)(failure);
+      });
+    }
     if (error._tag === "WebOs.InspectionFailed")
       return inspection.reportFailure({ json, reason: error.reason });
     const cause =
@@ -93,12 +162,35 @@ function reportFailure(json: boolean) {
 }
 
 function formatRestore(report: RestoreReport) {
-  const { current, original, status } = report;
-  const setting =
-    status === "unmanaged"
-      ? "The Recovery Journal has no managed Home Promotion change."
-      : `Home Promotion: ${describeValue(current)} → ${describeValue(original)} [${status.replace("-", " ")}]`;
-  return `${setting}\nRestore Default Home separately in Home Chooser.`;
+  const settings = report.operations.length
+    ? report.operations
+        .map(
+          ({ setting, current, original, status }) =>
+            `${settingLabel(setting)}: ${describeValue(current, setting)} → ${describeValue(original, setting)} [${status.replace("-", " ")}]`,
+        )
+        .join("\n")
+    : "The Recovery Journal has no managed changes.";
+  return `${settings}\nRestore Default Home separately in Home Chooser.`;
+}
+
+const homebrewLabels = {
+  unknown: "unknown",
+  disabled: "disabled",
+  pendingReboot: "configured; pending reboot",
+  configuredUnverified: "configured; blocking unverified",
+  observedBlocked: "configured; local blocking observed",
+} satisfies Record<UpdateStatus["homebrew"], string>;
+
+function formatUpdateStatus(report: UpdateStatus) {
+  return [
+    `LG Auto Update: ${report.autoUpdate}`,
+    `Homebrew blocking: ${homebrewLabels[report.homebrew]}`,
+    `TV-local update host mappings: ${report.localHosts === "notObserved" ? "not observed" : report.localHosts}`,
+    `LG softwareUpdateEnable: ${report.softwareUpdateEnable}`,
+    `TV resolver DNS evidence: ${report.dns}`,
+    `Homelab resolver DNS evidence: ${report.externalDns}`,
+    ...report.updateLimitations,
+  ].join("\n");
 }
 
 interface ProfileCommandInput<R> {
@@ -114,7 +206,34 @@ interface ProfileCommandInput<R> {
 export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
   const { host, json, stateDir, profileLayer } = input;
   const common = { host: host.pipe(Flag.withDefault("lg-c3")), json, stateDir };
-  const profile = Flag.String("profile").pipe(Flag.withDescription("TV Profile JSON file"));
+  const profile = Flag.String("profile").pipe(
+    Flag.withDescription("TV Profile JSON file (or set HOMESCREEN_TV_PROFILE)"),
+    Flag.withFallbackConfig(Config.String("HOMESCREEN_TV_PROFILE")),
+  );
+  const tvDnsEvidence = Flag.Literals("tv-dns-evidence", DnsEvidence.literals).pipe(
+    Flag.withDescription(
+      "Passive DNS evidence for queries from this TV, e.g. from its resolver log",
+    ),
+    Flag.withDefault("unverified" as const),
+  );
+  const externalDnsEvidence = Flag.Literals("external-dns-evidence", DnsEvidence.literals).pipe(
+    Flag.withDescription(
+      "Passive DNS evidence for a lookup from the homelab, independent of the TV",
+    ),
+    Flag.withDefault("unverified" as const),
+  );
+  const reportPlan =
+    (json: boolean) =>
+    (report: PlanReport, suffix = "") =>
+      Effect.gen(function* () {
+        yield* Console.log(json ? JSON.stringify(report) : `${format(report)}${suffix}`);
+        if (report.blocked) {
+          const reason = report.operations.some(({ status }) => status === "conflict")
+            ? "conflict"
+            : "required-setting";
+          return yield* new CliError.UserError({ cause: changeDiagnostics[reason] });
+        }
+      });
   const change = (name: "plan" | "apply", description: string) =>
     Command.make(name, { ...common, profile }, ({ json, profile }) => {
       const operation = Effect.gen(function* () {
@@ -128,14 +247,7 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
       return operation.pipe(
         Effect.catch(reportFailure(json)),
         Effect.flatMap((report) =>
-          Effect.gen(function* () {
-            const suffix = name === "apply" ? "\nTV Profile applied." : "";
-            yield* Console.log(json ? JSON.stringify(report) : `${format(report)}${suffix}`);
-            if (report.blocked)
-              return yield* new CliError.UserError({
-                cause: changeDiagnostics["required-setting"],
-              });
-          }),
+          reportPlan(json)(report, name === "apply" ? "\nTV Profile applied." : ""),
         ),
       );
     }).pipe(
@@ -144,14 +256,23 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
     );
   const restore = Command.make(
     "restore",
-    { ...common, dryRun: Flag.Boolean("dry-run").pipe(Flag.withDefault(false)) },
-    ({ json, dryRun }) =>
+    {
+      ...common,
+      dryRun: Flag.Boolean("dry-run").pipe(Flag.withDefault(false)),
+      from: Flag.String("from").pipe(Flag.optional),
+    },
+    ({ json, dryRun, from }) =>
       Effect.gen(function* () {
         const profiles = yield* TvProfile;
-        const report = yield* profiles.restore(dryRun);
+        const report = yield* profiles.restore({ dryRun, from: Option.getOrUndefined(from) });
+        const [only] = report.operations;
+        const values =
+          report.operations.length < 2
+            ? { current: only?.current ?? null, original: only?.original ?? null }
+            : {};
         yield* Console.log(
           json
-            ? JSON.stringify({ ...report, dryRun, defaultHome: "separate" })
+            ? JSON.stringify({ ...report, ...values, dryRun, defaultHome: "separate" })
             : formatRestore(report),
         );
       }).pipe(Effect.catch(reportFailure(json))),
@@ -159,10 +280,46 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
     Command.withDescription("Restore settings recorded in the Recovery Journal"),
     Command.provide(({ host, stateDir }) => profileLayer(host, stateDir)),
   );
+  const status = Command.make(
+    "status",
+    { ...common, profile: profile.pipe(Flag.optional), tvDnsEvidence, externalDnsEvidence },
+    ({ json, profile, tvDnsEvidence, externalDnsEvidence }) =>
+      Effect.gen(function* () {
+        const profiles = yield* TvProfile;
+        const desired = Option.isSome(profile) ? yield* readProfile(profile.value) : undefined;
+        return yield* profiles.status(desired, {
+          dns: tvDnsEvidence,
+          externalDns: externalDnsEvidence,
+        });
+      }).pipe(
+        Effect.catch(reportFailure(json)),
+        Effect.flatMap((report) => reportPlan(json)(report, `\n${formatUpdateStatus(report)}`)),
+      ),
+  ).pipe(
+    Command.withDescription("Compare live settings with a TV Profile or the last reviewed Plan"),
+    Command.provide(({ host, stateDir }) => profileLayer(host, stateDir)),
+  );
+  const exportRecovery = Command.make(
+    "export",
+    { ...common, output: Flag.String("output") },
+    ({ output, json }) =>
+      Effect.gen(function* () {
+        const profiles = yield* TvProfile;
+        yield* profiles.exportRecovery(output);
+        yield* Console.log(
+          json ? JSON.stringify({ status: "exported" }) : "Private recovery backup exported.",
+        );
+      }).pipe(Effect.catch(reportFailure(json))),
+  ).pipe(
+    Command.withDescription("Export a private, device-bound recovery backup"),
+    Command.provide(({ host, stateDir }) => profileLayer(host, stateDir)),
+  );
   return [
     change("plan", "Preview a TV Profile without changing the TV"),
     change("apply", "Apply a reviewed TV Profile"),
     restore,
+    status,
+    Command.make("recovery").pipe(Command.withSubcommands([exportRecovery])),
   ] as const;
 }
 

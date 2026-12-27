@@ -1,11 +1,72 @@
 import { Schema } from "effect";
+import { PreloadSummary, PreloadTarget, preloadSettings } from "./preload-settings";
+
+export { PromotionalMembership } from "./promotional-schemas";
+
+export const PrivacySettingName = Schema.Literals([
+  "promotions",
+  "adCookie",
+  "livePlus",
+  "welcomeFeature",
+  "sportsAlarm",
+  "livePromotion",
+  "webOSPromotionVideo",
+  "promotionStreamer",
+  "contentRecommendation",
+  "handsFreeVoice",
+]);
+
+export const PreloadSettingName = Schema.TemplateLiteral([
+  "preloading.",
+  PreloadTarget,
+  ".",
+  Schema.Literals(["persistent", "runtime"]),
+]);
+
+export const SettingName = Schema.Literals([
+  ...PrivacySettingName.literals,
+  ...preloadSettings.map(({ setting }) => setting),
+  "autoUpdate",
+  "homebrewBlockUpdates",
+]);
+
+export const SettingObservation = Schema.Union([
+  Schema.Struct({ status: Schema.Literal("available"), value: Schema.Boolean }),
+  Schema.Struct({
+    status: Schema.Literal("unsupported"),
+    reason: Schema.Literals([
+      "not-supported",
+      "voice-not-separable",
+      "missing-block-list",
+      "app-not-installed",
+    ]),
+  }),
+  Schema.Struct({
+    status: Schema.Literal("unsupported"),
+    reason: Schema.Literal("irreversible-side-effects"),
+    current: Schema.optionalKey(Schema.Boolean),
+  }),
+  Schema.Struct({
+    status: Schema.Literal("unknown"),
+    reason: Schema.Literals(["denied", "invalid-response", "read-failed"]),
+  }),
+  Schema.Struct({
+    status: Schema.Literal("conflict"),
+    reason: Schema.Literals([
+      "conflicting-values",
+      "invalid-block-lists",
+      "ambiguous-block-lists",
+      "regional-list-changed",
+    ]),
+  }),
+]);
 
 const Version = Schema.String.check(Schema.isPattern(/^\d{1,2}\.\d{1,2}\.\d{1,2}$/));
 const Model = Schema.String.check(
   Schema.isPattern(/^(?:OLED)?\d{2}[A-Z][A-Z\d]{2,17}(?:\.[A-Z\d]{1,8})?$/),
 );
 
-const LunaFailure = Schema.Struct({
+export const LunaFailure = Schema.Struct({
   returnValue: Schema.Literal(false),
   errorCode: Schema.optionalKey(Schema.Union([Schema.String, Schema.Finite])),
   errorText: Schema.optionalKey(Schema.String),
@@ -48,13 +109,13 @@ export const HomeChooserReply = Schema.fromJsonString(
 
 export const UserId = Schema.Trim.check(Schema.isPattern(/^\d{1,10}$/));
 
-export const HomePromotionReply = Schema.fromJsonString(
+export const OnOff = Schema.Literals(["on", "off"]);
+
+export const SystemSettingReply = Schema.fromJsonString(
   Schema.Union([
     Schema.Struct({
       returnValue: Schema.Literal(true),
-      settings: Schema.Struct({
-        homePromotion: Schema.optionalKey(Schema.Literals(["on", "off"])),
-      }),
+      settings: Schema.Record(Schema.String, Schema.Unknown),
     }),
     LunaFailure,
   ]),
@@ -63,6 +124,16 @@ export const HomePromotionReply = Schema.fromJsonString(
 export type LunaFailure = typeof LunaFailure.Type;
 
 export const AppId = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/));
+
+export const InstalledReply = Schema.fromJsonString(
+  Schema.Union([
+    Schema.Struct({
+      returnValue: Schema.Literal(true),
+      apps: Schema.Array(Schema.Struct({ id: AppId })),
+    }),
+    LunaFailure,
+  ]),
+);
 
 const Quantity = Schema.NullOr(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)));
 const PreloadPolicy = Schema.Struct({
@@ -83,6 +154,7 @@ export const PerformanceObservation = Schema.Struct({
   osProcessCount: Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   runningApps: Schema.NullOr(Schema.Array(AppId)),
   preloadPolicies: Schema.NullOr(Schema.Array(PreloadPolicy)),
+  preloadSummary: Schema.optionalKey(Schema.Array(PreloadSummary)),
 });
 
 export type PerformanceObservation = typeof PerformanceObservation.Type;

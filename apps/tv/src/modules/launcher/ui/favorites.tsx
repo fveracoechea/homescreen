@@ -7,13 +7,14 @@ import {
   type RefObject,
 } from "react";
 import { Result } from "effect";
+import { Cable } from "lucide-react";
 import { Button } from "../../../components/button/button";
 import { Field, Input } from "../../../components/form/form";
 import { Icon } from "../../../components/icon/icon";
 import { Text } from "../../../components/typography/typography";
 import { webosBack } from "../../../lib/remote-keys";
 import { PinnedApps, type CatalogApp, type InventoryState } from "../pinned-apps/main";
-import type { Favorite } from "../schemas";
+import { shortcutId, type Favorite, type Shortcut } from "../schemas";
 import { tvHost } from "../../../runtime";
 import type { TvAdapter } from "../query-options/main";
 import { AppLogo } from "./app-logo";
@@ -55,7 +56,7 @@ function focusControl(input: FocusControlInput) {
 }
 
 interface AppIdentityProps {
-  app: CatalogApp;
+  app: CatalogApp | Shortcut;
   subtitle?: string;
 }
 
@@ -94,11 +95,15 @@ function AppIdentity(props: AppIdentityProps) {
   return (
     <div className="settings-app-identity">
       <span className="settings-app-logo" aria-hidden="true">
-        <AppLogo
-          appId={app.appId}
-          fallback={app.name.slice(0, 1).toLocaleUpperCase()}
-          native={app.classification ? app : undefined}
-        />
+        {"inputId" in app ? (
+          <Cable className="size-7" />
+        ) : (
+          <AppLogo
+            appId={app.appId}
+            fallback={app.name.slice(0, 1).toLocaleUpperCase()}
+            native={"classification" in app && app.classification ? app : undefined}
+          />
+        )}
       </span>
       <div className="min-w-0 break-words">
         <Text as="h3" size="cardTitle" className="font-semibold">
@@ -115,7 +120,7 @@ function AppIdentity(props: AppIdentityProps) {
 }
 
 interface PinnedAppProps {
-  app: Favorite;
+  app: Shortcut;
   index: number;
   total: number;
   metadata: CatalogApp | undefined;
@@ -128,11 +133,19 @@ interface PinnedAppProps {
 
 function PinnedApp(props: PinnedAppProps) {
   const { app, index, total, metadata, missing, hidden, setHidden, move, unpin } = props;
-  const subtitle = missing ? "Not installed" : hidden ? "Hidden from Launcher" : undefined;
+  const id = shortcutId(app);
+  const subtitle =
+    "inputId" in app
+      ? app.inputId
+      : missing
+        ? "Not installed"
+        : hidden
+          ? "Hidden from Launcher"
+          : undefined;
   const navigation = {
-    "data-app-id": app.appId,
+    "data-app-id": id,
     "data-nav-row": `pinned-row-${index}`,
-    "data-nav-item": app.appId,
+    "data-nav-item": id,
     "data-nav-group": "pinned-apps",
   };
   return (
@@ -152,11 +165,11 @@ function PinnedApp(props: PinnedAppProps) {
           variant="secondary"
           size="square"
           data-action="earlier"
-          data-nav-id={JSON.stringify([app.appId, "earlier"])}
+          data-nav-id={JSON.stringify([id, "earlier"])}
           data-nav-action="earlier"
           disabled={index === 0}
           aria-label={`Move ${app.name} earlier`}
-          onClick={() => move({ appId: app.appId, direction: -1 })}
+          onClick={() => move({ appId: id, direction: -1 })}
         >
           <Icon name="up" />
         </Button>
@@ -165,11 +178,11 @@ function PinnedApp(props: PinnedAppProps) {
           variant="secondary"
           size="square"
           data-action="later"
-          data-nav-id={JSON.stringify([app.appId, "later"])}
+          data-nav-id={JSON.stringify([id, "later"])}
           data-nav-action="later"
           disabled={index === total - 1}
           aria-label={`Move ${app.name} later`}
-          onClick={() => move({ appId: app.appId, direction: 1 })}
+          onClick={() => move({ appId: id, direction: 1 })}
         >
           <Icon name="down" />
         </Button>
@@ -177,20 +190,22 @@ function PinnedApp(props: PinnedAppProps) {
           {...navigation}
           variant="ghost"
           data-action="remove"
-          data-nav-id={JSON.stringify([app.appId, "remove"])}
+          data-nav-id={JSON.stringify([id, "remove"])}
           data-nav-action="remove"
           aria-label={`Unpin ${app.name}`}
-          onClick={() => unpin(app.appId)}
+          onClick={() => unpin(id)}
         >
           Unpin
         </Button>
-        <VisibilityButton
-          app={app}
-          hidden={hidden}
-          row={navigation["data-nav-row"]}
-          group={navigation["data-nav-group"]}
-          setHidden={setHidden}
-        />
+        {"appId" in app && (
+          <VisibilityButton
+            app={app}
+            hidden={hidden}
+            row={navigation["data-nav-row"]}
+            group={navigation["data-nav-group"]}
+            setHidden={setHidden}
+          />
+        )}
       </div>
     </li>
   );
@@ -421,13 +436,13 @@ export function Picker(props: PickerProps) {
       (!focused.isConnected || focused.disabled) &&
       (document.activeElement === document.body || document.activeElement === focused)
     ) {
-      const index = previous.findIndex((app) => app.appId === focused.dataset.appId);
-      const surviving = new Set(favorites.map((app) => app.appId));
+      const index = previous.findIndex((app) => shortcutId(app) === focused.dataset.appId);
+      const surviving = new Set(favorites.map(shortcutId));
       const order = [...previous.slice(index + 1), ...previous.slice(0, index).reverse()];
       const next =
-        favorites.find((app) => app.appId === focused.dataset.appId) ??
-        order.find((app) => surviving.has(app.appId));
-      target = next ? { appId: next.appId, action: "remove" } : "add-apps";
+        favorites.find((app) => shortcutId(app) === focused.dataset.appId) ??
+        order.find((app) => surviving.has(shortcutId(app)));
+      target = next ? { appId: shortcutId(next), action: "remove" } : "add-apps";
     }
     if (target === null) return;
     pendingFocus.current = null;
@@ -463,7 +478,7 @@ export function Picker(props: PickerProps) {
   }
 
   function unpin(appId: string) {
-    const index = favorites.findIndex((app) => app.appId === appId);
+    const index = favorites.findIndex((app) => shortcutId(app) === appId);
     const app = favorites[index];
     if (!app) return;
     const next = favorites[index + 1] ?? favorites[index - 1];
@@ -476,7 +491,7 @@ export function Picker(props: PickerProps) {
       })
       .some((item) => item.appId === appId && !isHidden(item.appId));
     pendingFocus.current = next
-      ? { appId: next.appId, action: "remove" }
+      ? { appId: shortcutId(next), action: "remove" }
       : adding && visible
         ? { appId, action: "pin" }
         : "add-apps";
@@ -593,15 +608,17 @@ export function Picker(props: PickerProps) {
         <ol className="settings-app-list" aria-label="Pinned apps">
           {favorites.map((app, index) => (
             <PinnedApp
-              key={app.appId}
+              key={shortcutId(app)}
               app={app}
               index={index}
               total={favorites.length}
-              metadata={byId.get(app.appId)}
+              metadata={"appId" in app ? byId.get(app.appId) : undefined}
               missing={
-                inventory.availability === "available" && !inventory.installedIds.has(app.appId)
+                "appId" in app &&
+                inventory.availability === "available" &&
+                !inventory.installedIds.has(app.appId)
               }
-              hidden={isHidden(app.appId, true)}
+              hidden={"appId" in app && isHidden(app.appId, true)}
               setHidden={setHidden}
               move={move}
               unpin={unpin}

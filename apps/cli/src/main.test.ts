@@ -53,10 +53,27 @@ if (probe === "exec id -u") {
   }));
 } else if (probe.includes("/getSystemSettings")) {
   if (host === "unmanaged") process.exit(94);
-  if (!probe.includes('"category":"general","keys":["homePromotion"]')) process.exit(92);
   if (!Bun.argv.includes("FingerprintHash=sha256")) process.exit(93);
+  const payload = JSON.parse(probe.split("'")[1]);
+  const known = {
+    general: {
+      homePromotion: host === "ambiguous" ? "private-native-value" : "on",
+      adCookie: "on",
+      welcomeFeature: "off",
+      sportsAlarm: undefined,
+    },
+    option: {
+      livePromotion: "on",
+      webOSPromotionVideo: "private-native-value",
+      promotionStreamer: "off",
+      livePlus: "off",
+    },
+    other: { contentRecommendation: "on" },
+  };
+  const { category, keys: [key] } = payload;
+  if (payload.keys.length !== 1 || !Object.hasOwn(known[category] ?? {}, key)) process.exit(92);
   const settings = host === "unsupported" ? {} : {
-    homePromotion: host === "ambiguous" ? "private-native-value" : "on",
+    [key]: known[category][key],
     otherSetting: "private-unmanaged-value",
   };
   console.log(JSON.stringify({ returnValue: true, settings }));
@@ -260,7 +277,7 @@ test("plan only proposes writes for recognized settings on an identified TV", as
   const directory = await mkdtemp(join(tmpdir(), "homescreen-plan-test-"));
   try {
     const profile = join(directory, "living-room.json");
-    await Bun.write(profile, '{"version":1,"privacy":{"promotions":false}}');
+    await Bun.write(profile, '{"version":1,"privacy":{"homePromotion":false}}');
     for (const [host, status, operation, current] of [
       ["private-tv", "change-required", "set", true],
       ["unsupported", "unsupported", "skip", null],
@@ -308,9 +325,10 @@ test("plan only proposes writes for recognized settings on an identified TV", as
 test("the standalone CLI leaves the device write path disabled", async () => {
   const directory = await mkdtemp(join(tmpdir(), "homescreen-read-only-"));
   try {
-    const profile = join(directory, "living-room.json");
+    const profile = fileURLToPath(
+      new URL("../examples/conservative-privacy.json", import.meta.url),
+    );
     const state = ["--host", "private-tv", "--state-dir", join(directory, "journal"), "--json"];
-    await Bun.write(profile, '{"version":1,"privacy":{"promotions":false}}');
     expect((await runCommand("plan", "--profile", profile, ...state)).exitCode).toBe(0);
     const apply = await runCommand("apply", "--profile", profile, ...state);
     expect(apply.exitCode).toBe(1);
@@ -321,4 +339,44 @@ test("the standalone CLI leaves the device write path disabled", async () => {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test("the standalone CLI recognizes the nine allowlisted native settings and skips ambiguous voice controls", async () => {
+  const profile = fileURLToPath(new URL("../examples/conservative-privacy.json", import.meta.url));
+  const args = ["plan", "--profile", profile];
+  const { stdout, exitCode } = await runCommand(...args, "--json");
+  expect(exitCode).toBe(0);
+  const expected = [
+    ["general", "homePromotion", "change-required", true],
+    ["general", "adCookie", "change-required", true],
+    ["option", "livePlus", "compliant", false],
+    ["general", "welcomeFeature", "compliant", false],
+    ["general", "sportsAlarm", "unsupported", null],
+    ["option", "livePromotion", "change-required", true],
+    ["option", "webOSPromotionVideo", "unknown", null],
+    ["option", "promotionStreamer", "compliant", false],
+    ["other", "contentRecommendation", "change-required", true],
+  ].map(([category, key, status, current]) => ({
+    nativeSetting: { category, key },
+    current,
+    desired: false,
+    status,
+  }));
+  expect(JSON.parse(stdout)).toMatchObject({
+    operations: [
+      ...expected,
+      {
+        setting: "privacy.handsFreeVoice",
+        nativeSetting: null,
+        status: "unsupported",
+        operation: "skip",
+        reason: "voice-not-separable",
+      },
+    ],
+  });
+  expect(stdout).not.toMatch(/private|SHA256:/);
+  const human = await runCommand(...args);
+  expect(human.exitCode).toBe(0);
+  expect(human.stdout).toContain("combined voice settings are unchanged");
+  expect(human.stdout).toContain("Dictation may use network speech services.");
 });

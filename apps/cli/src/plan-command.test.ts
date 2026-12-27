@@ -8,7 +8,7 @@ import { Command } from "effect/cli";
 import { TestConsole } from "effect/testing";
 import { createCommand } from "./command";
 import { EffectTest } from "./lib/effect-test";
-import { WebOs, type HomePromotionObservation } from "./modules/web-os/main";
+import { WebOs, type SettingObservation } from "./modules/web-os/main";
 
 const tempDirectory = Effect.acquireRelease(
   Effect.promise(() => mkdtemp(join(tmpdir(), "homescreen-plan-test-"))),
@@ -22,21 +22,22 @@ test("plan is deterministic for the same TV state and leaves promotions unchange
       const directory = yield* tempDirectory;
       const profile = join(directory, "living-room.json");
       yield* Effect.promise(() =>
-        Bun.write(profile, '{"version":1,"privacy":{"promotions":false}}'),
+        Bun.write(profile, '{"version":1,"privacy":{"homePromotion":false}}'),
       );
-      const device = yield* Ref.make<HomePromotionObservation>({
+      const device = yield* Ref.make<typeof SettingObservation.Type>({
         status: "available",
         value: true,
       });
       const run = Command.runWith(
         createCommand(() =>
           Layer.mock(WebOs, {
-            observeHomePromotion: Ref.get(device).pipe(
-              Effect.map((homePromotion) => ({
-                device: Redacted.make("simulated-private-host-key"),
-                homePromotion,
-              })),
-            ),
+            observeSetting: () =>
+              Ref.get(device).pipe(
+                Effect.map((observation) => ({
+                  device: Redacted.make("simulated-private-host-key"),
+                  observation,
+                })),
+              ),
           }),
         ),
         { version: "0.0.0" },
@@ -64,6 +65,7 @@ test("plan is deterministic for the same TV state and leaves promotions unchange
         operations: [
           {
             setting: "privacy.promotions",
+            nativeSetting: { category: "general", key: "homePromotion" },
             current: true,
             desired: false,
             required: false,
@@ -86,32 +88,33 @@ test("plan skips optional unsupported settings and fails unmet requirements", ()
     effect: Effect.gen(function* () {
       const directory = yield* tempDirectory;
       const profile = join(directory, "living-room.json");
-      const device = yield* Ref.make<HomePromotionObservation>({
+      const device = yield* Ref.make<typeof SettingObservation.Type>({
         status: "unsupported",
         reason: "not-supported",
       });
       const run = Command.runWith(
         createCommand(() =>
           Layer.mock(WebOs, {
-            observeHomePromotion: Ref.get(device).pipe(
-              Effect.map((homePromotion) => ({
-                device: Redacted.make("simulated-private-host-key"),
-                homePromotion,
-              })),
-            ),
+            observeSetting: () =>
+              Ref.get(device).pipe(
+                Effect.map((observation) => ({
+                  device: Redacted.make("simulated-private-host-key"),
+                  observation,
+                })),
+              ),
           }),
         ),
         { version: "0.0.0" },
       );
       const plan = run(["plan", "--profile", profile, "--state-dir", directory, "--json"]);
       yield* Effect.promise(() =>
-        Bun.write(profile, '{"version":1,"privacy":{"promotions":false}}'),
+        Bun.write(profile, '{"version":1,"privacy":{"homePromotion":false}}'),
       );
       yield* plan;
       yield* Effect.promise(() =>
         Bun.write(
           profile,
-          '{"version":1,"privacy":{"promotions":{"value":false,"required":true}}}',
+          '{"version":1,"privacy":{"homePromotion":{"value":false,"required":true}}}',
         ),
       );
       expect((yield* Effect.flip(plan)).message).toContain("required setting");

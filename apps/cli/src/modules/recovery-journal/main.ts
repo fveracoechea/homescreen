@@ -1,11 +1,12 @@
 import { Context, Layer, type Effect, type Redacted, type Scope } from "effect";
 import type { JournalFailed } from "./errors";
-import type { JournalState, JournalWriter } from "./state";
+import type { JournalState, JournalWriter, RecoverySettings } from "./state";
 import { make } from "./storage";
+import { recoverySettingNames } from "./state";
 
 export { JournalFailed } from "./errors";
 
-export type { JournalState, JournalWriter } from "./state";
+export type { JournalState, JournalWriter, RecoverySettings, ReviewedOperation } from "./state";
 
 interface RecoveryJournalShape {
   readonly read: (
@@ -16,11 +17,21 @@ interface RecoveryJournalShape {
     JournalFailed,
     Scope.Scope
   >;
+  readonly readBackup: (
+    path: string,
+    identity: Redacted.Redacted<string>,
+  ) => Effect.Effect<RecoverySettings, JournalFailed>;
+  readonly exportBackup: (
+    path: string,
+    identity: Redacted.Redacted<string>,
+  ) => Effect.Effect<void, JournalFailed>;
 }
 
 export class RecoveryJournal extends Context.Service<RecoveryJournal, RecoveryJournalShape>()(
   "homescreen/modules/recovery-journal/RecoveryJournal",
 ) {
+  static readonly settingNames = recoverySettingNames;
+
   static layer(directory: string) {
     return Layer.succeed(this, make(directory));
   }

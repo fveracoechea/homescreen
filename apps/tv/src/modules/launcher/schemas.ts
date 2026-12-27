@@ -22,6 +22,18 @@ const FavoriteAppId = Schema.Trim.check(
 
 export const FavoriteSchema = Schema.Struct({ name: FavoriteName, appId: FavoriteAppId });
 
+export const HdmiFavoriteSchema = Schema.Struct({ name: FavoriteName, inputId: FavoriteAppId });
+
+export const ShortcutSchema = Schema.Union([FavoriteSchema, HdmiFavoriteSchema]);
+
+export type HdmiFavorite = typeof HdmiFavoriteSchema.Type;
+
+export type Shortcut = typeof ShortcutSchema.Type;
+
+export function shortcutId(shortcut: Shortcut) {
+  return "appId" in shortcut ? shortcut.appId : `HDMI ${shortcut.inputId}`;
+}
+
 export const AppVisibilitySchema = Schema.Struct({
   appId: FavoriteAppId,
   hidden: Schema.Boolean,

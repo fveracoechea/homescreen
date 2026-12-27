@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { PinnedApps } from "./main";
+import { shortcutId } from "../schemas";
 
 const { favoritesFor } = PinnedApps;
 
@@ -11,7 +12,7 @@ test("only absent storage offers the initial preview; explicit empty selections 
     const store = favoritesFor(window);
     expect(store.getSnapshot().preview).toBe(true);
     expect(browser.localStorage.length).toBe(0);
-    for (const favorite of store.getSnapshot().favorites) store.remove(favorite.appId);
+    for (const favorite of store.getSnapshot().favorites) store.remove(shortcutId(favorite));
     store.add({ name: "Netflix", appId: "demo.netflix" });
     expect(store.getSnapshot()).toEqual({
       customApps: [],
@@ -76,17 +77,9 @@ test("explicit edits append, move and remove stable app IDs and reload their exa
       _tag: "Success",
       success: { favorite: { appId: "app.c" }, position: 2, total: 3 },
     });
-    expect(store.getSnapshot().favorites.map((item) => item.appId)).toEqual([
-      "app.a",
-      "app.c",
-      "app.b",
-    ]);
+    expect(store.getSnapshot().favorites.map(shortcutId)).toEqual(["app.a", "app.c", "app.b"]);
     store.move("app.a", 1);
-    expect(store.getSnapshot().favorites.map((item) => item.appId)).toEqual([
-      "app.c",
-      "app.a",
-      "app.b",
-    ]);
+    expect(store.getSnapshot().favorites.map(shortcutId)).toEqual(["app.c", "app.a", "app.b"]);
     expect(store.remove("app.a")).toMatchObject({ _tag: "Success" });
     expect(store.getSnapshot().favorites).toEqual([
       { name: "Gamma", appId: "app.c" },
@@ -401,7 +394,7 @@ test("denied reads and quota writes keep accepted editing usable and warn until 
     expect(store.getSnapshot()).toBe(before);
     store.add({ name: "Beta", appId: "b" });
     store.move("b", -1);
-    expect(store.getSnapshot().favorites.map((item) => item.appId)).toEqual(["b", "a"]);
+    expect(store.getSnapshot().favorites.map(shortcutId)).toEqual(["b", "a"]);
     expect(store.getSnapshot().warning).toBe("WriteFailed");
     denyWrite = false;
     store.remove("a");

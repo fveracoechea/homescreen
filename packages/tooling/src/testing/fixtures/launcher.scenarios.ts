@@ -13,7 +13,7 @@ const available =
   "[...document.querySelectorAll('[aria-label=\"Available apps\"] li h3')].map(item=>item.textContent)";
 const backHome = '[data-nav-id="settings-back-home"]';
 
-async function waitFor(view: Bun.WebView, expression: string) {
+export async function waitFor(view: Bun.WebView, expression: string) {
   await view.evaluate(
     `new Promise((resolve,reject)=>{const end=Date.now()+2500;function check(){if(${expression})resolve(true);else if(Date.now()>end)reject(new Error('Favorites condition timed out: '+${JSON.stringify(expression)}));else requestAnimationFrame(check)}check()})`,
   );
@@ -30,7 +30,7 @@ async function click(view: Bun.WebView, selector: string) {
   await view.click(selector, { timeout: 2500 });
 }
 
-async function focus(view: Bun.WebView, label: string) {
+export async function focus(view: Bun.WebView, label: string) {
   await waitFor(
     view,
     `document.activeElement?.getAttribute('aria-label')===${JSON.stringify(label)}`,

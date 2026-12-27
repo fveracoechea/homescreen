@@ -26,6 +26,8 @@ let
   }:${toString cfg.server.port}";
 in
 {
+  imports = [ (import ./management.nix homescreen) ];
+
   options.services.homescreen = {
     enable = lib.mkEnableOption "the Homescreen media API";
 
@@ -90,8 +92,8 @@ in
   config = lib.mkIf cfg.enable {
     systemd.tmpfiles.settings.homescreen.${dataRoot}.d = {
       user = "root";
-      group = "root";
-      mode = "0700";
+      group = if cfg.cli.enable then "homescreen-manager" else "root";
+      mode = if cfg.cli.enable then "0710" else "0700";
     };
 
     systemd.services.homescreen = {
