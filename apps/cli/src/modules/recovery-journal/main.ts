@@ -6,7 +6,13 @@ import { recoverySettingNames } from "./state";
 
 export { JournalFailed } from "./errors";
 
-export type { JournalState, JournalWriter, RecoverySettings, ReviewedOperation } from "./state";
+export type {
+  JournalState,
+  JournalWriter,
+  RebootBaseline,
+  RecoverySettings,
+  ReviewedOperation,
+} from "./state";
 
 interface RecoveryJournalShape {
   readonly read: (

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { Config, Console, Effect, Layer, Option, Schema } from "effect";
+import { Config, Console, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { CliError, Command, Flag } from "effect/cli";
 import { inspection } from "./inspection";
 import {
@@ -11,10 +11,16 @@ import {
   type PlanReport,
   type ExecutionFailed,
   type ExecutionCause,
+  type RebootReport,
   type RestoreReport,
   type UpdateStatus,
 } from "./modules/tv-profile/main";
-import { PromotionalMembership, type PromotionalSetting } from "./modules/web-os/main";
+import {
+  PromotionalMembership,
+  WebOs,
+  type PromotionalSetting,
+  type WebOsDevice,
+} from "./modules/web-os/main";
 
 const inputDiagnostics = {
   "unreadable-profile": "Could not read the TV Profile.",
@@ -132,6 +138,9 @@ const changeDiagnostics = {
   "writes-disabled": "TV writes are disabled pending an owner-approved rehearsal.",
   "write-unconfirmed":
     "The write was not confirmed. Check the TV state before retrying or restoring.",
+  "reboot-unverified":
+    "Could not confirm that all baseline readings came from one verified TV boot.",
+  "no-verified-settings": "No current values match settings verified by an earlier apply.",
 } satisfies Record<Exclude<ExecutionCause, { _tag: "WebOs.InspectionFailed" }>["reason"], string>;
 
 function reportFailure(json: boolean) {
@@ -170,7 +179,7 @@ function formatRestore(report: RestoreReport) {
         )
         .join("\n")
     : "The Recovery Journal has no managed changes.";
-  return `${settings}\nRestore Default Home separately in Home Chooser.`;
+  return `${settings}\nNo managed startup enforcement to remove.\nRestore Default Home separately in Home Chooser.`;
 }
 
 const homebrewLabels = {
@@ -193,6 +202,32 @@ function formatUpdateStatus(report: UpdateStatus) {
   ].join("\n");
 }
 
+const rebootLabels = {
+  "no-baseline": "No reboot baseline has been recorded.",
+  "baseline-recorded": "Reboot baseline recorded in the private Recovery Journal.",
+  "boot-unverified": "Could not verify a stable boot for this comparison.",
+  "same-boot": "Still on the recorded boot; reboot persistence is unverified.",
+  "different-boot": "Compared with verified values from a previous boot.",
+} satisfies Record<RebootReport["status"], string>;
+
+function formatReboot(report: RebootReport) {
+  return [
+    rebootLabels[report.status],
+    ...report.observations.map(
+      ({ setting, before, current, status }) =>
+        `${settingLabel(setting)} after reboot: ${describeValue(before, setting)} → ${describeValue(current, setting)} [${status}]`,
+    ),
+  ].join("\n");
+}
+
+const enforcementLabels = {
+  "manual-requested": "Startup enforcement: manual. Reapply through a fresh Plan.",
+  "no-observed-reset":
+    "Startup enforcement: manual. Deferred enforcement was requested, but no reset was observed.",
+  "startup-unverified":
+    "Startup enforcement: manual. Drift was observed after reboot, but safe deferred execution and startup timing have not been verified.",
+} satisfies Record<PlanReport["enforcement"]["reason"], string>;
+
 interface ProfileCommandInput<R> {
   readonly host: Flag.Flag<string>;
   readonly json: Flag.Flag<boolean>;
@@ -200,6 +235,7 @@ interface ProfileCommandInput<R> {
   readonly profileLayer: (
     host: string,
     stateDir: Option.Option<string>,
+    authorizedDevice?: WebOsDevice,
   ) => Layer.Layer<TvProfile, never, R>;
 }
 
@@ -209,6 +245,12 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
   const profile = Flag.String("profile").pipe(
     Flag.withDescription("TV Profile JSON file (or set HOMESCREEN_TV_PROFILE)"),
     Flag.withFallbackConfig(Config.String("HOMESCREEN_TV_PROFILE")),
+  );
+  const authorizeNativeWrites = Flag.String("authorize-native-writes").pipe(
+    Flag.withDescription("Authorize this run's native writes to the approved SSH SHA256 host key"),
+    Flag.filter(Schema.is(WebOs.HostFingerprint), () => "Use an OpenSSH SHA256 host fingerprint."),
+    Flag.map(Redacted.make),
+    Flag.optional,
   );
   const tvDnsEvidence = Flag.Literals("tv-dns-evidence", DnsEvidence.literals).pipe(
     Flag.withDescription(
@@ -226,7 +268,11 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
     (json: boolean) =>
     (report: PlanReport, suffix = "") =>
       Effect.gen(function* () {
-        yield* Console.log(json ? JSON.stringify(report) : `${format(report)}${suffix}`);
+        yield* Console.log(
+          json
+            ? JSON.stringify(report)
+            : `${format(report)}\n${formatReboot(report.reboot)}\n${enforcementLabels[report.enforcement.reason]}\nNo managed startup enforcement to remove.${suffix}`,
+        );
         if (report.blocked) {
           const reason = report.operations.some(({ status }) => status === "conflict")
             ? "conflict"
@@ -234,8 +280,9 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
           return yield* new CliError.UserError({ cause: changeDiagnostics[reason] });
         }
       });
-  const change = (name: "plan" | "apply", description: string) =>
-    Command.make(name, { ...common, profile }, ({ json, profile }) => {
+  const change =
+    (name: "plan" | "apply") =>
+    ({ json, profile }: { readonly json: boolean; readonly profile: string }) => {
       const operation = Effect.gen(function* () {
         const profiles = yield* TvProfile;
         const desired = yield* readProfile(profile);
@@ -250,14 +297,26 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
           reportPlan(json)(report, name === "apply" ? "\nTV Profile applied." : ""),
         ),
       );
-    }).pipe(
-      Command.withDescription(description),
-      Command.provide(({ host, stateDir }) => profileLayer(host, stateDir)),
-    );
+    };
+  const plan = Command.make("plan", { ...common, profile }, change("plan")).pipe(
+    Command.withDescription("Preview a TV Profile without changing the TV"),
+    Command.provide(({ host, stateDir }) => profileLayer(host, stateDir)),
+  );
+  const apply = Command.make(
+    "apply",
+    { ...common, profile, authorizeNativeWrites },
+    change("apply"),
+  ).pipe(
+    Command.withDescription("Apply a reviewed TV Profile"),
+    Command.provide(({ host, stateDir, authorizeNativeWrites }) =>
+      profileLayer(host, stateDir, Option.getOrUndefined(authorizeNativeWrites)),
+    ),
+  );
   const restore = Command.make(
     "restore",
     {
       ...common,
+      authorizeNativeWrites,
       dryRun: Flag.Boolean("dry-run").pipe(Flag.withDefault(false)),
       from: Flag.String("from").pipe(Flag.optional),
     },
@@ -278,16 +337,33 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
       }).pipe(Effect.catch(reportFailure(json))),
   ).pipe(
     Command.withDescription("Restore settings recorded in the Recovery Journal"),
-    Command.provide(({ host, stateDir }) => profileLayer(host, stateDir)),
+    Command.provide(({ host, stateDir, dryRun, authorizeNativeWrites }) =>
+      profileLayer(
+        host,
+        stateDir,
+        dryRun ? undefined : Option.getOrUndefined(authorizeNativeWrites),
+      ),
+    ),
   );
   const status = Command.make(
     "status",
-    { ...common, profile: profile.pipe(Flag.optional), tvDnsEvidence, externalDnsEvidence },
-    ({ json, profile, tvDnsEvidence, externalDnsEvidence }) =>
+    {
+      ...common,
+      profile: profile.pipe(Flag.optional),
+      tvDnsEvidence,
+      externalDnsEvidence,
+      recordRebootBaseline: Flag.Boolean("record-reboot-baseline").pipe(
+        Flag.withDescription("Record current verified settings before a controlled reboot"),
+        Flag.withDefault(false),
+      ),
+    },
+    ({ json, profile, tvDnsEvidence, externalDnsEvidence, recordRebootBaseline }) =>
       Effect.gen(function* () {
         const profiles = yield* TvProfile;
         const desired = Option.isSome(profile) ? yield* readProfile(profile.value) : undefined;
-        return yield* profiles.status(desired, {
+        return yield* profiles.status({
+          profile: desired,
+          recordRebootBaseline,
           dns: tvDnsEvidence,
           externalDns: externalDnsEvidence,
         });
@@ -315,8 +391,8 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
     Command.provide(({ host, stateDir }) => profileLayer(host, stateDir)),
   );
   return [
-    change("plan", "Preview a TV Profile without changing the TV"),
-    change("apply", "Apply a reviewed TV Profile"),
+    plan,
+    apply,
     restore,
     status,
     Command.make("recovery").pipe(Command.withSubcommands([exportRecovery])),

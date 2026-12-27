@@ -166,7 +166,7 @@ test("the read-only webOS adapter decodes update evidence and cannot apply TV wr
         localUpdateHosts: Effect.succeed(reply("snu.lge.com 127.0.0.1\nsu.lge.com ::1\n")),
         homebrewUpdateBoot: Effect.succeed(reply("1670000000\n1660000000")),
       };
-      const ssh = Layer.mock(Ssh, {
+      const ssh = Layer.succeed(Ssh, {
         read: (probe) => readings[probe] ?? Effect.die(`Unexpected probe: ${probe}`),
       });
       const run = Command.runWith(

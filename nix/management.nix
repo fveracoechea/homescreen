@@ -14,33 +14,37 @@ let
   home = "${dataRoot}/operator";
   profilePath = "homescreen/tv-profile.json";
   cli = homescreen.packages.${pkgs.stdenv.hostPlatform.system}.cli;
-  preference = types.either types.bool (
-    types.submodule {
-      options = {
-        value = mkOption {
-          type = types.bool;
-          description = "Desired value.";
+  preference =
+    valueType:
+    types.either valueType (
+      types.submodule {
+        options = {
+          value = mkOption {
+            type = valueType;
+            description = "Desired value.";
+          };
+          required = mkOption {
+            type = types.bool;
+            description = "Whether lack of device support should block application.";
+          };
         };
-        required = mkOption {
-          type = types.bool;
-          description = "Whether lack of device support should block application.";
-        };
-      };
-    }
-  );
-  optionalPreference =
-    description:
+      }
+    );
+  optional =
+    type: description:
     mkOption {
-      type = types.nullOr preference;
+      type = types.nullOr type;
       default = null;
       inherit description;
     };
+  optionalPreference = optional (preference types.bool);
+  optionalDisablePreload = optional (preference (types.enum [ false ]));
+  optionalSection = options: optional (types.submodule { inherit options; });
+  omitUnmanaged = lib.filterAttrs (_: value: value != null);
   profileJson = {
     inherit (profile) version;
   }
-  // lib.optionalAttrs (profile.privacy != null) {
-    privacy = lib.filterAttrs (_: value: value != null) profile.privacy;
-  };
+  // lib.mapAttrs (_: omitUnmanaged) (omitUnmanaged (builtins.removeAttrs profile [ "version" ]));
   command = pkgs.writeShellScriptBin "homescreen" ''
     export HOMESCREEN_STATE_ROOT=${lib.escapeShellArg dataRoot}
     export HOMESCREEN_TV_PROFILE=/etc/${profilePath}
@@ -69,19 +73,35 @@ in
               default = 1;
               description = "TV Profile schema version.";
             };
-            privacy = mkOption {
-              type = types.nullOr (
-                types.submodule {
-                  options = {
-                    promotions = optionalPreference "Home Promotion preference.";
-                    adCookie = optionalPreference "Advertising cookies preference.";
-                    livePlus = optionalPreference "Live Plus preference.";
-                  };
-                }
-              );
-              default = null;
-              description = "Managed privacy settings. Omitted preferences are unmanaged.";
-            };
+            enforcement = optionalSection {
+              afterBoot = mkOption {
+                type = types.enum [
+                  "manual"
+                  "deferred"
+                ];
+                description = "Requested startup policy. Deferred enforcement falls back to explicit apply without validated hardware evidence.";
+              };
+            } "Optional startup policy staged as part of the TV Profile.";
+            applications = optionalSection {
+              hidePromotionalApps = optionalPreference "Hide or unhide allowlisted promotional apps in supported regional block lists.";
+            } "Managed application block-list membership. Omitted preferences are unmanaged.";
+            privacy = optionalSection {
+              promotions = optionalPreference "Home and live promotions, advertising cookies, Welcome and Sports Alert.";
+              recommendations = optionalPreference "Content recommendations.";
+              contentRecognition = optionalPreference "Viewing recognition (Live Plus).";
+              handsFreeVoice = optionalPreference "Manage hands-free activation only if separate from microphone dictation.";
+              homePromotion = optionalPreference "Manage Home Promotion independently of the promotions group.";
+              adCookie = optionalPreference "Manage advertising cookies independently of the promotions group.";
+              livePlus = optionalPreference "Manage Live Plus independently of contentRecognition.";
+            } "Managed privacy settings. Omitted preferences are unmanaged.";
+            preloading = optionalSection {
+              browser = optionalDisablePreload "Disable Browser preloading.";
+              assistant = optionalDisablePreload "Disable Google Assistant preloading.";
+              tips = optionalDisablePreload "Disable Tips preloading.";
+            } "Managed preload policies. Omitted preferences are unmanaged; enabling preload is not supported.";
+            updates = optionalSection {
+              firmware = optional types.bool "Allow automatic firmware updates. Omit to leave update settings unmanaged.";
+            } "Managed TV-local update settings.";
           };
         };
         default = { };

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdtemp, rm, symlink } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +18,11 @@ if (host === "unreachable") fail("ssh: connect to host 192.0.2.15 port 22: Conne
 if (host === "unauthorized") fail("root@192.0.2.15: Permission denied (publickey).", 255);
 
 if (Bun.argv.includes("FingerprintHash=sha256") && host !== "no-fingerprint") {
-  console.error("debug1: Server host key: ssh-ed25519 SHA256:GyuAKqkgJD69AM+DOP6KBBAlw4EVqPGM+IjwgTx5c1k");
+  const fingerprint =
+    host === "wrong-boot-key" && probe.endsWith("/boot_id")
+      ? "AyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      : "GyuAKqkgJD69AM+DOP6KBBAlw4EVqPGM+IjwgTx5c1k";
+  console.error("debug1: Server host key: ssh-ed25519 SHA256:" + fingerprint);
 }
 if (probe === "exec id -u") {
   console.log(host === "non-root" ? "1000" : "0");
@@ -28,6 +32,13 @@ if (probe === "exec id -u") {
     " kB\\nSwapTotal: 614400 kB\\nSwapFree: 327680 kB");
 } else if (probe === "exec cat /proc/uptime") {
   console.log(host === "partial-metrics" ? "" : "320.50 100.12");
+} else if (probe === 'test "$(id -u)" = 0 || exit 46; exec cat /proc/sys/kernel/random/boot_id') {
+  if (!Bun.argv.includes("FingerprintHash=sha256")) process.exit(93);
+  console.log(host === "unknown-boot"
+    ? "private-invalid-boot"
+    : host === "before-reboot"
+      ? "1a5cb040-9775-4e85-a955-53689ad26b51"
+      : "9aeb5be1-3ac2-4620-a2b9-c309f1f0c960");
 } else if (probe === "exec df -kP /var /media") {
   console.log("Filesystem 1024-blocks Used Available Capacity Mounted on\\n" +
     "/dev/private-a 1000000 100000 512000 20% /var\\n" +
@@ -57,7 +68,7 @@ if (probe === "exec id -u") {
   const payload = JSON.parse(probe.split("'")[1]);
   const known = {
     general: {
-      homePromotion: host === "ambiguous" ? "private-native-value" : "on",
+      homePromotion: host === "ambiguous" ? "private-native-value" : host === "before-reboot" ? "off" : "on",
       adCookie: "on",
       welcomeFeature: "off",
       sportsAlarm: undefined,
@@ -141,6 +152,53 @@ async function spawnCli(directory: string, args: ReadonlyArray<string>) {
 function runCommand(...args: ReadonlyArray<string>) {
   return withFakeSsh((directory) => spawnCli(directory, args));
 }
+
+test("reboot evidence needs a readable boot ID from the verified SSH host", () =>
+  withFakeSsh(async (directory) => {
+    const profile = join(directory, "profile.json");
+    const recovery = join(directory, "recovery");
+    const journal = join(recovery, "recovery.json");
+    await mkdir(recovery, { mode: 0o700 });
+    await Bun.write(profile, '{"version":1,"privacy":{"homePromotion":false}}');
+    await Bun.write(
+      journal,
+      JSON.stringify({
+        version: 1,
+        identity: "SHA256:GyuAKqkgJD69AM+DOP6KBBAlw4EVqPGM+IjwgTx5c1k",
+        review: null,
+        homePromotion: { original: true, verified: false, pending: null },
+      }),
+    );
+    await chmod(journal, 0o600);
+    const run = (host: string, ...flags: string[]) =>
+      spawnCli(directory, ["status", "--profile", profile, "--host", host, "--json", ...flags]);
+    const recorded = await run("before-reboot", "--record-reboot-baseline");
+    expect(recorded.exitCode).toBe(0);
+    expect(JSON.parse(recorded.stdout)).toMatchObject({ reboot: { status: "baseline-recorded" } });
+    const savedJournal = await Bun.file(journal).text();
+    for (const host of ["unknown-boot", "wrong-boot-key"]) {
+      const unavailable = await run(host);
+      expect(unavailable.exitCode).toBe(0);
+      expect(JSON.parse(unavailable.stdout)).toMatchObject({
+        reboot: { status: "boot-unverified", observations: [] },
+        enforcement: { effective: "manual", scheduled: [] },
+      });
+      const capture = await run(host, "--record-reboot-baseline");
+      expect(capture.exitCode).toBe(1);
+      expect(JSON.parse(capture.stdout)).toEqual({ error: "reboot-unverified" });
+      expect(capture.stdout + capture.stderr).not.toContain("private-invalid-boot");
+      expect(await Bun.file(journal).text()).toBe(savedJournal);
+    }
+    const compared = await run("after-reboot");
+    expect(compared.exitCode).toBe(0);
+    expect(JSON.parse(compared.stdout)).toMatchObject({
+      reboot: {
+        status: "different-boot",
+        observations: [{ setting: "privacy.promotions", status: "drift" }],
+      },
+    });
+    expect(compared.stdout + compared.stderr).not.toContain("9aeb5be1");
+  }));
 
 test("separate CLI processes persist and compare resource and preload observations", () =>
   withFakeSsh(async (directory) => {
@@ -306,7 +364,11 @@ test("plan only proposes writes for recognized settings on an identified TV", as
     await Bun.write(profile, '{"version":1,"privacy":{}}');
     const plan = await runCommand("plan", "--host", "unmanaged", "--profile", profile, "--json");
     expect(plan.exitCode).toBe(0);
-    expect(JSON.parse(plan.stdout)).toEqual({ profileVersion: 1, blocked: false, operations: [] });
+    expect(JSON.parse(plan.stdout)).toMatchObject({
+      profileVersion: 1,
+      blocked: false,
+      operations: [],
+    });
     const unverified = await runCommand(
       "plan",
       "--host",

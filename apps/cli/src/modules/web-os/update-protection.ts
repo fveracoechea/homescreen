@@ -8,6 +8,7 @@ const SupportReply = Schema.fromJsonString(
   Schema.Union([
     Schema.Struct({
       returnValue: Schema.Literal(true),
+      category: Schema.optionalKey(Schema.Literal("support")),
       settings: Schema.Struct({
         automaticUpdate: Schema.optionalKey(Schema.Unknown),
         softwareUpdateEnable: Schema.optionalKey(Schema.Unknown),
@@ -68,7 +69,7 @@ function lunaFailure(errorText = ""): typeof SettingObservation.Type {
 export function makeUpdateProtection(ssh: SshShape) {
   const read = Effect.fn("WebOs.readUpdateProtection")(function* (
     device: WebOsDevice,
-    probe: UpdateProbe,
+    probe: UpdateProbe | SupportRead,
   ) {
     const result = yield* ssh.read(probe).pipe(
       Effect.mapError(

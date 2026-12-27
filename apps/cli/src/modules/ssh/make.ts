@@ -1,9 +1,15 @@
-import { Effect, Redacted, Stream, type Duration, type PlatformError } from "effect";
+import { Effect, Equal, Redacted, Schema, Stream, type Duration, type PlatformError } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SshReadFailed } from "./errors";
 import type { SshShape } from "./main";
 import { promotionalAppProbes } from "./promotional-apps";
-import { isSystemSetting, readSystemSetting, type SystemSettingKey } from "./system-settings";
+import {
+  HostFingerprint,
+  isSystemSetting,
+  readSystemSetting,
+  writeSystemSetting,
+  type SystemSettingKey,
+} from "./system-settings";
 import { updateProbes } from "./update-probes";
 
 const homebrewManifest =
@@ -30,6 +36,7 @@ const commands = {
     `luna://org.webosbrew.homechooser.service/getInfo '{}'`,
   memory: "exec cat /proc/meminfo",
   uptime: "exec cat /proc/uptime",
+  bootId: rootOnly + "exec cat /proc/sys/kernel/random/boot_id",
   storage: "exec df -kP /var /media",
   processes: "exec ps -e -o pid=",
   runningApps:
@@ -53,6 +60,7 @@ export type SshProbe = keyof typeof commands | SystemSettingKey;
 
 const hostKeyProbes = new Set([
   "profileIdentity",
+  "bootId",
   "installedApps",
   "preloadPolicies",
   "preloadConfiguration",
@@ -128,19 +136,50 @@ const readOutput = Effect.fn("Ssh.readOutput")(function* (
   return new TextDecoder().decode(buffer.subarray(0, offset));
 });
 
-export const make = (host: string, timeout: Duration.Input) =>
+function pinnedHostOptions(fingerprint: string) {
+  const alias = "homescreen-authorized-tv";
+  const match =
+    `if [ "$1" = HOSTNAME ] && [ "$2" = "${fingerprint}" ]; ` + `then echo ${alias} "$3" "$4"; fi`;
+  return [
+    "-o",
+    "UserKnownHostsFile=none",
+    "-o",
+    "GlobalKnownHostsFile=none",
+    "-o",
+    "VerifyHostKeyDNS=no",
+    "-o",
+    "NoHostAuthenticationForLocalhost=no",
+    "-o",
+    "CheckHostIP=no",
+    "-o",
+    `HostKeyAlias=${alias}`,
+    "-o",
+    `KnownHostsCommand=/bin/sh -c '${match}' -- %I %f %t %K`,
+  ];
+}
+
+const fingerprintOptions = ["-v", "-o", "FingerprintHash=sha256"];
+
+interface RunInput {
+  readonly command: string;
+  readonly observeHostKey: boolean;
+  readonly extendedOutput?: boolean;
+  readonly pin?: ReadonlyArray<string>;
+}
+
+export const make = (
+  host: string,
+  timeout: Duration.Input,
+  authorizedDevice?: Redacted.Redacted<string>,
+) =>
   Effect.gen(function* () {
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const read = Effect.fn("Ssh.read")(
-      function* (probe: SshProbe) {
-        const systemSetting = isSystemSetting(probe);
-        const promotionalProbe = Object.hasOwn(promotionalAppProbes, probe);
-        const observeHostKey = promotionalProbe || systemSetting || hostKeyProbes.has(probe);
-        const command = systemSetting ? readSystemSetting(probe) : commands[probe];
-        const extendedOutput = promotionalProbe || probe === "installedApps";
-        const options = observeHostKey ? ["-v", "-o", "FingerprintHash=sha256"] : [];
+    const run = Effect.fn("Ssh.run")(
+      function* (input: RunInput) {
+        const { command, observeHostKey, extendedOutput, pin = [] } = input;
+        const options = observeHostKey ? fingerprintOptions : [];
         const process = yield* processes.spawn(
-          ChildProcess.make("ssh", [...options, ...sshOptions, "--", host, command], {
+          ChildProcess.make("ssh", [...pin, ...options, ...sshOptions, "--", host, command], {
             env: { LC_ALL: "C" },
             extendEnv: true,
             stdin: "ignore",
@@ -174,5 +213,23 @@ export const make = (host: string, timeout: Duration.Input) =>
         orElse: () => Effect.fail(new SshReadFailed({ reason: "timeout" })),
       }),
     );
-    return { read } satisfies SshShape;
+    const read = (probe: SshProbe) => {
+      const systemSetting = isSystemSetting(probe);
+      const promotionalProbe = Object.hasOwn(promotionalAppProbes, probe);
+      return run({
+        command: systemSetting ? readSystemSetting(probe) : commands[probe],
+        observeHostKey: promotionalProbe || systemSetting || hostKeyProbes.has(probe),
+        extendedOutput: promotionalProbe || probe === "installedApps",
+      });
+    };
+    const fingerprint = authorizedDevice && Redacted.value(authorizedDevice);
+    if (!Schema.is(HostFingerprint)(fingerprint)) return { read } satisfies SshShape;
+    const pin = pinnedHostOptions(fingerprint);
+    const write: NonNullable<SshShape["writeSystemSetting"]> = (input) => {
+      const { setting, value, device } = input;
+      if (!Equal.equals(authorizedDevice, device)) return undefined;
+      if (!isSystemSetting(setting) || typeof value !== "boolean") return undefined;
+      return run({ command: writeSystemSetting(setting, value), observeHostKey: true, pin });
+    };
+    return { read, writeSystemSetting: write } satisfies SshShape;
   });

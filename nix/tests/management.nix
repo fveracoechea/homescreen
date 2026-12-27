@@ -15,17 +15,41 @@
         cli.enable = true;
         tv = {
           host = "127.0.0.2";
-          profile.privacy = {
-            promotions = false;
-            livePlus = {
-              value = false;
-              required = true;
+          profile = {
+            enforcement.afterBoot = "deferred";
+            applications.hidePromotionalApps = {
+              value = true;
+              required = false;
             };
+            privacy = {
+              promotions = false;
+              recommendations = true;
+              contentRecognition = false;
+              handsFreeVoice = false;
+              homePromotion = true;
+              adCookie = false;
+              livePlus = {
+                value = false;
+                required = true;
+              };
+            };
+            preloading = {
+              browser = false;
+              assistant = {
+                value = false;
+                required = false;
+              };
+              tips = {
+                value = false;
+                required = true;
+              };
+            };
+            updates.firmware = false;
           };
         };
       };
 
-      specialisation.unmanaged.configuration.services.homescreen.tv.profile.privacy = lib.mkForce null;
+      specialisation.unmanaged.configuration.services.homescreen.tv.profile = lib.mkForce { };
 
       systemd.services.homescreen = {
         wantedBy = lib.mkForce [ ];
@@ -71,36 +95,67 @@
             )
     machine.succeed("sha256sum " + " ".join(f"{state}/{file}" for file in files) + " > /tmp/before")
 
-    first_profile = '{"version":1,"privacy":{"promotions":false,"livePlus":{"value":false,"required":true}}}'
+    first_profile = """
+    {
+      "version": 1,
+      "enforcement": {"afterBoot": "deferred"},
+      "applications": {"hidePromotionalApps": {"value": true, "required": false}},
+      "privacy": {
+        "promotions": false,
+        "recommendations": true,
+        "contentRecognition": false,
+        "handsFreeVoice": false,
+        "homePromotion": true,
+        "adCookie": false,
+        "livePlus": {"value": false, "required": true}
+      },
+      "preloading": {
+        "browser": false,
+        "assistant": {"value": false, "required": false},
+        "tips": {"value": false, "required": true}
+      },
+      "updates": {"firmware": false}
+    }
+    """
+
+    def assert_profile_equivalence(standalone):
+        machine.succeed(
+            f"printf '%s' '{standalone}' > /tmp/standalone.json",
+            f"jq -e --slurpfile standalone /tmp/standalone.json '. == $standalone[0]' {profile}",
+        )
+        machine.fail(
+            f"{manager} homescreen plan --json > /tmp/generated.json",
+            f"{manager} homescreen plan --profile /tmp/standalone.json --json > /tmp/standalone-result.json",
+        )
+        machine.succeed(
+            "jq -e '.error == \"unreachable\"' /tmp/generated.json",
+            "cmp /tmp/generated.json /tmp/standalone-result.json",
+        )
+
+    assert_profile_equivalence(first_profile)
+    machine.fail(f"{manager} homescreen plan --profile /dev/null --json > /tmp/invalid.json")
     machine.succeed(
-        f"printf '%s' '{first_profile}' > /tmp/standalone.json",
-        f"jq -e --slurpfile standalone /tmp/standalone.json '. == $standalone[0]' {profile}",
-    )
-    machine.fail(
-        f"{manager} homescreen doctor --json > /tmp/doctor.json",
-        f"{manager} homescreen plan --json > /tmp/generated.json",
-        f"{manager} homescreen plan --profile /tmp/standalone.json --json > /tmp/standalone-result.json",
-        f"{manager} homescreen plan --profile /dev/null --json > /tmp/invalid.json",
-    )
-    machine.succeed(
-        "jq -e -s 'map(.error) == [\"unreachable\", \"unreachable\"]' /tmp/doctor.json /tmp/generated.json",
-        "cmp /tmp/generated.json /tmp/standalone-result.json",
         "jq -e '.error == \"invalid-profile\"' /tmp/invalid.json",
         "nft add table inet tv_fixture",
         "nft 'add chain inet tv_fixture outbound { type filter hook output priority 0; }'",
         "nft add rule inet tv_fixture outbound ip daddr 127.0.0.2 tcp dport 22 counter",
     )
     counter = "nft list chain inet tv_fixture outbound"
-    machine.fail(f"{manager} homescreen doctor --json")
-    machine.succeed(f"{counter} | grep -Eq 'counter packets [1-9][0-9]* '", "nft reset rules inet tv_fixture")
+    machine.fail(f"{manager} homescreen doctor --json > /tmp/doctor.json")
+    machine.succeed(
+        "jq -e '.error == \"unreachable\"' /tmp/doctor.json",
+        f"{counter} | grep -Eq 'counter packets [1-9][0-9]* '",
+        "nft reset rules inet tv_fixture",
+    )
 
     base = machine.succeed("readlink -f /run/current-system").strip()
     for generation, desired in [(f"{base}/specialisation/unmanaged", '{"version":1}'), (base, first_profile)]:
         machine.succeed(
             f"{generation}/bin/switch-to-configuration test",
-            f"jq -e '. == {desired}' {profile}",
             "sha256sum -c /tmp/before",
             f"{counter} | grep -q 'counter packets 0 bytes 0'",
         )
+        assert_profile_equivalence(desired)
+        machine.succeed("nft reset rules inet tv_fixture")
   '';
 }

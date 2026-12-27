@@ -1,5 +1,5 @@
 import { Schema, type Effect } from "effect";
-import { PromotionalMembership, SettingName, SettingObservation } from "../web-os/main";
+import { BootId, PromotionalMembership, SettingName, SettingObservation } from "../web-os/main";
 import type { JournalFailed } from "./errors";
 
 const Intent = Schema.Struct({
@@ -38,7 +38,19 @@ const ReviewedSetting = Schema.Struct({
 
 const Review = Schema.Struct({
   valid: Schema.Boolean,
+  deferred: Schema.optionalKey(Schema.Literal(true)),
   settings: Schema.Array(ReviewedSetting).check(
+    Schema.makeFilter(
+      (settings) => new Set(settings.map(({ setting }) => setting)).size === settings.length,
+    ),
+  ),
+});
+
+const RebootBaseline = Schema.Struct({
+  boot: BootId,
+  settings: Schema.NonEmptyArray(
+    Schema.Struct({ setting: ManagedSettingName, value: Schema.Boolean }),
+  ).check(
     Schema.makeFilter(
       (settings) => new Set(settings.map(({ setting }) => setting)).size === settings.length,
     ),
@@ -64,6 +76,7 @@ export const JournalFile = Schema.fromJsonString(
     identity: Schema.NonEmptyString,
     review: Schema.NullOr(Review),
     settings: Settings,
+    rebootBaseline: Schema.optionalKey(RebootBaseline),
   }),
 );
 
@@ -77,6 +90,8 @@ export const RecoveryBackup = Schema.fromJsonString(
 );
 
 export type JournalState = Omit<typeof JournalFile.Type, "version" | "identity">;
+
+export type RebootBaseline = typeof RebootBaseline.Type;
 
 export type ReviewedOperation = typeof ReviewedSetting.Type;
 

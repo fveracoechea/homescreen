@@ -8,6 +8,8 @@ export { ChangeFailed, ExecutionFailed, ProfileInputFailed, type ExecutionCause 
 
 export type { RestoreReport } from "./recovery";
 
+export type { RebootReport } from "./reboot";
+
 export { decodeTvProfile, DnsEvidence, profileEditorSchema, type Profile } from "./schemas";
 
 export type { UpdateStatus } from "./update-status";
