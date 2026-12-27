@@ -7,12 +7,11 @@ import {
   type RouterState,
 } from "@tanstack/react-router";
 import type { ParsedHistoryState } from "@tanstack/history";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Cable, Compass } from "lucide-react";
 import { Page } from "./components/layout/layout";
 import { ButtonLink } from "./components/button/button";
 import { Icon } from "./components/icon/icon";
-import { segmentedControl } from "./components/segmented-control";
 import { tv } from "tailwind-variants";
 import { Launcher } from "./modules/launcher/main";
 import { Navigation } from "./modules/navigation/main";
@@ -22,13 +21,11 @@ import type { DetailSearch } from "./routes/-detail";
 
 const shell = tv({
   slots: {
-    header: "relative z-10 flex min-h-[var(--header-height)] items-center py-5",
+    header: "relative z-10 flex min-h-[var(--header-height)]",
     footer: "flex justify-center pb-12 pt-8",
   },
 });
 const classes = shell();
-const screenNav = segmentedControl();
-const screenLink = "flex min-h-11 min-w-32 items-center justify-center gap-2";
 const screenTabs = "screen-tabs";
 const detailBack = "detail-back";
 const homeEntryFocus = { row: Launcher.appTileRow };
@@ -126,6 +123,40 @@ interface ScreenTabsProps {
   path: string;
 }
 
+interface ScreenTabProps {
+  id: string;
+  href: string;
+  label: string;
+  description: string;
+  selected: boolean;
+  children: ReactNode;
+}
+
+function ScreenTab(props: ScreenTabProps) {
+  const { id, href, label, description, selected, children } = props;
+  const descriptionId = `screen-tab-${id}-description`;
+
+  return (
+    <a
+      href={routeHref(href)}
+      data-nav-id={id}
+      className="screen-tab"
+      aria-label={label}
+      aria-describedby={descriptionId}
+      aria-current={selected ? "page" : undefined}
+      tabIndex={-1}
+    >
+      {children}
+      <span>
+        {label}
+        <small id={descriptionId} className="screen-tab-description">
+          {description}
+        </small>
+      </span>
+    </a>
+  );
+}
+
 function ScreenTabs(props: ScreenTabsProps) {
   const { path } = props;
   const activeHref = useRouterState({ select: selectActiveTabHref });
@@ -134,7 +165,7 @@ function ScreenTabs(props: ScreenTabsProps) {
   const explore = path === "/explore";
   const inputs = path === "/inputs";
   return (
-    <nav aria-label="Screens">
+    <nav aria-label="Screens" className="screen-navigation">
       <div
         role="toolbar"
         aria-label="Screen tabs"
@@ -144,49 +175,49 @@ function ScreenTabs(props: ScreenTabsProps) {
         data-nav-shell=""
         data-nav-fallback="shell"
         tabIndex={0}
-        className={screenNav.group()}
+        className="screen-tab-list"
         onKeyDown={moveScreenFocus}
         onClick={(event) => {
           const list = event.currentTarget;
           if (event.target === list) activateTab(adjacentTab({ list, target: list, step: 0 }));
         }}
       >
-        <a
-          href={routeHref((home && activeHref) || "/")}
-          data-nav-id="overview"
-          className={screenNav.item({ selected: home, class: screenLink })}
-          aria-current={home ? "page" : undefined}
-          tabIndex={-1}
+        <ScreenTab
+          href={(home && activeHref) || "/"}
+          id="overview"
+          label="Home"
+          description="Your apps and picks"
+          selected={home}
         >
-          <Icon name="home" className="size-5" /> Home
-        </a>
-        <a
-          href={routeHref((explore && activeHref) || "/explore")}
-          data-nav-id="explore"
-          className={screenNav.item({ selected: explore, class: screenLink })}
-          aria-current={explore ? "page" : undefined}
-          tabIndex={-1}
+          <Icon name="home" />
+        </ScreenTab>
+        <ScreenTab
+          href={(explore && activeHref) || "/explore"}
+          id="explore"
+          label="Explore"
+          description="Movies and TV shows"
+          selected={explore}
         >
-          <Compass className="size-5" aria-hidden="true" /> Explore
-        </a>
-        <a
-          href={routeHref("/settings")}
-          data-nav-id="settings"
-          className={screenNav.item({ selected: settings, class: screenLink })}
-          aria-current={settings ? "page" : undefined}
-          tabIndex={-1}
+          <Compass aria-hidden="true" />
+        </ScreenTab>
+        <ScreenTab
+          href="/settings"
+          id="settings"
+          label="Settings"
+          description="TV preferences"
+          selected={settings}
         >
-          <Icon name="settings" className="size-5" /> Settings
-        </a>
-        <a
-          href={routeHref("/inputs")}
-          data-nav-id="inputs"
-          className={screenNav.item({ selected: inputs, class: screenLink })}
-          aria-current={inputs ? "page" : undefined}
-          tabIndex={-1}
+          <Icon name="settings" />
+        </ScreenTab>
+        <ScreenTab
+          href="/inputs"
+          id="inputs"
+          label="Inputs"
+          description="Switch HDMI sources"
+          selected={inputs}
         >
-          <Cable className="size-5" aria-hidden="true" /> Inputs
-        </a>
+          <Cable aria-hidden="true" />
+        </ScreenTab>
       </div>
     </nav>
   );
@@ -241,6 +272,7 @@ export function App() {
   const home = path === "/";
   const settings = Navigation.settings.destination(path);
   const entryFocus = home ? homeEntryFocus : mediaDetails ? detailBack : settings;
+  const gradient = settings !== undefined || path === "/inputs" || path === "/explore";
 
   return (
     <Navigation.UI.Scope
@@ -248,15 +280,20 @@ export function App() {
       entryFocus={entryFocus}
       historyTraversal={historyTraversal}
       focusReset={home ? homeRelaunches : undefined}
+      className={gradient ? "screen-gradient" : ""}
     >
-      <Page>
-        <header
-          data-slot="screen-header"
-          className={classes.header({ class: mediaDetails ? "justify-start" : "justify-center" })}
-        >
-          {mediaDetails ? <DetailBack /> : <ScreenTabs path={path} />}
-        </header>
-      </Page>
+      <header
+        data-slot="screen-header"
+        className={classes.header({ class: mediaDetails ? "items-center" : "justify-center" })}
+      >
+        {mediaDetails ? (
+          <Page>
+            <DetailBack />
+          </Page>
+        ) : (
+          <ScreenTabs path={path} />
+        )}
+      </header>
       <main id="main">
         <Outlet />
       </main>
