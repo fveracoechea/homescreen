@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { link, lstat, mkdir, mkdtemp, open, rm } from "node:fs/promises";
+import { link, lstat, mkdir, mkdtemp, open, rm, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect, Predicate, Schema } from "effect";
 import { SnapshotFailed } from "./errors";
@@ -11,42 +11,58 @@ function hasCode(error: unknown, code: string) {
   return Predicate.hasProperty(error, "code") && error.code === code;
 }
 
-async function checkDirectory(directory: string) {
-  const info = await lstat(directory);
-  if (!info.isDirectory() || (info.mode & 0o077) !== 0 || info.uid !== process.getuid?.()) {
-    throw new SnapshotFailed({ reason: "storage-unavailable" });
-  }
+function filesystem<A>(operation: () => Promise<A>) {
+  return Effect.tryPromise({
+    try: operation,
+    catch: (error) =>
+      new SnapshotFailed({
+        reason: hasCode(error, "ENOENT")
+          ? "missing-baseline"
+          : hasCode(error, "ELOOP")
+            ? "invalid-snapshot"
+            : "storage-unavailable",
+      }),
+  });
 }
 
-async function readFile(path: string) {
-  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const info = await file.stat();
-    if (
-      !info.isFile() ||
-      (info.mode & 0o077) !== 0 ||
-      info.uid !== process.getuid?.() ||
-      info.size > maxSnapshotBytes
-    ) {
-      throw new SnapshotFailed({ reason: "invalid-snapshot" });
-    }
-    const buffer = Buffer.alloc(info.size + 1);
+const checkDirectory = Effect.fnUntraced(function* (directory: string) {
+  const info = yield* filesystem(() => lstat(directory));
+  if (!info.isDirectory() || (info.mode & 0o077) !== 0 || info.uid !== process.getuid?.())
+    return yield* new SnapshotFailed({ reason: "storage-unavailable" });
+});
+
+function readContents(file: FileHandle, size: number) {
+  return filesystem(async () => {
+    const buffer = Buffer.alloc(size + 1);
     let offset = 0;
     while (offset < buffer.length) {
       const { bytesRead } = await file.read(buffer, offset, buffer.length - offset);
       if (bytesRead === 0) break;
       offset += bytesRead;
     }
-    if (offset !== info.size) throw new SnapshotFailed({ reason: "invalid-snapshot" });
-    return buffer.toString("utf8", 0, offset);
-  } finally {
-    await file.close();
-  }
+    return offset === size ? buffer.toString("utf8", 0, offset) : null;
+  });
 }
 
+const readFile = Effect.fnUntraced(function* (path: string) {
+  const file = yield* Effect.acquireRelease(
+    filesystem(() => open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)),
+    (handle) => Effect.promise(() => handle.close()),
+  );
+  const info = yield* filesystem(() => file.stat());
+  if (
+    !info.isFile() ||
+    (info.mode & 0o077) !== 0 ||
+    info.uid !== process.getuid?.() ||
+    info.size > maxSnapshotBytes
+  )
+    return yield* new SnapshotFailed({ reason: "invalid-snapshot" });
+  const contents = yield* readContents(file, info.size);
+  if (contents === null) return yield* new SnapshotFailed({ reason: "invalid-snapshot" });
+  return contents;
+}, Effect.scoped);
+
 async function writeFile(directory: string, target: string, content: string) {
-  await mkdir(directory, { recursive: true, mode: 0o700 });
-  await checkDirectory(directory);
   const temporary = await mkdtemp(join(directory, ".capture-"));
   try {
     const path = join(temporary, "snapshot.json");
@@ -66,18 +82,8 @@ async function writeFile(directory: string, target: string, content: string) {
 export function snapshotStorage(stateRoot: string) {
   const directory = join(stateRoot, "snapshots");
   const read = Effect.fn("Performance.readSnapshot")(function* (name: SnapshotName) {
-    const content = yield* Effect.tryPromise({
-      try: async () => {
-        await checkDirectory(directory);
-        return await readFile(join(directory, `${name}.json`));
-      },
-      catch: (error) => {
-        if (error instanceof SnapshotFailed) return error;
-        if (hasCode(error, "ENOENT")) return new SnapshotFailed({ reason: "missing-baseline" });
-        if (hasCode(error, "ELOOP")) return new SnapshotFailed({ reason: "invalid-snapshot" });
-        return new SnapshotFailed({ reason: "storage-unavailable" });
-      },
-    });
+    yield* checkDirectory(directory);
+    const content = yield* readFile(join(directory, `${name}.json`));
     return yield* Schema.decodeEffect(SnapshotJson)(content, { onExcessProperty: "error" }).pipe(
       Effect.mapError(() => new SnapshotFailed({ reason: "invalid-snapshot" })),
     );
@@ -92,6 +98,10 @@ export function snapshotStorage(stateRoot: string) {
     if (Buffer.byteLength(content) > maxSnapshotBytes) {
       return yield* new SnapshotFailed({ reason: "invalid-snapshot" });
     }
+    yield* filesystem(() => mkdir(directory, { recursive: true, mode: 0o700 })).pipe(
+      Effect.andThen(checkDirectory(directory)),
+      Effect.mapError(() => new SnapshotFailed({ reason: "storage-unavailable" })),
+    );
     yield* Effect.tryPromise({
       try: () => writeFile(directory, join(directory, `${name}.json`), content),
       catch: (error) =>

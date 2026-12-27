@@ -1,7 +1,12 @@
 import { Effect, Layer, ManagedRuntime, Stream } from "effect";
 import { Env } from "./env";
 import { MediaApiService } from "./modules/media-api/main";
-import { TvHost, type InstalledAppsSnapshot } from "./modules/tv-host/main";
+import {
+  TvHost,
+  type HdmiInput,
+  type IconRequest,
+  type InstalledAppsSnapshot,
+} from "./modules/tv-host/main";
 
 export const tvHost = TvHost.select({
   host: globalThis.window,
@@ -26,4 +31,23 @@ export function watchTvApps(input: WatchTvAppsInput) {
     }),
     { signal },
   );
+}
+
+interface WatchHdmiInputsInput {
+  signal: AbortSignal;
+  onSnapshot(this: void, inputs: readonly HdmiInput[]): void;
+}
+
+export function watchHdmiInputs(input: WatchHdmiInputsInput) {
+  const { signal, onSnapshot } = input;
+  return runtime.runPromise(
+    Effect.flatMap(TvHost, (host) =>
+      Stream.runForEach(host.inputs, (inputs) => Effect.sync(() => onSnapshot(inputs))),
+    ),
+    { signal },
+  );
+}
+
+export function readTvAppIcons(requests: readonly IconRequest[]) {
+  return runtime.runPromise(Effect.flatMap(TvHost, (host) => host.readIcons(requests)));
 }

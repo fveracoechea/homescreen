@@ -1,5 +1,4 @@
-import { Effect, Result, Schema, Stream } from "effect";
-import type { InstalledApp } from "./apps";
+import { Effect, Result, Schema } from "effect";
 import type { TvHostError } from "./errors";
 
 type IconTarget = { id: string } | { launchPointId: string };
@@ -7,11 +6,6 @@ type IconTarget = { id: string } | { launchPointId: string };
 export interface IconRequest {
   key: string;
   item: IconTarget & { size: "icon" | "largeIcon" };
-}
-
-export interface AppIconEntry {
-  app: InstalledApp;
-  icon?: IconRequest;
 }
 
 const readIcon = Schema.decodeUnknownResult(
@@ -79,25 +73,8 @@ export function appIcons(
     }
   });
 
-  return function withIcons(entries: readonly AppIconEntry[]) {
-    const keys = new Set(entries.map(({ icon }) => icon?.key));
-    for (const [key, value] of cache) {
-      if (keys.has(key)) continue;
-      cache.delete(key);
-      characters -= value?.length ?? 0;
-    }
-    const snapshot = () =>
-      entries.map(({ app, icon }) => {
-        const dataUrl = icon && cache.get(icon.key);
-        return dataUrl ? { ...app, icon: dataUrl } : app;
-      });
-    const pending = entries.reduce<IconRequest[]>((missing, { icon }) => {
-      if (icon && !cache.has(icon.key)) missing.push(icon);
-      return missing;
-    }, []);
-    const initial = Stream.make(snapshot());
-    return pending.length
-      ? Stream.concat(initial, Stream.fromEffect(fill(pending).pipe(Effect.map(snapshot))))
-      : initial;
-  };
+  return Effect.fnUntraced(function* (requests: readonly IconRequest[]) {
+    yield* fill(requests.filter(({ key }) => !cache.has(key)));
+    return new Map(requests.map(({ key }) => [key, cache.get(key) ?? null]));
+  });
 }

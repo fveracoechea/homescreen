@@ -1,6 +1,6 @@
 {
   "name": "homescreen",
-  "version": "0.0.0",
+  "version": "0.2.4",
   "private": true,
   "workspaces": [
     "apps/*",

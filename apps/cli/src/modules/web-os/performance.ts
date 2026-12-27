@@ -1,5 +1,6 @@
-import { Effect, Schema } from "effect";
+import { Effect, Equal, Schema } from "effect";
 import type { SshProbe, SshShape } from "../ssh/main";
+import { InspectionFailed } from "./errors";
 import type { WebOsDevice } from "./main";
 import { preloadInspection, summarizePreloads } from "./preload";
 import { AppId, SystemReply, type PerformanceObservation } from "./schemas";
@@ -32,7 +33,11 @@ function quantities(raw: string | null, pattern: RegExp) {
 export function observePerformance(ssh: SshShape, device: WebOsDevice | null) {
   const read = (probe: SshProbe) =>
     ssh.read(probe).pipe(
-      Effect.map(({ stdout, exitCode }) => (exitCode === 0 ? stdout : null)),
+      Effect.flatMap(({ stdout, exitCode, hostKey }) =>
+        device && !Equal.equals(device, hostKey)
+          ? Effect.fail(new InspectionFailed({ reason: "device-identity" }))
+          : Effect.succeed(exitCode === 0 ? stdout : null),
+      ),
       Effect.catchTag("Ssh.SshReadFailed", () => Effect.succeed(null)),
     );
   return Effect.gen(function* () {

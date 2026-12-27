@@ -1,5 +1,5 @@
 import { Effect, Equal, Result, Schema } from "effect";
-import type { JournalWriter, ReviewedOperation } from "../recovery-journal/main";
+import { RecoveryJournal, type JournalWriter } from "../recovery-journal/main";
 import { SettingName, WebOs, type SettingChange, type WebOsDevice } from "../web-os/main";
 import { ChangeFailed, ExecutionFailed, type ExecutionProgress } from "./errors";
 import type { Setting } from "./plan";
@@ -21,38 +21,6 @@ interface Execution {
 
 type ExecutionStep = Omit<Execution, "steps"> & Step;
 
-const recordVerified = Effect.fn("TvProfile.recordVerified")(function* (step: ExecutionStep) {
-  const { writer, setting, action, before, target } = step;
-  const { review, settings } = writer.state;
-  const entry = settings[setting];
-  if (!entry && Schema.is(SettingName)(setting)) return;
-  const nextReview =
-    action === "apply" && review
-      ? {
-          ...review,
-          settings: review.settings.map((operation): ReviewedOperation =>
-            operation.setting === setting
-              ? { ...operation, observation: { status: "available", value: target } }
-              : operation,
-          ),
-        }
-      : review;
-  const pending = entry?.pending;
-  const interruptedApply = pending?.action === "apply" && pending.target === target;
-  yield* writer.save({
-    ...writer.state,
-    review: nextReview,
-    settings: {
-      ...settings,
-      [setting]: {
-        original: entry?.original ?? before,
-        verified: action === "apply" || interruptedApply ? target : (entry?.verified ?? null),
-        pending: null,
-      },
-    },
-  });
-});
-
 export const makeExecution = Effect.gen(function* () {
   const webOs = yield* WebOs;
   const writeFor = (setting: Setting, change: SettingChange) =>
@@ -72,28 +40,11 @@ export const makeExecution = Effect.gen(function* () {
     step: ExecutionStep,
     onStaged: () => void,
   ) {
-    const { writer, device, action, setting, before, target } = step;
+    const { writer, device, setting, before, target } = step;
     const change = { device, before, value: target };
     const write = writeFor(setting, change);
     if (!write) return yield* new ChangeFailed({ reason: "writes-disabled" });
-    const { settings } = writer.state;
-    const previous = settings[setting];
-    const interrupted = previous?.pending;
-    const lastApplied =
-      interrupted?.action === "apply" && interrupted.target === before
-        ? before
-        : (previous?.verified ?? null);
-    yield* writer.save({
-      ...writer.state,
-      settings: {
-        ...settings,
-        [setting]: {
-          original: previous?.original ?? before,
-          verified: lastApplied,
-          pending: { action, before, target },
-        },
-      },
-    });
+    yield* writer.save(RecoveryJournal.changes.stage(writer.state, step));
     onStaged();
     yield* write;
     const verified = yield* observe(device, setting);
@@ -127,7 +78,9 @@ export const makeExecution = Effect.gen(function* () {
             progress.set(setting, "uncertain");
           });
         }
-        yield* recordVerified(step);
+        const state = writer.state;
+        const verified = RecoveryJournal.changes.verify(state, step);
+        if (verified !== state) yield* writer.save(verified);
         progress.set(setting, "verified");
       }).pipe(Effect.result);
       if (Result.isFailure(result)) {

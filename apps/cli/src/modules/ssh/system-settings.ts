@@ -15,6 +15,8 @@ export const systemSettings = {
 
 export type SystemSettingKey = keyof typeof systemSettings;
 
+export type SystemSettingCategory = (typeof systemSettings)[SystemSettingKey]["category"];
+
 export const HostFingerprint = Schema.String.check(Schema.isPattern(/^SHA256:[A-Za-z0-9+/]{43}$/));
 
 export function isSystemSetting(probe: string): probe is SystemSettingKey {
@@ -28,7 +30,14 @@ const settingsCommand =
 
 export function readSystemSetting(setting: SystemSettingKey) {
   const { category, key } = systemSettings[setting];
-  const request = JSON.stringify({ category, keys: [key] });
+  return readSystemSettings(category, [key]);
+}
+
+export function readSystemSettings(
+  category: SystemSettingCategory,
+  keys: readonly SystemSettingKey[],
+) {
+  const request = JSON.stringify({ category, keys });
   return `${settingsCommand}getSystemSettings '${request}'`;
 }
 

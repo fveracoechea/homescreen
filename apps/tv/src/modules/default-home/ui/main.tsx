@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "../../../components/button/button";
 import { Stack } from "../../../components/layout/layout";
 import { Section } from "../../../components/section/section";
+import { Skeleton } from "../../../components/skeleton/skeleton";
 import { Text } from "../../../components/typography/typography";
 import { tvHost } from "../../../runtime";
 import { TvHostError, type HomeInfo } from "../../tv-host/main";
@@ -85,6 +86,19 @@ function Prerequisites(props: PrerequisitesProps) {
 export function Settings() {
   const { data, error, isPending, refetch } = useQuery(homeStatus);
   const open = useMutation(openHomeChooser);
+  const launching = useRef(false);
+
+  function activate() {
+    if (launching.current) return;
+    launching.current = true;
+    open
+      .mutateAsync()
+      .catch(() => {})
+      .finally(() => {
+        launching.current = false;
+      });
+  }
+
   useEffect(
     function refreshStatusWhenReturning() {
       if (tvHost.kind !== "native") return;
@@ -109,7 +123,16 @@ export function Settings() {
             Simulated Home Chooser status
           </Text>
         )}
-        {tvHost.kind !== "unsupported" && isPending && <Text as="p">Checking Home Chooser…</Text>}
+        {tvHost.kind !== "unsupported" && isPending && (
+          <div className="settings-facts" aria-hidden="true">
+            {[0, 1, 2, 3].map((slot) => (
+              <div key={slot}>
+                <Skeleton className="h-5 w-32" />
+                <Skeleton className="h-7 w-48" />
+              </div>
+            ))}
+          </div>
+        )}
         {error && <output>{statusFailure(error)}</output>}
         {!error && data && <Prerequisites info={data} />}
         {tvHost.kind === "native" && (
@@ -118,14 +141,14 @@ export function Settings() {
               variant="secondary"
               data-nav-id="open-home-chooser"
               data-nav-row="default-home"
-              aria-busy={open.isPending}
-              onClick={() => open.mutate()}
+              onClick={activate}
             >
               Open Home Chooser
             </Button>
-            {open.isError && (
-              <output>Could not open Home Chooser. Check that it is installed.</output>
-            )}
+            <output className="block">
+              {open.isPending && "Opening Home Chooser…"}
+              {open.isError && "Could not open Home Chooser. Check that it is installed."}
+            </output>
           </div>
         )}
       </Stack>

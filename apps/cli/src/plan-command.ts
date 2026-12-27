@@ -236,7 +236,7 @@ interface ProfileCommandInput<R> {
     host: string,
     stateDir: Option.Option<string>,
     authorizedDevice?: WebOsDevice,
-  ) => Layer.Layer<TvProfile, never, R>;
+  ) => Layer.Layer<TvProfile, CliError.UserError, R>;
 }
 
 export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
@@ -287,9 +287,7 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
         const profiles = yield* TvProfile;
         const desired = yield* readProfile(profile);
         if (name === "apply") return yield* profiles.apply(desired);
-        const proposed = yield* profiles.plan(desired);
-        yield* profiles.review(proposed);
-        return proposed.report;
+        return yield* profiles.plan(desired);
       });
       return operation.pipe(
         Effect.catch(reportFailure(json)),

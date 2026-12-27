@@ -141,14 +141,12 @@ function persisted(configuration: Evidence<Readonly<Record<string, unknown>>>, i
 }
 
 export const observePreloadSetting = Effect.fn("WebOs.observePreloadSetting")(function* (
-  ssh: SshShape,
-  device: WebOsDevice,
+  reads: ReturnType<typeof preloadInspection>,
   setting: typeof PreloadSettingName.Type,
 ): Effect.fn.Return<typeof SettingObservation.Type, InspectionFailed> {
   const control = preloadSettings.find((entry) => entry.setting === setting);
   if (!control) return unsupported;
   const appId = managedApps[control.target];
-  const reads = preloadInspection(ssh, device);
   const inventory = yield* reads.inventory;
   if (inventory.status !== "available") return inventory;
   if (!inventory.value.has(appId)) return unsupported;

@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { Config, Console, Effect, Layer, Option } from "effect";
-import { Command, Flag } from "effect/cli";
+import { CliError, Command, Flag } from "effect/cli";
 import { inspection } from "./inspection";
 import { RecoveryJournal } from "./modules/recovery-journal/main";
 import { TvProfile } from "./modules/tv-profile/main";
@@ -30,15 +30,21 @@ export function createCommand<R>(
     authorizedDevice?: WebOsDevice,
   ) => {
     const defaultState = Effect.gen(function* () {
-      const override = yield* Config.option(Config.String("HOMESCREEN_STATE_ROOT"));
-      if (Option.isSome(override)) return join(override.value, "recovery");
-      const xdg = yield* Config.option(Config.String("XDG_STATE_HOME"));
+      const override = yield* Config.option(Config.String("HOMESCREEN_STATE_ROOT")).pipe(
+        Effect.orDie,
+      );
+      if (Option.isSome(override)) {
+        if (!isAbsolute(override.value))
+          return yield* new CliError.UserError({ cause: "Use an absolute HOMESCREEN_STATE_ROOT." });
+        return join(override.value, "recovery");
+      }
+      const xdg = yield* Config.option(Config.String("XDG_STATE_HOME")).pipe(Effect.orDie);
       return join(
-        Option.getOrElse(xdg, () => join(homedir(), ".local", "state")),
+        Option.getOrElse(Option.filter(xdg, isAbsolute), () => join(homedir(), ".local", "state")),
         "homescreen",
         "recovery",
       );
-    }).pipe(Effect.orDie);
+    });
     return Layer.unwrap(
       Effect.gen(function* () {
         const path = Option.isSome(directory) ? directory.value : yield* defaultState;

@@ -1,4 +1,13 @@
-import { Effect, Equal, Redacted, Schema, Stream, type Duration, type PlatformError } from "effect";
+import {
+  Effect,
+  Equal,
+  Redacted,
+  Schema,
+  Semaphore,
+  Stream,
+  type Duration,
+  type PlatformError,
+} from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SshReadFailed } from "./errors";
 import type { SshShape } from "./main";
@@ -7,6 +16,7 @@ import {
   HostFingerprint,
   isSystemSetting,
   readSystemSetting,
+  readSystemSettings,
   writeSystemSetting,
   type SystemSettingKey,
 } from "./system-settings";
@@ -60,6 +70,12 @@ export type SshProbe = keyof typeof commands | SystemSettingKey;
 
 const hostKeyProbes = new Set([
   "profileIdentity",
+  "system",
+  "memory",
+  "uptime",
+  "storage",
+  "processes",
+  "runningApps",
   "bootId",
   "installedApps",
   "preloadPolicies",
@@ -174,6 +190,7 @@ export const make = (
 ) =>
   Effect.gen(function* () {
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const connections = yield* Semaphore.make(2);
     const run = Effect.fn("Ssh.run")(
       function* (input: RunInput) {
         const { command, observeHostKey, extendedOutput, pin = [] } = input;
@@ -212,6 +229,7 @@ export const make = (
         duration: timeout,
         orElse: () => Effect.fail(new SshReadFailed({ reason: "timeout" })),
       }),
+      (effect) => connections.withPermit(effect),
     );
     const read = (probe: SshProbe) => {
       const systemSetting = isSystemSetting(probe);
@@ -222,8 +240,10 @@ export const make = (
         extendedOutput: promotionalProbe || probe === "installedApps",
       });
     };
+    const readSettings: NonNullable<SshShape["readSettings"]> = (category, keys) =>
+      run({ command: readSystemSettings(category, keys), observeHostKey: true });
     const fingerprint = authorizedDevice && Redacted.value(authorizedDevice);
-    if (!Schema.is(HostFingerprint)(fingerprint)) return { read } satisfies SshShape;
+    if (!Schema.is(HostFingerprint)(fingerprint)) return { read, readSettings } satisfies SshShape;
     const pin = pinnedHostOptions(fingerprint);
     const write: NonNullable<SshShape["writeSystemSetting"]> = (input) => {
       const { setting, value, device } = input;
@@ -231,5 +251,5 @@ export const make = (
       if (!isSystemSetting(setting) || typeof value !== "boolean") return undefined;
       return run({ command: writeSystemSetting(setting, value), observeHostKey: true, pin });
     };
-    return { read, writeSystemSetting: write } satisfies SshShape;
+    return { read, readSettings, writeSystemSetting: write } satisfies SshShape;
   });

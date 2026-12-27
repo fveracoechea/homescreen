@@ -1,9 +1,9 @@
-import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { mutationOptions, queryOptions as tanstackQueryOptions } from "@tanstack/react-query";
 import { Effect } from "effect";
 import { runtime, tvHost } from "../../../runtime";
 import { TvHost } from "../../tv-host/main";
 
-export const homeStatus = queryOptions({
+export const homeStatus = tanstackQueryOptions({
   queryKey: ["default-home", tvHost.scope],
   queryFn: ({ signal }) =>
     runtime.runPromise(
@@ -11,6 +11,7 @@ export const homeStatus = queryOptions({
       { signal },
     ),
   enabled: tvHost.kind !== "unsupported",
+  staleTime: 5_000,
   networkMode: "always",
   retry: false,
   refetchOnWindowFocus: false,
@@ -26,3 +27,5 @@ export const openHomeChooser = mutationOptions({
   networkMode: "always",
   retry: false,
 });
+
+export const queryOptions = { status: homeStatus };

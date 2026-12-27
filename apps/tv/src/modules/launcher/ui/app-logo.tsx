@@ -1,16 +1,18 @@
 import { useState } from "react";
-import { PinnedApps } from "../pinned-apps/main";
+import { PinnedApps, type CatalogApp } from "../pinned-apps/main";
+import { useAppIcon } from "./app-icons";
 
 interface AppLogoProps {
   appId: string;
   fallback: string;
-  native?: { readonly icon?: string } | undefined;
+  native?: Pick<CatalogApp, "icon"> | undefined;
 }
 
 export function AppLogo(props: AppLogoProps) {
   const { appId, fallback, native } = props;
   const logo = PinnedApps.lookup(appId)?.logo;
-  const src = native ? native.icon : logo && `./media/${logo}`;
+  const icon = useAppIcon(native?.icon);
+  const src = native ? icon : logo && `./media/${logo}`;
   const [failedLogo, setFailedLogo] = useState("");
   return src && src !== failedLogo ? (
     <img

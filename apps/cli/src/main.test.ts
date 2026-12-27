@@ -5,7 +5,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const fakeSsh = `
+import { appendFileSync } from "node:fs";
 const [host, probe] = Bun.argv.slice(-2);
+if (host === "batched-settings")
+  appendFileSync(Bun.env.HOMESCREEN_STATE_ROOT + "/probes.log", probe + "\\n");
 if (!Bun.argv.includes("StrictHostKeyChecking=yes") || !Bun.argv.includes("BatchMode=yes")) {
   process.exit(90);
 }
@@ -17,9 +20,12 @@ if (host === "untrusted") fail("Host key verification failed. private-192.0.2.15
 if (host === "unreachable") fail("ssh: connect to host 192.0.2.15 port 22: Connection refused", 255);
 if (host === "unauthorized") fail("root@192.0.2.15: Permission denied (publickey).", 255);
 
-if (Bun.argv.includes("FingerprintHash=sha256") && host !== "no-fingerprint") {
+const memoryProbe = probe === "exec cat /proc/meminfo";
+if (Bun.argv.includes("FingerprintHash=sha256") && host !== "no-fingerprint" &&
+    !(memoryProbe && host === "missing-metric-key")) {
   const fingerprint =
-    host === "wrong-boot-key" && probe.endsWith("/boot_id")
+    (host === "wrong-boot-key" && probe.endsWith("/boot_id")) ||
+      (memoryProbe && host === "wrong-metric-key")
       ? "AyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
       : "GyuAKqkgJD69AM+DOP6KBBAlw4EVqPGM+IjwgTx5c1k";
   console.error("debug1: Server host key: ssh-ed25519 SHA256:" + fingerprint);
@@ -81,10 +87,10 @@ if (probe === "exec id -u") {
     },
     other: { contentRecommendation: "on" },
   };
-  const { category, keys: [key] } = payload;
-  if (payload.keys.length !== 1 || !Object.hasOwn(known[category] ?? {}, key)) process.exit(92);
+  const { category, keys } = payload;
+  if (keys.length < 1 || keys.some(key => !Object.hasOwn(known[category] ?? {}, key))) process.exit(92);
   const settings = host === "unsupported" ? {} : {
-    [key]: known[category][key],
+    ...Object.fromEntries(keys.map(key => [key, known[category][key]])),
     otherSetting: "private-unmanaged-value",
   };
   console.log(JSON.stringify({ returnValue: true, settings }));
@@ -131,7 +137,7 @@ async function withFakeSsh<T>(run: (directory: string) => Promise<T>) {
   }
 }
 
-async function spawnCli(directory: string, args: ReadonlyArray<string>) {
+async function spawnCli(directory: string, args: ReadonlyArray<string>, stateRoot = directory) {
   const cli = Bun.spawn(
     [
       process.execPath,
@@ -139,7 +145,7 @@ async function spawnCli(directory: string, args: ReadonlyArray<string>) {
       fileURLToPath(new URL("./main.ts", import.meta.url)),
       ...args,
     ],
-    { env: { PATH: directory, HOMESCREEN_STATE_ROOT: directory }, stdout: "pipe", stderr: "pipe" },
+    { env: { PATH: directory, HOMESCREEN_STATE_ROOT: stateRoot }, stdout: "pipe", stderr: "pipe" },
   );
   const [stdout, stderr, exitCode] = await Promise.all([
     cli.stdout.text(),
@@ -152,6 +158,46 @@ async function spawnCli(directory: string, args: ReadonlyArray<string>) {
 function runCommand(...args: ReadonlyArray<string>) {
   return withFakeSsh((directory) => spawnCli(directory, args));
 }
+
+test("restore refuses a relative configured Recovery Journal root", () =>
+  withFakeSsh(async (directory) => {
+    const args = ["restore", "--host", "private-tv", "--dry-run", "--json"];
+    const refused = await spawnCli(directory, args, "relative-state");
+    expect(refused.exitCode).toBe(1);
+    expect(refused.stderr).toContain("Use an absolute HOMESCREEN_STATE_ROOT.");
+    const explicit = await spawnCli(
+      directory,
+      [...args, "--state-dir", join(directory, "explicit")],
+      "relative-state",
+    );
+    expect(explicit.exitCode).toBe(0);
+  }));
+
+test("Plan batches privacy settings by native category", () =>
+  withFakeSsh(async (directory) => {
+    const profile = join(directory, "profile.json");
+    await Bun.write(
+      profile,
+      '{"version":1,"privacy":{"homePromotion":false,"adCookie":false,"livePlus":true}}',
+    );
+    const plan = await spawnCli(directory, [
+      "plan",
+      "--host",
+      "batched-settings",
+      "--profile",
+      profile,
+      "--json",
+    ]);
+    expect(plan.exitCode).toBe(0);
+    expect(JSON.parse(plan.stdout)).toMatchObject({
+      operations: [{ current: true }, { current: true }, { current: false }],
+    });
+    const probes = await Bun.file(join(directory, "probes.log")).text();
+    const settings = probes.split("\n").filter((probe) => probe.includes("/getSystemSettings"));
+    expect(settings).toHaveLength(2);
+    expect(probes).toContain(`{"category":"general","keys":["homePromotion","adCookie"]}`);
+    expect(probes).toContain(`{"category":"option","keys":["livePlus"]}`);
+  }));
 
 test("reboot evidence needs a readable boot ID from the verified SSH host", () =>
   withFakeSsh(async (directory) => {
@@ -247,6 +293,11 @@ test("separate CLI processes persist and compare resource and preload observatio
     expect(JSON.parse(unverified.stdout)).toMatchObject({
       comparison: { status: "incomparable", reasons: ["device-unverified"] },
     });
+    for (const host of ["wrong-metric-key", "missing-metric-key"]) {
+      const refused = await spawnCli(directory, [...args, "--host", host, "--compare", "baseline"]);
+      expect(refused.exitCode).toBe(1);
+      expect(JSON.parse(refused.stdout)).toEqual({ error: "device-identity" });
+    }
   }));
 
 test("the standalone CLI inspects a simulated C3 without exposing identifiers", async () => {

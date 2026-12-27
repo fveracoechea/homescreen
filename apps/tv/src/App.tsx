@@ -19,7 +19,6 @@ import { Navigation } from "./modules/navigation/main";
 import { browserOwnsClick, routeHref } from "./lib/file-history";
 import { webosBack } from "./lib/remote-keys";
 import type { DetailSearch } from "./routes/-detail";
-import { settingsDestination } from "./routes/settings/-destinations";
 
 const shell = tv({
   slots: {
@@ -131,7 +130,7 @@ function ScreenTabs(props: ScreenTabsProps) {
   const { path } = props;
   const activeHref = useRouterState({ select: selectActiveTabHref });
   const home = path === "/";
-  const settings = settingsDestination(path) !== undefined;
+  const settings = Navigation.settings.destination(path) !== undefined;
   const explore = path === "/explore";
   const inputs = path === "/inputs";
   return (
@@ -240,7 +239,7 @@ export function App() {
   });
   const mediaDetails = path.startsWith("/movies/") || path.startsWith("/tv/");
   const home = path === "/";
-  const settings = settingsDestination(path);
+  const settings = Navigation.settings.destination(path);
   const entryFocus = home ? homeEntryFocus : mediaDetails ? detailBack : settings;
 
   return (

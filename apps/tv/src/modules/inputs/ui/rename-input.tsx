@@ -1,32 +1,27 @@
-import {
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Result } from "effect";
 import { Button } from "../../../components/button/button";
 import { Form, Input } from "../../../components/form/form";
 import { webosBack } from "../../../lib/remote-keys";
-import type { InputShortcutProps } from "../../inputs/main";
-import { PinnedApps } from "../pinned-apps/main";
-import { shortcutId } from "../schemas";
-import { editFailureMessage, preferenceWarnings } from "./edit-feedback";
+import { Launcher } from "../../launcher/main";
+import type { HdmiInput } from "../../tv-host/main";
+
+interface InputShortcutProps {
+  input: HdmiInput;
+  name?: string | undefined;
+  canPin: boolean;
+  isFresh(this: void): boolean;
+}
 
 export function InputShortcut(props: InputShortcutProps) {
-  const { input, canPin } = props;
+  const { input, name: pinnedName, canPin, isFresh } = props;
   const { inputId } = input;
-  const store = PinnedApps.favoritesFor(window, false);
-  const { favorites, warning } = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  const pin = favorites.find((item) => "inputId" in item && item.inputId === inputId);
   const candidate = { inputId, name: input.label?.trim() || inputId };
-  const name = pin?.name ?? candidate.name;
-  const id = shortcutId(candidate);
+  const name = pinnedName ?? candidate.name;
+  const id = Launcher.homeOrder.shortcutId(candidate);
+  const store = Launcher.homeOrder.forWindow(window, false);
   const [renaming, setRenaming] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState<{ kind: "error" | "notice"; text: string }>();
   const action = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
 
@@ -40,33 +35,37 @@ export function InputShortcut(props: InputShortcutProps) {
   );
 
   function activate() {
-    setError("");
-    if (pin) {
+    setFeedback(undefined);
+    if (pinnedName !== undefined) {
       setRenaming(!renaming);
       return;
     }
+    if (!isFresh()) return;
     const result = store.add(candidate);
     if (Result.isFailure(result)) {
-      setError(editFailureMessage(result.failure));
+      setFeedback({ kind: "error", text: Launcher.editFeedback.message(result.failure) });
       return;
     }
-    setNotice(`${name} pinned to Home.`);
+    setFeedback({ kind: "notice", text: `${name} pinned to Home.` });
   }
 
   function complete(nextName?: string) {
-    if (nextName !== undefined) {
+    if (nextName === undefined) {
+      setFeedback(undefined);
+    } else {
       const result = store.renameInput({ inputId, name: nextName });
       if (Result.isFailure(result)) {
-        setError(
-          result.failure._tag === "InvalidFavorite"
-            ? "Display name must be 1–80 characters without control characters."
-            : editFailureMessage(result.failure),
-        );
+        setFeedback({
+          kind: "error",
+          text:
+            result.failure._tag === "InvalidFavorite"
+              ? "Display name must be 1–80 characters without control characters."
+              : Launcher.editFeedback.message(result.failure),
+        });
         return;
       }
-      setNotice("HDMI shortcut renamed.");
+      setFeedback({ kind: "notice", text: "HDMI shortcut renamed." });
     }
-    setError("");
     restoreFocus.current = true;
     setRenaming(false);
   }
@@ -79,28 +78,20 @@ export function InputShortcut(props: InputShortcutProps) {
         size="small"
         data-nav-id={JSON.stringify([id, "input-shortcut"])}
         data-nav-row={`input-${inputId}-shortcut`}
-        aria-label={`${pin ? "Rename" : "Pin"} ${name}`}
-        aria-expanded={pin ? renaming : undefined}
-        disabled={!pin && !canPin}
+        aria-label={`${pinnedName === undefined ? "Pin" : "Rename"} ${name}`}
+        aria-expanded={pinnedName === undefined ? undefined : renaming}
+        disabled={pinnedName === undefined && !canPin}
         onClick={activate}
       >
-        {pin ? `Rename ${name}` : "Pin to Home"}
+        {pinnedName === undefined ? "Pin to Home" : `Rename ${name}`}
       </Button>
-      {pin && renaming && <RenameInput id={id} name={name} complete={complete} />}
-      {error && <p role="alert">{error}</p>}
-      <ShortcutNotice notice={notice} writeFailed={warning === "WriteFailed"} />
+      {pinnedName !== undefined && renaming && (
+        <RenameInput id={id} name={name} complete={complete} />
+      )}
+      {feedback?.kind === "error" && <p role="alert">{feedback.text}</p>}
+      {feedback?.kind === "notice" && <output>{feedback.text}</output>}
     </div>
   );
-}
-
-interface ShortcutNoticeProps {
-  notice: string;
-  writeFailed: boolean;
-}
-
-function ShortcutNotice(props: ShortcutNoticeProps) {
-  const message = props.writeFailed ? preferenceWarnings.WriteFailed : props.notice;
-  return message ? <output>{message}</output> : null;
 }
 
 interface RenameInputProps {

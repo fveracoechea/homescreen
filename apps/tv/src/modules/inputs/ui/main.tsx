@@ -1,12 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Cable } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, type ComponentType } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { Button } from "../../../components/button/button";
 import { Inline, Stack } from "../../../components/layout/layout";
+import { Skeleton } from "../../../components/skeleton/skeleton";
 import { Text } from "../../../components/typography/typography";
 import { tvHost } from "../../../runtime";
+import { HdmiDiscovery } from "../../hdmi-discovery/main";
+import { Launcher } from "../../launcher/main";
 import { TvHostError, type HdmiInput } from "../../tv-host/main";
-import { discoveredInputs, selectInput, type Selection } from "../query-options/main";
+import { selectInput, type Selection } from "../query-options/main";
+import { InputShortcut } from "./rename-input";
 
 const pickerId = "inputs-native-picker";
 
@@ -56,94 +60,75 @@ function connectionLabel(connected: HdmiInput["connected"]) {
 
 interface InputListProps {
   inputs: readonly HdmiInput[];
-  ShortcutActions?: ComponentType<InputShortcutProps> | undefined;
-  canPin: boolean;
+  fresh: boolean;
+  isFresh(this: void): boolean;
   onSelect: (input: HdmiInput) => void;
 }
 
-export interface InputShortcutProps {
-  input: HdmiInput;
-  canPin: boolean;
-}
-
 function InputList(props: InputListProps) {
-  const { inputs, ShortcutActions, canPin, onSelect } = props;
+  const { inputs, fresh, isFresh, onSelect } = props;
+  const native = tvHost.kind === "native";
+  const store = Launcher.homeOrder.forWindow(window, !native);
+  const { favorites, warning } = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const names = new Map(
+    favorites.flatMap((item) => ("inputId" in item ? [[item.inputId, item.name] as const] : [])),
+  );
   return (
-    <ul className="flex max-w-4xl list-none flex-col gap-3">
-      {inputs.map((input, index) => {
-        const id = `input-${input.inputId}`;
-        return (
-          <li key={id} className="grid gap-2">
-            <Button
-              variant="secondary"
-              className="w-full justify-start py-5 text-left"
-              data-nav-id={id}
-              data-nav-row={id}
-              data-nav-item={id}
-              data-nav-fallback={index === 0 ? "content" : undefined}
-              aria-current={input.activate === true ? "true" : undefined}
-              onClick={() => onSelect(input)}
-            >
-              <Cable aria-hidden="true" className="size-7 shrink-0" />
-              <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-                <span className="wrap-anywhere">{label(input)}</span>
-                <span className="flex flex-wrap gap-x-4 gap-y-2 text-[var(--color-muted)]">
-                  <span>{connectionLabel(input.connected)}</span>
-                  <span>{signalLabel(input.signal)}</span>
-                  {input.activate === true && <span>In use</span>}
-                  {input.activate === false && <span>Not in use</span>}
+    <>
+      <ul className="flex max-w-4xl list-none flex-col gap-3">
+        {inputs.map((input, index) => {
+          const id = `input-${input.inputId}`;
+          return (
+            <li key={id} className="grid gap-2">
+              <Button
+                variant="secondary"
+                className="w-full justify-start py-5 text-left"
+                data-nav-id={id}
+                data-nav-row={id}
+                data-nav-item={id}
+                data-nav-fallback={index === 0 ? "content" : undefined}
+                aria-current={input.activate === true ? "true" : undefined}
+                disabled={!fresh}
+                onClick={() => onSelect(input)}
+              >
+                <Cable aria-hidden="true" className="size-7 shrink-0" />
+                <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+                  <span className="wrap-anywhere">{label(input)}</span>
+                  <span className="flex flex-wrap gap-x-4 gap-y-2 text-[var(--color-muted)]">
+                    <span>{connectionLabel(input.connected)}</span>
+                    <span>{signalLabel(input.signal)}</span>
+                    {input.activate === true && <span>In use</span>}
+                    {input.activate === false && <span>Not in use</span>}
+                  </span>
                 </span>
-              </span>
-            </Button>
-            {ShortcutActions && <ShortcutActions input={input} canPin={canPin} />}
-          </li>
-        );
-      })}
-    </ul>
+              </Button>
+              {native && (
+                <InputShortcut
+                  input={input}
+                  name={names.get(input.inputId)}
+                  canPin={fresh}
+                  isFresh={isFresh}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {native && warning === "WriteFailed" && (
+        <output>{Launcher.editFeedback.warnings.WriteFailed}</output>
+      )}
+    </>
   );
-}
-
-export function useInputDiscovery(enabled = true) {
-  const active = enabled && tvHost.kind !== "unsupported";
-  const query = useQuery({ ...discoveredInputs, enabled: active, gcTime: 0 });
-  const client = useQueryClient();
-  useEffect(
-    function refreshInputsOnVisibleReturn() {
-      if (!active || tvHost.kind !== "native") return;
-      const filter = { queryKey: discoveredInputs.queryKey };
-      let wasHidden = document.hidden;
-
-      function refresh() {
-        client.resetQueries(filter).catch(() => {});
-      }
-
-      function onVisibility() {
-        const hidden = document.hidden;
-        if (hidden) client.cancelQueries(filter).catch(() => {});
-        else if (wasHidden) refresh();
-        wasHidden = hidden;
-      }
-
-      document.addEventListener("visibilitychange", onVisibility);
-      document.addEventListener("webOSRelaunch", refresh);
-      return () => {
-        document.removeEventListener("visibilitychange", onVisibility);
-        document.removeEventListener("webOSRelaunch", refresh);
-        client.cancelQueries(filter).catch(() => {});
-      };
-    },
-    [active, client],
-  );
-  return query;
 }
 
 interface DiscoveryStatusProps {
-  error: Error | null;
+  error: Error | undefined;
   inputs: readonly HdmiInput[] | undefined;
+  fresh: boolean;
 }
 
 function DiscoveryStatus(props: DiscoveryStatusProps) {
-  const { error, inputs } = props;
+  const { error, inputs, fresh } = props;
   if (tvHost.kind === "unsupported")
     return <Text as="p">HDMI discovery is available on a supported webOS TV.</Text>;
   if (error)
@@ -153,18 +138,21 @@ function DiscoveryStatus(props: DiscoveryStatusProps) {
         {discoveryError(error)}
       </output>
     );
-  if (!inputs) return <Text as="p">Checking HDMI inputs…</Text>;
+  if (!inputs)
+    return (
+      <Stack space="tight" className="max-w-4xl">
+        <output>Checking HDMI inputs…</output>
+        <Skeleton className="h-20" />
+        <Skeleton className="h-20" />
+      </Stack>
+    );
+  if (!fresh) return <output>Refreshing HDMI inputs…</output>;
   if (inputs.length === 0) return <Text as="p">The TV reported no HDMI inputs.</Text>;
   return null;
 }
 
-interface ViewProps {
-  ShortcutActions?: ComponentType<InputShortcutProps>;
-}
-
-export function View(props: ViewProps) {
-  const { ShortcutActions } = props;
-  const { data: inputs, error, refetch } = useInputDiscovery();
+export function View() {
+  const { inputs, error, fresh, refresh, getSnapshot } = HdmiDiscovery.useDiscovery();
   const { mutation, select } = useSelectInput();
   const picker = useRef<HTMLButtonElement | null>(null);
   const lastFocused = useRef<HTMLElement | undefined>(undefined);
@@ -172,15 +160,19 @@ export function View(props: ViewProps) {
   useLayoutEffect(
     function restoreInputFocus() {
       const button = lastFocused.current;
-      if (button && document.activeElement === document.body) {
-        if (button.isConnected) button.focus({ preventScroll: true });
+      if (
+        button &&
+        (document.activeElement === document.body || document.activeElement === button)
+      ) {
+        if (button.isConnected && !button.matches(":disabled"))
+          button.focus({ preventScroll: true });
         else {
           picker.current?.focus({ preventScroll: true });
           lastFocused.current = undefined;
         }
       }
     },
-    [inputs],
+    [inputs, fresh],
   );
 
   return (
@@ -189,17 +181,22 @@ export function View(props: ViewProps) {
         lastFocused.current = event.currentTarget.querySelector<HTMLElement>(":focus") ?? undefined;
       }}
       onBlurCapture={(event) => {
-        if (event.relatedTarget) lastFocused.current = undefined;
+        if (event.relatedTarget && event.relatedTarget !== document.body)
+          lastFocused.current = undefined;
       }}
     >
       {tvHost.kind === "demo" && <Text as="p">Simulated HDMI inputs</Text>}
-      <DiscoveryStatus error={error} inputs={inputs} />
+      <DiscoveryStatus error={error} inputs={inputs} fresh={fresh} />
       {inputs && (
         <InputList
           inputs={inputs}
-          ShortcutActions={tvHost.kind === "native" ? ShortcutActions : undefined}
-          canPin={error === null}
-          onSelect={(input) => select({ kind: "input", input })}
+          fresh={fresh}
+          isFresh={() => getSnapshot().fresh}
+          onSelect={({ inputId }) => {
+            const current = getSnapshot();
+            const input = current.fresh && current.inputs?.find((row) => row.inputId === inputId);
+            if (input) select({ kind: "input", input });
+          }}
         />
       )}
       {tvHost.kind === "native" && (
@@ -218,9 +215,7 @@ export function View(props: ViewProps) {
             variant="ghost"
             data-nav-id="inputs-refresh"
             data-nav-row="inputs-actions"
-            onClick={() => {
-              refetch().catch(() => {});
-            }}
+            onClick={refresh}
           >
             Refresh inputs
           </Button>

@@ -122,11 +122,17 @@ test("Inputs updates from webOS, keeps focus usable, and refreshes on return", a
     expect(subscriptions).toHaveLength(2);
     await snapshot(1, [{ ...deck, signal: true, activate: true }]);
     await waitForRender(() => expect(button("Deck").textContent).toContain("In use"));
+    const pin = button("Pin to Home");
+    pin.focus();
     await act(async () => {
       subscriptions[1]?.('{"returnValue":false,"errorCode":"noPermission"}');
     });
     await waitForRender(() => expect(root.textContent).toContain("Could not refresh HDMI inputs"));
-    expect(button("Deck")).toBeDefined();
+    expect(document.activeElement).toBe(button("Open TV input picker"));
+    expect(pin.disabled).toBe(true);
+    expect(button("Deck").disabled).toBe(true);
+    await act(async () => button("Deck").click());
+    expect(launches).toHaveLength(1);
     await act(async () => {
       button("Open TV input picker").click();
     });

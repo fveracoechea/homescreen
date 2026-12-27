@@ -82,25 +82,41 @@ test("Inputs pins a console into Home order and Home opens it using current disc
     await act(async () =>
       view.render(
         <QueryClientProvider client={queryClient}>
-          <Inputs.UI.View ShortcutActions={Launcher.UI.InputShortcut} />
+          <Inputs.UI.View />
         </QueryClientProvider>,
       ),
     );
     await act(async () => Bun.sleep(10));
     await click('[aria-label="Pin Console"]');
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Rename Console");
+    await click('[aria-label="Rename Console"]');
+    const draft = root.querySelector<HTMLInputElement>('[aria-label="Display name"]');
+    if (!draft) throw new Error("Missing HDMI rename field");
+    draft.value = "Game console";
+    await act(async () => browser.document.dispatchEvent(new browser.Event("webOSRelaunch")));
+    expect(document.activeElement).toBe(draft);
+    expect(draft.value).toBe("Game console");
+    await click('button[type="submit"]');
+    expect(root.textContent).toContain("HDMI shortcut renamed.");
+    await click('[aria-label="Rename Game console"]');
+    const next = root.querySelector<HTMLInputElement>('[aria-label="Display name"]');
+    if (!next) throw new Error("Missing HDMI rename field");
+    next.value = "";
+    await click('button[type="submit"]');
+    expect(root.textContent).toContain("Display name must be 1–80 characters");
+    expect(root.textContent).not.toContain("HDMI shortcut renamed.");
     await render();
-    expect(names()).toEqual(["My Moonlight", "Console"]);
+    expect(names()).toEqual(["My Moonlight", "Game console"]);
     expect(root.querySelector('[aria-label="Pin Console"]')).toBeNull();
-    await click('[aria-label="Move Console earlier"]');
-    expect(names()).toEqual(["Console", "My Moonlight"]);
+    await click('[aria-label="Move Game console earlier"]');
+    expect(names()).toEqual(["Game console", "My Moonlight"]);
     await act(async () => view.unmount());
     view = createRoot(root);
     await render();
-    expect(names()).toEqual(["Console", "My Moonlight"]);
+    expect(names()).toEqual(["Game console", "My Moonlight"]);
     await render(false);
     await act(async () => Bun.sleep(10));
-    const tile = root.querySelector<HTMLButtonElement>('[aria-label="Open Console"]');
+    const tile = root.querySelector<HTMLButtonElement>('[aria-label="Open Game console"]');
     expect(tile).not.toBeNull();
     tile?.focus();
     await act(async () => {
@@ -108,7 +124,7 @@ test("Inputs pins a console into Home order and Home opens it using current disc
       await Bun.sleep(10);
     });
     expect(root.textContent).toContain("HDMI input disconnected");
-    await click('[aria-label="Open Console"]');
+    await click('[aria-label="Open Game console"]');
     expect(launches).toEqual([]);
     expect(document.activeElement).toBe(tile);
     await act(async () => {
@@ -127,7 +143,7 @@ test("Inputs pins a console into Home order and Home opens it using current disc
       ]);
       await Bun.sleep(10);
     });
-    await click('[aria-label="Open Console"]');
+    await click('[aria-label="Open Game console"]');
     expect(launches).toEqual([
       { id: "com.webos.app.hdmi.new", params: { id: "uniqueId", value: "52" } },
     ]);
@@ -137,11 +153,11 @@ test("Inputs pins a console into Home order and Home opens it using current disc
       await Bun.sleep(10);
     });
     expect(root.textContent).toContain("HDMI input unavailable");
-    await click('[aria-label="Open Console"]');
+    await click('[aria-label="Open Game console"]');
     expect(launches).toHaveLength(1);
     expect(browser.localStorage.getItem(key)).toBe(saved);
     await render();
-    await click('[aria-label="Unpin Console"]');
+    await click('[aria-label="Unpin Game console"]');
     expect(names()).toEqual(["My Moonlight"]);
   } finally {
     await act(async () => view.unmount());

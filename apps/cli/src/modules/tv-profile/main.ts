@@ -2,7 +2,7 @@ import { Context, Effect, Layer } from "effect";
 import { WebOs, type InspectionFailed, type WebOsInspection } from "../web-os/main";
 import { makeRecovery } from "./recovery";
 
-export type { Plan, PlanReport } from "./plan";
+export type { PlanReport } from "./plan";
 
 export { ChangeFailed, ExecutionFailed, ProfileInputFailed, type ExecutionCause } from "./errors";
 

@@ -1,5 +1,7 @@
 import { resolve } from "node:path";
 import { build } from "vite";
+import appInfo from "../../../../apps/tv/webos/appinfo.json";
+import release from "../../../../package.json";
 import { StaticMedia } from "./static-media";
 import { tvConfig, tvEntry, tvRoot } from "./vite-config";
 
@@ -55,7 +57,10 @@ export async function buildDesktop(
   if (gzipBytes > gzipBudget)
     throw new Error(`TV main.js is ${gzipBytes} bytes gzipped; budget is ${gzipBudget} bytes`);
   await Bun.write(`${directory}/index.html`, Bun.file(`${tvRoot}/index.html`));
-  await Bun.write(`${directory}/appinfo.json`, Bun.file(`${tvRoot}/webos/appinfo.json`));
+  await Bun.write(
+    `${directory}/appinfo.json`,
+    `${JSON.stringify({ ...appInfo, version: release.version }, null, 2)}\n`,
+  );
   await Bun.write(`${directory}/icon.png`, Bun.file(`${tvRoot}/webos/icon.png`));
   await StaticMedia.copy(directory);
 }

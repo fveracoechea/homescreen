@@ -1,3 +1,4 @@
+import { ButtonLink } from "../../../components/button/button";
 import { Icon } from "../../../components/icon/icon";
 import { Text } from "../../../components/typography/typography";
 import { nordWallpapers } from "../../../design-tokens/theme";
@@ -36,18 +37,19 @@ export function Credits() {
         <ul data-slot="wallpaper-credits" className="settings-photo-credits">
           {nordWallpapers.map(({ source, title, author }, index) => (
             <li key={source}>
-              <a
+              <ButtonLink
                 className="settings-credit-link"
+                size="small"
+                variant="ghost"
                 href={source}
                 target="_blank"
                 rel="noreferrer"
                 data-nav-id={`wallpaper-credit-${index}`}
                 data-nav-row={`wallpaper-credit-${index}`}
-                data-focus-ring=""
               >
                 <span>{title}</span>
                 <Icon name="external" />
-              </a>
+              </ButtonLink>
               <Text as="span" size="caption" tone="muted">
                 {author}
               </Text>
@@ -60,18 +62,19 @@ export function Credits() {
           Weather
         </Text>
         <div className="settings-credit-details">
-          <a
+          <ButtonLink
             className="settings-credit-link"
+            size="small"
+            variant="ghost"
             href="https://open-meteo.com/en/licence"
             target="_blank"
             rel="noreferrer"
             data-nav-id="weather-credit"
             data-nav-row="weather-credit"
-            data-focus-ring=""
           >
             <span>Open-Meteo (CC BY 4.0)</span>
             <Icon name="external" />
-          </a>
+          </ButtonLink>
           <Text as="p" size="caption" tone="muted">
             Homescreen rounds temperatures and shows selected hours.
           </Text>

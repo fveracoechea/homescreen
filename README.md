@@ -203,12 +203,15 @@ Keep keys and other secrets out of Nix expressions and the TV Profile.
 manage() { sudo -u homescreen-manager -H -- /run/current-system/sw/bin/homescreen "$@"; }
 manage doctor
 manage plan
-# Review the Plan before requesting an apply.
-manage apply
+# Run only in an owner-approved rehearsal, after reviewing the Plan.
+manage apply --authorize-native-writes "$APPROVED_TV_FINGERPRINT"
 manage status
 ```
 
-The production CLI still gates TV writes pending owner-approved rehearsal.
+The CLI refuses native writes by default. For an owner-approved rehearsal, set
+`APPROVED_TV_FINGERPRINT` to the independently verified OpenSSH `SHA256:...` host fingerprint.
+Authorization covers supported reversible settings; it does not enable writers for promotional
+app lists, preloading, or firmware host mappings.
 See the [reboot persistence procedure](docs/research/lg-c3-performance-procedure.md#verify-reboot-persistence)
 for recording a pre-reboot baseline, checking Drift, and reapplying explicitly.
 Use `manage plan --profile /absolute/path/profile.json` to preview a private standalone profile readable by the manager.
@@ -226,7 +229,8 @@ manage recovery export --output /var/lib/homescreen/backups/original.json
 manage restore --dry-run --from /var/lib/homescreen/backups/original.json
 ```
 
-For an authorized restoration, omit `--dry-run` once the write gate allows it.
+For an owner-approved restoration, review the dry run, then run
+`manage restore --from /var/lib/homescreen/backups/original.json --authorize-native-writes "$APPROVED_TV_FINGERPRINT"`.
 Restore the previous Default Home separately in Home Chooser.
 
 ## TV build mode
@@ -271,7 +275,7 @@ Open Home Chooser from the TV's app launcher and note the currently selected Def
 Before switching, rehearse opening Home Chooser without relying on Homescreen: try an LG Quick Access remote shortcut for Home Chooser from another app if the TV offers it.
 An independent fallback is `ares-launch --device <configured-device> org.webosbrew.homechooser` from an authorized computer.
 In Home Chooser, choose **Homescreen** and confirm. To restore the previous Default Home, open Home Chooser and select the choice you recorded (usually **LG Home**); then press Home to verify it.
-From Homescreen's **Settings → Default Home**, **Open Home Chooser** opens the same chooser, and the panel reports its API level, root service, permission and current selection.
+From Homescreen's **Settings → TV → Default Home**, **Open Home Chooser** opens the same chooser, and the panel reports its API level, root service, permission and current selection.
 
 The app selects native integration when `PalmSystem` and `WebOSServiceBridge` (or `PalmServiceBridge`) are available.
 Development browsers show an explicit simulation; `mode="runtime"` rejects unsupported browsers instead.

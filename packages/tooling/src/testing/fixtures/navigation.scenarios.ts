@@ -131,13 +131,15 @@ export async function assertDefaultHomeSettings(view: Bun.WebView) {
       window.PalmSystem = {};
       window.homeChooserReply = { returnValue: true, apiVersion: 3, root: true,
         permitted: true, isSelectedHome: false };
+      window.launchAttempts = 0;
       window.WebOSServiceBridge = class {
         call(uri, payload) {
           if (uri === 'luna://org.webosbrew.homechooser.service/getInfo' && payload === '{}')
             this.onservicecallback(JSON.stringify(window.homeChooserReply));
           if (uri === 'luna://com.webos.applicationManager/launch') {
             window.openedApp = JSON.parse(payload);
-            this.onservicecallback('{"returnValue":true}');
+            window.launchAttempts++;
+            window.replyToLaunch = this.onservicecallback;
           }
         }
         cancel() {}
@@ -156,6 +158,15 @@ export async function assertDefaultHomeSettings(view: Bun.WebView) {
   await focused(view, "open-home-chooser");
   await view.press("Enter");
   await waitFor(view, "window.openedApp");
+  await focused(view, "open-home-chooser");
+  await view.press("Enter");
+  expect(await view.evaluate("window.launchAttempts")).toBe(1);
+  await view.evaluate("window.replyToLaunch(JSON.stringify({ returnValue: false }))");
+  await waitFor(view, `${panel}.textContent.includes('Could not open Home Chooser')`);
+  await focused(view, "open-home-chooser");
+  await view.press("Enter");
+  await waitFor(view, "window.launchAttempts === 2");
+  await view.evaluate("window.replyToLaunch(JSON.stringify({ returnValue: true }))");
   expect(await view.evaluate("window.openedApp")).toEqual({ id: "org.webosbrew.homechooser" });
 
   await view.evaluate(`(() => {
@@ -905,11 +916,16 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   const beforeSearch = await view.evaluate("window.navigationProbe.commits");
   await view.type("abcdef");
   await waitFor(view, `window.navigationProbe.commits > ${String(beforeSearch)}`);
+  await waitFor(
+    view,
+    "document.querySelector('#app-picker').textContent.includes('No apps match your search.')",
+  );
   await view.press("ArrowLeft");
   expect(await view.evaluate("document.activeElement.selectionStart")).toBe(5);
   await view.press("ArrowUp");
   await focused(view, "add-apps");
   await view.press("ArrowDown");
+  await focused(view, "app-search");
   await view.press("Enter");
   await focused(view, "app-search");
   expect(await view.evaluate("document.querySelector('#app-search').value")).toBe("abcdef");
@@ -918,6 +934,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await focused(view, "clear-app-search");
   await view.press("Enter");
   await focused(view, "app-search");
+  await waitFor(view, `document.querySelector('[aria-label="Pin Aurora"]') !== null`);
   await view.press("Enter");
   await focused(view, JSON.stringify(["com.aurora.gamestream", "pin"]));
   await seed(view, 1);

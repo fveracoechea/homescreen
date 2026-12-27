@@ -19,8 +19,11 @@ The CLI recognizes only the exact native string values `on` and `off`.
 
 On an authorized TV, `homescreen plan --profile apps/cli/examples/conservative-privacy.json` and
 `homescreen status` are read-only on the device. `homescreen restore --dry-run` previews recovery.
-Production setting writes remain disabled pending an owner-approved rehearsal. Simulated CLI tests
-cover `apply`, Drift detection and restoration of the first originals.
+Production setting writes are refused by default. For an owner-approved rehearsal, review a fresh
+Plan and pass `--authorize-native-writes "$APPROVED_TV_FINGERPRINT"` to `apply` or `restore`, using
+the independently verified OpenSSH host fingerprint. Authorization cannot expose a setter for
+hands-free voice. Simulated CLI tests cover `apply`, Drift detection and restoration of the first
+originals.
 
 ## Voice fallback and physical check
 

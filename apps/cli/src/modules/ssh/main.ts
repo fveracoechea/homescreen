@@ -2,7 +2,12 @@ import { Context, Effect, Layer, type Duration, type Redacted } from "effect";
 import type { SshReadFailed } from "./errors";
 import { make, type SshProbe, type SshReply } from "./make";
 import { promotionalListDirectories, type PromotionalListEdit } from "./promotional-apps";
-import { HostFingerprint, systemSettings, type SystemSettingKey } from "./system-settings";
+import {
+  HostFingerprint,
+  systemSettings,
+  type SystemSettingCategory,
+  type SystemSettingKey,
+} from "./system-settings";
 
 export { SshReadFailed } from "./errors";
 
@@ -20,6 +25,10 @@ export interface WriteSystemSettingInput {
 
 export interface SshShape {
   readonly read: (probe: SshProbe) => Effect.Effect<SshReply, SshReadFailed>;
+  readonly readSettings?: (
+    category: SystemSettingCategory,
+    keys: readonly SystemSettingKey[],
+  ) => Effect.Effect<SshReply, SshReadFailed>;
   readonly writeSystemSetting?: (
     input: WriteSystemSettingInput,
   ) => Effect.Effect<SshReply, SshReadFailed> | undefined;

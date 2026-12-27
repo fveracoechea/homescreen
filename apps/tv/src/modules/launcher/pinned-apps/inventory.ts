@@ -15,9 +15,9 @@ export type InventoryState =
   | { availability: "preview"; apps: readonly Favorite[] }
   | (NativeCatalog & { availability: "available" | "refreshing" | "limited" })
   | (NativeCatalog & { availability: "stale"; failure: InventoryFailure })
-  | { availability: "loading" | "error" };
+  | { availability: "loading" | "error" | "timeout" };
 
-export type InventoryFailure = "denied" | "unconfigured" | "unsupported" | "error";
+export type InventoryFailure = "denied" | "unconfigured" | "unsupported" | "error" | "timeout";
 
 interface AvailableInput {
   inventory: InventoryState;
@@ -34,8 +34,11 @@ export const Inventory = {
     apps: catalogApps.map(({ name, appId }) => ({ name, appId })),
   } satisfies InventoryState,
   available(input: AvailableInput) {
+    return Inventory.canBrowse(input.inventory) ? Inventory.candidates(input) : [];
+  },
+  candidates(input: AvailableInput) {
     const { inventory, favorites, search } = input;
-    if (inventory.availability !== "available" && inventory.availability !== "preview") return [];
+    if (!("apps" in inventory) || inventory.availability === "limited") return [];
     const identity = (appId: string) =>
       inventory.availability === "preview" ? (catalogByTarget.get(appId)?.appId ?? appId) : appId;
     const pinned = new Set(favorites.map((app) => identity(shortcutId(app))));
@@ -68,6 +71,8 @@ export const Inventory = {
         return "Reading TV apps…";
       case "error":
         return "TV apps could not be read. No new apps can be pinned.";
+      case "timeout":
+        return "The TV app list timed out. No new apps can be pinned.";
       case "available":
         return "TV app list. Pinning only saves a shortcut; it does not launch an app.";
       case "limited":

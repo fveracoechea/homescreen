@@ -47,6 +47,25 @@ test("rejects a type import from a sibling module's private file", async () => {
   expect(result.exitCode).toBe(1);
 });
 
+test.each([
+  ["apps/cli/src/main.ts", "../../tv/src/main.tsx", "Keep the CLI runtime isolated"],
+  ["apps/cli/src/main.ts", "../../server/src/main.ts", "Keep the CLI runtime isolated"],
+  ["apps/server/src/main.ts", "../../cli/src/main.ts", "Keep the CLI runtime isolated"],
+  ["apps/tv/src/main.tsx", "../../cli/src/main.ts", "The TV cannot depend on apps/cli/"],
+])("rejects an isolated runtime import from %s to %s", async (file, target, message) => {
+  const result = await lint(file, `export { secret } from '${target}';`);
+  expect(result.exitCode).toBe(1);
+  expect(result.output).toContain(message);
+});
+
+test("allows CLI imports from the public contracts workspace", async () => {
+  const result = await lint(
+    "apps/cli/src/main.ts",
+    'export type { Contract } from "../../../packages/contracts/src/media/main.ts";',
+  );
+  expect(result.exitCode).toBe(0);
+});
+
 test("rejects a private re-export through a TypeScript path alias", async () => {
   const result = await lint(
     "apps/server/src/modules/media-catalog/main.ts",

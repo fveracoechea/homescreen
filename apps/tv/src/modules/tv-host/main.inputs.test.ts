@@ -74,12 +74,14 @@ test("Home Chooser snapshots keep input identity and launch parameters separate"
 });
 
 test.each([
-  [1, undefined, "HomeChooserApiUnsupported"],
-  [2, "noPermission", "RequestDenied"],
-  [2, "timeout", "TimedOut"],
+  [1, true, true, undefined, "HomeChooserApiUnsupported"],
+  [2, false, true, undefined, "RequestDenied"],
+  [2, true, false, undefined, "RequestDenied"],
+  [2, true, true, "noPermission", "RequestDenied"],
+  [2, true, true, "timeout", "TimedOut"],
 ] as const)(
-  "input discovery at level %s with response %s reports %s",
-  async (level, code, reason) => {
+  "input discovery at level %s with root %s, permission %s and response %s reports %s",
+  async (level, root, permitted, code, reason) => {
     const calls: string[] = [];
     class Bridge {
       onservicecallback = (_reply: string) => {};
@@ -88,7 +90,7 @@ test.each([
         this.onservicecallback(
           JSON.stringify(
             uri === `${chooser}/getInfo`
-              ? { returnValue: true, apiVersion: level, root: true, permitted: true }
+              ? { returnValue: true, apiVersion: level, root, permitted }
               : { returnValue: false, errorCode: code },
           ),
         );
@@ -104,7 +106,7 @@ test.each([
     });
     expect(failure.reason).toBe(reason);
     expect(calls).toEqual(
-      level < 2 ? [`${chooser}/getInfo`] : [`${chooser}/getInfo`, `${chooser}/listInputs`],
+      code === undefined ? [`${chooser}/getInfo`] : [`${chooser}/getInfo`, `${chooser}/listInputs`],
     );
   },
 );

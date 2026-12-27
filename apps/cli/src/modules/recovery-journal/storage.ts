@@ -105,13 +105,15 @@ interface StoredJournal {
   readonly decoded: JournalState & { readonly identity: string };
 }
 
-async function readJournal(path: string): Promise<StoredJournal | undefined> {
-  const data = await readFile(path, "invalid-journal");
+const readJournal = Effect.fnUntraced(function* (
+  path: string,
+): Effect.fn.Return<StoredJournal | undefined, JournalFailed> {
+  const data = yield* storage(() => readFile(path, "invalid-journal"));
   if (data === undefined) return undefined;
   const decoded = Schema.decodeOption(JournalFile)(data, strict);
   if (Option.isSome(decoded)) return { data, decoded: decoded.value };
   const legacy = Schema.decodeOption(LegacyFile)(data, strict);
-  if (Option.isNone(legacy)) throw new JournalFailed({ reason: "invalid-journal" });
+  if (Option.isNone(legacy)) return yield* new JournalFailed({ reason: "invalid-journal" });
   const { identity, homePromotion } = legacy.value;
   return {
     data,
@@ -121,27 +123,27 @@ async function readJournal(path: string): Promise<StoredJournal | undefined> {
       settings: homePromotion ? { promotions: homePromotion } : {},
     },
   };
-}
+});
 
 export function make(directoryPath: string) {
   const path = resolve(directoryPath);
   const journal = join(path, journalName);
   const backup = join(path, backupName);
 
-  async function load(device: Redacted.Redacted<string>) {
+  const load = Effect.fnUntraced(function* (device: Redacted.Redacted<string>) {
     const identity = Redacted.value(device);
-    const previous = await readJournal(backup);
-    const current = await readJournal(journal);
-    if (previous && !current) throw new JournalFailed({ reason: "invalid-journal" });
+    const previous = yield* readJournal(backup);
+    const current = yield* readJournal(journal);
+    if (previous && !current) return yield* new JournalFailed({ reason: "invalid-journal" });
     if ([previous, current].some((file) => file && file.decoded.identity !== identity))
-      throw new JournalFailed({ reason: "wrong-device" });
+      return yield* new JournalFailed({ reason: "wrong-device" });
     for (const setting of recoverySettingNames(previous?.decoded.settings ?? {})) {
       const original = previous?.decoded.settings[setting]?.original;
       if (original !== undefined && current?.decoded.settings[setting]?.original !== original)
-        throw new JournalFailed({ reason: "invalid-journal" });
+        return yield* new JournalFailed({ reason: "invalid-journal" });
     }
     return current;
-  }
+  });
 
   const acquire = storage(async () => {
     await createDirectory(path);
@@ -162,33 +164,32 @@ export function make(directoryPath: string) {
     }
   });
 
-  const read = (device: Redacted.Redacted<string>) =>
-    storage(async () => {
-      const directory = await openDirectory(path).catch((error: unknown) => {
-        if (!missing(error)) throw error;
-        return undefined;
-      });
-      if (!directory) return empty;
-      try {
-        await assertPrivateDirectory(directory);
-        return (await load(device))?.decoded ?? empty;
-      } finally {
-        await directory.close();
-      }
-    });
+  const read = Effect.fnUntraced(function* (device: Redacted.Redacted<string>) {
+    const directory = yield* Effect.acquireRelease(
+      storage(() =>
+        openDirectory(path).catch((error: unknown) => {
+          if (!missing(error)) throw error;
+          return undefined;
+        }),
+      ),
+      (handle) => (handle ? Effect.promise(() => handle.close()) : Effect.void),
+    );
+    if (!directory) return empty;
+    yield* storage(() => assertPrivateDirectory(directory));
+    return (yield* load(device))?.decoded ?? empty;
+  }, Effect.scoped);
 
   return {
     read,
-    readBackup: (file: string, device: Redacted.Redacted<string>) =>
-      storage(async () => {
-        const data = await readFile(file, "invalid-backup");
-        if (data === undefined) throw new JournalFailed({ reason: "invalid-backup" });
-        const backup = Schema.decodeOption(RecoveryBackup)(data, strict);
-        if (Option.isNone(backup)) throw new JournalFailed({ reason: "invalid-backup" });
-        if (backup.value.identity !== Redacted.value(device))
-          throw new JournalFailed({ reason: "wrong-device" });
-        return backup.value.settings;
-      }),
+    readBackup: Effect.fnUntraced(function* (file: string, device: Redacted.Redacted<string>) {
+      const data = yield* storage(() => readFile(file, "invalid-backup"));
+      if (data === undefined) return yield* new JournalFailed({ reason: "invalid-backup" });
+      const backup = Schema.decodeOption(RecoveryBackup)(data, strict);
+      if (Option.isNone(backup)) return yield* new JournalFailed({ reason: "invalid-backup" });
+      if (backup.value.identity !== Redacted.value(device))
+        return yield* new JournalFailed({ reason: "wrong-device" });
+      return backup.value.settings;
+    }),
     exportBackup: (file: string, device: Redacted.Redacted<string>) =>
       read(device).pipe(
         Effect.flatMap(({ settings }) =>
@@ -217,27 +218,29 @@ export function make(directoryPath: string) {
     ).pipe(
       Effect.map(
         (directory) => (device: Redacted.Redacted<string>) =>
-          storage(async () => {
-            let current = await load(device);
-            return {
-              get state() {
-                return current?.decoded ?? empty;
-              },
-              save: (state: JournalState) =>
-                storage(async () => {
-                  const decoded = {
-                    ...state,
-                    version: 2,
-                    identity: Redacted.value(device),
-                  } as const;
-                  const data = Schema.encodeSync(JournalFile)(decoded);
-                  if (data === current?.data) return directory.sync();
-                  if (current) await durableWrite(directory, backup, current.data, rename);
-                  await durableWrite(directory, journal, data, rename);
-                  current = { decoded, data };
-                }).pipe(Effect.uninterruptible),
-            } satisfies JournalWriter;
-          }),
+          load(device).pipe(
+            Effect.map((loaded) => {
+              let current = loaded;
+              return {
+                get state() {
+                  return current?.decoded ?? empty;
+                },
+                save: (state: JournalState) =>
+                  storage(async () => {
+                    const decoded = {
+                      ...state,
+                      version: 2,
+                      identity: Redacted.value(device),
+                    } as const;
+                    const data = Schema.encodeSync(JournalFile)(decoded);
+                    if (data === current?.data) return directory.sync();
+                    if (current) await durableWrite(directory, backup, current.data, rename);
+                    await durableWrite(directory, journal, data, rename);
+                    current = { decoded, data };
+                  }).pipe(Effect.uninterruptible),
+              } satisfies JournalWriter;
+            }),
+          ),
       ),
     ),
   };

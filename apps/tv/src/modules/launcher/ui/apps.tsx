@@ -1,15 +1,16 @@
-import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { tv } from "tailwind-variants";
 import { CardButton } from "../../../components/card/card";
 import { Button } from "../../../components/button/button";
 import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
+import { Skeleton } from "../../../components/skeleton/skeleton";
 import { PinnedApps, type CatalogApp, type InventoryState } from "../pinned-apps/main";
 import { tvHost } from "../../../runtime";
 import { Checks, useAppCheck } from "./checks";
 import { scopeFor, type TvAdapter } from "../query-options/main";
 import { useLaunch } from "./use-launch";
 import { shortcutId, type Shortcut } from "../schemas";
-import { Inputs } from "../../inputs/main";
+import { HdmiDiscovery } from "../../hdmi-discovery/main";
 import type { HdmiInput } from "../../tv-host/main";
 import { AppLogo } from "./app-logo";
 import { preferenceWarnings } from "./edit-feedback";
@@ -72,7 +73,10 @@ function CatalogNotice(props: CatalogNoticeProps) {
   if (inventory.availability === "stale") {
     return <p>TV apps could not be refreshed. Showing the last available list.</p>;
   }
-  const unavailable = inventory.availability === "error" || inventory.availability === "denied";
+  const unavailable =
+    inventory.availability === "error" ||
+    inventory.availability === "denied" ||
+    inventory.availability === "timeout";
   if (inventory.availability === "available" || (!showCatalog && !unavailable)) return null;
   return <p>{PinnedApps.inventory.note(inventory)}</p>;
 }
@@ -81,6 +85,26 @@ function emptyRow(hasHiddenApps: boolean, hasCatalog: boolean) {
   if (hasHiddenApps) return "All apps in this row are hidden. Show them in Settings.";
   if (hasCatalog) return "No launchable TV apps were found.";
   return "No pinned apps. Choose apps in Settings.";
+}
+
+interface EmptyAppsProps {
+  inventory: InventoryState;
+  showCatalog: boolean;
+  hasHiddenApps: boolean;
+}
+
+function EmptyApps(props: EmptyAppsProps) {
+  const { inventory, showCatalog, hasHiddenApps } = props;
+  if (showCatalog && inventory.availability === "loading") {
+    return (
+      <div className="flex gap-5" aria-hidden="true">
+        {[0, 1, 2, 3].map((slot) => (
+          <Skeleton key={slot} className="aspect-[1.75] w-52 shrink-0" />
+        ))}
+      </div>
+    );
+  }
+  return <p>{emptyRow(hasHiddenApps, showCatalog && inventory.availability === "available")}</p>;
 }
 
 function AppTiles(props: AppTilesProps) {
@@ -133,7 +157,11 @@ function AppTiles(props: AppTilesProps) {
           })}
         </Carousel>
       ) : (
-        <p>{emptyRow(source.length > 0, showCatalog && inventory.availability === "available")}</p>
+        <EmptyApps
+          inventory={inventory}
+          showCatalog={showCatalog}
+          hasHiddenApps={source.length > 0}
+        />
       )}
       {native && <CatalogNotice inventory={inventory} showCatalog={showCatalog} />}
       {adapter.kind === "unsupported" && <p>App launching is unavailable on this device.</p>}
@@ -143,10 +171,10 @@ function AppTiles(props: AppTilesProps) {
 }
 
 function useFavoriteInputs(adapter: TvAdapter, favorites: readonly Shortcut[]) {
-  const { data, error } = Inputs.useDiscovery(
+  const { inputs, fresh } = HdmiDiscovery.useDiscovery(
     adapter === tvHost && favorites.some((item) => "inputId" in item),
   );
-  return new Map(error ? [] : data?.map((input) => [input.inputId, input]));
+  return new Map(fresh ? inputs?.map((input) => [input.inputId, input]) : []);
 }
 
 interface TileTarget {
@@ -208,44 +236,43 @@ function AppTile(props: AppTileProps) {
       )}
       {missing && <p className={classes.notice()}>Not installed</p>}
       {target.unavailable && <output>{target.unavailable}</output>}
-      <CheckFeedback id={id} name={name} tile={tile} check={check} simulated={simulated} />
+      <CheckFeedback check={check}>
+        {!simulated && (
+          <Button
+            size="small"
+            variant="ghost"
+            data-nav-id={JSON.stringify([id, "retry-check"])}
+            data-nav-row="app-checks"
+            data-nav-item={id}
+            data-nav-action="retry-check"
+            onClick={() => {
+              tile.current?.focus({ preventScroll: true });
+              check.refetch().catch(() => {});
+            }}
+          >
+            Retry {name} check
+          </Button>
+        )}
+      </CheckFeedback>
       <LaunchFeedback name={name} launch={launch} simulated={simulated} />
     </CarouselItem>
   );
 }
 
 interface CheckFeedbackProps {
-  id: string;
-  name: string;
-  tile: RefObject<HTMLButtonElement | null>;
   check: ReturnType<typeof useAppCheck>;
-  simulated: boolean;
+  children: ReactNode;
 }
 
 function CheckFeedback(props: CheckFeedbackProps) {
-  const { id, name, tile, check, simulated } = props;
+  const { check, children } = props;
   if (!check.isError) return null;
   return (
     <>
       <p className={classes.notice()} role="alert">
         {hostErrorMessage(check.error)}
       </p>
-      {!simulated && (
-        <Button
-          size="small"
-          variant="ghost"
-          data-nav-id={JSON.stringify([id, "retry-check"])}
-          data-nav-row="app-checks"
-          data-nav-item={id}
-          data-nav-action="retry-check"
-          onClick={() => {
-            tile.current?.focus({ preventScroll: true });
-            check.refetch().catch(() => {});
-          }}
-        >
-          Retry {name} check
-        </Button>
-      )}
+      {children}
     </>
   );
 }

@@ -1,29 +1,39 @@
-import { createFileRoute, Outlet, useLocation, type ParsedLocation } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Outlet,
+  useLocation,
+  useRouter,
+  type ParsedLocation,
+} from "@tanstack/react-router";
 import { ButtonLink } from "../../components/button/button";
 import { Icon } from "../../components/icon/icon";
 import { Page } from "../../components/layout/layout";
 import { Text } from "../../components/typography/typography";
 import { routeHref } from "../../lib/file-history";
-import { Launcher } from "../../modules/launcher/main";
-import { settingsDestination, settingsDestinations } from "./-destinations";
+import { Navigation } from "../../modules/navigation/main";
 
 export const Route = createFileRoute("/settings")({ component: Settings });
 
 function selectSettingsDestination(location: ParsedLocation) {
-  return settingsDestination(location.pathname);
+  return Navigation.settings.destination(location.pathname);
 }
 
 function Settings() {
   const active = useLocation({ select: selectSettingsDestination });
+  const router = useRouter();
+
+  function warmTvSettings() {
+    router.preloadRoute({ to: "/settings/tv" }).catch(() => {});
+  }
+
   return (
     <Page className="settings-page">
-      <Launcher.UI.AppInventory />
       <div className="settings-rail">
         <Text as="h1" size="title">
           Settings
         </Text>
         <nav aria-label="Settings" data-nav-pane="sidebar" className="settings-links">
-          {settingsDestinations.map(({ path, label, row, icon }) => (
+          {Navigation.settings.destinations.map(({ path, label, row, icon }) => (
             <ButtonLink
               key={path}
               href={routeHref(path)}
@@ -33,6 +43,8 @@ function Settings() {
               data-nav-id={row}
               data-nav-row={row}
               data-nav-shell=""
+              onFocus={path === "/settings/tv" ? warmTvSettings : undefined}
+              onPointerEnter={path === "/settings/tv" ? warmTvSettings : undefined}
             >
               <Icon name={icon} />
               {label}

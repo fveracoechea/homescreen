@@ -64,6 +64,57 @@ test("discovery rejects a snapshot with an invalid app ID", async () => {
   expect(result).toMatchObject({ _tag: "Failure", failure: { reason: "InvalidResponse" } });
 });
 
+test.each(["listApps", "listLaunchPoints"])(
+  "%s reports native inventory timeouts",
+  async (method) => {
+    class Bridge {
+      onservicecallback = (_message: string) => {};
+      call(uri: string) {
+        const reply = uri.endsWith("/getInfo")
+          ? { returnValue: true, apiVersion: 3, root: true, permitted: true }
+          : uri.endsWith(`/${method}`)
+            ? { returnValue: false, errorCode: "timeout" }
+            : { returnValue: true, subscribed: true, apps: [], launchPoints: [] };
+        this.onservicecallback(JSON.stringify(reply));
+      }
+      cancel() {}
+    }
+    const result = await EffectTest.run({
+      layer: TvHost.layerNative(Bridge),
+      effect: Effect.gen(function* () {
+        const host = yield* TvHost;
+        return yield* host.apps.pipe(Stream.runCollect, Effect.flip);
+      }),
+    });
+    expect(result.reason).toBe("TimedOut");
+  },
+);
+
+test("Home Chooser shares a pending capability request and refreshes the next read", async () => {
+  let requests = 0;
+  class Bridge {
+    onservicecallback = (_message: string) => {};
+    call() {
+      requests += 1;
+      queueMicrotask(() => {
+        this.onservicecallback('{"returnValue":true,"apiVersion":2,"root":true,"permitted":true}');
+      });
+    }
+    cancel() {}
+  }
+  await EffectTest.run({
+    layer: TvHost.layerNative(Bridge),
+    effect: Effect.gen(function* () {
+      const host = yield* TvHost;
+      const pair = yield* Effect.all([host.homeInfo, host.homeInfo], { concurrency: 2 });
+      expect(pair.map(({ apiVersion }) => apiVersion)).toEqual([2, 2]);
+      expect(requests).toBe(1);
+      yield* host.homeInfo;
+      expect(requests).toBe(2);
+    }),
+  });
+});
+
 test("level three watches both app lists and deduplicates default launch points", async () => {
   const subscriptions = new Map<string, (message: string) => void>();
   const cancelled = new Set<string>();
@@ -196,26 +247,21 @@ test("native icons are batched and individually optional without changing the la
     }
     cancel() {}
   }
-  const snapshots = await EffectTest.run({
+  const icons = await EffectTest.run({
     layer: TvHost.layerNative(Bridge),
     effect: Effect.gen(function* () {
       const host = yield* TvHost;
-      const snapshots = yield* host.apps.pipe(
-        Stream.filter(({ apps }) => apps[64]?.icon === dataUrl),
-        Stream.take(1),
-        Stream.runCollect,
-        Effect.timeout("500 millis"),
-      );
-      const app = snapshots[0]?.apps[64];
+      const [snapshot] = yield* host.apps.pipe(Stream.take(1), Stream.runCollect);
+      expect(requests).toEqual([]);
+      const visible = snapshot?.apps.flatMap(({ icon }) => (icon ? [icon] : [])) ?? [];
+      const loaded = yield* host.readIcons(visible);
+      const app = snapshot?.apps[64];
       if (app) yield* host.launch(app);
-      return snapshots;
+      return visible.map(({ key }) => loaded.get(key));
     }),
   });
-  expect(snapshots[0]?.apps[0]).toMatchObject({ icon: dataUrl });
-  expect(snapshots[0]?.apps[1]).toMatchObject({ appId: "test.app1", name: "TV App 1" });
-  expect(snapshots[0]?.apps[1]?.icon).toBeUndefined();
-  expect(snapshots[0]?.apps[2]?.icon).toBeUndefined();
-  expect(snapshots[0]?.apps[3]?.icon).toBeUndefined();
+  expect(icons.slice(0, 4)).toEqual([dataUrl, null, null, null]);
+  expect(icons[64]).toBe(dataUrl);
   expect(requests).toEqual([
     { items: apps.slice(0, 64).map(({ id }) => ({ id, size: "largeIcon" })) },
     { items: [{ id: "test.app64", size: "largeIcon" }] },

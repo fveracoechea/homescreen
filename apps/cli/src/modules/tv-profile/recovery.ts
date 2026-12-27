@@ -10,8 +10,8 @@ import {
 import { SettingName, WebOs, type WebOsDevice } from "../web-os/main";
 import { ChangeFailed } from "./errors";
 import { makeExecution } from "./execution";
-import { planReport, preferences, type Plan, type PlanReport, type Preference } from "./plan";
-import { promotionalPreferences } from "./promotional-apps";
+import { planReport, preferences, type PlanReport, type Preference } from "./plan";
+import { promotionalObservations, promotionalPreferences } from "./promotional-apps";
 import {
   compareReboot,
   enforcementReport,
@@ -119,15 +119,40 @@ export const makeRecovery = Effect.gen(function* () {
     return { device, settings };
   });
 
+  const observeReviewed = Effect.fn("TvProfile.observeReviewed")(function* (
+    desired: readonly Preference[],
+    device: WebOsDevice,
+  ) {
+    const names = desired.map(({ setting }) => setting);
+    const isSetting = Schema.is(SettingName);
+    const regular = names.filter(isSetting);
+    const settingsByName =
+      regular.length && Object.hasOwn(webOs, "observeSettings")
+        ? yield* webOs.observeSettings?.(device, regular) ?? Effect.undefined
+        : undefined;
+    const observeMembership =
+      regular.length === names.length ? undefined : yield* promotionalObservations(webOs, device);
+    const settings = yield* Effect.forEach(desired, (preference) => {
+      const { setting } = preference;
+      const observation = isSetting(setting)
+        ? settingsByName?.get(setting)
+        : observeMembership?.(setting);
+      return (observation ? Effect.succeed(observation) : observe(device, setting)).pipe(
+        Effect.map((current) => ({ ...preference, observation: current })),
+      );
+    });
+    return { device, settings };
+  });
+
   const observeDesired = Effect.fn("TvProfile.observeDesired")(function* (
     profile: Profile,
     verifiedDevice?: WebOsDevice,
   ) {
     const promotions = yield* promotionalPreferences(webOs, profile);
-    const observed = yield* observeProfile(
-      preferences(profile),
-      verifiedDevice ?? promotions?.device,
-    );
+    const desired = preferences(profile);
+    const observed = verifiedDevice
+      ? yield* observeReviewed(desired, verifiedDevice)
+      : yield* observeProfile(desired, promotions?.device);
     if (promotions && !Equal.equals(promotions.device, observed.device))
       return yield* new ChangeFailed({ reason: "conflict" });
     return {
@@ -158,30 +183,39 @@ export const makeRecovery = Effect.gen(function* () {
     const device = yield* webOs.identify;
     const state = yield* journal.read(device);
     const before = state.rebootBaseline ? yield* webOs.observeBoot(device) : null;
-    const observed = yield* observeDesired(profile, device);
-    const report = planReport(observed.settings, state.settings);
+    const { settings } = yield* observeDesired(profile, device);
+    const open = yield* journal.writer;
+    const writer = yield* open(device);
+    const report = planReport(settings, writer.state.settings);
     const reboot = yield* readReboot(device, state.rebootBaseline, before, report.operations);
+    const requested = requestedEnforcement(profile);
+    yield* writer.save({
+      ...writer.state,
+      review: { valid: true, settings, ...(requested === "deferred" ? { deferred: true } : {}) },
+    });
     return {
-      ...observed,
-      report: {
-        ...report,
-        reboot,
-        enforcement: enforcementReport(requestedEnforcement(profile), reboot),
-      },
-    };
-  });
+      ...report,
+      reboot,
+      enforcement: enforcementReport(requested, reboot),
+    } satisfies PlanReport;
+  }, Effect.scoped);
 
   const readUpdateStatus = Effect.fn("TvProfile.readUpdateStatus")(function* (
     input: ReadUpdateStatusInput,
   ) {
     const { device, settings, dns, externalDns } = input;
     const observedAutoUpdate = settings.find(({ setting }) => setting === "autoUpdate");
-    const autoUpdate =
-      observedAutoUpdate?.observation ??
-      (yield* observe(device, "autoUpdate").pipe(
-        Effect.catchTag("WebOs.InspectionFailed", () => Effect.succeed(null)),
-      ));
-    const protection = yield* webOs.observeUpdateProtection(device);
+    const [autoUpdate, protection] = yield* Effect.all(
+      [
+        observedAutoUpdate
+          ? Effect.succeed(observedAutoUpdate.observation)
+          : observe(device, "autoUpdate").pipe(
+              Effect.catchTag("WebOs.InspectionFailed", () => Effect.succeed(null)),
+            ),
+        webOs.observeUpdateProtection(device),
+      ],
+      { concurrency: 2 },
+    );
     return updateStatus({
       ...protection,
       dns,
@@ -212,7 +246,7 @@ export const makeRecovery = Effect.gen(function* () {
     const beforeBoot = writer || state.rebootBaseline ? yield* webOs.observeBoot(device) : null;
     const { settings } = profile
       ? yield* observeDesired(profile, device)
-      : yield* observeProfile(state.review?.settings ?? [], device);
+      : yield* observeReviewed(state.review?.settings ?? [], device);
     const report = planReport(settings, state.settings);
     const operations = report.operations.map((operation) => ({
       ...operation,
@@ -235,19 +269,6 @@ export const makeRecovery = Effect.gen(function* () {
     } satisfies PlanReport;
   }, Effect.scoped);
 
-  const review = Effect.fn("TvProfile.review")(function* (reviewed: Plan) {
-    const open = yield* journal.writer;
-    const writer = yield* open(reviewed.device);
-    yield* writer.save({
-      ...writer.state,
-      review: {
-        valid: true,
-        settings: reviewed.settings,
-        ...(reviewed.report.enforcement.requested === "deferred" ? { deferred: true } : {}),
-      },
-    });
-  }, Effect.scoped);
-
   const reconcilePending = Effect.fn("TvProfile.reconcilePending")(function* (
     device: WebOsDevice,
     history: RecoverySettings,
@@ -256,7 +277,7 @@ export const makeRecovery = Effect.gen(function* () {
     const selected = new Map(
       settings.map((operation) => [operation.setting, operation.observation]),
     );
-    const reconciled = { ...history };
+    let reconciled = history;
     for (const setting of RecoveryJournal.settingNames(reconciled)) {
       const entry = reconciled[setting];
       if (!entry?.pending) continue;
@@ -264,14 +285,8 @@ export const makeRecovery = Effect.gen(function* () {
       const observation = included ?? (yield* observe(device, setting));
       if (observation.status !== "available")
         return yield* new ChangeFailed({ reason: "unsafe-observation" });
-      if (!included) {
-        const { action, target } = entry.pending;
-        reconciled[setting] = {
-          ...entry,
-          verified: action === "apply" && observation.value === target ? target : entry.verified,
-          pending: null,
-        };
-      }
+      if (!included)
+        reconciled = RecoveryJournal.changes.reconcile(reconciled, setting, observation.value);
     }
     return reconciled;
   });
@@ -355,5 +370,5 @@ export const makeRecovery = Effect.gen(function* () {
     yield* journal.exportBackup(path, device);
   });
 
-  return { plan, status, review, apply, restore, exportRecovery };
+  return { plan, status, apply, restore, exportRecovery };
 });

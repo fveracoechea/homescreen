@@ -43,12 +43,15 @@ function visible(input: VisibilityInput): boolean {
 
 interface EligibleInput extends VisibilityInput {
   root: HTMLElement;
+  origin?: boolean;
 }
 
 export function eligible(input: EligibleInput) {
-  const { node, root } = input;
+  const { node, root, origin } = input;
   if (!node.isConnected || !root.contains(node) || node.matches(":disabled")) return false;
-  if (node.closest('[hidden], [inert], [aria-disabled="true"], [aria-busy="true"]')) return false;
+  if (node.closest('[hidden], [inert], [aria-busy="true"]')) return false;
+  const disabled = node.closest('[aria-disabled="true"]');
+  if (disabled && !(origin && disabled === node)) return false;
   return visible(input);
 }
 
@@ -71,13 +74,14 @@ interface ControlsInput {
   root: HTMLElement;
   visibility?: Map<HTMLElement, boolean> | undefined;
   selector?: string;
+  origin?: Element | null | undefined;
 }
 
 function controls(input: ControlsInput) {
-  const { root, visibility, selector = controlSelector } = input;
+  const { root, visibility, selector = controlSelector, origin } = input;
   const targets: Control[] = [];
   for (const node of root.querySelectorAll<HTMLElement>(selector))
-    if (eligible({ node, root, visibility })) targets.push(control(node));
+    if (eligible({ node, root, visibility, origin: node === origin })) targets.push(control(node));
   return targets;
 }
 
@@ -422,7 +426,7 @@ export function ownFocus(root: HTMLElement) {
     if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "ArrowUp" && key !== "ArrowDown")
       return;
     const visibility = active?.closest(carousel) ? undefined : new Map<HTMLElement, boolean>();
-    const targets = controls({ root, visibility });
+    const targets = controls({ root, visibility, origin: active?.closest(controlSelector) });
     const origin = activeControl({ targets, active });
     if (!origin) return claimDirectionalFocus({ event, active, targets });
     event.preventDefault();

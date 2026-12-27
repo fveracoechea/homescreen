@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, type MouseEvent } from "react";
 import { Button } from "../../../components/button/button";
 import { Stack } from "../../../components/layout/layout";
 import { Section } from "../../../components/section/section";
+import { Skeleton } from "../../../components/skeleton/skeleton";
 import { Text } from "../../../components/typography/typography";
 import { allSettingsDestination, openAllSettings } from "../query-options/main";
 
@@ -81,7 +82,7 @@ export function Settings() {
   return (
     <Section title="LG TV settings" headingId="tv-settings-heading">
       <Stack>
-        <Suspense fallback={<Text as="p">Checking the LG All Settings shortcut…</Text>}>
+        <Suspense fallback={<Skeleton className="h-[var(--control-size)] w-72" />}>
           <AllSettingsShortcut />
         </Suspense>
         <Text as="p">

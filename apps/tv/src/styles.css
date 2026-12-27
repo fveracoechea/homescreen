@@ -409,24 +409,15 @@
     background: var(--color-ink);
   }
 
-  .settings-app-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: max(0.5rem, 6px);
-  }
-
   .settings-catalog-controls {
     display: grid;
+    align-items: center;
+    gap: var(--space-inline);
     grid-template-columns: auto max(7rem, 54px);
   }
 
   .settings-catalog-controls button:only-child:not([data-action="pin"]) {
     grid-column: 2;
-  }
-
-  .settings-page button:disabled {
-    opacity: 0.42;
   }
 
   .settings-message,
@@ -440,21 +431,6 @@
 
   .settings-message {
     border-color: var(--color-error);
-  }
-
-  .settings-picker .settings-empty {
-    margin-top: 0;
-    background: var(--color-ink);
-  }
-
-  .settings-feedback {
-    display: block;
-    color: var(--color-focus);
-    font-size: var(--type-caption);
-  }
-
-  .settings-feedback:not(:empty) {
-    margin-top: max(var(--space-tight), 8px);
   }
 
   .settings-facts {
@@ -510,10 +486,6 @@
   }
 
   .settings-credit-link {
-    display: inline-flex;
-    align-items: center;
-    gap: max(0.5rem, 5px);
-    min-height: max(2.25rem, 28px);
     text-decoration: underline;
     text-decoration-color: var(--color-border);
     text-underline-offset: 0.2em;

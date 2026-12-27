@@ -1,9 +1,9 @@
-import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { mutationOptions, queryOptions as tanstackQueryOptions } from "@tanstack/react-query";
 import { Effect } from "effect";
 import { runtime, tvHost } from "../../../runtime";
 import { TvHost } from "../../tv-host/main";
 
-export const allSettingsDestination = queryOptions({
+export const allSettingsDestination = tanstackQueryOptions({
   queryKey: ["tv-settings", tvHost.scope],
   queryFn: ({ signal }) =>
     runtime.runPromise(
@@ -11,6 +11,7 @@ export const allSettingsDestination = queryOptions({
       { signal },
     ),
   networkMode: "always",
+  staleTime: 5_000,
   retry: false,
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,
@@ -22,3 +23,5 @@ export const openAllSettings = mutationOptions({
   networkMode: "always",
   retry: false,
 });
+
+export const queryOptions = { allSettingsDestination };

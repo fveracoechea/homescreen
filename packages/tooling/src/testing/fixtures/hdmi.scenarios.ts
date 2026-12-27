@@ -28,7 +28,9 @@ export async function assertHdmiFavorites(view: Bun.WebView, artifacts: string) 
           const method = uri.split('/').pop();
           const replies = {
             getInfo: {apiVersion:3,root:true,permitted:true},
-            listApps: {subscribed:true,apps:[]},
+            listApps: {subscribed:true,apps:[
+              {id:"com.limelight.webos",title:"Moonlight",visible:true,systemApp:false}
+            ]},
             listLaunchPoints: {subscribed:true,launchPoints:[]},
             getAppLoadStatus: {exist:true},
             launch: {},
@@ -73,6 +75,16 @@ export async function assertHdmiFavorites(view: Bun.WebView, artifacts: string) 
   await view.evaluate("document.querySelector('[data-nav-id=input-HDMI_1]').focus()");
   await view.press("ArrowDown");
   await focus(view, "Pin Console");
+  await view.evaluate(
+    `window.inputReply(JSON.stringify({ returnValue:false, errorCode:'noPermission' }))`,
+  );
+  await waitFor(view, "document.activeElement?.dataset.navId === 'inputs-native-picker'");
+  expect(await view.evaluate(`document.querySelector('[data-nav-id=input-HDMI_1]').disabled`)).toBe(
+    true,
+  );
+  await view.evaluate("document.querySelector('[data-nav-id=inputs-refresh]').click()");
+  await waitFor(view, `document.querySelector('[aria-label="Pin Console"]')?.disabled === false`);
+  await view.evaluate(`document.querySelector('[aria-label="Pin Console"]').focus()`);
   await view.press("Enter");
   await focus(view, "Rename Console");
   await view.press("Enter");
@@ -132,6 +144,13 @@ export async function assertHdmiFavorites(view: Bun.WebView, artifacts: string) 
     [],
   );
   expect(await view.evaluate(`document.activeElement===${tile}`)).toBe(true);
+  await waitFor(
+    view,
+    `document.querySelector('[aria-label="Open My Moonlight"]')?.disabled === false`,
+  );
+  await view.press("ArrowRight");
+  await focus(view, "Open My Moonlight");
+  await view.evaluate(`${tile}.focus()`);
   await view.evaluate(`window.inputReply(JSON.stringify({
     returnValue:true, subscribed:true, inputs:[{
       ...window.consoleInput, label:'New device', params:{id:'uniqueId',value:'52'}

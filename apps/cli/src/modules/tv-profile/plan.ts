@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
-import { PrivacySettingName, PromotionalMembership, WebOs, type WebOsDevice } from "../web-os/main";
+import { PrivacySettingName, PromotionalMembership, WebOs } from "../web-os/main";
 import { privacyPreferences } from "./privacy";
 import type { EnforcementReport, RebootReport } from "./reboot";
 import type { Profile } from "./schemas";
@@ -50,12 +50,6 @@ interface SettingsReport {
 export interface PlanReport extends SettingsReport {
   readonly reboot: RebootReport;
   readonly enforcement: EnforcementReport;
-}
-
-export interface Plan {
-  readonly device: WebOsDevice;
-  readonly settings: ReadonlyArray<ReviewedOperation>;
-  readonly report: PlanReport;
 }
 
 export function preferences(profile: Profile): Preference[] {

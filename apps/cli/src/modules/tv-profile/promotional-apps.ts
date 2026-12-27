@@ -28,14 +28,23 @@ export function promotionalPreferences(webOs: WebOsShape, profile: Profile) {
   );
 }
 
+export const promotionalObservations = Effect.fn("TvProfile.promotionalObservations")(function* (
+  webOs: WebOsShape,
+  device: WebOsDevice,
+) {
+  const { device: observed, observations } = yield* observePromotionalApps(webOs);
+  if (!Equal.equals(observed, device)) return yield* new ChangeFailed({ reason: "conflict" });
+  const byMembership = new Map(
+    observations.map(({ setting, observation }) => [setting, observation]),
+  );
+  const fallback =
+    observations.find(({ observation }) => observation.status === "conflict")?.observation ??
+    ({ status: "unknown", reason: "invalid-response" } as const);
+  return (setting: PromotionalSetting) => byMembership.get(setting) ?? fallback;
+});
+
 export const observePromotionalMembership = Effect.fn("TvProfile.observePromotionalMembership")(
   function* (webOs: WebOsShape, device: WebOsDevice, setting: PromotionalSetting) {
-    const { device: observed, observations } = yield* observePromotionalApps(webOs);
-    if (!Equal.equals(observed, device)) return yield* new ChangeFailed({ reason: "conflict" });
-    return (
-      observations.find((entry) => entry.setting === setting)?.observation ??
-      observations.find(({ observation }) => observation.status === "conflict")?.observation ??
-      ({ status: "unknown", reason: "invalid-response" } as const)
-    );
+    return (yield* promotionalObservations(webOs, device))(setting);
   },
 );

@@ -2,7 +2,7 @@ import { Deferred, Effect, Queue, Schema, Stream, type Duration } from "effect";
 import { homeChooserFailure, TvHostError } from "./errors";
 import { watchInputs } from "./inputs";
 import type { AllSettingsDestination, TvHostShape } from "./main";
-import { installedApps } from "./apps";
+import { installedApps, readAppIcons } from "./apps";
 
 interface ServiceBridge {
   onservicecallback: (message: string) => void;
@@ -140,7 +140,7 @@ function nativeSubscription(Bridge: BridgeConstructor, input: RequestInput) {
   );
 }
 
-export function nativeOperations(Bridge: BridgeConstructor) {
+export const nativeOperations = Effect.fnUntraced(function* (Bridge: BridgeConstructor) {
   const request = nativeRequest(Bridge, "5 seconds");
   const requestHomeChooser = nativeRequest(Bridge, "70 seconds");
   const requestAppManager = Effect.fnUntraced(function* (input: RequestInput) {
@@ -166,7 +166,7 @@ export function nativeOperations(Bridge: BridgeConstructor) {
       parameters: { id: appId, params },
     });
   });
-  const homeInfo = Effect.gen(function* () {
+  const readHomeInfo = Effect.gen(function* () {
     const reply = yield* requestHomeChooser({
       uri: "luna://org.webosbrew.homechooser.service/getInfo",
       parameters: {},
@@ -176,6 +176,7 @@ export function nativeOperations(Bridge: BridgeConstructor) {
       Effect.mapError(() => new TvHostError({ reason: "InvalidResponse" })),
     );
   }).pipe(Effect.withSpan("TvHost.homeInfo"));
+  const homeInfo = yield* Effect.cachedWithTTL(readHomeInfo, 0);
   const subscribe = (input: RequestInput) => nativeSubscription(Bridge, input);
   const inputs = watchInputs({ homeInfo, subscribe });
   const openInputPicker = requestAppManager({
@@ -202,7 +203,8 @@ export function nativeOperations(Bridge: BridgeConstructor) {
     inputs,
     openInputPicker,
     apps,
+    readIcons: readAppIcons(requestHomeChooser),
     allSettingsDestination,
     openAllSettings,
   } satisfies TvHostShape;
-}
+});

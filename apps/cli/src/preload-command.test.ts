@@ -8,7 +8,7 @@ import { Command } from "effect/cli";
 import { TestConsole } from "effect/testing";
 import { createCommand } from "./command";
 import { EffectTest } from "./lib/effect-test";
-import { Ssh } from "./modules/ssh/main";
+import { Ssh, type SshProbe } from "./modules/ssh/main";
 import {
   SettingWriteFailed,
   WebOs,
@@ -39,6 +39,7 @@ test("plan distinguishes persistent, runtime-only and uninstalled preload contro
         ),
       );
       const scenario = yield* Ref.make<"supported" | "missing-api" | "unknown-config">("supported");
+      const probes: SshProbe[] = [];
       const run = Command.runWith(
         createCommand(() =>
           WebOs.layerNoDeps.pipe(
@@ -47,6 +48,7 @@ test("plan distinguishes persistent, runtime-only and uninstalled preload contro
                 read: (probe) =>
                   Ref.get(scenario).pipe(
                     Effect.map((state) => {
+                      probes.push(probe);
                       const replies: Record<string, unknown> = {
                         installedApps: {
                           returnValue: true,
@@ -89,6 +91,12 @@ test("plan distinguishes persistent, runtime-only and uninstalled preload contro
       );
       const args = ["--profile", profile, "--state-dir", directory, "--json"];
       yield* run(["plan", ...args]);
+      expect(probes).toEqual([
+        "profileIdentity",
+        "installedApps",
+        "preloadPolicies",
+        "preloadConfiguration",
+      ]);
       expect((yield* Effect.flip(run(["apply", ...args]))).message).toContain(
         "writes are disabled",
       );

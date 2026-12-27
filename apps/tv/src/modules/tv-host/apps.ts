@@ -1,6 +1,6 @@
 import { Effect, Schema, Stream } from "effect";
 import appInfo from "../../../webos/appinfo.json";
-import { appIcons, type AppIconEntry, type IconRequest } from "./app-icons";
+import { appIcons, type IconRequest } from "./app-icons";
 import { homeChooserFailure, TvHostError } from "./errors";
 import type { HomeInfo, RequestInput } from "./native";
 
@@ -32,7 +32,7 @@ export interface InstalledApp {
   readonly name: string;
   readonly classification: "installed" | "system" | "unknown";
   readonly homeShortcut?: true;
-  readonly icon?: string;
+  readonly icon?: IconRequest;
 }
 
 export interface InstalledAppsSnapshot {
@@ -105,14 +105,14 @@ function launchable(metadata: AppMetadata): InstalledApp | undefined {
 
 function visibleApps(lists: Lists, version: number) {
   const byApp = defaultPoints(lists.points);
-  const visible = new Map<string, AppIconEntry>();
+  const visible = new Map<string, InstalledApp>();
   for (const app of lists.apps ?? []) {
     if (app.id === appInfo.id || app.visible === false || visible.has(app.id)) continue;
     const metadata = { app, point: byApp.get(app.id), version };
     const discovered = launchable(metadata);
     if (!discovered) continue;
     const icon = version >= 2 ? iconFor(metadata) : undefined;
-    visible.set(app.id, icon ? { app: discovered, icon } : { app: discovered });
+    visible.set(app.id, icon ? { ...discovered, icon } : discovered);
   }
   return [...visible.values()];
 }
@@ -150,13 +150,6 @@ function appLists(input: InstalledAppsInput, version: number) {
 }
 
 export function installedApps(input: InstalledAppsInput) {
-  const withIcons = appIcons(
-    Effect.fnUntraced(function* (items) {
-      const reply = yield* input.request({ uri: `${homeChooser}/getIcons`, parameters: { items } });
-      if (reply.returnValue !== true) return yield* homeChooserFailure(reply);
-      return reply.icons;
-    }),
-  );
   return Stream.unwrap(
     Effect.gen(function* () {
       const info = yield* input.homeInfo;
@@ -171,22 +164,23 @@ export function installedApps(input: InstalledAppsInput) {
         Stream.filter(
           (lists) => lists.apps !== undefined && (version < 2 || lists.points !== undefined),
         ),
-        Stream.map((lists) => ({
-          entries: visibleApps(lists, version),
-          ids: lists.apps?.map(({ id }) => id),
-        })),
         Stream.changesWith((previous, next) => JSON.stringify(previous) === JSON.stringify(next)),
-        Stream.switchMap(({ entries, ids }) => {
-          const installedIds = new Set(ids);
-          return withIcons(entries).pipe(
-            Stream.map((apps): InstalledAppsSnapshot => ({
-              apps,
-              installedIds,
-              shortcutsKnown: version >= 2,
-            })),
-          );
-        }),
+        Stream.map((lists): InstalledAppsSnapshot => ({
+          apps: visibleApps(lists, version),
+          installedIds: new Set(lists.apps?.map(({ id }) => id)),
+          shortcutsKnown: version >= 2,
+        })),
       );
+    }),
+  );
+}
+
+export function readAppIcons(request: InstalledAppsInput["request"]) {
+  return appIcons(
+    Effect.fnUntraced(function* (items) {
+      const reply = yield* request({ uri: `${homeChooser}/getIcons`, parameters: { items } });
+      if (reply.returnValue !== true) return yield* homeChooserFailure(reply);
+      return reply.icons;
     }),
   );
 }

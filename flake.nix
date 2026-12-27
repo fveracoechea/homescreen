@@ -25,10 +25,9 @@
         nixos-management = pkgs.testers.runNixOSTest (
           import ./nix/tests/management.nix { inherit (self.nixosModules) homescreen; }
         );
-        standalone-cli = import ./nix/tests/standalone-cli.nix {
-          inherit pkgs;
-          inherit (self.packages.${system}) cli;
-        };
+        standalone-cli = pkgs.testers.runNixOSTest (
+          import ./nix/tests/standalone-cli.nix { inherit (self.packages.${system}) cli; }
+        );
       };
       packages.${system} = {
         inherit (builds) app-server cli tv-ipk;

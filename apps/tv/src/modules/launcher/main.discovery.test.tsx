@@ -31,6 +31,7 @@ test("the native Launcher catalog follows installed app changes and keeps launch
   let sendApps = (_message: string) => {};
   let sendPoints = (_message: string) => {};
   let iconReads = 0;
+  let holdInventory = false;
   const launches: unknown[] = [];
   const stopped: string[] = [];
   Object.assign(browser, {
@@ -43,11 +44,11 @@ test("the native Launcher catalog follows installed app changes and keeps launch
         switch (this.method) {
           case "listApps":
             sendApps = this.onservicecallback;
-            publish(original);
+            if (!holdInventory) publish(original);
             break;
           case "listLaunchPoints":
             sendPoints = this.onservicecallback;
-            publishPoints(original);
+            if (!holdInventory) publishPoints(original);
             break;
           case "getInfo":
             this.onservicecallback(
@@ -186,7 +187,7 @@ test("the native Launcher catalog follows installed app changes and keeps launch
     expect(root.querySelector('[aria-label="Pin Player"]')).not.toBeNull();
     await act(async () => sendApps('{"returnValue":true,"subscribed":true,"apps":"invalid"}'));
     await act(async () => Bun.sleep(10));
-    expect(root.querySelector('[aria-label="Pin Player"]')).toBeNull();
+    expect(root.querySelector<HTMLButtonElement>('[aria-label="Pin Player"]')?.disabled).toBe(true);
     expect(root.textContent).toContain("Showing the last available list");
     const moonlightButton = root.querySelector<HTMLButtonElement>(
       '[aria-label="Open Moonlight TV"]',
@@ -203,12 +204,26 @@ test("the native Launcher catalog follows installed app changes and keeps launch
     expect(iconReads).toBe(1);
 
     const oldSubscription = sendApps;
+    const search = root.querySelector<HTMLInputElement>("#app-search");
+    if (!search) throw new Error("Missing app picker search");
+    search.focus();
+    holdInventory = true;
     for (const hidden of [true, false]) {
       Object.defineProperty(browser.document, "hidden", { configurable: true, value: hidden });
       await act(async () => browser.document.dispatchEvent(new browser.Event("visibilitychange")));
     }
     await act(async () => {
       oldSubscription('{"returnValue":true,"subscribed":true,"apps":[]}');
+      await Bun.sleep(10);
+    });
+    expect(document.activeElement).toBe(search);
+    expect(root.querySelector("#app-search")).toBe(search);
+    expect(root.querySelector<HTMLButtonElement>('[aria-label="Pin Moonlight TV"]')?.disabled).toBe(
+      true,
+    );
+    await act(async () => {
+      publish(original);
+      publishPoints(original);
       await Bun.sleep(10);
     });
     expect(root.querySelector('[aria-label="Pin Moonlight TV"]')).not.toBeNull();
@@ -233,6 +248,8 @@ test("the native Launcher catalog follows installed app changes and keeps launch
       root.querySelector<HTMLButtonElement>('[aria-label="Show Antenna"]')?.click(),
     );
     expect(root.querySelector('[aria-label="Pin Antenna"]')).not.toBeNull();
+    expect(root.textContent).toContain("Antenna is available to pin.");
+    expect(root.querySelector('[aria-label="Open Antenna"]')).toBeNull();
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Hide Antenna");
   } finally {
     await act(async () => view.unmount());

@@ -78,6 +78,13 @@ export interface WebOsShape {
   readonly observeSetting: (
     setting: typeof SettingName.Type,
   ) => Effect.Effect<WebOsSettingObservation, InspectionFailed>;
+  readonly observeSettings?: (
+    device: WebOsDevice,
+    settings: readonly (typeof SettingName.Type)[],
+  ) => Effect.Effect<
+    ReadonlyMap<typeof SettingName.Type, typeof SettingObservation.Type>,
+    InspectionFailed
+  >;
   readonly setSetting?: (
     setting: typeof SettingName.Type,
     change: SettingChange,

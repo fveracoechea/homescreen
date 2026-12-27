@@ -35,6 +35,7 @@ const fixture = Effect.gen(function* () {
   const setFile = (path: string, document: unknown) =>
     Ref.update(files, (current) => ({ ...current, [path]: JSON.stringify(document) }));
   const suppressWrite = yield* Ref.make(false);
+  const listReads = yield* Ref.make(0);
   const ssh: SshShape = {
     read: (probe) =>
       Effect.gen(function* () {
@@ -48,6 +49,7 @@ const fixture = Effect.gen(function* () {
           });
         }
         if (probe === "promotionalBlockLists") {
+          yield* Ref.update(listReads, (count) => count + 1);
           const current = yield* Ref.get(files);
           stdout = Object.entries(current)
             .map(([path, document]) => `\x1e${path}\x1f${document}`)
@@ -84,6 +86,7 @@ const fixture = Effect.gen(function* () {
     files,
     setFile,
     suppressWrite,
+    listReads,
   };
 });
 
@@ -91,13 +94,16 @@ test("promotional app membership round-trips both regional lists and preserves l
   EffectTest.run({
     layer: BunServices.layer,
     effect: Effect.gen(function* () {
-      const { run, files, setFile } = yield* fixture;
+      const { run, files, setFile, listReads } = yield* fixture;
       yield* run("plan");
       const preview = (yield* TestConsole.logLines).join("\n");
       expect(preview).toContain("Brand Shop (US application list): visible → hidden");
       expect(preview).toContain("Store Demo (US system list): hidden → hidden");
       expect(preview).toContain("Sync Demo");
       expect(preview).toContain("not installed");
+      yield* Ref.set(listReads, 0);
+      yield* run("status");
+      expect(yield* Ref.get(listReads)).toBe(1);
       yield* run("apply");
       yield* run("apply");
       const applied = yield* Ref.get(files);

@@ -47,11 +47,7 @@ export function watchInputs(options: InputDiscovery) {
                   inputs.filter((input) => input.id !== "com.webos.app.livetv"),
                 ),
               )
-            : Effect.fail(
-                reply.errorCode === "timeout" && reply.returnValue === false
-                  ? new TvHostError({ reason: "TimedOut" })
-                  : homeChooserFailure(reply),
-              ),
+            : Effect.fail(homeChooserFailure(reply)),
         ),
       );
     }),

@@ -13,7 +13,9 @@ let
     ../packages/tooling/package.json
     ../packages/tsconfig/package.json
   ];
-  bunVersion = (builtins.fromJSON (builtins.readFile ../package.json)).engines.bun;
+  manifest = builtins.fromJSON (builtins.readFile ../package.json);
+  inherit (manifest) version;
+  bunVersion = manifest.engines.bun;
   bun = pkgs.bun.overrideAttrs (_: {
     version = bunVersion;
     src = pkgs.fetchurl {
@@ -84,7 +86,7 @@ in
     common
     // {
       pname = "homescreen-cli";
-      version = (builtins.fromJSON (builtins.readFile ../apps/cli/package.json)).version;
+      inherit version;
       src = lib.fileset.toSource {
         inherit root;
         fileset = lib.fileset.unions [
@@ -108,7 +110,12 @@ in
       installPhase = ''
         install -Dm755 homescreen "$out/libexec/homescreen"
         makeWrapper "$out/libexec/homescreen" "$out/bin/homescreen" \
-          --prefix PATH : ${lib.makeBinPath [ pkgs.openssh ]}
+          --prefix PATH : ${
+            lib.makeBinPath [
+              pkgs.openssh
+              pkgs.util-linux
+            ]
+          }
       '';
       dontFixup = true;
       meta = common.meta // {
@@ -120,7 +127,7 @@ in
     common
     // {
       pname = "homescreen-app-server";
-      version = "0.1.0";
+      inherit version;
       buildPhase = ''
         runHook preBuild
         bun --no-env-file build apps/server/src/main.ts \
@@ -150,7 +157,7 @@ in
       common
       // {
         pname = "homescreen-tv-ipk";
-        version = (builtins.fromJSON (builtins.readFile ../apps/tv/webos/appinfo.json)).version;
+        inherit version;
         nativeBuildInputs = common.nativeBuildInputs ++ [
           pkgs.ares-cli
         ];
