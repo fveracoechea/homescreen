@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { tv } from "tailwind-variants";
 import { CardButton } from "../../../components/card/card";
 import { Button } from "../../../components/button/button";
@@ -69,8 +69,15 @@ function AppTiles(props: AppTilesProps) {
   const native = adapter.kind === "native" && preview;
   const apps = native ? catalog.filter((app) => app.classification !== "system") : favorites;
   const byId = new Map(catalog.map((app) => [app.appId, app]));
+  const section = useRef<HTMLElement>(null);
+  useLayoutEffect(function focusDiscoveredApps() {
+    if (!native || document.activeElement !== document.body) return;
+    section.current
+      ?.querySelector<HTMLButtonElement>(`button[data-nav-row="${appTileRow}"]:enabled`)
+      ?.focus({ preventScroll: true });
+  });
   return (
-    <section aria-label="Your Apps" className="min-w-0">
+    <section ref={section} aria-label="Your Apps" className="min-w-0">
       {apps.length ? (
         <Carousel
           size="apps"
