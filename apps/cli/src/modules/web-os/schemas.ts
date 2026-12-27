@@ -1,6 +1,8 @@
 import { Schema } from "effect";
 import { PreloadSummary, PreloadTarget, preloadSettings } from "./preload-settings";
 
+export { PromotionalMembership } from "./promotional-schemas";
+
 export const PrivacySettingName = Schema.Literals(["promotions", "adCookie", "livePlus"]);
 
 export const PreloadSettingName = Schema.TemplateLiteral([
@@ -17,14 +19,22 @@ export const SettingName = Schema.Literals([
 
 export const SettingObservation = Schema.Union([
   Schema.Struct({ status: Schema.Literal("available"), value: Schema.Boolean }),
-  Schema.Struct({ status: Schema.Literal("unsupported"), reason: Schema.Literal("not-supported") }),
+  Schema.Struct({
+    status: Schema.Literal("unsupported"),
+    reason: Schema.Literals(["not-supported", "missing-block-list", "app-not-installed"]),
+  }),
   Schema.Struct({
     status: Schema.Literal("unknown"),
     reason: Schema.Literals(["denied", "invalid-response", "read-failed"]),
   }),
   Schema.Struct({
     status: Schema.Literal("conflict"),
-    reason: Schema.Literal("conflicting-values"),
+    reason: Schema.Literals([
+      "conflicting-values",
+      "invalid-block-lists",
+      "ambiguous-block-lists",
+      "regional-list-changed",
+    ]),
   }),
 ]);
 
@@ -91,6 +101,16 @@ export const HomePromotionReply = Schema.fromJsonString(
 export type LunaFailure = typeof LunaFailure.Type;
 
 export const AppId = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/));
+
+export const InstalledReply = Schema.fromJsonString(
+  Schema.Union([
+    Schema.Struct({
+      returnValue: Schema.Literal(true),
+      apps: Schema.Array(Schema.Struct({ id: AppId })),
+    }),
+    LunaFailure,
+  ]),
+);
 
 const Quantity = Schema.NullOr(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)));
 const PreloadPolicy = Schema.Struct({

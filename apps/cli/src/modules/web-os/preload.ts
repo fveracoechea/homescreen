@@ -3,7 +3,7 @@ import type { SshShape } from "../ssh/main";
 import { InspectionFailed } from "./errors";
 import type { SettingObservation, WebOsDevice } from "./main";
 import { PreloadSummaryTarget, preloadSettings, type PreloadSummary } from "./preload-settings";
-import { AppId, LunaFailure, type PreloadSettingName } from "./schemas";
+import { AppId, InstalledReply, LunaFailure, type PreloadSettingName } from "./schemas";
 
 const managedApps = {
   browser: "com.webos.app.browser",
@@ -23,16 +23,6 @@ const additionalApps = {
   "cheering-tv": "com.webos.app.cheeringtv",
   "live-tv": "com.webos.app.livetv",
 } as const;
-
-const InstalledReply = Schema.fromJsonString(
-  Schema.Union([
-    Schema.Struct({
-      returnValue: Schema.Literal(true),
-      apps: Schema.Array(Schema.Struct({ id: AppId })),
-    }),
-    LunaFailure,
-  ]),
-);
 
 const PreloadReply = Schema.fromJsonString(
   Schema.Union([

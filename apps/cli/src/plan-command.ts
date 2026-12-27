@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { Config, Console, Effect, Layer, Option } from "effect";
+import { Config, Console, Effect, Layer, Option, Schema } from "effect";
 import { CliError, Command, Flag } from "effect/cli";
 import { inspection } from "./inspection";
 import {
@@ -12,6 +12,7 @@ import {
   type ExecutionCause,
   type RestoreReport,
 } from "./modules/tv-profile/main";
+import { PromotionalMembership, type PromotionalSetting } from "./modules/web-os/main";
 
 const inputDiagnostics = {
   "unreadable-profile": "Could not read the TV Profile.",
@@ -23,6 +24,11 @@ const reasons = {
   "already-matches": "Current value matches the profile.",
   "value-differs": "Current value differs from the profile.",
   "not-supported": "This setting is unsupported.",
+  "missing-block-list": "No existing regional block list of this type was found.",
+  "app-not-installed": "App is not installed.",
+  "invalid-block-lists": "The regional block-list layout is malformed.",
+  "ambiguous-block-lists": "The regional block lists do not identify one region.",
+  "regional-list-changed": "The selected region differs from the Recovery Journal.",
   drifted: "Current value differs from the last verified apply.",
   "conflicting-values": "webOS returned conflicting values for this setting.",
   denied: "The webOS settings service denied the read.",
@@ -40,10 +46,35 @@ const settingLabels = {
   "preloading.assistant.runtime": "Google Assistant preload (runtime)",
   "preloading.tips.persistent": "Tips preload (persistent)",
   "preloading.tips.runtime": "Tips preload (runtime)",
-} satisfies Record<PlanReport["operations"][number]["setting"], string>;
+} satisfies Record<
+  Exclude<PlanReport["operations"][number]["setting"], PromotionalSetting>,
+  string
+>;
 
-function describeValue(value: boolean | null): string {
+const promotionalLabels = {
+  advertisingApp: "Advertising App",
+  brandShop: "Brand Shop",
+  storeDemo: "Store Demo",
+  syncDemo: "Sync Demo",
+};
+
+function settingLabel(setting: PlanReport["operations"][number]["setting"]) {
+  const labels: Readonly<Partial<Record<typeof setting, string>>> = settingLabels;
+  const label = labels[setting];
+  if (label) return label;
+  const membership = Schema.decodeUnknownOption(PromotionalMembership)(setting);
+  if (Option.isNone(membership)) return setting;
+  const [, kind, , app, , region] = membership.value;
+  const list = region === "-" ? `${kind} list` : `${region} ${kind} list`;
+  return `${promotionalLabels[app]} (${list})`;
+}
+
+function describeValue(
+  value: boolean | null,
+  setting: PlanReport["operations"][number]["setting"],
+) {
   if (value === null) return "unknown";
+  if (setting.startsWith("applications.")) return value ? "hidden" : "visible";
   return value ? "on" : "off";
 }
 
@@ -51,7 +82,7 @@ function format(report: PlanReport): string {
   if (report.operations.length === 0) return "No settings are managed by this TV Profile.";
   return report.operations
     .map(({ setting, current, desired, status, operation, reason, blocked }) => {
-      const summary = `${settingLabels[setting]}: ${describeValue(current)} → ${describeValue(desired)}`;
+      const summary = `${settingLabel(setting)}: ${describeValue(current, setting)} → ${describeValue(desired, setting)}`;
       const decision = `[${status.replace("-", " ")}; ${operation}]`;
       return `${summary} ${decision} ${reasons[reason]}${blocked ? " Blocks application." : ""}`;
     })
@@ -96,9 +127,7 @@ function reportFailure(json: boolean) {
       return Effect.gen(function* () {
         const output = json
           ? JSON.stringify({ error: failure.reason, progress })
-          : progress
-              .map(({ setting, status }) => `${settingLabels[setting]}: ${status}`)
-              .join("\n");
+          : progress.map(({ setting, status }) => `${settingLabel(setting)}: ${status}`).join("\n");
         yield* Console.log(output);
         return yield* reportFailure(false)(failure);
       });
@@ -121,7 +150,7 @@ function formatRestore(report: RestoreReport) {
     ? report.operations
         .map(
           ({ setting, current, original, status }) =>
-            `${settingLabels[setting]}: ${describeValue(current)} → ${describeValue(original)} [${status.replace("-", " ")}]`,
+            `${settingLabel(setting)}: ${describeValue(current, setting)} → ${describeValue(original, setting)} [${status.replace("-", " ")}]`,
         )
         .join("\n")
     : "The Recovery Journal has no managed changes.";

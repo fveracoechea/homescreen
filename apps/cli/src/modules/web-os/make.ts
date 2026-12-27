@@ -5,6 +5,7 @@ import { InspectionFailed } from "./errors";
 import type { SettingName, SettingObservation, WebOsInspection, WebOsShape } from "./main";
 import { observePerformance } from "./performance";
 import { observePreloadSetting } from "./preload";
+import { makePromotionalApps } from "./promotional-apps";
 import {
   HomebrewConfiguration,
   HomebrewManifest,
@@ -207,7 +208,13 @@ export const make = Effect.gen(function* () {
         : ({ status: "unsupported", reason: "not-supported" } as const),
     };
   });
-  return { inspect, identify, observeSetting, performance } satisfies WebOsShape;
+  return {
+    inspect,
+    identify,
+    observeSetting,
+    performance,
+    ...makePromotionalApps(ssh),
+  } satisfies WebOsShape;
 });
 
 function unknownEffect(error: ReadFailure) {

@@ -2,6 +2,7 @@ import { Effect, Redacted, Stream, type Duration, type PlatformError } from "eff
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SshReadFailed } from "./errors";
 import type { SshShape } from "./main";
+import { promotionalAppProbes } from "./promotional-apps";
 
 const homebrewManifest =
   "/media/developer/apps/usr/palm/applications/org.webosbrew.hbchannel/appinfo.json";
@@ -9,6 +10,7 @@ const readUserId = "exec id -u";
 const preloadFile = "/var/preferences/webos-preload-manager-conf.json";
 const rootOnly = `test "$(id -u)" = 0 || exit 46; `;
 const commands = {
+  ...promotionalAppProbes,
   identity: readUserId,
   profileIdentity: readUserId,
   system:
@@ -124,12 +126,15 @@ export const make = (host: string, timeout: Duration.Input) =>
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
     const read = Effect.fn("Ssh.read")(
       function* (probe: SshProbe) {
+        const promotionalProbe = Object.hasOwn(promotionalAppProbes, probe);
         const observeHostKey =
+          promotionalProbe ||
           probe === "homePromotion" ||
           probe === "profileIdentity" ||
           probe === "installedApps" ||
           probe === "preloadPolicies" ||
           probe === "preloadConfiguration";
+        const extendedOutput = promotionalProbe || probe === "installedApps";
         const options = observeHostKey ? ["-v", "-o", "FingerprintHash=sha256"] : [];
         const process = yield* processes.spawn(
           ChildProcess.make("ssh", [...options, ...sshOptions, "--", host, commands[probe]], {
@@ -142,7 +147,7 @@ export const make = (host: string, timeout: Duration.Input) =>
         );
         const [stdout, stderr, exitCode] = yield* Effect.all(
           [
-            readOutput(process.stdout, probe === "installedApps" ? 512 * 1024 : outputLimit),
+            readOutput(process.stdout, extendedOutput ? 512 * 1024 : outputLimit),
             readOutput(process.stderr),
             process.exitCode,
           ],

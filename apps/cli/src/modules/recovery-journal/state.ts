@@ -1,5 +1,5 @@
 import { Schema, type Effect } from "effect";
-import { SettingName, SettingObservation } from "../web-os/main";
+import { PromotionalMembership, SettingName, SettingObservation } from "../web-os/main";
 import type { JournalFailed } from "./errors";
 
 const Intent = Schema.Struct({
@@ -18,10 +18,19 @@ const RecoveryEntry = Schema.Struct({
   ),
 );
 
-const Settings = Schema.Record(SettingName, Schema.optionalKey(RecoveryEntry));
+const RegionalSettingName = Schema.toEncoded(PromotionalMembership).check(
+  Schema.makeFilter((name) => Schema.decodeOption(PromotionalMembership)(name)._tag === "Some"),
+);
+
+const ManagedSettingName = Schema.Union([SettingName, RegionalSettingName]);
+
+const Settings = Schema.StructWithRest(
+  Schema.Record(SettingName, Schema.optionalKey(RecoveryEntry)),
+  [Schema.Record(RegionalSettingName, RecoveryEntry)],
+);
 
 const ReviewedSetting = Schema.Struct({
-  setting: SettingName,
+  setting: ManagedSettingName,
   desired: Schema.Boolean,
   required: Schema.Boolean,
   observation: SettingObservation,
@@ -72,6 +81,10 @@ export type JournalState = Omit<typeof JournalFile.Type, "version" | "identity">
 export type ReviewedOperation = typeof ReviewedSetting.Type;
 
 export type RecoverySettings = typeof Settings.Type;
+
+export function recoverySettingNames(settings: RecoverySettings) {
+  return Object.keys(settings).filter(Schema.is(ManagedSettingName));
+}
 
 export interface JournalWriter {
   readonly state: JournalState;

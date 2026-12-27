@@ -1,9 +1,17 @@
+import { Option, Schema } from "effect";
 import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
-import { PrivacySettingName, WebOs, type SettingName, type WebOsDevice } from "../web-os/main";
+import { PrivacySettingName, PromotionalMembership, WebOs, type WebOsDevice } from "../web-os/main";
 import type { Profile } from "./schemas";
 import { settingPath, type SettingPath } from "./setting-path";
 
-export type Setting = typeof SettingName.Type;
+export type Setting = ReviewedOperation["setting"];
+
+function regionOf(setting: string) {
+  const membership = Schema.decodeUnknownOption(PromotionalMembership)(setting);
+  if (Option.isNone(membership)) return undefined;
+  const [, , , , , region] = membership.value;
+  return region === "-" ? undefined : region;
+}
 
 export type Preference = Pick<ReviewedOperation, "setting" | "desired" | "required">;
 
@@ -103,6 +111,17 @@ export function planReport(
   settings: ReadonlyArray<ReviewedOperation>,
   history: RecoverySettings,
 ): PlanReport {
-  const operations = settings.map((operation) => describe(operation, history));
+  const managedRegions = new Set(Object.keys(history).map(regionOf));
+  managedRegions.delete(undefined);
+  const operations = settings.map((operation) => {
+    const region = regionOf(operation.setting);
+    const changed = region && managedRegions.size > 0 && !managedRegions.has(region);
+    return describe(
+      changed
+        ? { ...operation, observation: { status: "conflict", reason: "regional-list-changed" } }
+        : operation,
+      history,
+    );
+  });
   return { profileVersion: 1, blocked: operations.some(({ blocked }) => blocked), operations };
 }
