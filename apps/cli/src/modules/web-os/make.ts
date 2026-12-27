@@ -4,12 +4,14 @@ import { Ssh, type SshReadFailed, type SshReply, type SystemSettingKey } from ".
 import { InspectionFailed } from "./errors";
 import type { SettingName, SettingObservation, WebOsInspection, WebOsShape } from "./main";
 import { observePerformance } from "./performance";
+import { observePreloadSetting } from "./preload";
 import { nativePrivacySetting } from "./privacy";
 import {
   HomebrewConfiguration,
   HomebrewManifest,
   HomeChooserReply,
   OnOff,
+  PreloadSettingName,
   SystemReply,
   SystemSettingReply,
   UserId,
@@ -145,7 +147,7 @@ export const make = Effect.gen(function* () {
   const observeSystemSetting = Effect.fn("WebOs.observeSystemSetting")(function* (
     key: SystemSettingKey,
   ) {
-    const reply = yield* ssh.read({ systemSetting: key }).pipe(Effect.mapError(inspectionFailure));
+    const reply = yield* ssh.read(key).pipe(Effect.mapError(inspectionFailure));
     if (reply.exitCode === 46)
       return yield* new InspectionFailed({ reason: "insufficient-access" });
     if (!reply.hostKey) return yield* new InspectionFailed({ reason: "device-identity" });
@@ -196,12 +198,16 @@ export const make = Effect.gen(function* () {
           .update(`homescreen/performance/ssh-host-key:${Redacted.value(key)}`)
           .digest("hex")
       : null;
-    const observation = yield* observePerformance(ssh);
+    const observation = yield* observePerformance(ssh, key);
     return { deviceIdentity, ...observation };
   });
   const observeSetting = Effect.fn("WebOs.observeSetting")(function* (
     setting: typeof SettingName.Type,
   ) {
+    if (Schema.is(PreloadSettingName)(setting)) {
+      const device = yield* identify;
+      return { device, observation: yield* observePreloadSetting(ssh, device, setting) };
+    }
     const native = nativePrivacySetting(setting);
     if (native) return yield* observeSystemSetting(native.key);
     return {

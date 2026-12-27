@@ -43,6 +43,12 @@ const settingLabels = {
   "privacy.promotionStreamer": "Promotion Streamer",
   "privacy.contentRecommendation": "Content Recommendations",
   "privacy.handsFreeVoice": "Hands-free Voice",
+  "preloading.browser.persistent": "Browser preload (persistent)",
+  "preloading.browser.runtime": "Browser preload (runtime)",
+  "preloading.assistant.persistent": "Google Assistant preload (persistent)",
+  "preloading.assistant.runtime": "Google Assistant preload (runtime)",
+  "preloading.tips.persistent": "Tips preload (persistent)",
+  "preloading.tips.runtime": "Tips preload (runtime)",
 } satisfies Record<PlanReport["operations"][number]["setting"], string>;
 
 function describeValue(value: boolean | null): string {

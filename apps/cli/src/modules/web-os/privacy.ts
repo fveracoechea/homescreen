@@ -1,5 +1,5 @@
 import { Ssh } from "../ssh/main";
-import type { SettingName } from "./schemas";
+import type { PrivacySettingName } from "./schemas";
 
 const { systemSettings } = Ssh;
 
@@ -15,10 +15,10 @@ const privacySettings = {
   contentRecommendation: systemSettings.contentRecommendation,
   handsFreeVoice: null,
 } as const satisfies Record<
-  typeof SettingName.Type,
+  typeof PrivacySettingName.Type,
   (typeof systemSettings)[keyof typeof systemSettings] | null
 >;
 
-export function nativePrivacySetting(setting: typeof SettingName.Type) {
+export function nativePrivacySetting(setting: typeof PrivacySettingName.Type) {
   return privacySettings[setting];
 }

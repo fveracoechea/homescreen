@@ -12,6 +12,10 @@ export const systemSettings = {
 
 export type SystemSettingKey = keyof typeof systemSettings;
 
+export function isSystemSetting(probe: string): probe is SystemSettingKey {
+  return Object.hasOwn(systemSettings, probe);
+}
+
 export function readSystemSetting(setting: SystemSettingKey) {
   const { category, key } = systemSettings[setting];
   const request = JSON.stringify({ category, keys: [key] });

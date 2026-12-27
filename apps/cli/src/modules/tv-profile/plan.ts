@@ -1,15 +1,17 @@
+import { Schema } from "effect";
 import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
-import { WebOs, type SettingName, type WebOsDevice } from "../web-os/main";
+import { PrivacySettingName, WebOs, type SettingName, type WebOsDevice } from "../web-os/main";
 import { privacyPreferences } from "./privacy";
 import type { Profile } from "./schemas";
+import { settingPath, type SettingPath } from "./setting-path";
 
 export type Setting = typeof SettingName.Type;
 
 export type Preference = Pick<ReviewedOperation, "setting" | "desired" | "required">;
 
 export interface PlanOperation {
-  readonly setting: `privacy.${Setting}`;
-  readonly nativeSetting: ReturnType<typeof WebOs.nativePrivacySetting>;
+  readonly setting: typeof SettingPath.Type;
+  readonly nativeSetting?: ReturnType<typeof WebOs.nativePrivacySetting>;
   readonly current: boolean | null;
   readonly desired: boolean;
   readonly required: boolean;
@@ -42,17 +44,25 @@ export interface Plan {
 }
 
 export function preferences(profile: Profile): Preference[] {
-  return profile.privacy ? privacyPreferences(profile.privacy) : [];
+  const managed = profile.privacy ? privacyPreferences(profile.privacy) : [];
+  for (const { target, setting, scope } of WebOs.preloadSettings) {
+    const preference = profile.preloading?.[target];
+    if (preference === undefined) continue;
+    managed.push({
+      setting,
+      desired: false,
+      required: typeof preference !== "boolean" && preference.required && scope === "runtime",
+    });
+  }
+  return managed;
 }
 
 function describe(operation: ReviewedOperation, history: RecoverySettings): PlanOperation {
   const { setting, desired, required, observation } = operation;
-  const name = `privacy.${setting}` as const;
-  const nativeSetting = WebOs.nativePrivacySetting(setting);
+  const name = settingPath(setting);
   if (observation.status !== "available") {
     return {
       setting: name,
-      nativeSetting,
       current: null,
       desired,
       required,
@@ -73,7 +83,6 @@ function describe(operation: ReviewedOperation, history: RecoverySettings): Plan
   const drift = current !== verified;
   return {
     setting: name,
-    nativeSetting,
     current,
     desired,
     required,
@@ -88,6 +97,11 @@ export function planReport(
   settings: ReadonlyArray<ReviewedOperation>,
   history: RecoverySettings,
 ): PlanReport {
-  const operations = settings.map((operation) => describe(operation, history));
+  const operations = settings.map((operation) => {
+    const report = describe(operation, history);
+    return Schema.is(PrivacySettingName)(operation.setting)
+      ? { ...report, nativeSetting: WebOs.nativePrivacySetting(operation.setting) }
+      : report;
+  });
   return { profileVersion: 1, blocked: operations.some(({ blocked }) => blocked), operations };
 }

@@ -3,9 +3,21 @@ import { Privacy } from "./privacy";
 
 const strict = { onExcessProperty: "error" } as const;
 
+const DisablePreload = Schema.Union([
+  Schema.Literal(false),
+  Schema.Struct({ value: Schema.Literal(false), required: Schema.Boolean }),
+]);
+
 const TvProfileSchema = Schema.Struct({
   version: Schema.Literal(1),
   privacy: Schema.optionalKey(Privacy),
+  preloading: Schema.optionalKey(
+    Schema.Struct({
+      browser: Schema.optionalKey(DisablePreload),
+      assistant: Schema.optionalKey(DisablePreload),
+      tips: Schema.optionalKey(DisablePreload),
+    }),
+  ),
 }).annotate({ title: "Homescreen TV Profile" });
 
 export type Profile = typeof TvProfileSchema.Type;

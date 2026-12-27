@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { SettingName } from "../web-os/main";
+import { PrivacySettingName } from "../web-os/main";
 import type { Preference } from "./plan";
 
 const Choice = Schema.Union([
@@ -50,10 +50,10 @@ export function privacyPreferences(privacy: typeof Privacy.Type): Preference[] {
     promotionStreamer: promotions,
     contentRecommendation: privacy.recommendations,
     handsFreeVoice: privacy.handsFreeVoice,
-  } satisfies Record<typeof SettingName.Type, typeof Choice.Type | undefined>;
+  } satisfies Record<typeof PrivacySettingName.Type, typeof Choice.Type | undefined>;
 
   const managed: Preference[] = [];
-  for (const setting of SettingName.literals) {
+  for (const setting of PrivacySettingName.literals) {
     const choice = choices[setting];
     if (choice === undefined) continue;
     managed.push({

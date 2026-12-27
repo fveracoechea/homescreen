@@ -1,5 +1,7 @@
 import { Effect, Schema } from "effect";
 import type { SshProbe, SshShape } from "../ssh/main";
+import type { WebOsDevice } from "./main";
+import { preloadInspection, summarizePreloads } from "./preload";
 import { AppId, SystemReply, type PerformanceObservation } from "./schemas";
 
 const UInt = Schema.FiniteFromString.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0));
@@ -15,18 +17,6 @@ const RunningReply = Schema.fromJsonString(
     running: Schema.Array(Schema.Struct({ id: AppId })),
   }),
 );
-const PreloadReply = Schema.fromJsonString(
-  Schema.Struct({
-    returnValue: Schema.Literal(true),
-    applications: Schema.Array(
-      Schema.Struct({
-        id: AppId,
-        isEnabled: Schema.Boolean,
-        isAllowed: Schema.optionalKey(Schema.Boolean),
-      }),
-    ),
-  }),
-);
 
 function quantities(raw: string | null, pattern: RegExp) {
   const values = new Map<string, number | null>();
@@ -39,14 +29,25 @@ function quantities(raw: string | null, pattern: RegExp) {
   return (key: string) => values.get(key) ?? null;
 }
 
-export function observePerformance(ssh: SshShape) {
+export function observePerformance(ssh: SshShape, device: WebOsDevice | null) {
   const read = (probe: SshProbe) =>
     ssh.read(probe).pipe(
       Effect.map(({ stdout, exitCode }) => (exitCode === 0 ? stdout : null)),
       Effect.catchTag("Ssh.SshReadFailed", () => Effect.succeed(null)),
     );
   return Effect.gen(function* () {
-    const [systemReply, memory, uptime, storage, processes, running, preload] = yield* Effect.all(
+    const preload = preloadInspection(ssh, device);
+    const [
+      systemReply,
+      memory,
+      uptime,
+      storage,
+      processes,
+      running,
+      policies,
+      inventory,
+      configuration,
+    ] = yield* Effect.all(
       [
         read("system").pipe(Effect.map(Schema.decodeUnknownOption(SystemReply))),
         read("memory"),
@@ -54,7 +55,9 @@ export function observePerformance(ssh: SshShape) {
         read("storage"),
         read("processes"),
         read("runningApps").pipe(Effect.map(Schema.decodeUnknownOption(RunningReply))),
-        read("preloadPolicies").pipe(Effect.map(Schema.decodeUnknownOption(PreloadReply))),
+        preload.policies,
+        preload.inventory,
+        preload.configuration,
       ],
       { concurrency: 2 },
     );
@@ -74,6 +77,10 @@ export function observePerformance(ssh: SshShape) {
       UptimeRow.exec(uptime?.trim() ?? "")?.[1],
     );
     const pids = Schema.decodeUnknownOption(ProcessIds)(processes?.match(/\S+/g));
+    const runningApps =
+      running._tag === "Some"
+        ? [...new Set(running.value.running.map(({ id }) => id))].sort()
+        : null;
     return {
       system,
       availableMemory: memoryMiB("MemAvailable"),
@@ -86,18 +93,9 @@ export function observePerformance(ssh: SshShape) {
       varAvailable: storageMiB("/var"),
       mediaAvailable: storageMiB("/media"),
       osProcessCount: pids._tag === "Some" ? new Set(pids.value).size : null,
-      runningApps:
-        running._tag === "Some"
-          ? [...new Set(running.value.running.map(({ id }) => id))].sort()
-          : null,
-      preloadPolicies:
-        preload._tag === "Some"
-          ? preload.value.applications.map(({ id, isEnabled, isAllowed }) => ({
-              appId: id,
-              enabled: isEnabled,
-              allowed: isAllowed ?? null,
-            }))
-          : null,
+      runningApps,
+      preloadPolicies: policies.status === "available" ? policies.value : null,
+      preloadSummary: summarizePreloads({ inventory, policies, configuration, runningApps }),
     } satisfies Omit<PerformanceObservation, "deviceIdentity">;
   });
 }
