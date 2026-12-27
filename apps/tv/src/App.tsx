@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 import type { ParsedHistoryState } from "@tanstack/history";
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { Compass } from "lucide-react";
+import { Cable, Compass } from "lucide-react";
 import { Page } from "./components/layout/layout";
 import { ButtonLink } from "./components/button/button";
 import { Icon } from "./components/icon/icon";
@@ -132,6 +132,7 @@ function ScreenTabs(props: ScreenTabsProps) {
   const home = path === "/";
   const settings = path === "/settings";
   const explore = path === "/explore";
+  const inputs = path === "/inputs";
   return (
     <nav aria-label="Screens">
       <div
@@ -176,6 +177,15 @@ function ScreenTabs(props: ScreenTabsProps) {
           tabIndex={-1}
         >
           <Icon name="settings" className="size-5" /> Settings
+        </a>
+        <a
+          href={routeHref("/inputs")}
+          data-nav-id="inputs"
+          className={screenNav.item({ selected: inputs, class: screenLink })}
+          aria-current={inputs ? "page" : undefined}
+          tabIndex={-1}
+        >
+          <Cable className="size-5" aria-hidden="true" /> Inputs
         </a>
       </div>
     </nav>

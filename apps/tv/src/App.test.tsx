@@ -61,7 +61,7 @@ async function mount(path = "/") {
   };
 }
 
-test.each(["/", "/settings", "/favorites", "/movies/693134", "/tv/213375", "/missing"])(
+test.each(["/", "/settings", "/inputs", "/favorites", "/movies/693134", "/tv/213375", "/missing"])(
   "%s returns focus and scroll to the top without changing the location",
   async (path) => {
     const page = await mount(path);
@@ -259,7 +259,9 @@ test("unknown routes preserve Home and Settings navigation", async () => {
   try {
     expect(page.root.querySelector("h1")?.textContent).toBe("Screen not found");
     expect(page.root.textContent).toContain("Use Home or Settings to continue.");
-    expect(page.root.querySelectorAll("nav a")).toHaveLength(3);
+    expect(
+      Array.from(page.root.querySelectorAll("nav a"), (link) => link.textContent?.trim()),
+    ).toEqual(["Home", "Explore", "Settings", "Inputs"]);
     expect(page.root.querySelector("nav a")?.getAttribute("href")).toBe(
       "http://localhost/desktop/index.html",
     );

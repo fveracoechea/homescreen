@@ -147,6 +147,8 @@
           },
           {
             "include": [
+              "../../apps/cli/src/modules/performance/main.ts",
+              "../../apps/cli/src/modules/recovery-journal/main.ts",
               "../../apps/cli/src/modules/ssh/main.ts",
               "../../apps/cli/src/modules/tv-profile/main.ts",
               "../../apps/cli/src/modules/web-os/main.ts",

@@ -24,6 +24,7 @@ const queryOptionFiles = new Set([
   "modules/default-home/query-options/main.ts",
   "modules/tv-settings/query-options/main.ts",
   "modules/launcher/query-options/main.ts",
+  "modules/inputs/query-options/main.ts",
   "modules/discovery/query-options/main.ts",
   "modules/movie/query-options/main.ts",
   "modules/tv-show/query-options/main.ts",
