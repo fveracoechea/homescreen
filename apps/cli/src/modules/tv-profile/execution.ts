@@ -2,8 +2,9 @@ import { Effect, Equal, Result, Schema } from "effect";
 import type { JournalWriter, ReviewedOperation } from "../recovery-journal/main";
 import { SettingName, WebOs, type SettingChange, type WebOsDevice } from "../web-os/main";
 import { ChangeFailed, ExecutionFailed, type ExecutionProgress } from "./errors";
-import { reportedSetting, type Setting } from "./plan";
+import type { Setting } from "./plan";
 import { observePromotionalMembership } from "./promotional-apps";
+import { settingPath } from "./setting-path";
 
 interface Step {
   readonly setting: Setting;
@@ -134,7 +135,7 @@ export const makeExecution = Effect.gen(function* () {
         return yield* new ExecutionFailed({
           failure: result.failure,
           progress: steps.map(({ setting }): ExecutionProgress => ({
-            setting: reportedSetting(setting),
+            setting: settingPath(setting),
             status: progress.get(setting) ?? "untouched",
           })),
         });

@@ -7,6 +7,11 @@ const Preference = Schema.Union([
   Schema.Struct({ value: Schema.Boolean, required: Schema.Boolean }),
 ]);
 
+const DisablePreload = Schema.Union([
+  Schema.Literal(false),
+  Schema.Struct({ value: Schema.Literal(false), required: Schema.Boolean }),
+]);
+
 const TvProfileSchema = Schema.Struct({
   version: Schema.Literal(1),
   applications: Schema.optionalKey(
@@ -25,6 +30,13 @@ const TvProfileSchema = Schema.Struct({
       livePlus: Schema.optionalKey(
         Preference.annotate({ description: "Live Plus. Requires device support." }),
       ),
+    }),
+  ),
+  preloading: Schema.optionalKey(
+    Schema.Struct({
+      browser: Schema.optionalKey(DisablePreload),
+      assistant: Schema.optionalKey(DisablePreload),
+      tips: Schema.optionalKey(DisablePreload),
     }),
   ),
 }).annotate({ title: "Homescreen TV Profile" });

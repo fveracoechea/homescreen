@@ -1,6 +1,13 @@
 import { Schema, SchemaGetter } from "effect";
 import { catalogByTarget } from "./catalog";
-import { AppVisibilitySchema, FavoriteSchema, customAppLimit, pinLimit } from "../schemas";
+import {
+  AppVisibilitySchema,
+  FavoriteSchema,
+  ShortcutSchema,
+  customAppLimit,
+  pinLimit,
+  shortcutId,
+} from "../schemas";
 
 const key = "homescreen.launcher.favorites";
 const maxLength = 65536;
@@ -9,7 +16,7 @@ const uniqueAppIds = Schema.makeFilter(
   (apps: readonly { appId: string }[]) =>
     new Set(apps.map((app) => app.appId)).size === apps.length,
 );
-const Favorites = Schema.Array(FavoriteSchema).check(Schema.isMaxLength(pinLimit), uniqueAppIds);
+const LegacyFavorites = Schema.Array(FavoriteSchema);
 const CustomApps = Schema.Array(FavoriteSchema).check(
   Schema.isMaxLength(customAppLimit),
   uniqueAppIds,
@@ -17,32 +24,40 @@ const CustomApps = Schema.Array(FavoriteSchema).check(
 );
 const Visibility = Schema.Array(AppVisibilitySchema).check(uniqueAppIds);
 const Current = Schema.Struct({
-  favorites: Favorites,
+  favorites: Schema.Array(ShortcutSchema).check(
+    Schema.isMaxLength(pinLimit),
+    Schema.makeFilter((favorites) => new Set(favorites.map(shortcutId)).size === favorites.length),
+  ),
   customApps: CustomApps,
   visibility: Schema.optionalKey(Visibility),
   initialCatalog: Schema.optionalKey(Schema.Literal(true)),
 });
-const Version1 = Schema.Struct({ version: Schema.Literal(1), favorites: Favorites });
+const Version1 = Schema.Struct({ version: Schema.Literal(1), favorites: LegacyFavorites });
 const Version2 = Schema.Struct({
   version: Schema.Literal(2),
-  favorites: Favorites,
+  favorites: LegacyFavorites,
   customApps: CustomApps,
 });
-const Version3 = Schema.Struct({ version: Schema.Literal(3), ...Current.fields });
+const Version3 = Schema.Struct({
+  ...Current.fields,
+  version: Schema.Literal(3),
+  favorites: LegacyFavorites,
+});
+const Version4 = Schema.Struct({ version: Schema.Literal(4), ...Current.fields });
 const StoredPreferences = Schema.fromJsonString(
-  Schema.Union([Version1, Version2, Version3]).pipe(
+  Schema.Union([Version1, Version2, Version3, Version4]).pipe(
     Schema.decodeTo(Current, {
       decode: SchemaGetter.transform((value) => ({
         favorites: value.favorites,
         customApps: value.version === 1 ? [] : value.customApps,
-        ...(value.version === 3 && value.visibility ? { visibility: value.visibility } : {}),
-        ...(value.version === 3 && value.initialCatalog
-          ? { initialCatalog: value.initialCatalog }
-          : {}),
+        ...("visibility" in value ? { visibility: value.visibility } : {}),
+        ...("initialCatalog" in value ? { initialCatalog: value.initialCatalog } : {}),
       })),
       encode: SchemaGetter.transform((preferences) => {
-        const { favorites, customApps, visibility, initialCatalog } = preferences;
-        if (visibility?.length || initialCatalog) return { version: 3, ...preferences };
+        const { favorites: shortcuts, customApps, visibility, initialCatalog } = preferences;
+        const favorites = shortcuts.filter((item) => "appId" in item);
+        if (favorites.length !== shortcuts.length) return { version: 4, ...preferences };
+        if (visibility?.length || initialCatalog) return { version: 3, ...preferences, favorites };
         return customApps.length
           ? { version: 2, favorites, customApps }
           : { version: 1, favorites };

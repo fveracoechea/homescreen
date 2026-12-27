@@ -39,7 +39,7 @@ const fixture = Effect.gen(function* () {
     read: (probe) =>
       Effect.gen(function* () {
         let stdout = "0\n";
-        if (probe === "promotionalInventory") {
+        if (probe === "installedApps") {
           stdout = JSON.stringify({
             returnValue: true,
             apps: [brandShop, storeDemo, "com.webos.app.settings", "com.example.user"].map(

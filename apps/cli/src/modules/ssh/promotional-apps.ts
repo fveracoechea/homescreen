@@ -8,10 +8,6 @@ export const promotionalListDirectories = {
 };
 
 export const promotionalAppProbes = {
-  promotionalInventory:
-    `test "$(id -u)" = 0 || exit 46; ` +
-    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
-    `luna://com.webos.applicationManager/listApps '{}'`,
   promotionalInventoryFallback:
     `test "$(id -u)" = 0 || exit 46; ` +
     `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +

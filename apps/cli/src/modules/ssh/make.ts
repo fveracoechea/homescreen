@@ -7,6 +7,8 @@ import { promotionalAppProbes } from "./promotional-apps";
 const homebrewManifest =
   "/media/developer/apps/usr/palm/applications/org.webosbrew.hbchannel/appinfo.json";
 const readUserId = "exec id -u";
+const preloadFile = "/var/preferences/webos-preload-manager-conf.json";
+const rootOnly = `test "$(id -u)" = 0 || exit 46; `;
 const commands = {
   ...promotionalAppProbes,
   identity: readUserId,
@@ -31,8 +33,17 @@ const commands = {
     `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
     `luna://com.webos.applicationManager/running '{}'`,
   preloadPolicies:
+    rootOnly +
     `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
     `luna://com.webos.service.preloadmanager/getPreloadPolicy '{}'`,
+  installedApps:
+    rootOnly +
+    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
+    `luna://com.webos.applicationManager/listApps '{}'`,
+  preloadConfiguration:
+    rootOnly +
+    `test ! -L ${preloadFile} || exit 47; test -e ${preloadFile} || exit 44; ` +
+    `test -f ${preloadFile} || exit 47; exec cat ${preloadFile}`,
   homePromotion:
     `test "$(id -u)" = 0 || exit 46; ` +
     `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
@@ -117,7 +128,13 @@ export const make = (host: string, timeout: Duration.Input) =>
       function* (probe: SshProbe) {
         const promotionalProbe = Object.hasOwn(promotionalAppProbes, probe);
         const observeHostKey =
-          promotionalProbe || probe === "homePromotion" || probe === "profileIdentity";
+          promotionalProbe ||
+          probe === "homePromotion" ||
+          probe === "profileIdentity" ||
+          probe === "installedApps" ||
+          probe === "preloadPolicies" ||
+          probe === "preloadConfiguration";
+        const extendedOutput = promotionalProbe || probe === "installedApps";
         const options = observeHostKey ? ["-v", "-o", "FingerprintHash=sha256"] : [];
         const process = yield* processes.spawn(
           ChildProcess.make("ssh", [...options, ...sshOptions, "--", host, commands[probe]], {
@@ -130,7 +147,7 @@ export const make = (host: string, timeout: Duration.Input) =>
         );
         const [stdout, stderr, exitCode] = yield* Effect.all(
           [
-            readOutput(process.stdout, promotionalProbe ? 256 * 1024 : outputLimit),
+            readOutput(process.stdout, extendedOutput ? 512 * 1024 : outputLimit),
             readOutput(process.stderr),
             process.exitCode,
           ],

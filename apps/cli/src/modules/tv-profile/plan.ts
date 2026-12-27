@@ -1,18 +1,10 @@
-import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
 import { Option, Schema } from "effect";
-import { PromotionalMembership, SettingName, type WebOsDevice } from "../web-os/main";
+import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
+import { PrivacySettingName, PromotionalMembership, WebOs, type WebOsDevice } from "../web-os/main";
 import type { Profile } from "./schemas";
+import { settingPath, type SettingPath } from "./setting-path";
 
 export type Setting = ReviewedOperation["setting"];
-
-export const ReportedSetting = Schema.Union([
-  Schema.TemplateLiteral(["privacy.", SettingName]),
-  Schema.toEncoded(PromotionalMembership),
-]);
-
-export function reportedSetting(setting: Setting): typeof ReportedSetting.Type {
-  return Schema.is(SettingName)(setting) ? `privacy.${setting}` : setting;
-}
 
 function regionOf(setting: string) {
   const membership = Schema.decodeUnknownOption(PromotionalMembership)(setting);
@@ -24,7 +16,7 @@ function regionOf(setting: string) {
 export type Preference = Pick<ReviewedOperation, "setting" | "desired" | "required">;
 
 export interface PlanOperation {
-  readonly setting: typeof ReportedSetting.Type;
+  readonly setting: typeof SettingPath.Type;
   readonly current: boolean | null;
   readonly desired: boolean;
   readonly required: boolean;
@@ -58,7 +50,7 @@ export interface Plan {
 
 export function preferences(profile: Profile): Preference[] {
   const managed: Preference[] = [];
-  for (const setting of SettingName.literals) {
+  for (const setting of PrivacySettingName.literals) {
     const preference = profile.privacy?.[setting];
     if (preference === undefined) continue;
     managed.push({
@@ -67,12 +59,21 @@ export function preferences(profile: Profile): Preference[] {
       required: typeof preference !== "boolean" && preference.required,
     });
   }
+  for (const { target, setting, scope } of WebOs.preloadSettings) {
+    const preference = profile.preloading?.[target];
+    if (preference === undefined) continue;
+    managed.push({
+      setting,
+      desired: false,
+      required: typeof preference !== "boolean" && preference.required && scope === "runtime",
+    });
+  }
   return managed;
 }
 
 function describe(operation: ReviewedOperation, history: RecoverySettings): PlanOperation {
   const { setting, desired, required, observation } = operation;
-  const name = reportedSetting(setting);
+  const name = settingPath(setting);
   if (observation.status !== "available") {
     return {
       setting: name,

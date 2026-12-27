@@ -4,12 +4,14 @@ import { Ssh, type SshReadFailed, type SshReply } from "../ssh/main";
 import { InspectionFailed } from "./errors";
 import type { SettingName, SettingObservation, WebOsInspection, WebOsShape } from "./main";
 import { observePerformance } from "./performance";
+import { observePreloadSetting } from "./preload";
 import { makePromotionalApps } from "./promotional-apps";
 import {
   HomebrewConfiguration,
   HomebrewManifest,
   HomeChooserReply,
   HomePromotionReply,
+  PreloadSettingName,
   SystemReply,
   UserId,
   type LunaFailure,
@@ -191,16 +193,19 @@ export const make = Effect.gen(function* () {
           .update(`homescreen/performance/ssh-host-key:${Redacted.value(key)}`)
           .digest("hex")
       : null;
-    const observation = yield* observePerformance(ssh);
+    const observation = yield* observePerformance(ssh, key);
     return { deviceIdentity, ...observation };
   });
   const observeSetting = Effect.fn("WebOs.observeSetting")(function* (
     setting: typeof SettingName.Type,
   ) {
     if (setting === "promotions") return yield* observeHomePromotion;
+    const device = yield* identify;
     return {
-      device: yield* identify,
-      observation: { status: "unsupported", reason: "not-supported" } as const,
+      device,
+      observation: Schema.is(PreloadSettingName)(setting)
+        ? yield* observePreloadSetting(ssh, device, setting)
+        : ({ status: "unsupported", reason: "not-supported" } as const),
     };
   });
   return {

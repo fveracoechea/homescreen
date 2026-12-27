@@ -11,7 +11,7 @@ import {
   Region,
   type PromotionalSetting,
 } from "./promotional-schemas";
-import { AppId, LunaFailure, type SettingObservation } from "./schemas";
+import { AppId, InstalledReply, type SettingObservation } from "./schemas";
 
 const { promotionalListDirectories } = Ssh;
 
@@ -38,15 +38,7 @@ interface BlockList {
 }
 
 const parseMembers = Schema.decodeUnknownOption(Schema.Array(AppId));
-const inventoryFailure = Schema.decodeOption(Schema.fromJsonString(LunaFailure));
-const decodeInventory = Schema.decodeOption(
-  Schema.fromJsonString(
-    Schema.Struct({
-      returnValue: Schema.Literal(true),
-      apps: Schema.Array(Schema.Struct({ id: AppId })),
-    }),
-  ),
-);
+const decodeInventory = Schema.decodeOption(InstalledReply);
 const invalid = { status: "conflict", reason: "invalid-block-lists" } as const;
 const ambiguous = { status: "conflict", reason: "ambiguous-block-lists" } as const;
 const missing = { status: "unsupported", reason: "missing-block-list" } as const;
@@ -118,20 +110,23 @@ export function makePromotionalApps(ssh: SshShape) {
     if (layout.failure || layout.lists.size === 0) {
       return { ...layout, device: blocks.hostKey, installed: new Set<string>() };
     }
-    let inventory = yield* read("promotionalInventory");
-    const failure = inventoryFailure(inventory.stdout);
+    let inventory = yield* read("installedApps");
+    let apps = decodeInventory(inventory.stdout);
     if (
-      Option.isSome(failure) &&
-      /unknown service|service does not exist|unknown method/i.test(failure.value.errorText ?? "")
+      Option.isSome(apps) &&
+      !apps.value.returnValue &&
+      /unknown service|service does not exist|method .* does not exist|unknown method/i.test(
+        apps.value.errorText ?? "",
+      )
     ) {
       if (!Equal.equals(blocks.hostKey, inventory.hostKey))
         return yield* new InspectionFailed({ reason: "device-identity" });
       inventory = yield* read("promotionalInventoryFallback");
+      apps = decodeInventory(inventory.stdout);
     }
     if (!Equal.equals(blocks.hostKey, inventory.hostKey))
       return yield* new InspectionFailed({ reason: "device-identity" });
-    const apps = decodeInventory(inventory.stdout);
-    if (inventory.exitCode !== 0 || Option.isNone(apps))
+    if (inventory.exitCode !== 0 || Option.isNone(apps) || !apps.value.returnValue)
       return yield* new InspectionFailed({ reason: "invalid-response" });
     return {
       ...layout,

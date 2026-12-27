@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { Console, Effect, Layer, Option, Schema } from "effect";
+import { Config, Console, Effect, Layer, Option, Schema } from "effect";
 import { CliError, Command, Flag } from "effect/cli";
 import { inspection } from "./inspection";
 import {
@@ -40,6 +40,12 @@ const settingLabels = {
   "privacy.promotions": "Home Promotion",
   "privacy.adCookie": "Advertising cookies",
   "privacy.livePlus": "Live Plus",
+  "preloading.browser.persistent": "Browser preload (persistent)",
+  "preloading.browser.runtime": "Browser preload (runtime)",
+  "preloading.assistant.persistent": "Google Assistant preload (persistent)",
+  "preloading.assistant.runtime": "Google Assistant preload (runtime)",
+  "preloading.tips.persistent": "Tips preload (persistent)",
+  "preloading.tips.runtime": "Tips preload (runtime)",
 } satisfies Record<
   Exclude<PlanReport["operations"][number]["setting"], PromotionalSetting>,
   string
@@ -53,10 +59,9 @@ const promotionalLabels = {
 };
 
 function settingLabel(setting: PlanReport["operations"][number]["setting"]) {
-  if (setting.startsWith("privacy.") && Object.hasOwn(settingLabels, setting)) {
-    const labels: Readonly<Record<string, string>> = settingLabels;
-    return labels[setting];
-  }
+  const labels: Readonly<Partial<Record<typeof setting, string>>> = settingLabels;
+  const label = labels[setting];
+  if (label) return label;
   const membership = Schema.decodeUnknownOption(PromotionalMembership)(setting);
   if (Option.isNone(membership)) return setting;
   const [, kind, , app, , region] = membership.value;
@@ -165,7 +170,10 @@ interface ProfileCommandInput<R> {
 export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
   const { host, json, stateDir, profileLayer } = input;
   const common = { host: host.pipe(Flag.withDefault("lg-c3")), json, stateDir };
-  const profile = Flag.String("profile").pipe(Flag.withDescription("TV Profile JSON file"));
+  const profile = Flag.String("profile").pipe(
+    Flag.withDescription("TV Profile JSON file (or set HOMESCREEN_TV_PROFILE)"),
+    Flag.withFallbackConfig(Config.String("HOMESCREEN_TV_PROFILE")),
+  );
   const reportPlan =
     (json: boolean, suffix = "") =>
     (report: PlanReport) =>

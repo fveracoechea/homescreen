@@ -1,7 +1,21 @@
 import { Schema } from "effect";
+import { PreloadSummary, PreloadTarget, preloadSettings } from "./preload-settings";
+
 export { PromotionalMembership } from "./promotional-schemas";
 
-export const SettingName = Schema.Literals(["promotions", "adCookie", "livePlus"]);
+export const PrivacySettingName = Schema.Literals(["promotions", "adCookie", "livePlus"]);
+
+export const PreloadSettingName = Schema.TemplateLiteral([
+  "preloading.",
+  PreloadTarget,
+  ".",
+  Schema.Literals(["persistent", "runtime"]),
+]);
+
+export const SettingName = Schema.Literals([
+  ...PrivacySettingName.literals,
+  ...preloadSettings.map(({ setting }) => setting),
+]);
 
 export const SettingObservation = Schema.Union([
   Schema.Struct({ status: Schema.Literal("available"), value: Schema.Boolean }),
@@ -88,6 +102,16 @@ export type LunaFailure = typeof LunaFailure.Type;
 
 export const AppId = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/));
 
+export const InstalledReply = Schema.fromJsonString(
+  Schema.Union([
+    Schema.Struct({
+      returnValue: Schema.Literal(true),
+      apps: Schema.Array(Schema.Struct({ id: AppId })),
+    }),
+    LunaFailure,
+  ]),
+);
+
 const Quantity = Schema.NullOr(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)));
 const PreloadPolicy = Schema.Struct({
   appId: AppId,
@@ -107,6 +131,7 @@ export const PerformanceObservation = Schema.Struct({
   osProcessCount: Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   runningApps: Schema.NullOr(Schema.Array(AppId)),
   preloadPolicies: Schema.NullOr(Schema.Array(PreloadPolicy)),
+  preloadSummary: Schema.optionalKey(Schema.Array(PreloadSummary)),
 });
 
 export type PerformanceObservation = typeof PerformanceObservation.Type;
