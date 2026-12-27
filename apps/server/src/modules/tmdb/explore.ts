@@ -8,11 +8,11 @@ import {
   SearchTvResponse,
 } from "./v3.generated";
 
-type Input = Omit<typeof ExploreInput.Type, "page"> & { page: number };
+type Input = Omit<typeof ExploreInput.Type, "page"> & { page: number; releasedThrough: string };
 
 export function explore(read: TmdbRead) {
   return Effect.fn("Tmdb.explore")(function* (input: Input) {
-    const { kind, query, genre, sort, page } = input;
+    const { kind, query, genre, sort, page, releasedThrough } = input;
     const common = { ...english, include_adult: false, page };
     if (query) {
       return yield* read({
@@ -22,10 +22,11 @@ export function explore(read: TmdbRead) {
         urlParams: { ...common, query },
       });
     }
+    const releaseField = kind === "movie" ? "primary_release_date" : "first_air_date";
     const field = {
       popularity: "popularity",
       rating: "vote_average",
-      newest: kind === "movie" ? "primary_release_date" : "first_air_date",
+      newest: releaseField,
     };
     return yield* read({
       operation: "title-browse",
@@ -33,6 +34,7 @@ export function explore(read: TmdbRead) {
       schema: kind === "movie" ? DiscoverMovieResponse : DiscoverTvResponse,
       urlParams: {
         ...common,
+        [`${releaseField}.lte`]: releasedThrough,
         sort_by: `${field[sort]}.desc`,
         ...(genre ? { with_genres: genre } : {}),
       },

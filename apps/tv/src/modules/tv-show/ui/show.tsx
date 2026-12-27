@@ -156,13 +156,7 @@ function ShowContent(props: ShowContentProps) {
         <Stack space="section">
           <Inline className="items-start gap-[var(--space-section)]">
             <Trailers.UI.Videos title={show.title} artwork={show.artwork} videos={show.trailers} />
-            <Section
-              title="Where to watch"
-              headingId="watch-heading"
-              className="max-w-full flex-auto"
-            >
-              <WatchGuide.UI.Options availability={availability} />
-            </Section>
+            <WatchGuide.UI.Options availability={availability} />
           </Inline>
           <Seasons seasons={show.seasonSummaries} />
           <Cast.UI.Rail members={show.cast} title="Series cast" />

@@ -9,13 +9,24 @@ export const carouselImageSizes = {
 };
 
 const carousel = tv({
-  base: "carousel-track tile-collection relative flex list-none py-6",
+  slots: {
+    window: "carousel-window",
+    track: "carousel-track tile-collection relative flex list-none py-6",
+  },
   variants: {
     size: {
-      seasons: "[--rail-columns:3]",
-      wide: "[--rail-columns:4]",
-      compact: "[--rail-columns:6]",
-      apps: "[--rail-columns:8]",
+      seasons: { track: "[--rail-columns:3]" },
+      wide: { track: "[--rail-columns:4]" },
+      compact: { track: "[--rail-columns:6]" },
+      apps: { track: "[--rail-columns:8]" },
+      trailers: {
+        window: "[--rail-inset:2rem]",
+        track: [
+          "[--rail-card-width:min(100%,var(--rail-fixed-card-width))]",
+          "[--rail-gap:var(--rail-fixed-gap)]",
+          "[--rail-step:calc(min(100%_-_2_*_var(--rail-padding),var(--rail-fixed-card-width))_+_var(--rail-gap))]",
+        ],
+      },
     },
   },
   defaultVariants: { size: "wide" },
@@ -57,13 +68,14 @@ interface CarouselItemProps extends Omit<ComponentProps<"li">, "className"> {
 export function Carousel(props: CarouselProps) {
   const { size, className, ref, children, navigationRow, ...rest } = props;
   const cards = Children.toArray(children);
+  const classes = carousel({ size });
   return (
-    <div className="carousel-window">
+    <div className={classes.window()}>
       <ol
         {...rest}
         data-nav-carousel=""
         ref={ref ?? null}
-        className={carousel({ size, class: className })}
+        className={classes.track({ class: className })}
       >
         {cards}
         {navigationRow && cards.length > 1 && (

@@ -16,6 +16,7 @@ const text = tv({
       heading: "text-[length:var(--type-heading)] font-semibold leading-tight",
       body: "max-w-[55ch] text-[length:var(--type-body)] leading-[1.4]",
       caption: "text-[length:var(--type-caption)] leading-[1.35]",
+      label: "text-[length:var(--type-label)] font-semibold leading-[1.35]",
       cardTitle: "text-[length:var(--type-card-title)] leading-[1.3]",
       cardSubtitle: "text-[length:var(--type-card-subtitle)] leading-[1.35]",
     },

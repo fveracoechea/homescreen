@@ -27,11 +27,13 @@ async function waitFor(view: Bun.WebView, condition: string) {
 
 const point = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Number, y: Schema.Number }));
 const tiles = `document.querySelectorAll('#explore-results a')`;
+const longTitle = "An unusually long title that wraps onto multiple lines";
 
 async function checkAppend(view: Bun.WebView, loaded: number, gate: ReturnType<typeof pageGate>) {
   const selected = `${tiles}[23]`;
   const busy = `document.querySelector('[aria-label="Loading titles"]')`;
   const layout = `Array.from(document.querySelectorAll('#explore-results li'), tile=>[tile.offsetTop,tile.offsetHeight])`;
+  const boundary = `${layout}.slice(0,${loaded + 1}).map(([top,height],index)=>index===${loaded}?[top]:[top,height])`;
   if (loaded === 24) {
     await view.evaluate(`(() => {
       ${selected}.focus();
@@ -42,6 +44,7 @@ async function checkAppend(view: Bun.WebView, loaded: number, gate: ReturnType<t
   }
   await waitFor(view, busy);
   const reserved = await view.evaluate(layout);
+  const beforeAppend = await view.evaluate(boundary);
   expect(await view.evaluate(`${layout}.length`)).toBe(loaded + 24);
   expect(await view.evaluate(`${selected}===document.activeElement`)).toBe(true);
   if (loaded === 24) {
@@ -63,12 +66,14 @@ async function checkAppend(view: Bun.WebView, loaded: number, gate: ReturnType<t
   expect(await view.evaluate(layout)).toEqual(reserved);
   gate.retry.resolve();
   await waitFor(view, `${tiles}.length===${loaded + 24}`);
-  expect(await view.evaluate(layout)).toEqual(reserved);
+  expect(await view.evaluate(boundary)).toEqual(beforeAppend);
   expect(await view.evaluate(`${selected}===document.activeElement`)).toBe(true);
 
   expect(
     await view.evaluate(`Array.from(${tiles}, tile=>tile.querySelector('h3').textContent)`),
-  ).toEqual(Array.from({ length: loaded + 24 }, (_, index) => `Title ${index}`));
+  ).toEqual(
+    Array.from({ length: loaded + 24 }, (_, index) => (index === 1 ? longTitle : `Title ${index}`)),
+  );
 }
 
 function pageGate() {
@@ -83,7 +88,8 @@ async function checkDetailBack(view: Bun.WebView, detail: "#film-title" | "#show
   const route = await view.evaluate("location.search");
   await view.press("Enter");
   await waitFor(view, `document.querySelector('${detail}')`);
-  await view.click("[data-nav-id=detail-back]");
+  if (detail === "#film-title") await view.evaluate("history.back()");
+  else await view.click("[data-nav-id=detail-back]");
   await waitFor(view, `${last}===document.activeElement && ${tiles}.length===72`);
   expect(await view.evaluate("scrollY")).toBe(top);
   expect(await view.evaluate("location.search")).toBe(route);
@@ -205,19 +211,31 @@ async function checkFilters(view: Bun.WebView) {
     `document.activeElement.id==='sort-tab-rating' && document.activeElement.ariaSelected==='true'`,
   );
   expect(await view.evaluate("getComputedStyle(document.activeElement).outlineStyle")).toBe("none");
-  await view.click("[data-nav-id=reset]");
-  await waitFor(
-    view,
-    `document.activeElement.type==='search' && !document.querySelector('[data-nav-id=reset]')`,
-  );
-  expect(await view.evaluate("document.querySelector('#kind-tab-tv').ariaSelected")).toBe("true");
+  await view.click("[data-nav-id=title-search]");
   await view.type("fail");
   await waitFor(view, "document.body.innerText.includes('Titles unavailable')");
-  await view.click("[data-nav-id=reset]");
+  await view.press("End");
+  await view.press("ArrowRight");
+  await waitFor(view, "document.activeElement.dataset.navId==='clear-search'");
+  await view.press("Enter");
+  await waitFor(
+    view,
+    "document.activeElement.type==='search' && document.activeElement.value===''",
+  );
+  expect(
+    await view.evaluate(
+      `!document.querySelector('[data-nav-id=clear-search], [data-nav-id=reset]') &&
+       document.querySelector('#kind-tab-tv[aria-selected=true]')!==null &&
+       document.querySelector('#sort-tab-rating[aria-selected=true]')!==null &&
+       document.querySelector('[data-nav-id=genre-18][aria-pressed=true]')!==null`,
+    ),
+  ).toBe(true);
   await view.type("none");
   await waitFor(view, "document.body.innerText.includes('No matches')");
-  expect(await view.evaluate("document.activeElement.type")).toBe("search");
-  await view.click("[data-nav-id=explore-recovery]");
+  expect(
+    await view.evaluate("document.querySelector('[data-nav-id=explore-recovery]')"),
+  ).toBeNull();
+  await view.click("[data-nav-id=clear-search]");
   await waitFor(
     view,
     `document.activeElement.type==='search' && document.activeElement.value===''`,
@@ -265,7 +283,7 @@ export const scenarios = [
             return {
               id: (kind === "movie" ? 693134 : 84773) + index - 71,
               kind,
-              title: `${query || "Title"} ${index}`,
+              title: !query && index === 1 ? longTitle : `${query || "Title"} ${index}`,
               poster: null,
               artwork: null,
               overview: "",
@@ -314,6 +332,26 @@ export const scenarios = [
           );
           initial.resolve();
           await waitFor(view, `${tiles}.length===24`);
+          expect(
+            await view.evaluate(`(()=>{
+               const [short,tall]=${tiles};
+               const card=short.getBoundingClientRect();
+               const longer=tall.getBoundingClientRect();
+               const copy=short.lastElementChild.lastElementChild.getBoundingClientRect();
+               return Math.abs(card.top-longer.top)<1 && longer.height>card.height &&
+                 Math.abs(card.bottom-copy.bottom)<1;
+             })()`),
+          ).toBe(true);
+          expect(
+            await view.evaluate(`(()=>{
+              const search=document.querySelector('[data-nav-id=title-search]');
+              const height=search.getBoundingClientRect().height;
+              return search.placeholder==='Millions of movies, tv shows, and genres to explore' &&
+                [...document.querySelectorAll('#explore-controls [role=tablist]')].every(
+                  tablist=>Math.abs(tablist.getBoundingClientRect().height-height)<1
+                ) && !document.querySelector('#explore-controls output');
+            })()`),
+          ).toBe(true);
           await Bun.write(`${artifacts}/explore.png`, await view.screenshot());
           for (const column of [1, 6]) {
             expect(await posterStates(view, `#explore-results li:nth-child(${column}) a`)).toEqual(
@@ -337,9 +375,6 @@ export const scenarios = [
           await view.reload();
           await waitFor(view, `${tiles}.length===72`);
           await checkFilters(view);
-          await view.scrollTo("[data-nav-id=genre-18]");
-          await view.click("[data-nav-id=genre-18]");
-          await view.click("#sort-tab-rating");
           await view.click("[data-nav-id=title-search]");
           await view.type("old");
           await started.promise;
