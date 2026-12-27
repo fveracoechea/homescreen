@@ -160,6 +160,13 @@ function pinnedHostOptions(fingerprint: string) {
 
 const fingerprintOptions = ["-v", "-o", "FingerprintHash=sha256"];
 
+interface RunInput {
+  readonly command: string;
+  readonly observeHostKey: boolean;
+  readonly extendedOutput?: boolean;
+  readonly pin?: ReadonlyArray<string>;
+}
+
 export const make = (
   host: string,
   timeout: Duration.Input,
@@ -168,12 +175,7 @@ export const make = (
   Effect.gen(function* () {
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
     const run = Effect.fn("Ssh.run")(
-      function* (input: {
-        readonly command: string;
-        readonly observeHostKey: boolean;
-        readonly extendedOutput?: boolean;
-        readonly pin?: ReadonlyArray<string>;
-      }) {
+      function* (input: RunInput) {
         const { command, observeHostKey, extendedOutput, pin = [] } = input;
         const options = observeHostKey ? fingerprintOptions : [];
         const process = yield* processes.spawn(
@@ -223,7 +225,8 @@ export const make = (
     const fingerprint = authorizedDevice && Redacted.value(authorizedDevice);
     if (!Schema.is(HostFingerprint)(fingerprint)) return { read } satisfies SshShape;
     const pin = pinnedHostOptions(fingerprint);
-    const write: NonNullable<SshShape["writeSystemSetting"]> = ({ setting, value, device }) => {
+    const write: NonNullable<SshShape["writeSystemSetting"]> = (input) => {
+      const { setting, value, device } = input;
       if (!Equal.equals(authorizedDevice, device)) return undefined;
       if (!isSystemSetting(setting) || typeof value !== "boolean") return undefined;
       return run({ command: writeSystemSetting(setting, value), observeHostKey: true, pin });

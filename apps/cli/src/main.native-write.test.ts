@@ -98,17 +98,16 @@ interface Device {
 
 const authorize = ["--authorize-native-writes", deviceKey];
 
-async function fixture(
-  desired: string,
-  exercise: (input: {
-    readonly run: (
-      command: string,
-      ...flags: string[]
-    ) => Promise<{ exitCode: number; stdout: string }>;
-    readonly read: () => Promise<Device>;
-    readonly save: (state: Device) => Promise<number>;
-  }) => Promise<void>,
-) {
+interface Fixture {
+  readonly run: (
+    command: string,
+    ...flags: string[]
+  ) => Promise<{ exitCode: number; stdout: string }>;
+  readonly read: () => Promise<Device>;
+  readonly save: (state: Device) => Promise<number>;
+}
+
+async function fixture(desired: string, exercise: (input: Fixture) => Promise<void>) {
   const directory = await mkdtemp(join(tmpdir(), "homescreen-native-writes-"));
   try {
     const profile = join(directory, "profile.json");

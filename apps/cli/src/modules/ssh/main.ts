@@ -12,13 +12,17 @@ export type { SystemSettingKey } from "./system-settings";
 
 export type { UpdateProbe } from "./update-probes";
 
+export interface WriteSystemSettingInput {
+  readonly setting: SystemSettingKey;
+  readonly value: boolean;
+  readonly device: Redacted.Redacted<string>;
+}
+
 export interface SshShape {
   readonly read: (probe: SshProbe) => Effect.Effect<SshReply, SshReadFailed>;
-  readonly writeSystemSetting?: (input: {
-    readonly setting: SystemSettingKey;
-    readonly value: boolean;
-    readonly device: Redacted.Redacted<string>;
-  }) => Effect.Effect<SshReply, SshReadFailed> | undefined;
+  readonly writeSystemSetting?: (
+    input: WriteSystemSettingInput,
+  ) => Effect.Effect<SshReply, SshReadFailed> | undefined;
   readonly compareAndSwapPromotionalList?: (
     edit: PromotionalListEdit,
   ) => Effect.Effect<void, SshReadFailed>;
