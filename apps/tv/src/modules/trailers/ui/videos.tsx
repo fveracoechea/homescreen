@@ -21,33 +21,38 @@ export function Videos(props: VideosProps) {
       row="videos"
     />
   ));
-  if (cards.length <= 2)
-    return (
-      <Section
-        title="Videos"
-        headingId="videos-heading"
-        className={cards.length === 1 ? "w-1/4" : "w-1/2"}
-      >
+  return (
+    <Section
+      title="Videos"
+      headingId="videos-heading"
+      className="max-w-full [--rail-fixed-card-width:26rem] [--rail-fixed-gap:1.25rem]"
+      style={{
+        width: `calc(${cards.length} * var(--rail-fixed-card-width) + ${cards.length - 1} * var(--rail-fixed-gap))`,
+      }}
+    >
+      {cards.length <= 2 ? (
         <ol
           aria-label="Official trailers"
-          className="grid list-none auto-cols-fr grid-flow-col gap-5 py-6"
+          className="flex list-none flex-wrap gap-[var(--rail-fixed-gap)] py-6"
         >
           {cards.map((card) => (
-            <li key={card.key} className="min-w-0">
+            <li key={card.key} className="w-full max-w-[var(--rail-fixed-card-width)]">
               {card}
             </li>
           ))}
         </ol>
-      </Section>
-    );
-
-  return (
-    <Section title="Videos" headingId="videos-heading" className="w-full">
-      <Carousel id="official-trailers" aria-label="Official trailers" navigationRow="videos">
-        {cards.map((card) => (
-          <CarouselItem key={card.key}>{card}</CarouselItem>
-        ))}
-      </Carousel>
+      ) : (
+        <Carousel
+          id="official-trailers"
+          aria-label="Official trailers"
+          navigationRow="videos"
+          size="trailers"
+        >
+          {cards.map((card) => (
+            <CarouselItem key={card.key}>{card}</CarouselItem>
+          ))}
+        </Carousel>
+      )}
     </Section>
   );
 }

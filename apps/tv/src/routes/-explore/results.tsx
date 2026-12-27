@@ -9,7 +9,6 @@ import { Discovery, type DiscoveryItem } from "../../modules/discovery/main";
 interface ResultsProps {
   items: readonly DiscoveryItem[];
   filters: ExploreFilters;
-  reset: () => void;
   pending: number;
   retry: (() => void) | undefined;
   append: (() => void) | undefined;
@@ -18,7 +17,7 @@ interface ResultsProps {
 let visit: { key: string | undefined; top: number; id: string } | undefined;
 
 export function Results(props: ResultsProps) {
-  const { items, filters, reset, pending, retry, append } = props;
+  const { items, filters, pending, retry, append } = props;
   const router = useRouter();
   const key = useLocation().state.__TSR_key;
   useLayoutEffect(
@@ -61,7 +60,7 @@ export function Results(props: ResultsProps) {
     >
       <ol
         aria-busy={pending > 0}
-        className="tile-collection grid grid-cols-6 gap-x-5 gap-y-8 [--poster-copy-height:calc(1.25rem+3.9*var(--type-card-title)+1.5*var(--type-card-subtitle))]"
+        className="tile-collection grid grid-cols-6 items-start gap-x-6 gap-y-10"
       >
         {items.map((item, index) => {
           const id = `explore-${item.kind}-${item.id}`;
@@ -90,7 +89,11 @@ export function Results(props: ResultsProps) {
           );
         })}
         {Array.from({ length: pending }, (_, index) => (
-          <li key={index} aria-hidden="true" className="min-w-0">
+          <li
+            key={index}
+            aria-hidden="true"
+            className="min-w-0 [--poster-copy-height:calc(1.25rem+3.9*var(--type-card-title)+1.5*var(--type-card-subtitle))]"
+          >
             <TileSkeleton size="compact" />
           </li>
         ))}
@@ -103,9 +106,11 @@ export function Results(props: ResultsProps) {
       {!pending && (retry || !items.length) && (
         <div className="grid justify-items-center gap-5 py-12">
           <h2>{retry ? "Titles unavailable" : "No matches"}</h2>
-          <Button data-nav-id="explore-recovery" data-nav-row="recovery" onClick={retry ?? reset}>
-            {retry ? "Try again" : "Show all titles"}
-          </Button>
+          {retry && (
+            <Button data-nav-id="explore-recovery" data-nav-row="recovery" onClick={retry}>
+              Try again
+            </Button>
+          )}
         </div>
       )}
     </div>

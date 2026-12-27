@@ -26,7 +26,7 @@ const styles = tv({
       "rounded-[var(--radius-card)] bg-[var(--color-panel)]",
     ],
     image: "h-full w-full object-cover",
-    copy: "h-[var(--poster-copy-height,auto)] space-y-1 px-1 pt-4",
+    copy: "space-y-1 px-1 pt-4",
     title: "line-clamp-3 text-[length:var(--type-card-title)]",
   },
 });

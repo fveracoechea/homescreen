@@ -4,6 +4,7 @@ import { Button } from "../../../components/button/button";
 export function BackToTop() {
   return (
     <Button
+      size="small"
       variant="ghost"
       data-nav-id="back-to-top"
       data-nav-row="page-end"
@@ -14,7 +15,7 @@ export function BackToTop() {
         doc.defaultView?.scrollTo({ top: 0, left: 0, behavior: "instant" });
       }}
     >
-      <ArrowUpIcon className="h-5 w-5" aria-hidden="true" focusable="false" />
+      <ArrowUpIcon className="size-6" aria-hidden="true" focusable="false" />
       Go back to the top
     </Button>
   );

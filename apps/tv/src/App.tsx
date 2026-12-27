@@ -21,7 +21,7 @@ import { browserOwnsClick, routeHref } from "./lib/file-history";
 const shell = tv({
   slots: {
     header: "relative z-10 flex min-h-[var(--header-height)] items-center py-5",
-    footer: ["flex justify-center border-t border-[var(--color-panel)]", "pb-12 pt-8"],
+    footer: "flex justify-center pb-12 pt-8",
   },
 });
 const classes = shell();

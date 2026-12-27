@@ -8,7 +8,6 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueries } from "@tanstack/react-query";
 import { Effect, Schema } from "effect";
-import { useRef } from "react";
 import { Page } from "../components/layout/layout";
 import { Discovery } from "../modules/discovery/main";
 import { Controls } from "./-explore/controls";
@@ -67,16 +66,15 @@ function useTitles(filters: ExploreFilters, page: number) {
     loaded === page &&
     total !== undefined &&
     total > page * explorePageSize;
-  return { items, total, more, pending, failure };
+  return { items, more, pending, failure };
 }
 
 function Explore() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const input = useRef<HTMLInputElement>(null);
   const filters = resolve(search);
   const page = Number(search.page ?? 1);
-  const { items, total, more, pending, failure } = useTitles(filters, page);
+  const { items, more, pending, failure } = useTitles(filters, page);
 
   function change(patch: Partial<ExploreFilters>) {
     const next = { ...filters, ...patch };
@@ -93,14 +91,6 @@ function Explore() {
     }).catch(() => {});
   }
 
-  function reset() {
-    change({ query: "", genre: 0, sort: "popularity" });
-    if (input.current) {
-      input.current.value = "";
-      input.current.focus();
-    }
-  }
-
   function append() {
     navigate({
       replace: true,
@@ -111,11 +101,10 @@ function Explore() {
 
   return (
     <Page className="min-h-[85vh] pb-12 pt-[var(--space-section)]">
-      <Controls filters={filters} input={input} change={change} reset={reset} total={total} />
+      <Controls filters={filters} change={change} />
       <Results
         items={items}
         filters={filters}
-        reset={reset}
         pending={pending}
         retry={
           failure

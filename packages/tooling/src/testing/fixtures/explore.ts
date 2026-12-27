@@ -83,19 +83,31 @@ async function checkFilters(view: Bun.WebView) {
     `document.activeElement.id==='sort-tab-rating' && document.activeElement.ariaSelected==='true'`,
   );
   expect(await view.evaluate("getComputedStyle(document.activeElement).outlineStyle")).toBe("none");
-  await view.click("[data-nav-id=reset]");
-  await waitFor(
-    view,
-    `document.activeElement.type==='search' && !document.querySelector('[data-nav-id=reset]')`,
-  );
-  expect(await view.evaluate("document.querySelector('#kind-tab-tv').ariaSelected")).toBe("true");
+  await view.click("[data-nav-id=title-search]");
   await view.type("fail");
   await waitFor(view, "document.body.innerText.includes('Titles unavailable')");
-  await view.click("[data-nav-id=reset]");
+  await view.press("End");
+  await view.press("ArrowRight");
+  await waitFor(view, "document.activeElement.dataset.navId==='clear-search'");
+  await view.press("Enter");
+  await waitFor(
+    view,
+    "document.activeElement.type==='search' && document.activeElement.value===''",
+  );
+  expect(
+    await view.evaluate(
+      `!document.querySelector('[data-nav-id=clear-search], [data-nav-id=reset]') &&
+       document.querySelector('#kind-tab-tv[aria-selected=true]')!==null &&
+       document.querySelector('#sort-tab-rating[aria-selected=true]')!==null &&
+       document.querySelector('[data-nav-id=genre-18][aria-pressed=true]')!==null`,
+    ),
+  ).toBe(true);
   await view.type("none");
   await waitFor(view, "document.body.innerText.includes('No matches')");
-  expect(await view.evaluate("document.activeElement.type")).toBe("search");
-  await view.click("[data-nav-id=explore-recovery]");
+  expect(
+    await view.evaluate("document.querySelector('[data-nav-id=explore-recovery]')"),
+  ).toBeNull();
+  await view.click("[data-nav-id=clear-search]");
   await waitFor(
     view,
     `document.activeElement.type==='search' && document.activeElement.value===''`,
@@ -135,7 +147,10 @@ export const scenarios = [
             return {
               id: 693134 + index - 71,
               kind,
-              title: `${query || "Title"} ${index}`,
+              title:
+                !query && index === 1
+                  ? "An unusually long title that wraps onto multiple lines"
+                  : `${query || "Title"} ${index}`,
               poster: null,
               artwork: null,
               overview: "",
@@ -182,6 +197,26 @@ export const scenarios = [
           );
           initial.resolve();
           await waitFor(view, `${tiles}.length===24`);
+          expect(
+            await view.evaluate(`(()=>{
+               const [short,tall]=${tiles};
+               const card=short.getBoundingClientRect();
+               const longer=tall.getBoundingClientRect();
+               const copy=short.lastElementChild.lastElementChild.getBoundingClientRect();
+               return Math.abs(card.top-longer.top)<1 && longer.height>card.height &&
+                 Math.abs(card.bottom-copy.bottom)<1;
+             })()`),
+          ).toBe(true);
+          expect(
+            await view.evaluate(`(()=>{
+              const search=document.querySelector('[data-nav-id=title-search]');
+              const height=search.getBoundingClientRect().height;
+              return search.placeholder==='Millions of movies, tv shows, and genres to explore' &&
+                [...document.querySelectorAll('#explore-controls [role=tablist]')].every(
+                  tablist=>Math.abs(tablist.getBoundingClientRect().height-height)<1
+                ) && !document.querySelector('#explore-controls output');
+            })()`),
+          ).toBe(true);
           await Bun.write(`${artifacts}/explore.png`, await view.screenshot());
           for (const column of [1, 6]) {
             expect(await posterStates(view, `#explore-results li:nth-child(${column}) a`)).toEqual(
@@ -197,7 +232,8 @@ export const scenarios = [
             view,
             `document.querySelectorAll('#explore-results li[aria-hidden=true]').length===24`,
           );
-          const layout = `Array.from(document.querySelectorAll('#explore-results li'), tile=>[tile.offsetTop,tile.offsetHeight])`;
+          const layout = `Array.from(document.querySelectorAll('#explore-results li')).slice(0,25)
+             .map((tile,index)=>index===24?[tile.offsetTop]:[tile.offsetTop,tile.offsetHeight])`;
           const reserved = await view.evaluate(layout);
           expect(await view.evaluate(`${tiles}[23]===document.activeElement`)).toBe(true);
           nextPage.resolve();

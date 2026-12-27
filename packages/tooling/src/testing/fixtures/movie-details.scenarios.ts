@@ -91,7 +91,8 @@ export async function assertDetails(input: AssertDetailsInput) {
         const bounds=tile.getBoundingClientRect();
         return watch.querySelector('#watch-flatrate').textContent==='Streaming' &&
           list.textContent==='' && Math.abs(bounds.width-bounds.height)<1 &&
-          Math.abs(bounds.width/rem-4)<0.01;
+          Math.abs(bounds.width/rem-6)<0.01 &&
+          getComputedStyle(tile).borderTopWidth==='1px';
       })()`,
     ),
   ).toBe(true);

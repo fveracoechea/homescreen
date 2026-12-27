@@ -1,6 +1,7 @@
 import { MonitorPlayIcon } from "lucide-react";
 import { tv } from "tailwind-variants";
 import { Stack } from "../../../components/layout/layout";
+import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
 import type { WatchAvailability } from "../schemas";
 import { logo } from "./logo";
@@ -10,8 +11,8 @@ const styles = tv({
     groups: "flex flex-wrap items-start gap-x-8 gap-y-6",
     providers: "flex list-none flex-wrap gap-4",
     tile: [
-      "relative grid size-16 place-items-center overflow-hidden rounded-[var(--radius-card)]",
-      "bg-[var(--color-panel)] text-[var(--color-muted)]",
+      "relative grid size-24 place-items-center overflow-hidden rounded-[var(--radius-card)]",
+      "border border-[var(--color-border)] bg-[var(--color-panel)] text-[var(--color-muted)]",
     ],
     logo: "absolute inset-0 size-full bg-[var(--color-panel)] object-cover",
   },
@@ -31,6 +32,14 @@ interface WatchOptionsProps {
 
 /** Provider names describe listings, never personal entitlement or playback actions. */
 export function Options(props: WatchOptionsProps) {
+  return (
+    <Section title="Where to watch" headingId="watch-heading" className="w-max max-w-full">
+      <ProviderGroups availability={props.availability} />
+    </Section>
+  );
+}
+
+function ProviderGroups(props: WatchOptionsProps) {
   const { availability } = props;
   const listed = categories.filter(({ key }) => availability?.[key]?.length);
   if (listed.length === 0)
@@ -43,7 +52,7 @@ export function Options(props: WatchOptionsProps) {
     <div className={classes.groups()}>
       {listed.map(({ key, label }) => (
         <Stack key={key} space="tight">
-          <Text as="h3" size="caption" tone="muted" className="font-semibold" id={`watch-${key}`}>
+          <Text as="h3" size="label" tone="muted" id={`watch-${key}`}>
             {label}
           </Text>
           <ul className={classes.providers()} aria-labelledby={`watch-${key}`}>
@@ -56,7 +65,7 @@ export function Options(props: WatchOptionsProps) {
                   aria-label={provider.name}
                   title={provider.name}
                 >
-                  <MonitorPlayIcon className="size-8" aria-hidden="true" />
+                  <MonitorPlayIcon className="size-12" aria-hidden="true" />
                   {src && (
                     <img
                       className={classes.logo()}

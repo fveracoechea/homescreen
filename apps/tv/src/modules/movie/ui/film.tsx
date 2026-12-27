@@ -150,13 +150,7 @@ function FilmContent(props: FilmContentProps) {
         <Stack space="section">
           <Inline className="items-start gap-[var(--space-section)]">
             <Trailers.UI.Videos title={film.title} artwork={film.artwork} videos={film.trailers} />
-            <Section
-              title="Where to watch"
-              headingId="watch-heading"
-              className="max-w-full flex-auto"
-            >
-              <WatchGuide.UI.Options availability={availability} />
-            </Section>
+            <WatchGuide.UI.Options availability={availability} />
           </Inline>
           <Cast.UI.Rail members={film.cast} />
           <FilmAbout film={film} />

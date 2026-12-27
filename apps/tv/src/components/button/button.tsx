@@ -17,6 +17,8 @@ const button = tv({
         "text-[length:var(--type-body)] leading-none",
       ],
       small: "min-h-11 px-5 py-2 text-[length:var(--type-caption)] leading-none",
+      pill: "min-h-11 rounded-full px-4 py-2 text-[length:var(--type-caption)] leading-none",
+      icon: "size-10 shrink-0",
     },
     variant: {
       primary: "bg-[var(--color-text)] text-[var(--color-ink)] hover:bg-white",
@@ -24,7 +26,7 @@ const button = tv({
         "bg-[var(--color-panel)] text-[var(--color-text)]",
         "hover:bg-[var(--color-panel-hover)]",
       ],
-      ghost: "text-[var(--color-text)] hover:bg-[var(--color-panel)]",
+      ghost: "text-[var(--color-text)] [--focus-offset:0px] hover:bg-[var(--color-panel)]",
     },
   },
   defaultVariants: { variant: "primary", size: "regular" },
