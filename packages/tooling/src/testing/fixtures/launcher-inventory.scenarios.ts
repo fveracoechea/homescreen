@@ -194,7 +194,9 @@ export async function assertInstalledApps(view: Bun.WebView) {
   await view.evaluate("inventory.deny()");
   await waitFor(view, `${notice}?.includes('Permission to read TV apps was denied')`);
   expect(await view.evaluate(available)).toEqual([]);
-  await click(view, '[aria-label="Unpin Apps"]');
+  await view.evaluate(`document.querySelector('[aria-label="Unpin Apps"]').focus()`);
+  await view.press("Enter");
+  await waitFor(view, `${pinned}.length === 3`);
   await view.reload();
   await waitFor(view, `${pinned}.length === 3`);
   expect(await view.evaluate(pinned)).toEqual(["Old player", "My player", "Homebrew Channel"]);
