@@ -1,18 +1,25 @@
 import { createHash } from "node:crypto";
 import { Effect, Redacted, Schema } from "effect";
-import { Ssh, type SshReadFailed, type SshReply } from "../ssh/main";
+import { Ssh, type SshReadFailed, type SshReply, type SystemSettingKey } from "../ssh/main";
 import { InspectionFailed } from "./errors";
-import type { HomePromotionObservation, WebOsInspection, WebOsShape } from "./main";
+import type { SettingName, SettingObservation, WebOsInspection, WebOsShape } from "./main";
 import { observePerformance } from "./performance";
+import { observePreloadSetting } from "./preload";
+import { nativePrivacySetting } from "./privacy";
+import { makePromotionalApps } from "./promotional-apps";
 import {
   HomebrewConfiguration,
   HomebrewManifest,
   HomeChooserReply,
-  HomePromotionReply,
+  OnOff,
+  PreloadSettingName,
+  PrivacySettingName,
   SystemReply,
+  SystemSettingReply,
   UserId,
   type LunaFailure,
 } from "./schemas";
+import { makeUpdateProtection } from "./update-protection";
 
 type ReadFailure = SshReadFailed | Schema.SchemaError;
 type System = WebOsInspection["system"];
@@ -101,10 +108,11 @@ const homeChooserInformation = Effect.fn("WebOs.homeChooserInformation")(functio
   return { status: "available", ...observed } satisfies HomeChooser;
 });
 
-const homePromotion = Effect.fn("WebOs.homePromotion")(function* (
+const decodeSystemSetting = Effect.fn("WebOs.decodeSystemSetting")(function* (
   reply: SshReply,
-): Effect.fn.Return<HomePromotionObservation, Schema.SchemaError> {
-  const decoded = yield* Schema.decodeEffect(HomePromotionReply)(reply.stdout);
+  key: SystemSettingKey,
+): Effect.fn.Return<typeof SettingObservation.Type, Schema.SchemaError> {
+  const decoded = yield* Schema.decodeEffect(SystemSettingReply)(reply.stdout);
   if (!decoded.returnValue) {
     const access = unavailable(decoded);
     if (access.reason === "missing") return { status: "unsupported", reason: "not-supported" };
@@ -112,9 +120,10 @@ const homePromotion = Effect.fn("WebOs.homePromotion")(function* (
     return unexpectedExit;
   }
   if (reply.exitCode !== 0) return unexpectedExit;
-  const { homePromotion } = decoded.settings;
-  if (homePromotion === undefined) return { status: "unsupported", reason: "not-supported" };
-  return { status: "available", value: homePromotion === "on" };
+  if (!Object.hasOwn(decoded.settings, key))
+    return { status: "unsupported", reason: "not-supported" };
+  const value = yield* Schema.decodeUnknownEffect(OnOff)(decoded.settings[key]);
+  return { status: "available", value: value === "on" };
 });
 
 function inspectionFailure(failure: SshReadFailed): InspectionFailed {
@@ -132,23 +141,26 @@ const verifyRoot = Effect.fn("WebOs.verifyRoot")(function* (reply: SshReply) {
 
 export const make = Effect.gen(function* () {
   const ssh = yield* Ssh;
+  const updates = makeUpdateProtection(ssh);
   const identify = Effect.gen(function* () {
     const reply = yield* ssh.read("profileIdentity").pipe(Effect.mapError(inspectionFailure));
     yield* verifyRoot(reply);
     if (!reply.hostKey) return yield* new InspectionFailed({ reason: "device-identity" });
     return reply.hostKey;
   });
-  const observeHomePromotion = Effect.gen(function* () {
-    const reply = yield* ssh.read("homePromotion").pipe(Effect.mapError(inspectionFailure));
+  const observeSystemSetting = Effect.fn("WebOs.observeSystemSetting")(function* (
+    key: SystemSettingKey,
+  ) {
+    const reply = yield* ssh.read(key).pipe(Effect.mapError(inspectionFailure));
     if (reply.exitCode === 46)
       return yield* new InspectionFailed({ reason: "insufficient-access" });
     if (!reply.hostKey) return yield* new InspectionFailed({ reason: "device-identity" });
-    const observation = yield* homePromotion(reply).pipe(
+    const observation = yield* decodeSystemSetting(reply, key).pipe(
       Effect.catchTag("SchemaError", () =>
         Effect.succeed({ status: "unknown", reason: "invalid-response" } as const),
       ),
     );
-    return { device: reply.hostKey, homePromotion: observation };
+    return { device: reply.hostKey, observation };
   });
   const readHomebrew = Effect.fn("WebOs.readHomebrew")(function* () {
     const installation = yield* ssh
@@ -190,10 +202,46 @@ export const make = Effect.gen(function* () {
           .update(`homescreen/performance/ssh-host-key:${Redacted.value(key)}`)
           .digest("hex")
       : null;
-    const observation = yield* observePerformance(ssh);
+    const observation = yield* observePerformance(ssh, key);
     return { deviceIdentity, ...observation };
   });
-  return { inspect, identify, observeHomePromotion, performance } satisfies WebOsShape;
+  const observeSetting = Effect.fn("WebOs.observeSetting")(function* (
+    setting: typeof SettingName.Type,
+  ) {
+    if (Schema.is(PrivacySettingName)(setting)) {
+      const native = nativePrivacySetting(setting);
+      if (native) return yield* observeSystemSetting(native.key);
+    }
+    const device = yield* identify;
+    if (Schema.is(PreloadSettingName)(setting)) {
+      return { device, observation: yield* observePreloadSetting(ssh, device, setting) };
+    }
+    if (setting === "autoUpdate")
+      return { device, observation: yield* updates.support(device, "automaticUpdate") };
+    if (setting === "homebrewBlockUpdates") {
+      const config = yield* updates.observeHomebrewConfig(device);
+      return {
+        device,
+        observation: {
+          status: "unsupported",
+          reason: "irreversible-side-effects",
+          ...(config ? { current: config.blockUpdates } : {}),
+        } as const,
+      };
+    }
+    return {
+      device,
+      observation: { status: "unsupported", reason: "voice-not-separable" } as const,
+    };
+  });
+  return {
+    inspect,
+    identify,
+    observeSetting,
+    performance,
+    ...makePromotionalApps(ssh),
+    observeUpdateProtection: updates.observeUpdateProtection,
+  } satisfies WebOsShape;
 });
 
 function unknownEffect(error: ReadFailure) {

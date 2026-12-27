@@ -1,17 +1,42 @@
 import { Schema } from "effect";
+import { Privacy } from "./privacy";
 
 const strict = { onExcessProperty: "error" } as const;
 
+export const DnsEvidence = Schema.Literals(["blocked", "resolved", "mixed"]);
+
+const Preference = Schema.Union([
+  Schema.Boolean,
+  Schema.Struct({ value: Schema.Boolean, required: Schema.Boolean }),
+]);
+
+const DisablePreload = Schema.Union([
+  Schema.Literal(false),
+  Schema.Struct({ value: Schema.Literal(false), required: Schema.Boolean }),
+]);
+
 const TvProfileSchema = Schema.Struct({
   version: Schema.Literal(1),
-  privacy: Schema.optionalKey(
+  applications: Schema.optionalKey(
     Schema.Struct({
-      promotions: Schema.optionalKey(
-        Schema.Union([
-          Schema.Boolean,
-          Schema.Struct({ value: Schema.Boolean, required: Schema.Boolean }),
-        ]).annotate({ description: "Home Promotion. Omit to leave it unmanaged." }),
+      hidePromotionalApps: Schema.optionalKey(Preference),
+    }),
+  ),
+  privacy: Schema.optionalKey(Privacy),
+  updates: Schema.optionalKey(
+    Schema.Struct({
+      firmware: Schema.optionalKey(
+        Schema.Boolean.annotate({
+          description: "Allow automatic firmware updates. Omit to leave update settings unmanaged.",
+        }),
       ),
+    }),
+  ),
+  preloading: Schema.optionalKey(
+    Schema.Struct({
+      browser: Schema.optionalKey(DisablePreload),
+      assistant: Schema.optionalKey(DisablePreload),
+      tips: Schema.optionalKey(DisablePreload),
     }),
   ),
 }).annotate({ title: "Homescreen TV Profile" });

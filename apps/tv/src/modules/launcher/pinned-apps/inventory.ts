@@ -1,4 +1,4 @@
-import type { Favorite } from "../schemas";
+import { shortcutId, type Favorite, type Shortcut } from "../schemas";
 import type { InstalledApp } from "../../tv-host/main";
 import { catalogApps, catalogByTarget } from "./catalog";
 
@@ -21,7 +21,7 @@ export type InventoryFailure = "denied" | "unconfigured" | "unsupported" | "erro
 
 interface AvailableInput {
   inventory: InventoryState;
-  favorites: readonly Favorite[];
+  favorites: readonly Shortcut[];
   search: string;
 }
 
@@ -38,7 +38,7 @@ export const Inventory = {
     if (inventory.availability !== "available" && inventory.availability !== "preview") return [];
     const identity = (appId: string) =>
       inventory.availability === "preview" ? (catalogByTarget.get(appId)?.appId ?? appId) : appId;
-    const pinned = new Set(favorites.map((app) => identity(app.appId)));
+    const pinned = new Set(favorites.map((app) => identity(shortcutId(app))));
     const term = search.trim().toLocaleLowerCase();
     const apps: readonly CatalogApp[] = inventory.apps;
     return apps

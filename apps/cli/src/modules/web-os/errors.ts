@@ -16,9 +16,9 @@ export class InspectionFailed extends Schema.TaggedError<
   ]),
 }) {}
 
-export class HomePromotionWriteFailed extends Schema.TaggedError<
-  HomePromotionWriteFailed,
+export class SettingWriteFailed extends Schema.TaggedError<
+  SettingWriteFailed,
   { readonly brand: unique symbol }
->()("WebOs.HomePromotionWriteFailed", {
+>()("WebOs.SettingWriteFailed", {
   reason: Schema.Literal("write-unconfirmed"),
 }) {}

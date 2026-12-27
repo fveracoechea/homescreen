@@ -2,22 +2,27 @@ import { createStore as createPreferenceStore } from "@tanstack/react-store";
 import { Result, Schema } from "effect";
 import {
   AppVisibilitySchema,
-  FavoriteSchema,
+  HdmiFavoriteSchema,
+  ShortcutSchema,
   pinLimit,
+  shortcutId,
   type AppVisibility,
   type Favorite,
+  type HdmiFavorite,
+  type Shortcut,
 } from "../schemas";
 import { catalogApps, catalogByTarget } from "./catalog";
 import { EditFailure } from "../errors";
 import { Preferences } from "./preferences";
 
-const decodeFavorite = Schema.decodeUnknownResult(FavoriteSchema, { onExcessProperty: "error" });
+const decodeInput = Schema.decodeUnknownResult(HdmiFavoriteSchema, { onExcessProperty: "error" });
+const decodeShortcut = Schema.decodeUnknownResult(ShortcutSchema, { onExcessProperty: "error" });
 const decodeVisibility = Schema.decodeUnknownResult(AppVisibilitySchema, {
   onExcessProperty: "error",
 });
 
 interface Snapshot {
-  favorites: readonly Favorite[];
+  favorites: readonly Shortcut[];
   customApps: readonly Favorite[];
   visibility: readonly AppVisibility[];
   warning: "ReadFailed" | "WriteFailed" | null;
@@ -25,7 +30,7 @@ interface Snapshot {
 }
 
 interface FavoriteMove {
-  favorite: Favorite;
+  favorite: Shortcut;
   position: number;
   total: number;
 }
@@ -100,7 +105,7 @@ function createStore(browser: Window, demo: boolean) {
     preferences.setState(() => ({ ...next, warning }));
   }
 
-  function save(favorites: readonly Favorite[]) {
+  function save(favorites: readonly Shortcut[]) {
     persist({ ...preferences.get(), favorites, preview: false });
   }
 
@@ -129,7 +134,7 @@ function createStore(browser: Window, demo: boolean) {
       return Result.void;
     },
     add(
-      input: Favorite,
+      input: Shortcut,
     ): Result.Result<
       void,
       EditFailure<
@@ -137,15 +142,16 @@ function createStore(browser: Window, demo: boolean) {
       >
     > {
       const snapshot = preferences.get();
-      const decoded = decodeFavorite(input);
+      const decoded = decodeShortcut(input);
       if (Result.isFailure(decoded)) return Result.fail(EditFailure.InvalidFavorite());
       const favorite = decoded.success;
-      if (snapshot.favorites.some((entry) => entry.appId === favorite.appId))
+      const id = shortcutId(favorite);
+      if (snapshot.favorites.some((entry) => shortcutId(entry) === id))
         return Result.fail(EditFailure.AlreadyPinned());
-      const catalog = demo ? catalogByTarget.get(favorite.appId) : undefined;
+      const catalog = demo ? catalogByTarget.get(id) : undefined;
       if (
         catalog &&
-        snapshot.favorites.some((entry) => catalogByTarget.get(entry.appId) === catalog)
+        snapshot.favorites.some((entry) => catalogByTarget.get(shortcutId(entry)) === catalog)
       )
         return Result.fail(EditFailure.SupportedAppAlreadyPinned());
       if (snapshot.favorites.length >= pinLimit)
@@ -153,11 +159,22 @@ function createStore(browser: Window, demo: boolean) {
       save([...snapshot.favorites, favorite]);
       return Result.void;
     },
+    renameInput(
+      input: HdmiFavorite,
+    ): Result.Result<void, EditFailure<"InvalidFavorite" | "NotPinned">> {
+      const decoded = decodeInput(input);
+      if (Result.isFailure(decoded)) return Result.fail(EditFailure.InvalidFavorite());
+      const { favorites } = preferences.get();
+      const index = favorites.findIndex((app) => shortcutId(app) === shortcutId(decoded.success));
+      if (index < 0) return Result.fail(EditFailure.NotPinned());
+      save(favorites.map((item, position) => (position === index ? decoded.success : item)));
+      return Result.void;
+    },
     remove(appId: string): Result.Result<void, EditFailure<"NotPinned">> {
       const snapshot = preferences.get();
-      if (!snapshot.favorites.some((favorite) => favorite.appId === appId))
+      if (!snapshot.favorites.some((favorite) => shortcutId(favorite) === appId))
         return Result.fail(EditFailure.NotPinned());
-      save(snapshot.favorites.filter((favorite) => favorite.appId !== appId));
+      save(snapshot.favorites.filter((favorite) => shortcutId(favorite) !== appId));
       return Result.void;
     },
     move(
@@ -165,7 +182,7 @@ function createStore(browser: Window, demo: boolean) {
       direction: -1 | 1,
     ): Result.Result<FavoriteMove, EditFailure<"NotPinned" | "CannotMove">> {
       const { favorites } = preferences.get();
-      const index = favorites.findIndex((favorite) => favorite.appId === appId);
+      const index = favorites.findIndex((favorite) => shortcutId(favorite) === appId);
       const favorite = favorites[index];
       if (!favorite) return Result.fail(EditFailure.NotPinned());
       const nextIndex = index + direction;

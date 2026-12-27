@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cable } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type ComponentType } from "react";
 import { Button } from "../../../components/button/button";
 import { Inline, Stack } from "../../../components/layout/layout";
 import { Text } from "../../../components/typography/typography";
@@ -56,18 +56,24 @@ function connectionLabel(connected: HdmiInput["connected"]) {
 
 interface InputListProps {
   inputs: readonly HdmiInput[];
+  ShortcutActions?: ComponentType<InputShortcutProps> | undefined;
+  canPin: boolean;
   onSelect: (input: HdmiInput) => void;
-  onFocus: (button: HTMLButtonElement | undefined) => void;
+}
+
+export interface InputShortcutProps {
+  input: HdmiInput;
+  canPin: boolean;
 }
 
 function InputList(props: InputListProps) {
-  const { inputs, onSelect, onFocus } = props;
+  const { inputs, ShortcutActions, canPin, onSelect } = props;
   return (
     <ul className="flex max-w-4xl list-none flex-col gap-3">
       {inputs.map((input, index) => {
         const id = `input-${input.inputId}`;
         return (
-          <li key={id}>
+          <li key={id} className="grid gap-2">
             <Button
               variant="secondary"
               className="w-full justify-start py-5 text-left"
@@ -76,10 +82,6 @@ function InputList(props: InputListProps) {
               data-nav-item={id}
               data-nav-fallback={index === 0 ? "content" : undefined}
               aria-current={input.activate === true ? "true" : undefined}
-              onFocus={(event) => onFocus(event.currentTarget)}
-              onBlur={(event) => {
-                if (event.relatedTarget) onFocus(undefined);
-              }}
               onClick={() => onSelect(input)}
             >
               <Cable aria-hidden="true" className="size-7 shrink-0" />
@@ -93,6 +95,7 @@ function InputList(props: InputListProps) {
                 </span>
               </span>
             </Button>
+            {ShortcutActions && <ShortcutActions input={input} canPin={canPin} />}
           </li>
         );
       })}
@@ -100,25 +103,36 @@ function InputList(props: InputListProps) {
   );
 }
 
-function useInputDiscovery() {
-  const query = useQuery(discoveredInputs);
+export function useInputDiscovery(enabled = true) {
+  const active = enabled && tvHost.kind !== "unsupported";
+  const query = useQuery({ ...discoveredInputs, enabled: active, gcTime: 0 });
   const client = useQueryClient();
-  const { refetch } = query;
   useEffect(
     function refreshInputsOnVisibleReturn() {
-      if (tvHost.kind !== "native") return;
+      if (!active || tvHost.kind !== "native") return;
+      const filter = { queryKey: discoveredInputs.queryKey };
       let wasHidden = document.hidden;
+
+      function refresh() {
+        client.resetQueries(filter).catch(() => {});
+      }
+
       function onVisibility() {
         const hidden = document.hidden;
-        if (hidden) client.cancelQueries({ queryKey: discoveredInputs.queryKey }).catch(() => {});
-        else if (wasHidden) refetch().catch(() => {});
+        if (hidden) client.cancelQueries(filter).catch(() => {});
+        else if (wasHidden) refresh();
         wasHidden = hidden;
       }
 
       document.addEventListener("visibilitychange", onVisibility);
-      return () => document.removeEventListener("visibilitychange", onVisibility);
+      document.addEventListener("webOSRelaunch", refresh);
+      return () => {
+        document.removeEventListener("visibilitychange", onVisibility);
+        document.removeEventListener("webOSRelaunch", refresh);
+        client.cancelQueries(filter).catch(() => {});
+      };
     },
-    [client, refetch],
+    [active, client],
   );
   return query;
 }
@@ -144,11 +158,16 @@ function DiscoveryStatus(props: DiscoveryStatusProps) {
   return null;
 }
 
-export function View() {
+interface ViewProps {
+  ShortcutActions?: ComponentType<InputShortcutProps>;
+}
+
+export function View(props: ViewProps) {
+  const { ShortcutActions } = props;
   const { data: inputs, error, refetch } = useInputDiscovery();
   const { mutation, select } = useSelectInput();
   const picker = useRef<HTMLButtonElement | null>(null);
-  const lastFocused = useRef<HTMLButtonElement | undefined>(undefined);
+  const lastFocused = useRef<HTMLElement | undefined>(undefined);
   const selection = mutation.variables?.selection;
   useLayoutEffect(
     function restoreInputFocus() {
@@ -165,15 +184,21 @@ export function View() {
   );
 
   return (
-    <Stack>
+    <Stack
+      onFocusCapture={(event) => {
+        lastFocused.current = event.currentTarget.querySelector<HTMLElement>(":focus") ?? undefined;
+      }}
+      onBlurCapture={(event) => {
+        if (event.relatedTarget) lastFocused.current = undefined;
+      }}
+    >
       {tvHost.kind === "demo" && <Text as="p">Simulated HDMI inputs</Text>}
       <DiscoveryStatus error={error} inputs={inputs} />
       {inputs && (
         <InputList
           inputs={inputs}
-          onFocus={(button) => {
-            lastFocused.current = button;
-          }}
+          ShortcutActions={tvHost.kind === "native" ? ShortcutActions : undefined}
+          canPin={error === null}
           onSelect={(input) => select({ kind: "input", input })}
         />
       )}

@@ -1,19 +1,42 @@
-import type { HomePromotionObservation, WebOsDevice } from "../web-os/main";
+import { Option, Schema } from "effect";
+import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
+import { PrivacySettingName, PromotionalMembership, WebOs, type WebOsDevice } from "../web-os/main";
+import { privacyPreferences } from "./privacy";
 import type { Profile } from "./schemas";
+import { settingPath, type SettingPath } from "./setting-path";
 
-type PromotionPreference = NonNullable<NonNullable<Profile["privacy"]>["promotions"]>;
+export type Setting = ReviewedOperation["setting"];
 
-interface PlanOperation {
-  readonly setting: "privacy.promotions";
+function regionOf(setting: string) {
+  const membership = Schema.decodeUnknownOption(PromotionalMembership)(setting);
+  if (Option.isNone(membership)) return undefined;
+  const [, , , , , region] = membership.value;
+  return region === "-" ? undefined : region;
+}
+
+export type Preference = Pick<ReviewedOperation, "setting" | "desired" | "required">;
+
+type UnavailableObservation = Exclude<ReviewedOperation["observation"], { status: "available" }>;
+
+export interface PlanOperation {
+  readonly setting: typeof SettingPath.Type;
+  readonly nativeSetting?: ReturnType<typeof WebOs.nativePrivacySetting>;
   readonly current: boolean | null;
   readonly desired: boolean;
   readonly required: boolean;
-  readonly status: "compliant" | "change-required" | "unsupported" | "unknown";
+  readonly status:
+    | "compliant"
+    | "change-required"
+    | "drift"
+    | "unsupported"
+    | "unknown"
+    | "conflict";
   readonly operation: "none" | "set" | "skip";
   readonly reason:
     | "already-matches"
     | "value-differs"
-    | Exclude<HomePromotionObservation, { status: "available" }>["reason"];
+    | "drifted"
+    | Exclude<ReviewedOperation["observation"], { status: "available" }>["reason"];
   readonly blocked: boolean;
 }
 
@@ -24,65 +47,90 @@ export interface PlanReport {
 }
 
 export interface Plan {
-  readonly profile: Profile;
   readonly device: WebOsDevice;
-  readonly observation: HomePromotionObservation | null;
+  readonly settings: ReadonlyArray<ReviewedOperation>;
   readonly report: PlanReport;
 }
 
-function planPromotions(
-  preference: PromotionPreference,
-  observation: HomePromotionObservation,
-): PlanOperation {
-  const desired = typeof preference === "boolean" ? preference : preference.value;
-  const required = typeof preference !== "boolean" && preference.required;
-  if (observation.status !== "available") {
-    return {
-      setting: "privacy.promotions",
-      current: null,
-      desired,
-      required,
-      status: observation.status,
-      operation: "skip",
-      reason: observation.reason,
-      blocked: required,
-    };
+export function preferences(profile: Profile): Preference[] {
+  const managed = profile.privacy ? privacyPreferences(profile.privacy) : [];
+  for (const { target, setting, scope } of WebOs.preloadSettings) {
+    const preference = profile.preloading?.[target];
+    if (preference === undefined) continue;
+    managed.push({
+      setting,
+      desired: false,
+      required: typeof preference !== "boolean" && preference.required && scope === "runtime",
+    });
   }
+  const firmware = profile.updates?.firmware;
+  if (firmware !== undefined) {
+    managed.push(
+      { setting: "autoUpdate", desired: firmware, required: false },
+      { setting: "homebrewBlockUpdates", desired: !firmware, required: false },
+    );
+  }
+  return managed;
+}
+
+function skip(operation: ReviewedOperation, observation: UnavailableObservation): PlanOperation {
+  return {
+    setting: settingPath(operation.setting),
+    current: "current" in observation ? (observation.current ?? null) : null,
+    desired: operation.desired,
+    required: operation.required,
+    status: observation.status,
+    operation: "skip",
+    reason: observation.reason,
+    blocked: operation.required || observation.status === "conflict",
+  };
+}
+
+function describe(operation: ReviewedOperation, history: RecoverySettings): PlanOperation {
+  const { setting, desired, required, observation } = operation;
+  if (observation.status !== "available") return skip(operation, observation);
   const current = observation.value;
   const compliant = current === desired;
+  const entry = history[setting];
+  const pending = entry?.pending;
+  const verified =
+    pending?.action === "apply" && pending.target === current
+      ? current
+      : (entry?.verified ?? current);
+  const drift = current !== verified;
   return {
-    setting: "privacy.promotions",
+    setting: settingPath(setting),
     current,
     desired,
     required,
-    status: compliant ? "compliant" : "change-required",
+    status: drift ? "drift" : compliant ? "compliant" : "change-required",
     operation: compliant ? "none" : "set",
-    reason: compliant ? "already-matches" : "value-differs",
+    reason: drift ? "drifted" : compliant ? "already-matches" : "value-differs",
     blocked: false,
   };
 }
 
-interface PlanInput {
-  readonly profile: Profile;
-  readonly device: WebOsDevice;
-  readonly observation: HomePromotionObservation | null;
-}
-
-export function planProfile(input: PlanInput): Plan {
-  const { profile, device, observation } = input;
-  const preference = profile.privacy?.promotions;
-  const operation =
-    preference === undefined || observation === null
-      ? null
-      : planPromotions(preference, observation);
-  return {
-    profile,
-    device,
-    observation,
-    report: {
-      profileVersion: profile.version,
-      blocked: operation?.blocked ?? false,
-      operations: operation === null ? [] : [operation],
-    },
-  };
+export function planReport(
+  settings: ReadonlyArray<ReviewedOperation>,
+  history: RecoverySettings,
+): PlanReport {
+  const managedRegions = new Set(Object.keys(history).map(regionOf));
+  managedRegions.delete(undefined);
+  const operations = settings.map((operation) => {
+    if (Schema.is(PrivacySettingName)(operation.setting)) {
+      return {
+        ...describe(operation, history),
+        nativeSetting: WebOs.nativePrivacySetting(operation.setting),
+      };
+    }
+    const region = regionOf(operation.setting);
+    const changed = region && managedRegions.size > 0 && !managedRegions.has(region);
+    return describe(
+      changed
+        ? { ...operation, observation: { status: "conflict", reason: "regional-list-changed" } }
+        : operation,
+      history,
+    );
+  });
+  return { profileVersion: 1, blocked: operations.some(({ blocked }) => blocked), operations };
 }
