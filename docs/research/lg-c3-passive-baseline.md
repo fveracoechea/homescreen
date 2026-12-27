@@ -3,7 +3,7 @@
 This is a read-only snapshot for [#118][spec], captured on 2026-12-26 at 23:05:10 UTC on the OLED77C3PUA.
 It records the TV as found, with LG Home still the Default Home and firmware update protections already configured.
 The foreground app, input and viewing workload were not controlled or recorded.
-Use this as a pre-cleanup reference for [#120][snapshots], with a separate controlled idle run before comparing resource use.
+Use this as a pre-cleanup reference for [#120][snapshots]; follow the [controlled measurement procedure](lg-c3-performance-procedure.md) before comparing resource use.
 
 | Device or resource     | Observation                                     |
 | ---------------------- | ----------------------------------------------- |

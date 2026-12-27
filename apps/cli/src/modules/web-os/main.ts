@@ -2,8 +2,11 @@ import { Context, Layer, type Effect } from "effect";
 import { Ssh } from "../ssh/main";
 import type { InspectionFailed } from "./errors";
 import { make } from "./make";
+import type { PerformanceObservation } from "./schemas";
 
 export { InspectionFailed } from "./errors";
+
+export { PerformanceObservation } from "./schemas";
 
 interface Unavailable {
   readonly status: "unavailable";
@@ -44,6 +47,7 @@ export interface WebOsInspection {
 
 export interface WebOsShape {
   readonly inspect: Effect.Effect<WebOsInspection, InspectionFailed>;
+  readonly performance: Effect.Effect<PerformanceObservation, InspectionFailed>;
 }
 
 export class WebOs extends Context.Service<WebOs, WebOsShape>()("homescreen/modules/web-os/WebOs") {

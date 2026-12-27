@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 import { Ssh, type SshReadFailed, type SshReply } from "../ssh/main";
 import { InspectionFailed } from "./errors";
 import type { WebOsInspection, WebOsShape } from "./main";
+import { observePerformance } from "./performance";
 import {
   HomebrewConfiguration,
   HomebrewManifest,
@@ -111,7 +112,7 @@ export const make = Effect.gen(function* () {
       Effect.map((status) => ({ ...status, version: installation.version })),
     );
   });
-  const inspect = Effect.gen(function* () {
+  const requireRoot = Effect.gen(function* () {
     const identity = yield* ssh.read("identity").pipe(
       Effect.mapError(
         ({ reason }) =>
@@ -125,7 +126,10 @@ export const make = Effect.gen(function* () {
       Effect.mapError(() => new InspectionFailed({ reason: "invalid-response" })),
     );
     if (uid !== "0") return yield* new InspectionFailed({ reason: "insufficient-access" });
+  });
 
+  const inspect = Effect.gen(function* () {
+    yield* requireRoot;
     const [system, homebrew, homeChooser] = yield* Effect.all(
       [
         ssh.read("system").pipe(Effect.flatMap(systemInformation), Effect.catch(unknownEffect)),
@@ -139,7 +143,10 @@ export const make = Effect.gen(function* () {
     return { system, homebrewChannel: homebrewReadiness(homebrew, system), homeChooser };
   });
 
-  return { inspect } satisfies WebOsShape;
+  return {
+    inspect,
+    performance: requireRoot.pipe(Effect.andThen(observePerformance(ssh))),
+  } satisfies WebOsShape;
 });
 
 function unknownEffect(error: ReadFailure) {

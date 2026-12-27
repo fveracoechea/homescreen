@@ -19,6 +19,18 @@ const commands = {
   homeChooser:
     `exec luna-send -w 5000 -n 1 -a org.webosbrew.homechooser ` +
     `luna://org.webosbrew.homechooser.service/getInfo '{}'`,
+  machineId:
+    "if test -s /etc/machine-id; then exec cat /etc/machine-id; fi; exec cat /var/lib/dbus/machine-id",
+  memory: "exec cat /proc/meminfo",
+  uptime: "exec cat /proc/uptime",
+  storage: "exec df -kP /var /media",
+  processes: "exec ps -e -o pid=",
+  runningApps:
+    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
+    `luna://com.webos.applicationManager/running '{}'`,
+  preloadPolicies:
+    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
+    `luna://com.webos.service.preloadmanager/getPreloadPolicy '{}'`,
 } as const;
 
 export type SshProbe = keyof typeof commands;
