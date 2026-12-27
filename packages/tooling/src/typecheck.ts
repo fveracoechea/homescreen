@@ -8,6 +8,7 @@ for (const [pattern, config] of [
   ["apps/tv/src/**/*.{ts,tsx}", "apps/tv/tsconfig.json"],
   ["apps/tv/src/**/*.test.{ts,tsx}", "apps/tv/tsconfig.tests.json"],
   ["apps/server/src/**/*.ts", "apps/server/tsconfig.json"],
+  ["apps/cli/src/**/*.ts", "apps/cli/tsconfig.json"],
   ["native/**/*.ts", "tsconfig.tv.json"],
 ] as const) {
   if (!Array.from(new Bun.Glob(pattern).scanSync()).some((file) => !/\.data\.tsx?$/.test(file)))

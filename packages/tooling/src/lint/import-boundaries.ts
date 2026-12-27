@@ -11,10 +11,10 @@ interface ImportSource {
   value?: unknown;
 }
 
-const modulePath = /^(apps\/(?:server|tv)\/src\/modules\/([^/]+))(?:\/(.*))?$/;
+const modulePath = /^(apps\/(?:cli|server|tv)\/src\/modules\/([^/]+))(?:\/(.*))?$/;
 const contractsPath = "packages/contracts/";
 const generated = /\.generated(?:\.[cm]?[jt]sx?)?$/;
-const hostPath = /^(?:apps\/server|packages\/tooling|native)\//;
+const hostPath = /^(?:apps\/(?:cli|server)|packages\/tooling|native)\//;
 const doc = "See docs/adr/0002-use-oxlint-and-oxfmt.md.";
 const projectOptions = new Map<string, ts.CompilerOptions>();
 const bundlerOptions = { moduleResolution: ts.ModuleResolutionKind.Bundler };
@@ -65,7 +65,7 @@ function isHostTypeSource(source: string, contracts: boolean, testFile: boolean)
   if (source.startsWith("bun:")) return source !== "bun:test" || !testFile;
   if (isBuiltin(source) || /^@effect\/platform-(?:bun|node)(?:\/|$)/.test(source)) return true;
   return (
-    /^@homescreen\/(?:tooling|server)(?:\/|$)/.test(source) ||
+    /^@homescreen\/(?:cli|tooling|server)(?:\/|$)/.test(source) ||
     (contracts && /^@homescreen\/tv(?:\/|$)/.test(source))
   );
 }
@@ -96,6 +96,8 @@ const publicImport: Rule = {
     const importer = repoPath(root, filename);
     const contracts = importer.startsWith(contractsPath);
     const tv = importer.startsWith("apps/tv/src/");
+    const cli = importer.startsWith("apps/cli/src/");
+    const server = importer.startsWith("apps/server/src/");
     const testFile = /\.test\.tsx?$/.test(importer);
     let options: ts.CompilerOptions | undefined;
 
@@ -118,6 +120,13 @@ const publicImport: Rule = {
       const resolved = resolveImport(node.value);
       if (!resolved) return;
       const target = repoPath(root, resolved);
+      const isolated =
+        (cli && /^apps\/(?:tv|server)\//.test(target)) ||
+        (server && target.startsWith("apps/cli/"));
+      if (isolated) {
+        context.report({ node, message: `Keep the CLI runtime isolated from other apps. ${doc}` });
+        return;
+      }
       const runtimeViolation = contracts
         ? contractsViolation(target)
         : tv
