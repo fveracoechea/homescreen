@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowDownIcon, ArrowUpIcon, PinIcon, XIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, Cable, PinIcon, XIcon } from "lucide-react";
 import { tv } from "tailwind-variants";
 import { Match, Result } from "effect";
 import { Button } from "../../../components/button/button";
@@ -8,7 +8,8 @@ import { Field, Input } from "../../../components/form/form";
 import { Section } from "../../../components/section/section";
 import { Text } from "../../../components/typography/typography";
 import { PinnedApps, type CatalogApp, type InventoryState } from "../pinned-apps/main";
-import type { Favorite } from "../schemas";
+import { shortcutId, type Favorite, type HdmiFavorite, type Shortcut } from "../schemas";
+import { Inputs } from "../../inputs/main";
 import { tvHost } from "../../../runtime";
 import { scopeFor, type TvAdapter } from "../query-options/main";
 import { Checks } from "./checks";
@@ -17,6 +18,7 @@ import { CustomEditor } from "./custom-editor";
 import { DeleteConfirmation } from "./delete-confirmation";
 import { AppLogo } from "./app-logo";
 import { editFailureMessage, preferenceWarnings } from "./edit-feedback";
+import { RenameInput } from "./rename-input";
 
 const styles = tv({
   slots: {
@@ -40,7 +42,7 @@ const classes = styles();
 
 interface FocusTarget {
   appId: string;
-  action: "pin" | "remove" | "earlier" | "later" | "edit" | "delete" | "visibility";
+  action: "pin" | "remove" | "earlier" | "later" | "edit" | "delete" | "visibility" | "rename";
 }
 
 interface PickerProps {
@@ -76,8 +78,8 @@ function focusControl(input: FocusControlInput) {
 }
 
 interface AppIdentityProps {
-  app: CatalogApp;
-  subtitle?: string;
+  app: CatalogApp | HdmiFavorite;
+  subtitle?: string | undefined;
 }
 
 interface VisibilityButtonProps {
@@ -115,11 +117,15 @@ function AppIdentity(props: AppIdentityProps) {
   return (
     <div className={classes.identity()}>
       <span className={classes.icon()} aria-hidden="true">
-        <AppLogo
-          appId={app.appId}
-          fallback={app.name.slice(0, 1).toLocaleUpperCase()}
-          native={app.classification ? app : undefined}
-        />
+        {"appId" in app ? (
+          <AppLogo
+            appId={app.appId}
+            fallback={app.name.slice(0, 1).toLocaleUpperCase()}
+            native={app.classification ? app : undefined}
+          />
+        ) : (
+          <Cable />
+        )}
       </span>
       <div className={classes.name()}>
         <Text as="h3" size="body">
@@ -136,7 +142,7 @@ function AppIdentity(props: AppIdentityProps) {
 }
 
 interface PinnedAppProps {
-  app: Favorite;
+  app: Shortcut;
   index: number;
   total: number;
   adapter?: TvAdapter | undefined;
@@ -145,18 +151,35 @@ interface PinnedAppProps {
   setHidden(this: void, app: Favorite, hidden: boolean): void;
   move(this: void, input: { appId: string; direction: -1 | 1 }): void;
   unpin(this: void, appId: string): void;
+  renaming: string | null;
+  startRename(this: void, id: string): void;
+  completeRename(this: void, app: HdmiFavorite, name?: string): void;
 }
 
 function PinnedApp(props: PinnedAppProps) {
-  const { app, index, total, adapter, metadata, hidden, setHidden, move, unpin } = props;
+  const {
+    app,
+    index,
+    total,
+    adapter,
+    metadata,
+    hidden,
+    setHidden,
+    move,
+    unpin,
+    renaming,
+    startRename,
+    completeRename,
+  } = props;
   const [showTargets, setShowTargets] = useState(false);
-  const catalog = PinnedApps.lookup(app.appId);
+  const id = shortcutId(app);
+  const catalog = PinnedApps.lookup(id);
   const canChooseTarget = adapter && catalog && catalog.targets.length > 1;
   const targetPanel = `launch-options-${catalog?.appId}`;
   const navigation = {
-    "data-app-id": app.appId,
+    "data-app-id": id,
     "data-nav-row": `pinned-row-${index}`,
-    "data-nav-item": app.appId,
+    "data-nav-item": id,
     "data-nav-group": "pinned-apps",
   };
   return (
@@ -164,7 +187,7 @@ function PinnedApp(props: PinnedAppProps) {
       <Card className={classes.row()}>
         <AppIdentity
           app={metadata ? { ...metadata, name: app.name } : app}
-          {...(hidden ? { subtitle: "Hidden from Launcher" } : {})}
+          subtitle={"inputId" in app ? app.inputId : hidden ? "Hidden from Launcher" : undefined}
         />
         <div className={classes.controls()}>
           <Button
@@ -172,11 +195,11 @@ function PinnedApp(props: PinnedAppProps) {
             variant="secondary"
             className={classes.iconButton()}
             data-action="earlier"
-            data-nav-id={JSON.stringify([app.appId, "earlier"])}
+            data-nav-id={JSON.stringify([id, "earlier"])}
             data-nav-action="earlier"
             disabled={index === 0}
             aria-label={`Move ${app.name} earlier`}
-            onClick={() => move({ appId: app.appId, direction: -1 })}
+            onClick={() => move({ appId: id, direction: -1 })}
           >
             <ArrowUpIcon aria-hidden="true" className="size-6" />
           </Button>
@@ -185,11 +208,11 @@ function PinnedApp(props: PinnedAppProps) {
             variant="secondary"
             className={classes.iconButton()}
             data-action="later"
-            data-nav-id={JSON.stringify([app.appId, "later"])}
+            data-nav-id={JSON.stringify([id, "later"])}
             data-nav-action="later"
             disabled={index === total - 1}
             aria-label={`Move ${app.name} later`}
-            onClick={() => move({ appId: app.appId, direction: 1 })}
+            onClick={() => move({ appId: id, direction: 1 })}
           >
             <ArrowDownIcon aria-hidden="true" className="size-6" />
           </Button>
@@ -197,21 +220,36 @@ function PinnedApp(props: PinnedAppProps) {
             {...navigation}
             variant="secondary"
             data-action="remove"
-            data-nav-id={JSON.stringify([app.appId, "remove"])}
+            data-nav-id={JSON.stringify([id, "remove"])}
             data-nav-action="remove"
             aria-label={`Unpin ${app.name}`}
-            onClick={() => unpin(app.appId)}
+            onClick={() => unpin(id)}
           >
             <XIcon aria-hidden="true" className="size-6" />
             Unpin
           </Button>
-          <VisibilityButton
-            app={app}
-            hidden={hidden}
-            row={navigation["data-nav-row"]}
-            group={navigation["data-nav-group"]}
-            setHidden={setHidden}
-          />
+          {"appId" in app ? (
+            <VisibilityButton
+              app={app}
+              hidden={hidden}
+              row={navigation["data-nav-row"]}
+              group={navigation["data-nav-group"]}
+              setHidden={setHidden}
+            />
+          ) : (
+            <Button
+              {...navigation}
+              variant="secondary"
+              data-action="rename"
+              data-nav-id={JSON.stringify([id, "rename"])}
+              data-nav-action="rename"
+              aria-label={`Rename ${app.name}`}
+              aria-expanded={renaming === id}
+              onClick={() => startRename(id)}
+            >
+              Rename
+            </Button>
+          )}
           {canChooseTarget && (
             <Button
               {...navigation}
@@ -227,9 +265,12 @@ function PinnedApp(props: PinnedAppProps) {
             </Button>
           )}
         </div>
+        {"inputId" in app && renaming === id && (
+          <RenameInput name={app.name} complete={(name) => completeRename(app, name)} />
+        )}
         {canChooseTarget && (
           <div id={targetPanel} hidden={!showTargets} className="w-full">
-            {showTargets && <Targets app={app} adapter={adapter} />}
+            {showTargets && <Targets app={{ appId: id, name: app.name }} adapter={adapter} />}
           </div>
         )}
       </Card>
@@ -238,26 +279,28 @@ function PinnedApp(props: PinnedAppProps) {
 }
 
 interface CatalogRowsProps {
-  apps: readonly CatalogApp[];
+  apps: readonly (CatalogApp | HdmiFavorite)[];
   hidden?: true;
-  pin(this: void, app: Favorite): void;
+  hdmi?: true;
+  pin(this: void, app: Shortcut): void;
   setHidden(this: void, app: Favorite, hidden: boolean): void;
 }
 
 function CatalogRows(props: CatalogRowsProps) {
-  const { apps, hidden, pin, setHidden } = props;
-  const label = hidden ? "Hidden apps" : "Available apps";
-  const group = hidden ? "hidden-apps" : "available-apps";
+  const { apps, hidden, hdmi, pin, setHidden } = props;
+  const label = hdmi ? "HDMI inputs" : hidden ? "Hidden apps" : "Available apps";
+  const group = hdmi ? "hdmi-inputs" : hidden ? "hidden-apps" : "available-apps";
   return (
     <ul className={classes.list()} aria-label={label}>
       {apps.map((app, index) => {
         const row = `${group}-row-${index}`;
+        const id = shortcutId(app);
         return (
-          <li key={app.appId}>
+          <li key={id}>
             <Card className={classes.row()}>
               <AppIdentity
                 app={app}
-                {...(app.classification === "unknown"
+                {...("classification" in app && app.classification === "unknown"
                   ? { subtitle: "Installation classification unknown" }
                   : {})}
               />
@@ -265,9 +308,9 @@ function CatalogRows(props: CatalogRowsProps) {
                 {!hidden && (
                   <Button
                     variant="secondary"
-                    data-app-id={app.appId}
+                    data-app-id={id}
                     data-action="pin"
-                    data-nav-id={JSON.stringify([app.appId, "pin"])}
+                    data-nav-id={JSON.stringify([id, "pin"])}
                     data-nav-row={row}
                     data-nav-action="pin"
                     data-nav-group={group}
@@ -278,13 +321,15 @@ function CatalogRows(props: CatalogRowsProps) {
                     Pin
                   </Button>
                 )}
-                <VisibilityButton
-                  app={app}
-                  hidden={hidden === true}
-                  row={row}
-                  group={group}
-                  setHidden={setHidden}
-                />
+                {"appId" in app && (
+                  <VisibilityButton
+                    app={app}
+                    hidden={hidden === true}
+                    row={row}
+                    group={group}
+                    setHidden={setHidden}
+                  />
+                )}
               </div>
             </Card>
           </li>
@@ -399,6 +444,7 @@ export function Picker(props: PickerProps) {
     store.getSnapshot,
   );
   const [editor, setEditor] = useState<CustomAction | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
@@ -413,7 +459,7 @@ export function Picker(props: PickerProps) {
   const isHidden = PinnedApps.visibility.hiddenBy(visibility);
   const customById = new Map(customApps.map((app) => [app.appId, app]));
   const pickerInventory: InventoryState = {
-    availability: inventory.availability === "preview" ? "preview" : "available",
+    availability: "available",
     apps: [
       ...discovered.filter(
         (app) => PinnedApps.visibility.inCatalog(app) && !customById.has(app.appId),
@@ -428,6 +474,9 @@ export function Picker(props: PickerProps) {
   });
   const available = unpinned.filter((app) => !isHidden(app.appId));
   const hidden = unpinned.filter((app) => isHidden(app.appId));
+  const pinnedIds = new Set(favorites.map(shortcutId));
+  const { hdmi, inputError } = useHdmiCatalog({ adapter, adding, pinnedIds, search });
+  const pinnable = [...available, ...hdmi];
 
   useLayoutEffect(function restorePickerFocus() {
     let target = pendingFocus.current;
@@ -440,36 +489,36 @@ export function Picker(props: PickerProps) {
       (!focused.isConnected || focused.disabled) &&
       (document.activeElement === document.body || document.activeElement === focused)
     ) {
-      const index = previous.findIndex((app) => app.appId === focused.dataset.appId);
-      const surviving = new Set(favorites.map((app) => app.appId));
+      const index = previous.findIndex((app) => shortcutId(app) === focused.dataset.appId);
       const order = [...previous.slice(index + 1), ...previous.slice(0, index).reverse()];
       const next =
-        favorites.find((app) => app.appId === focused.dataset.appId) ??
-        order.find((app) => surviving.has(app.appId));
-      target = next ? { appId: next.appId, action: "remove" } : "add-apps";
+        favorites.find((app) => shortcutId(app) === focused.dataset.appId) ??
+        order.find((app) => pinnedIds.has(shortcutId(app)));
+      target = next ? { appId: shortcutId(next), action: "remove" } : "add-apps";
     }
     if (target === null) return;
     pendingFocus.current = null;
     focusControl({ root: section.current, target, search: searchInput.current });
   });
 
-  function pin(app: Favorite) {
-    const result = store.add({ appId: app.appId, name: app.name });
+  function pin(app: Shortcut) {
+    const id = shortcutId(app);
+    const result = store.add("inputId" in app ? app : { appId: app.appId, name: app.name });
     if (Result.isFailure(result)) {
       setError(editFailureMessage(result.failure));
       return;
     }
     setError("");
-    const index = available.findIndex((item) => item.appId === app.appId);
-    const next = available[index + 1] ?? available[index - 1];
+    const index = pinnable.findIndex((item) => shortcutId(item) === id);
+    const next = pinnable[index + 1] ?? pinnable[index - 1];
     pendingFocus.current = next
-      ? { appId: next.appId, action: "pin" }
-      : { appId: app.appId, action: "remove" };
+      ? { appId: shortcutId(next), action: "pin" }
+      : { appId: id, action: "remove" };
     setNotice(`${app.name} pinned.`);
   }
 
   function unpin(appId: string) {
-    const index = favorites.findIndex((app) => app.appId === appId);
+    const index = favorites.findIndex((app) => shortcutId(app) === appId);
     const app = favorites[index];
     if (!app) return;
     const next = favorites[index + 1] ?? favorites[index - 1];
@@ -482,7 +531,7 @@ export function Picker(props: PickerProps) {
       })
       .some((item) => item.appId === appId && !isHidden(item.appId));
     pendingFocus.current = next
-      ? { appId: next.appId, action: "remove" }
+      ? { appId: shortcutId(next), action: "remove" }
       : adding && visible
         ? { appId, action: "pin" }
         : "add-apps";
@@ -492,6 +541,7 @@ export function Picker(props: PickerProps) {
       return;
     }
     setError("");
+    if (renaming === appId) setRenaming(null);
     setNotice(`${app.name} unpinned.`);
   }
 
@@ -539,7 +589,7 @@ export function Picker(props: PickerProps) {
 
   function completeEdit(appId?: string) {
     if (editor?.kind !== "edit") return;
-    const pinned = appId && store.getSnapshot().favorites.some((app) => app.appId === appId);
+    const pinned = appId && store.getSnapshot().favorites.some((app) => shortcutId(app) === appId);
     if (appId && !pinned) {
       setSearch("");
       setAdding(true);
@@ -564,7 +614,7 @@ export function Picker(props: PickerProps) {
     }
     const result = store.deleteCustom(appId);
     if (Result.isFailure(result)) {
-      const stillPinned = store.getSnapshot().favorites.some((app) => app.appId === appId);
+      const stillPinned = store.getSnapshot().favorites.some((app) => shortcutId(app) === appId);
       pendingFocus.current = stillPinned ? { appId, action: "remove" } : "add-custom";
       setError(
         Match.valueTags(result.failure, {
@@ -577,6 +627,24 @@ export function Picker(props: PickerProps) {
     pendingFocus.current = "add-custom";
     setError("");
     setNotice("Custom app and its favorite deleted.");
+  }
+
+  function completeRename(app: HdmiFavorite, name?: string) {
+    if (name !== undefined) {
+      const result = store.renameInput({ inputId: app.inputId, name });
+      if (Result.isFailure(result)) {
+        setError(
+          result.failure._tag === "InvalidFavorite"
+            ? "Display name must be 1–80 characters without control characters."
+            : editFailureMessage(result.failure),
+        );
+        return;
+      }
+      setNotice("HDMI Favorite renamed.");
+    }
+    pendingFocus.current = { appId: shortcutId(app), action: "rename" };
+    setRenaming(null);
+    setError("");
   }
 
   return (
@@ -660,6 +728,8 @@ export function Picker(props: PickerProps) {
                 <CatalogRows apps={hidden} hidden pin={pin} setHidden={setHidden} />
               </>
             )}
+            {hdmi.length > 0 && <CatalogRows apps={hdmi} hdmi pin={pin} setHidden={setHidden} />}
+            {inputError && <p>Could not list HDMI inputs.</p>}
           </div>
         )}
       </div>
@@ -670,16 +740,19 @@ export function Picker(props: PickerProps) {
         <ol className={classes.list()} aria-label="Pinned apps">
           {favorites.map((app, index) => (
             <PinnedApp
-              key={PinnedApps.lookup(app.appId)?.appId ?? app.appId}
+              key={PinnedApps.lookup(shortcutId(app))?.appId ?? shortcutId(app)}
               app={app}
               index={index}
               total={favorites.length}
               adapter={adapter}
-              metadata={byId.get(app.appId)}
-              hidden={isHidden(app.appId, true)}
+              metadata={byId.get(shortcutId(app))}
+              hidden={isHidden(shortcutId(app), true)}
               setHidden={setHidden}
               move={move}
               unpin={unpin}
+              renaming={renaming}
+              startRename={setRenaming}
+              completeRename={completeRename}
             />
           ))}
         </ol>
@@ -700,4 +773,25 @@ export function Picker(props: PickerProps) {
       <output className={classes.notice()}>{notice}</output>
     </Section>
   );
+}
+
+interface HdmiCatalogInput {
+  adapter: TvAdapter | undefined;
+  adding: boolean;
+  pinnedIds: ReadonlySet<string>;
+  search: string;
+}
+
+function useHdmiCatalog(input: HdmiCatalogInput) {
+  const { adapter, adding, pinnedIds, search } = input;
+  const { data, error: inputError } = Inputs.useDiscovery(
+    adding && adapter === tvHost && adapter.kind === "native",
+  );
+  const term = search.trim().toLocaleLowerCase();
+  const hdmi = (inputError ? [] : (data ?? []))
+    .map(({ inputId, label }) => ({ inputId, name: label?.trim() || inputId }))
+    .filter(
+      (item) => !pinnedIds.has(shortcutId(item)) && item.name.toLocaleLowerCase().includes(term),
+    );
+  return { hdmi, inputError };
 }
