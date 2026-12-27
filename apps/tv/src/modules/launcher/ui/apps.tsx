@@ -3,7 +3,7 @@ import { tv } from "tailwind-variants";
 import { CardButton } from "../../../components/card/card";
 import { Button } from "../../../components/button/button";
 import { Carousel, CarouselItem } from "../../../components/carousel/carousel";
-import { PinnedApps, type CatalogApp } from "../pinned-apps/main";
+import { PinnedApps, type CatalogApp, type InventoryState } from "../pinned-apps/main";
 import { tvHost } from "../../../runtime";
 import { Checks, useAppCheck } from "./checks";
 import { scopeFor, type TvAdapter } from "../query-options/main";
@@ -60,18 +60,42 @@ interface AppTilesProps {
   adapter: TvAdapter;
 }
 
+interface CatalogNoticeProps {
+  inventory: InventoryState;
+  showCatalog: boolean;
+}
+
+function CatalogNotice(props: CatalogNoticeProps) {
+  const { inventory, showCatalog } = props;
+  const unavailable = inventory.availability === "stale" || inventory.availability === "error";
+  if (inventory.availability === "available" || (!showCatalog && !unavailable)) return null;
+  return <p>{PinnedApps.inventory.note(inventory)}</p>;
+}
+
+function emptyRow(hasHiddenApps: boolean, hasCatalog: boolean) {
+  if (hasHiddenApps) return "All apps in this row are hidden. Show them in Settings.";
+  if (hasCatalog) return "No launchable TV apps were found. You can add a custom app in Settings.";
+  return "No pinned apps. Choose apps in Settings.";
+}
+
 function AppTiles(props: AppTilesProps) {
   const { adapter } = props;
   const store = PinnedApps.favoritesFor(window, adapter.kind === "demo");
-  const { favorites, preview, warning } = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const { favorites, preview, visibility, warning } = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+  );
   const inventory = PinnedApps.useInventory(adapter);
-  const catalog = "apps" in inventory ? inventory.apps : [];
-  const native = adapter.kind === "native" && preview;
-  const apps = native ? catalog.filter((app) => app.classification !== "system") : favorites;
+  const native = adapter === tvHost && adapter.kind === "native";
+  const catalog = native && "apps" in inventory ? inventory.apps : [];
+  const showCatalog = adapter.kind === "native" && preview;
+  const isHidden = PinnedApps.visibility.hiddenBy(visibility);
+  const source = showCatalog ? catalog.filter(PinnedApps.visibility.inCatalog) : favorites;
+  const apps = source.filter((app) => !isHidden(app.appId, !showCatalog));
   const byId = new Map(catalog.map((app) => [app.appId, app]));
   const section = useRef<HTMLElement>(null);
   useLayoutEffect(function focusDiscoveredApps() {
-    if (!native || document.activeElement !== document.body) return;
+    if (!showCatalog || document.activeElement !== document.body) return;
     section.current
       ?.querySelector<HTMLButtonElement>(`button[data-nav-row="${appTileRow}"]:enabled`)
       ?.focus({ preventScroll: true });
@@ -88,22 +112,16 @@ function AppTiles(props: AppTilesProps) {
             <AppTile
               key={app.appId}
               app={app}
-              metadata={adapter.kind === "native" ? byId.get(app.appId) : undefined}
+              metadata={byId.get(app.appId)}
               adapter={adapter}
-              checkInstallation={!native}
+              checkInstallation={!showCatalog && !byId.has(app.appId)}
             />
           ))}
         </Carousel>
       ) : (
-        <p>
-          {native && inventory.availability === "available"
-            ? "No launchable TV apps were found. You can add a custom app in Settings."
-            : "No pinned apps. Choose apps in Settings."}
-        </p>
+        <p>{emptyRow(source.length > 0, showCatalog && inventory.availability === "available")}</p>
       )}
-      {native && inventory.availability !== "available" && (
-        <p>{PinnedApps.inventory.note(inventory)}</p>
-      )}
+      {native && <CatalogNotice inventory={inventory} showCatalog={showCatalog} />}
       {adapter.kind === "unsupported" && <p>App launching is unavailable on this device.</p>}
       {warning && <output className={classes.notice()}>{preferenceWarnings[warning]}</output>}
     </section>

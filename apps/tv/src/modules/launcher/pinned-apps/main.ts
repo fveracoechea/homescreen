@@ -3,6 +3,7 @@ import { Inventory } from "./inventory";
 import { Preferences } from "./preferences";
 import { favoritesFor } from "./store";
 import { useInventory } from "./discovery";
+import { Visibility } from "./visibility";
 
 export type { CatalogApp, InventoryState } from "./inventory";
 
@@ -16,4 +17,5 @@ export const PinnedApps = {
   inventory: Inventory,
   preferences: Preferences,
   useInventory,
+  visibility: Visibility,
 };

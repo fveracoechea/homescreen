@@ -22,6 +22,13 @@ const FavoriteAppId = Schema.Trim.check(
 
 export const FavoriteSchema = Schema.Struct({ name: FavoriteName, appId: FavoriteAppId });
 
+export const AppVisibilitySchema = Schema.Struct({
+  appId: FavoriteAppId,
+  hidden: Schema.Boolean,
+});
+
+export type AppVisibility = typeof AppVisibilitySchema.Type;
+
 export const favoriteFormSchema = Schema.toStandardSchemaV1(FavoriteSchema, {
   parseOptions: { errors: "all" },
 });

@@ -12,7 +12,10 @@ import type { Favorite } from "../schemas";
 
 export function useAppCheck(adapter: TvAdapter, app: Favorite, enabled: boolean) {
   const catalog = PinnedApps.lookup(app.appId);
-  const check = useQuery(queryOptions.check({ adapter, appId: app.appId, enabled }));
+  const check = useQuery({
+    ...queryOptions.check({ adapter, appId: app.appId, enabled }),
+    staleTime: 0,
+  });
   useQueries({
     queries: (enabled ? (catalog?.targets ?? []) : [])
       .filter((target) => target.appId !== app.appId)
