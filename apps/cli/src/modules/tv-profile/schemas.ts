@@ -17,6 +17,14 @@ const DisablePreload = Schema.Union([
 
 const TvProfileSchema = Schema.Struct({
   version: Schema.Literal(1),
+  enforcement: Schema.optionalKey(
+    Schema.Struct({
+      afterBoot: Schema.Literals(["manual", "deferred"]).annotate({
+        description:
+          "Request deferred enforcement; falls back to explicit apply without validated hardware evidence.",
+      }),
+    }),
+  ),
   applications: Schema.optionalKey(
     Schema.Struct({
       hidePromotionalApps: Schema.optionalKey(Preference),

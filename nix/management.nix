@@ -38,6 +38,9 @@ let
   profileJson = {
     inherit (profile) version;
   }
+  // lib.optionalAttrs (profile.enforcement != null) {
+    inherit (profile) enforcement;
+  }
   // lib.optionalAttrs (profile.privacy != null) {
     privacy = lib.filterAttrs (_: value: value != null) profile.privacy;
   };
@@ -68,6 +71,21 @@ in
               type = types.enum [ 1 ];
               default = 1;
               description = "TV Profile schema version.";
+            };
+            enforcement = mkOption {
+              type = types.nullOr (
+                types.submodule {
+                  options.afterBoot = mkOption {
+                    type = types.enum [
+                      "manual"
+                      "deferred"
+                    ];
+                    description = "Requested startup policy. Deferred enforcement falls back to explicit apply without validated hardware evidence.";
+                  };
+                }
+              );
+              default = null;
+              description = "Optional startup policy staged as part of the TV Profile.";
             };
             privacy = mkOption {
               type = types.nullOr (

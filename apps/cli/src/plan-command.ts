@@ -11,6 +11,7 @@ import {
   type PlanReport,
   type ExecutionFailed,
   type ExecutionCause,
+  type RebootReport,
   type RestoreReport,
   type UpdateStatus,
 } from "./modules/tv-profile/main";
@@ -132,6 +133,9 @@ const changeDiagnostics = {
   "writes-disabled": "TV writes are disabled pending an owner-approved rehearsal.",
   "write-unconfirmed":
     "The write was not confirmed. Check the TV state before retrying or restoring.",
+  "reboot-unverified":
+    "Could not confirm that all baseline readings came from one verified TV boot.",
+  "no-verified-settings": "No current values match settings verified by an earlier apply.",
 } satisfies Record<Exclude<ExecutionCause, { _tag: "WebOs.InspectionFailed" }>["reason"], string>;
 
 function reportFailure(json: boolean) {
@@ -170,7 +174,7 @@ function formatRestore(report: RestoreReport) {
         )
         .join("\n")
     : "The Recovery Journal has no managed changes.";
-  return `${settings}\nRestore Default Home separately in Home Chooser.`;
+  return `${settings}\nNo managed startup enforcement to remove.\nRestore Default Home separately in Home Chooser.`;
 }
 
 const homebrewLabels = {
@@ -192,6 +196,32 @@ function formatUpdateStatus(report: UpdateStatus) {
     ...report.updateLimitations,
   ].join("\n");
 }
+
+const rebootLabels = {
+  "no-baseline": "No reboot baseline has been recorded.",
+  "baseline-recorded": "Reboot baseline recorded in the private Recovery Journal.",
+  "boot-unverified": "Could not verify a stable boot for this comparison.",
+  "same-boot": "Still on the recorded boot; reboot persistence is unverified.",
+  "different-boot": "Compared with verified values from a previous boot.",
+} satisfies Record<RebootReport["status"], string>;
+
+function formatReboot(report: RebootReport) {
+  return [
+    rebootLabels[report.status],
+    ...report.observations.map(
+      ({ setting, before, current, status }) =>
+        `${settingLabel(setting)} after reboot: ${describeValue(before, setting)} → ${describeValue(current, setting)} [${status}]`,
+    ),
+  ].join("\n");
+}
+
+const enforcementLabels = {
+  "manual-requested": "Startup enforcement: manual. Reapply through a fresh Plan.",
+  "no-observed-reset":
+    "Startup enforcement: manual. Deferred enforcement was requested, but no reset was observed.",
+  "startup-unverified":
+    "Startup enforcement: manual. Drift was observed after reboot, but safe deferred execution and startup timing have not been verified.",
+} satisfies Record<PlanReport["enforcement"]["reason"], string>;
 
 interface ProfileCommandInput<R> {
   readonly host: Flag.Flag<string>;
@@ -226,7 +256,11 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
     (json: boolean) =>
     (report: PlanReport, suffix = "") =>
       Effect.gen(function* () {
-        yield* Console.log(json ? JSON.stringify(report) : `${format(report)}${suffix}`);
+        yield* Console.log(
+          json
+            ? JSON.stringify(report)
+            : `${format(report)}\n${formatReboot(report.reboot)}\n${enforcementLabels[report.enforcement.reason]}\nNo managed startup enforcement to remove.${suffix}`,
+        );
         if (report.blocked) {
           const reason = report.operations.some(({ status }) => status === "conflict")
             ? "conflict"
@@ -282,12 +316,23 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
   );
   const status = Command.make(
     "status",
-    { ...common, profile: profile.pipe(Flag.optional), tvDnsEvidence, externalDnsEvidence },
-    ({ json, profile, tvDnsEvidence, externalDnsEvidence }) =>
+    {
+      ...common,
+      profile: profile.pipe(Flag.optional),
+      tvDnsEvidence,
+      externalDnsEvidence,
+      recordRebootBaseline: Flag.Boolean("record-reboot-baseline").pipe(
+        Flag.withDescription("Record current verified settings before a controlled reboot"),
+        Flag.withDefault(false),
+      ),
+    },
+    ({ json, profile, tvDnsEvidence, externalDnsEvidence, recordRebootBaseline }) =>
       Effect.gen(function* () {
         const profiles = yield* TvProfile;
         const desired = Option.isSome(profile) ? yield* readProfile(profile.value) : undefined;
-        return yield* profiles.status(desired, {
+        return yield* profiles.status({
+          profile: desired,
+          recordRebootBaseline,
           dns: tvDnsEvidence,
           externalDns: externalDnsEvidence,
         });

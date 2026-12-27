@@ -3,6 +3,10 @@ import { PreloadSummary, PreloadTarget, preloadSettings } from "./preload-settin
 
 export { PromotionalMembership } from "./promotional-schemas";
 
+export const BootId = Schema.String.check(
+  Schema.isPattern(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/),
+);
+
 export const PrivacySettingName = Schema.Literals([
   "promotions",
   "adCookie",

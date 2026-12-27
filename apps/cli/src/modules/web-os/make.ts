@@ -1,13 +1,20 @@
 import { createHash } from "node:crypto";
-import { Effect, Redacted, Schema } from "effect";
+import { Effect, Equal, Redacted, Schema } from "effect";
 import { Ssh, type SshReadFailed, type SshReply, type SystemSettingKey } from "../ssh/main";
 import { InspectionFailed } from "./errors";
-import type { SettingName, SettingObservation, WebOsInspection, WebOsShape } from "./main";
+import type {
+  SettingName,
+  SettingObservation,
+  WebOsDevice,
+  WebOsInspection,
+  WebOsShape,
+} from "./main";
 import { observePerformance } from "./performance";
 import { observePreloadSetting } from "./preload";
 import { nativePrivacySetting } from "./privacy";
 import { makePromotionalApps } from "./promotional-apps";
 import {
+  BootId,
   HomebrewConfiguration,
   HomebrewManifest,
   HomeChooserReply,
@@ -148,6 +155,15 @@ export const make = Effect.gen(function* () {
     if (!reply.hostKey) return yield* new InspectionFailed({ reason: "device-identity" });
     return reply.hostKey;
   });
+  const observeBoot = (device: WebOsDevice) =>
+    ssh.read("bootId").pipe(
+      Effect.map(({ exitCode, hostKey, stdout }) => {
+        if (exitCode !== 0 || !Equal.equals(device, hostKey)) return null;
+        const id = Schema.decodeOption(BootId)(stdout.trim()).valueOrUndefined;
+        return id === undefined ? null : Redacted.make(id);
+      }),
+      Effect.catchTag("Ssh.SshReadFailed", () => Effect.succeed(null)),
+    );
   const observeSystemSetting = Effect.fn("WebOs.observeSystemSetting")(function* (
     key: SystemSettingKey,
   ) {
@@ -237,6 +253,7 @@ export const make = Effect.gen(function* () {
   return {
     inspect,
     identify,
+    observeBoot,
     observeSetting,
     performance,
     ...makePromotionalApps(ssh),

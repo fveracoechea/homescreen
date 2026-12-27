@@ -22,6 +22,8 @@ export class ChangeFailed extends Schema.TaggedError<
     "conflict",
     "unverified",
     "writes-disabled",
+    "reboot-unverified",
+    "no-verified-settings",
   ]),
 }) {}
 

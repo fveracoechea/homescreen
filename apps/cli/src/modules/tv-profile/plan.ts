@@ -2,6 +2,7 @@ import { Option, Schema } from "effect";
 import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
 import { PrivacySettingName, PromotionalMembership, WebOs, type WebOsDevice } from "../web-os/main";
 import { privacyPreferences } from "./privacy";
+import type { EnforcementReport, RebootReport } from "./reboot";
 import type { Profile } from "./schemas";
 import { settingPath, type SettingPath } from "./setting-path";
 
@@ -40,10 +41,15 @@ export interface PlanOperation {
   readonly blocked: boolean;
 }
 
-export interface PlanReport {
+interface SettingsReport {
   readonly profileVersion: Profile["version"];
   readonly blocked: boolean;
   readonly operations: ReadonlyArray<PlanOperation>;
+}
+
+export interface PlanReport extends SettingsReport {
+  readonly reboot: RebootReport;
+  readonly enforcement: EnforcementReport;
 }
 
 export interface Plan {
@@ -113,7 +119,7 @@ function describe(operation: ReviewedOperation, history: RecoverySettings): Plan
 export function planReport(
   settings: ReadonlyArray<ReviewedOperation>,
   history: RecoverySettings,
-): PlanReport {
+): SettingsReport {
   const managedRegions = new Set(Object.keys(history).map(regionOf));
   managedRegions.delete(undefined);
   const operations = settings.map((operation) => {

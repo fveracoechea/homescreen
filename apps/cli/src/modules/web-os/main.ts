@@ -11,6 +11,7 @@ import type { UpdateProtectionObservation } from "./update-protection";
 export { InspectionFailed, SettingWriteFailed } from "./errors";
 
 export {
+  BootId,
   PerformanceObservation,
   PreloadSettingName,
   PrivacySettingName,
@@ -70,6 +71,7 @@ export interface WebOsShape {
   readonly inspect: Effect.Effect<WebOsInspection, InspectionFailed>;
   readonly performance: Effect.Effect<PerformanceObservation, InspectionFailed>;
   readonly identify: Effect.Effect<WebOsDevice, InspectionFailed>;
+  readonly observeBoot: (device: WebOsDevice) => Effect.Effect<Redacted.Redacted<string> | null>;
   readonly observeUpdateProtection: (
     device: WebOsDevice,
   ) => Effect.Effect<UpdateProtectionObservation>;

@@ -183,6 +183,8 @@ The module stages the desired profile at `/etc/homescreen/tv-profile.json`.
 The current Nix contract supports `privacy.promotions`, `privacy.adCookie`, and `privacy.livePlus`.
 Each accepts a boolean or `{ value = false; required = true; }`.
 Omitted settings are unmanaged.
+Set `services.homescreen.tv.profile.enforcement.afterBoot` to `manual` or `deferred`.
+Both use explicit apply today; requesting `deferred` makes the CLI report why it remains manual.
 Extend the typed options and profile parity checks when the CLI schemas for #124–#127 land.
 Use `homescreen profile-schema` for the authoritative JSON contract.
 
@@ -207,6 +209,8 @@ manage status
 ```
 
 The production CLI still gates TV writes pending owner-approved rehearsal.
+See the [reboot persistence procedure](docs/research/lg-c3-performance-procedure.md#verify-reboot-persistence)
+for recording a pre-reboot baseline, checking Drift, and reapplying explicitly.
 Use `manage plan --profile /absolute/path/profile.json` to preview a private standalone profile readable by the manager.
 Outside NixOS, build `nix build .#cli` or run the same package directly:
 
