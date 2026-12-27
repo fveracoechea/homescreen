@@ -11,6 +11,7 @@ import { ChangeFailed } from "./errors";
 import { makeExecution } from "./execution";
 import { planReport, preferences, type Plan, type PlanReport, type Preference } from "./plan";
 import type { Profile } from "./schemas";
+import { settingPath, type SettingPath } from "./setting-path";
 
 function matchesReview(proposed: ReadonlyArray<ReviewedOperation>, state: JournalState) {
   const { review, settings } = state;
@@ -49,7 +50,7 @@ interface RestoreInput {
 }
 
 interface RestoreOperation {
-  readonly setting: `privacy.${typeof SettingName.Type}`;
+  readonly setting: typeof SettingPath.Type;
   readonly current: boolean;
   readonly original: boolean;
   readonly status: "compliant" | "change-required" | "restored";
@@ -191,7 +192,7 @@ export const makeRecovery = Effect.gen(function* () {
       yield* execute({ writer, device, steps, action: "restore" });
     }
     const operations = steps.map(({ setting, before, target }): RestoreOperation => ({
-      setting: `privacy.${setting}`,
+      setting: settingPath(setting),
       current: before,
       original: target,
       status: before === target ? "compliant" : dryRun ? "change-required" : "restored",
