@@ -1,5 +1,13 @@
 import { Context, Effect, Layer } from "effect";
 import { WebOs, type InspectionFailed, type WebOsInspection } from "../web-os/main";
+import { planProfile, type Plan } from "./plan";
+import type { Profile } from "./schemas";
+
+export type { Plan, PlanReport } from "./plan";
+
+export { ProfileInputFailed } from "./errors";
+
+export { decodeTvProfile, profileEditorSchema, type Profile } from "./schemas";
 
 export interface Inspection extends WebOsInspection {
   readonly connectivity: "reachable";
@@ -10,6 +18,7 @@ export interface Inspection extends WebOsInspection {
 
 export interface TvProfileShape {
   readonly inspect: Effect.Effect<Inspection, InspectionFailed>;
+  readonly plan: (profile: Profile) => Effect.Effect<Plan, InspectionFailed>;
 }
 
 export class TvProfile extends Context.Service<TvProfile, TvProfileShape>()(
@@ -19,7 +28,16 @@ export class TvProfile extends Context.Service<TvProfile, TvProfileShape>()(
     this,
     Effect.gen(function* () {
       const webOs = yield* WebOs;
+      const plan = Effect.fn("TvProfile.plan")(function* (profile: Profile) {
+        if (profile.privacy?.promotions === undefined) {
+          const device = yield* webOs.identify;
+          return planProfile({ profile, device, observation: null });
+        }
+        const { device, homePromotion } = yield* webOs.observeHomePromotion;
+        return planProfile({ profile, device, observation: homePromotion });
+      });
       return {
+        plan,
         inspect: webOs.inspect.pipe(
           Effect.map((observed): Inspection => ({
             connectivity: "reachable",

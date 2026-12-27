@@ -12,5 +12,6 @@ export class InspectionFailed extends Schema.TaggedError<
     "timeout",
     "invalid-response",
     "ssh-failed",
+    "device-identity",
   ]),
 }) {}

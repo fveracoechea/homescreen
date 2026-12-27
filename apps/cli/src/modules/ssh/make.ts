@@ -1,12 +1,14 @@
-import { Effect, Stream, type Duration, type PlatformError } from "effect";
+import { Effect, Redacted, Stream, type Duration, type PlatformError } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SshReadFailed } from "./errors";
 import type { SshShape } from "./main";
 
 const homebrewManifest =
   "/media/developer/apps/usr/palm/applications/org.webosbrew.hbchannel/appinfo.json";
+const readUserId = "exec id -u";
 const commands = {
-  identity: "exec id -u",
+  identity: readUserId,
+  profileIdentity: readUserId,
   system:
     `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
     `luna://com.webos.service.tv.systemproperty/getSystemInfo '{"keys":["modelName","firmwareVersion","sdkVersion"]}'`,
@@ -19,6 +21,10 @@ const commands = {
   homeChooser:
     `exec luna-send -w 5000 -n 1 -a org.webosbrew.homechooser ` +
     `luna://org.webosbrew.homechooser.service/getInfo '{}'`,
+  homePromotion:
+    `test "$(id -u)" = 0 || exit 46; ` +
+    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
+    `luna://com.webos.settingsservice/getSystemSettings '{"category":"general","keys":["homePromotion"]}'`,
 } as const;
 
 export type SshProbe = keyof typeof commands;
@@ -26,6 +32,7 @@ export type SshProbe = keyof typeof commands;
 export interface SshReply {
   readonly stdout: string;
   readonly exitCode: number;
+  readonly hostKey?: Redacted.Redacted<string>;
 }
 
 const sshOptions = [
@@ -95,8 +102,10 @@ export const make = (host: string, timeout: Duration.Input) =>
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
     const read = Effect.fn("Ssh.read")(
       function* (probe: SshProbe) {
+        const observeHostKey = probe === "homePromotion" || probe === "profileIdentity";
+        const options = observeHostKey ? ["-v", "-o", "FingerprintHash=sha256"] : [];
         const process = yield* processes.spawn(
-          ChildProcess.make("ssh", [...sshOptions, "--", host, commands[probe]], {
+          ChildProcess.make("ssh", [...options, ...sshOptions, "--", host, commands[probe]], {
             env: { LC_ALL: "C" },
             extendEnv: true,
             stdin: "ignore",
@@ -109,6 +118,12 @@ export const make = (host: string, timeout: Duration.Input) =>
           { concurrency: 3 },
         );
         if (exitCode === 255) return yield* new SshReadFailed({ reason: classify(stderr) });
+        if (observeHostKey) {
+          const fingerprint = /^debug1: Server host key: \S+ (SHA256:[A-Za-z0-9+/]{43})\r?$/m.exec(
+            stderr,
+          )?.[1];
+          if (fingerprint) return { stdout, exitCode, hostKey: Redacted.make(fingerprint) };
+        }
         return { stdout, exitCode };
       },
       Effect.scoped,
