@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,6 +74,9 @@ async function runCommand(...args: ReadonlyArray<string>) {
     const ssh = join(directory, "ssh");
     await Bun.write(ssh, `#!${process.execPath}\n${fakeSsh}`);
     await chmod(ssh, 0o700);
+    const flock = Bun.which("flock");
+    if (!flock) throw new Error("The CLI requires flock");
+    await symlink(flock, join(directory, "flock"));
     const cli = Bun.spawn(
       [
         process.execPath,
@@ -81,7 +84,11 @@ async function runCommand(...args: ReadonlyArray<string>) {
         fileURLToPath(new URL("./main.ts", import.meta.url)),
         ...args,
       ],
-      { env: { PATH: directory }, stdout: "pipe", stderr: "pipe" },
+      {
+        env: { PATH: directory, HOMESCREEN_STATE_DIR: join(directory, "state") },
+        stdout: "pipe",
+        stderr: "pipe",
+      },
     );
     const [stdout, stderr, exitCode] = await Promise.all([
       cli.stdout.text(),
@@ -209,6 +216,24 @@ test("plan only proposes writes for recognized settings on an identified TV", as
     );
     expect(unverified.exitCode).toBe(1);
     expect(JSON.parse(unverified.stdout)).toEqual({ error: "device-identity" });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("the standalone CLI leaves the device write path disabled", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "homescreen-read-only-"));
+  try {
+    const profile = join(directory, "living-room.json");
+    const state = ["--host", "private-tv", "--state-dir", join(directory, "journal"), "--json"];
+    await Bun.write(profile, '{"version":1,"privacy":{"promotions":false}}');
+    expect((await runCommand("plan", "--profile", profile, ...state)).exitCode).toBe(0);
+    const apply = await runCommand("apply", "--profile", profile, ...state);
+    expect(apply.exitCode).toBe(1);
+    expect(JSON.parse(apply.stdout)).toEqual({ error: "writes-disabled" });
+    const restore = await runCommand("restore", "--dry-run", ...state);
+    expect(restore.exitCode).toBe(0);
+    expect(JSON.parse(restore.stdout)).toMatchObject({ status: "unmanaged" });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

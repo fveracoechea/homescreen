@@ -1,9 +1,12 @@
-import { Console, Effect, Layer } from "effect";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { Config, Console, Effect, Layer, Option } from "effect";
 import { Command, Flag } from "effect/cli";
 import { inspection } from "./inspection";
+import { RecoveryJournal } from "./modules/recovery-journal/main";
 import { TvProfile } from "./modules/tv-profile/main";
 import type { WebOs } from "./modules/web-os/main";
-import { createPlanCommand, profileSchemaCommand } from "./plan-command";
+import { createProfileCommands, profileSchemaCommand } from "./plan-command";
 
 export function createCommand<R>(webOsLayer: (host: string) => Layer.Layer<WebOs, never, R>) {
   const host = Flag.String("host").pipe(
@@ -13,6 +16,29 @@ export function createCommand<R>(webOsLayer: (host: string) => Layer.Layer<WebOs
       () => "Use an OpenSSH host alias or hostname.",
     ),
   );
+  const stateDir = Flag.String("state-dir").pipe(
+    Flag.withDescription("Private Recovery Journal directory"),
+    Flag.optional,
+  );
+  const profileLayer = (host: string, directory: Option.Option<string>) => {
+    const defaultState = Effect.gen(function* () {
+      const override = yield* Config.option(Config.String("HOMESCREEN_STATE_DIR"));
+      if (Option.isSome(override)) return override.value;
+      const xdg = yield* Config.option(Config.String("XDG_STATE_HOME"));
+      return join(
+        Option.getOrElse(xdg, () => join(homedir(), ".local", "state")),
+        "homescreen",
+      );
+    }).pipe(Effect.orDie);
+    return Layer.unwrap(
+      Effect.gen(function* () {
+        const path = Option.isSome(directory) ? directory.value : yield* defaultState;
+        return TvProfile.layerNoDeps.pipe(
+          Layer.provide(Layer.merge(webOsLayer(host), RecoveryJournal.layer(path))),
+        );
+      }),
+    );
+  };
   const jsonFlag = Flag.Boolean("json").pipe(Flag.withDefault(false));
   const subcommand = (name: "doctor" | "inspect", description: string) =>
     Command.make(name, { host, json: jsonFlag }, ({ json }) =>
@@ -28,13 +54,13 @@ export function createCommand<R>(webOsLayer: (host: string) => Layer.Layer<WebOs
       }),
     ).pipe(
       Command.withDescription(description),
-      Command.provide(({ host }) => TvProfile.layerNoDeps.pipe(Layer.provide(webOsLayer(host)))),
+      Command.provide(({ host }) => profileLayer(host, Option.none())),
     );
   return Command.make("homescreen").pipe(
     Command.withSubcommands([
       subcommand("doctor", "Check access and required webOS capabilities"),
       subcommand("inspect", "Read webOS device information and capabilities"),
-      createPlanCommand({ host, json: jsonFlag, webOsLayer }),
+      ...createProfileCommands({ host, json: jsonFlag, stateDir, profileLayer }),
       profileSchemaCommand,
     ]),
   );

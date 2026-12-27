@@ -1,9 +1,9 @@
 import { Context, Layer, type Effect, type Redacted } from "effect";
 import { Ssh } from "../ssh/main";
-import type { InspectionFailed } from "./errors";
+import type { HomePromotionWriteFailed, InspectionFailed } from "./errors";
 import { make } from "./make";
 
-export { InspectionFailed } from "./errors";
+export { HomePromotionWriteFailed, InspectionFailed } from "./errors";
 
 interface Unavailable {
   readonly status: "unavailable";
@@ -46,6 +46,11 @@ export interface WebOsShape {
   readonly inspect: Effect.Effect<WebOsInspection, InspectionFailed>;
   readonly identify: Effect.Effect<WebOsDevice, InspectionFailed>;
   readonly observeHomePromotion: Effect.Effect<WebOsProfileObservation, InspectionFailed>;
+  readonly setHomePromotion?: (change: {
+    readonly device: WebOsDevice;
+    readonly before: boolean;
+    readonly value: boolean;
+  }) => Effect.Effect<void, HomePromotionWriteFailed>;
 }
 
 export type WebOsDevice = Redacted.Redacted<string>;
