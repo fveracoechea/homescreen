@@ -221,37 +221,8 @@
   .screen-navigation {
     --screen-curve: max(1.5rem, 10px);
     --screen-focus: max(var(--focus-width), 2px);
-    position: relative;
     width: min(max(60rem, 550px), calc(100% - 2 * var(--screen-curve)));
     align-self: flex-start;
-  }
-
-  .screen-navigation::before,
-  .screen-navigation::after {
-    position: absolute;
-    top: 0;
-    width: var(--screen-curve);
-    height: var(--screen-curve);
-    pointer-events: none;
-    content: "";
-  }
-
-  .screen-navigation::before {
-    right: 100%;
-    background: radial-gradient(
-      circle at left bottom,
-      transparent calc(var(--screen-curve) - 0.5px),
-      var(--color-ink) var(--screen-curve)
-    );
-  }
-
-  .screen-navigation::after {
-    left: 100%;
-    background: radial-gradient(
-      circle at right bottom,
-      transparent calc(var(--screen-curve) - 0.5px),
-      var(--color-ink) var(--screen-curve)
-    );
   }
 
   .screen-tab-list {
