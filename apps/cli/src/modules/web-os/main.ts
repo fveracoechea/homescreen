@@ -45,16 +45,20 @@ export interface WebOsInspection {
   }>;
 }
 
+export interface HomePromotionChange {
+  readonly device: WebOsDevice;
+  readonly before: boolean;
+  readonly value: boolean;
+}
+
 export interface WebOsShape {
   readonly inspect: Effect.Effect<WebOsInspection, InspectionFailed>;
   readonly performance: Effect.Effect<PerformanceObservation, InspectionFailed>;
   readonly identify: Effect.Effect<WebOsDevice, InspectionFailed>;
   readonly observeHomePromotion: Effect.Effect<WebOsProfileObservation, InspectionFailed>;
-  readonly setHomePromotion?: (change: {
-    readonly device: WebOsDevice;
-    readonly before: boolean;
-    readonly value: boolean;
-  }) => Effect.Effect<void, HomePromotionWriteFailed>;
+  readonly setHomePromotion?: (
+    change: HomePromotionChange,
+  ) => Effect.Effect<void, HomePromotionWriteFailed>;
 }
 
 export type WebOsDevice = Redacted.Redacted<string>;

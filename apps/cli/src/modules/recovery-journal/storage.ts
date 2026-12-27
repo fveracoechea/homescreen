@@ -3,7 +3,8 @@ import { constants } from "node:fs";
 import { mkdir, open, rename, unlink, type FileHandle } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { Effect, Redacted, Schema } from "effect";
-import { JournalFailed, JournalFile, type JournalState, type JournalWriter } from "./state";
+import { JournalFailed } from "./errors";
+import { JournalFile, type JournalState, type JournalWriter } from "./state";
 
 const journalName = "recovery.json";
 const backupName = "recovery.json.bak";
@@ -73,6 +74,7 @@ async function durableReplace(directory: FileHandle, path: string, data: string)
   const file = await open(temporary, "wx", 0o600);
   try {
     try {
+      await file.chmod(0o600);
       await file.writeFile(data, "utf8");
       await file.sync();
     } finally {
@@ -158,7 +160,7 @@ export function make(directoryPath: string) {
                     identity: Redacted.value(device),
                   } as const;
                   const data = Schema.encodeSync(JournalFile)(decoded);
-                  if (data === current?.data) return;
+                  if (data === current?.data) return directory.sync();
                   if (current) await durableReplace(directory, backup, current.data);
                   await durableReplace(directory, journal, data);
                   current = { decoded, data };

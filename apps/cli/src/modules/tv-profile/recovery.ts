@@ -15,7 +15,8 @@ import { ChangeFailed } from "./errors";
 import { planProfile, type Plan } from "./plan";
 import type { Profile } from "./schemas";
 
-function reviewKey({ profile, observation }: Pick<Plan, "profile" | "observation">) {
+function reviewKey(input: Pick<Plan, "profile" | "observation">) {
+  const { profile, observation } = input;
   return JSON.stringify([profile, observation]);
 }
 
@@ -37,6 +38,15 @@ export interface RestoreReport {
   readonly current: boolean | null;
   readonly original: boolean | null;
   readonly status: "unmanaged" | "compliant" | "change-required" | "restored";
+}
+
+interface Mutation {
+  readonly writer: JournalWriter;
+  readonly device: WebOsDevice;
+  readonly before: boolean;
+  readonly target: boolean;
+  readonly action: "apply" | "restore";
+  readonly verifiedReview: string | null;
 }
 
 export const makeRecovery = (plan: (profile: Profile) => Effect.Effect<Plan, InspectionFailed>) =>
@@ -62,14 +72,7 @@ export const makeRecovery = (plan: (profile: Profile) => Effect.Effect<Plan, Ins
       yield* writer.save({ ...writer.state, review: reviewKey(reviewed) });
     }, Effect.scoped);
 
-    const mutate = Effect.fn("TvProfile.mutate")(function* (input: {
-      readonly writer: JournalWriter;
-      readonly device: WebOsDevice;
-      readonly before: boolean;
-      readonly target: boolean;
-      readonly action: "apply" | "restore";
-      readonly verifiedReview: string | null;
-    }) {
+    const mutate = Effect.fn("TvProfile.mutate")(function* (input: Mutation) {
       const { writer, device, before, target, action, verifiedReview } = input;
       const write = webOs.setHomePromotion;
       if (!write) return yield* new ChangeFailed({ reason: "writes-disabled" });

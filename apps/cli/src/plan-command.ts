@@ -92,7 +92,8 @@ function reportFailure(json: boolean) {
   };
 }
 
-function formatRestore({ current, original, status }: RestoreReport) {
+function formatRestore(report: RestoreReport) {
+  const { current, original, status } = report;
   const setting =
     status === "unmanaged"
       ? "The Recovery Journal has no managed Home Promotion change."
