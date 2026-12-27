@@ -3,6 +3,7 @@ import { Command, Flag } from "effect/cli";
 import { inspection } from "./inspection";
 import { TvProfile } from "./modules/tv-profile/main";
 import type { WebOs } from "./modules/web-os/main";
+import { createPlanCommand, profileSchemaCommand } from "./plan-command";
 
 export function createCommand<R>(webOsLayer: (host: string) => Layer.Layer<WebOs, never, R>) {
   const host = Flag.String("host").pipe(
@@ -33,6 +34,8 @@ export function createCommand<R>(webOsLayer: (host: string) => Layer.Layer<WebOs
     Command.withSubcommands([
       subcommand("doctor", "Check access and required webOS capabilities"),
       subcommand("inspect", "Read webOS device information and capabilities"),
+      createPlanCommand({ host, json: jsonFlag, webOsLayer }),
+      profileSchemaCommand,
     ]),
   );
 }

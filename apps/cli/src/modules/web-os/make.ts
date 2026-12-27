@@ -1,11 +1,12 @@
 import { Effect, Schema } from "effect";
 import { Ssh, type SshReadFailed, type SshReply } from "../ssh/main";
 import { InspectionFailed } from "./errors";
-import type { WebOsInspection, WebOsShape } from "./main";
+import type { HomePromotionObservation, WebOsInspection, WebOsShape } from "./main";
 import {
   HomebrewConfiguration,
   HomebrewManifest,
   HomeChooserReply,
+  HomePromotionReply,
   SystemReply,
   UserId,
   type LunaFailure,
@@ -98,8 +99,55 @@ const homeChooserInformation = Effect.fn("WebOs.homeChooserInformation")(functio
   return { status: "available", ...observed } satisfies HomeChooser;
 });
 
+const homePromotion = Effect.fn("WebOs.homePromotion")(function* (
+  reply: SshReply,
+): Effect.fn.Return<HomePromotionObservation, Schema.SchemaError> {
+  const decoded = yield* Schema.decodeEffect(HomePromotionReply)(reply.stdout);
+  if (!decoded.returnValue) {
+    const access = unavailable(decoded);
+    if (access.reason === "missing") return { status: "unsupported", reason: "not-supported" };
+    if (access.reason === "denied") return { status: "unknown", reason: "denied" };
+    return unexpectedExit;
+  }
+  if (reply.exitCode !== 0) return unexpectedExit;
+  const { homePromotion } = decoded.settings;
+  if (homePromotion === undefined) return { status: "unsupported", reason: "not-supported" };
+  return { status: "available", value: homePromotion === "on" };
+});
+
+function inspectionFailure(failure: SshReadFailed): InspectionFailed {
+  const { reason } = failure;
+  return new InspectionFailed({ reason: reason === "output-limit" ? "invalid-response" : reason });
+}
+
+const verifyRoot = Effect.fn("WebOs.verifyRoot")(function* (reply: SshReply) {
+  if (reply.exitCode !== 0) return yield* new InspectionFailed({ reason: "ssh-failed" });
+  const uid = yield* Schema.decodeEffect(UserId)(reply.stdout).pipe(
+    Effect.mapError(() => new InspectionFailed({ reason: "invalid-response" })),
+  );
+  if (uid !== "0") return yield* new InspectionFailed({ reason: "insufficient-access" });
+});
+
 export const make = Effect.gen(function* () {
   const ssh = yield* Ssh;
+  const identify = Effect.gen(function* () {
+    const reply = yield* ssh.read("profileIdentity").pipe(Effect.mapError(inspectionFailure));
+    yield* verifyRoot(reply);
+    if (!reply.hostKey) return yield* new InspectionFailed({ reason: "device-identity" });
+    return reply.hostKey;
+  });
+  const observeHomePromotion = Effect.gen(function* () {
+    const reply = yield* ssh.read("homePromotion").pipe(Effect.mapError(inspectionFailure));
+    if (reply.exitCode === 46)
+      return yield* new InspectionFailed({ reason: "insufficient-access" });
+    if (!reply.hostKey) return yield* new InspectionFailed({ reason: "device-identity" });
+    const observation = yield* homePromotion(reply).pipe(
+      Effect.catchTag("SchemaError", () =>
+        Effect.succeed({ status: "unknown", reason: "invalid-response" } as const),
+      ),
+    );
+    return { device: reply.hostKey, homePromotion: observation };
+  });
   const readHomebrew = Effect.fn("WebOs.readHomebrew")(function* () {
     const installation = yield* ssh
       .read("homebrew")
@@ -112,19 +160,9 @@ export const make = Effect.gen(function* () {
     );
   });
   const inspect = Effect.gen(function* () {
-    const identity = yield* ssh.read("identity").pipe(
-      Effect.mapError(
-        ({ reason }) =>
-          new InspectionFailed({
-            reason: reason === "output-limit" ? "invalid-response" : reason,
-          }),
-      ),
-    );
-    if (identity.exitCode !== 0) return yield* new InspectionFailed({ reason: "ssh-failed" });
-    const uid = yield* Schema.decodeEffect(UserId)(identity.stdout).pipe(
-      Effect.mapError(() => new InspectionFailed({ reason: "invalid-response" })),
-    );
-    if (uid !== "0") return yield* new InspectionFailed({ reason: "insufficient-access" });
+    yield* ssh
+      .read("identity")
+      .pipe(Effect.mapError(inspectionFailure), Effect.flatMap(verifyRoot));
 
     const [system, homebrew, homeChooser] = yield* Effect.all(
       [
@@ -139,7 +177,7 @@ export const make = Effect.gen(function* () {
     return { system, homebrewChannel: homebrewReadiness(homebrew, system), homeChooser };
   });
 
-  return { inspect } satisfies WebOsShape;
+  return { inspect, identify, observeHomePromotion } satisfies WebOsShape;
 });
 
 function unknownEffect(error: ReadFailure) {
