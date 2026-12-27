@@ -73,7 +73,7 @@ export function Controls(props: ControlsProps) {
           </Text>
           <div
             data-focus-ring=""
-            className="flex min-w-0 items-center gap-3 rounded-[var(--radius-control)] bg-[var(--color-control-track)] pl-4 pr-1.5 text-[var(--color-muted)] focus-within:[outline-color:var(--color-focus)] hover:[outline-color:var(--color-focus)]"
+            className="flex min-w-0 items-center gap-3 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-control-track)] pl-4 pr-1.5 text-[var(--color-muted)] [--focus-offset:0px] focus-within:[outline-color:var(--color-focus)] hover:[outline-color:var(--color-focus)]"
           >
             <Search aria-hidden="true" className="shrink-0" />
             <input

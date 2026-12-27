@@ -15,7 +15,7 @@ const field = tv({
 const input = tv({
   base: [
     focusRing,
-    "min-h-[var(--control-size)] w-full rounded-[var(--radius-control)]",
+    "min-h-[var(--control-size)] w-full rounded-[var(--radius-control)] [--focus-offset:0px]",
     "border border-[var(--color-border)] bg-[var(--color-ink)] px-4 py-3",
     "text-[length:var(--type-body)] text-[var(--color-text)]",
     "disabled:opacity-50 aria-[invalid=true]:border-[var(--color-error)]",

@@ -11,8 +11,8 @@ export async function assertImmediateFocusRings(view: Bun.WebView, directory: st
     { control: "#secondary", ring: "#secondary" },
     { control: "#icon-enabled", ring: "#icon-enabled" },
     { control: "#focus-link", ring: "#focus-link" },
-    { control: "#focus-tabs-tab-first", ring: "[role=tablist]" },
-    { control: "#focus-input", ring: "#focus-input" },
+    { control: "#focus-tabs-tab-first", ring: "[role=tablist]", offset: "0px" },
+    { control: "#focus-input", ring: "#focus-input", offset: "0px" },
     { control: "#focus-portrait", ring: "#focus-portrait [data-focus-ring]" },
   ];
   await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
@@ -42,7 +42,12 @@ export async function assertImmediateFocusRings(view: Bun.WebView, directory: st
       ).toEqual({
         control: target.control.slice(1),
         resting: "rgba(0, 0, 0, 0)",
-        focused: { color: "rgb(136, 192, 208)", outline: "solid", width: "3px", offset: "5px" },
+        focused: {
+          color: "rgb(136, 192, 208)",
+          outline: "solid",
+          width: "3px",
+          offset: target.offset ?? "5px",
+        },
         blurred: "rgba(0, 0, 0, 0)",
       });
     }

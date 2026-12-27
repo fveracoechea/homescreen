@@ -372,10 +372,15 @@ export const scenarios = [
           expect(
             await view.evaluate(`(()=>{
               const search=document.querySelector('[data-nav-id=title-search]');
-              const height=search.getBoundingClientRect().height;
+              const box=search.closest('[data-focus-ring]');
+              const height=box.getBoundingClientRect().height;
+              const bordered=control=>getComputedStyle(control).borderTopWidth==='1px';
               return search.placeholder==='Millions of movies, tv shows, and genres to explore' &&
+                bordered(box) && getComputedStyle(box).outlineOffset==='0px' &&
                 [...document.querySelectorAll('#explore-controls [role=tablist]')].every(
-                  tablist=>Math.abs(tablist.getBoundingClientRect().height-height)<1
+                  tablist=>bordered(tablist) &&
+                    [...tablist.querySelectorAll('[role=tab]')].every(tab=>!bordered(tab)) &&
+                    Math.abs(tablist.getBoundingClientRect().height-height)<1
                 ) && !document.querySelector('#explore-controls output');
             })()`),
           ).toBe(true);

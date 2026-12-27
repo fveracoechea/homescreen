@@ -3,7 +3,7 @@ import { tv } from "tailwind-variants";
 export const segmentedControl = tv({
   slots: {
     group: [
-      "flex max-w-full flex-wrap gap-1 rounded-lg p-1.5",
+      "flex max-w-full flex-wrap gap-1 rounded-lg border border-[var(--color-border)] p-[max(0px,calc(0.375rem-1px))] [--focus-offset:0px]",
       "bg-[var(--color-control-track)] focus-within:[outline-color:var(--color-focus)]",
     ],
     item: [
