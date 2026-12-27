@@ -151,9 +151,9 @@ export async function assertDefaultHomeSettings(view: Bun.WebView) {
   expect(await view.evaluate(`${panel}.textContent`)).toContain("Root service available");
   expect(await view.evaluate(`${panel}.textContent`)).toContain("Permission granted");
 
-  await view.evaluate("document.querySelector('#add-custom-app').focus()");
-  await view.press("ArrowDown");
-  await waitFor(view, `document.activeElement.textContent === 'Open Home Chooser'`);
+  await focused(view, "settings-tv");
+  await view.press("ArrowRight");
+  await focused(view, "open-home-chooser");
   await view.press("Enter");
   await waitFor(view, "window.openedApp");
   expect(await view.evaluate("window.openedApp")).toEqual({ id: "org.webosbrew.homechooser" });
@@ -182,7 +182,9 @@ export async function assertDefaultHomeSettings(view: Bun.WebView) {
   await waitFor(view, `${panel}.textContent.includes('Home Chooser is missing')`);
   await view.evaluate("window.returnToSettings({ returnValue:false, errorCode:'forbidden' })");
   await waitFor(view, `${panel}.textContent.includes('Could not read Home Chooser status')`);
-  expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe("/settings");
+  expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe(
+    "/settings/tv",
+  );
 }
 
 export async function assertNativeSettings(view: Bun.WebView) {
@@ -221,7 +223,11 @@ export async function assertNativeSettings(view: Bun.WebView) {
   await waitFor(view, open);
   expect(await view.evaluate(`${open}.textContent`)).toBe("Open LG All Settings");
   expect(await view.evaluate("window.settingsRequests")).toEqual([]);
-  await view.evaluate(`${open}.focus()`);
+  await focused(view, "settings-tv");
+  await view.press("ArrowRight");
+  await focused(view, "open-home-chooser");
+  await view.press("ArrowDown");
+  await focused(view, "open-all-settings");
   await view.press("Enter");
   await waitFor(view, "window.settingsRequests.length === 1");
   expect(await view.evaluate("window.settingsRequests")).toEqual([{ id: "com.palm.app.settings" }]);
@@ -244,7 +250,9 @@ export async function assertNativeSettings(view: Bun.WebView) {
     "Hold Settings on your LG remote.",
   );
   await focused(view, "open-all-settings");
-  expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe("/settings");
+  expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe(
+    "/settings/tv",
+  );
   expect(await view.evaluate("navigator.onLine")).toBe(false);
 
   await view.cdp("Page.addScriptToEvaluateOnNewDocument", {
@@ -877,6 +885,8 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await click(view, "[data-nav-id=settings]");
   await waitFor(view, "document.querySelector('#add-apps')!==null");
   await view.press("ArrowDown");
+  await focused(view, "settings-pinned-apps");
+  await view.press("ArrowRight");
   await focused(view, "add-apps");
   await view.press("ArrowDown");
   await focused(view, JSON.stringify(["youtube.leanback.v4", "later"]));
@@ -986,8 +996,8 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     await view.press("ArrowLeft");
     await focused(view, favorite(1, "later"));
     await view.press("ArrowLeft");
-    await focused(view, favorite(1, "later"));
-    await view.press("ArrowRight");
+    await focused(view, "settings-pinned-apps");
+    await view.evaluate("document.querySelector('[aria-label=\"Unpin Favorite 1\"]').focus()");
     await focused(view, favorite(1));
     await view.press("Tab");
     await focused(view, favorite(1, "visibility"));
@@ -1120,32 +1130,36 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await view.press("ArrowDown");
   await focused(view, favorite(1));
   const before = await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`);
-  await click(view, "[data-nav-id=settings]");
-  await waitFor(view, "document.querySelector('h1')?.textContent==='Settings'");
-  await focused(view, "settings");
+  await click(view, "[data-nav-id=settings-tv]");
+  await waitFor(view, "document.querySelector('#default-home-heading')");
+  await focused(view, "settings-tv");
   await view.evaluate("history.back()");
-  await waitFor(view, "document.querySelector('h1')?.textContent==='Edit pinned apps'");
   await focused(view, favorite(1));
   expect(await view.evaluate(`localStorage.getItem(${JSON.stringify(key)})`)).toBe(before);
-  await click(view, "[data-nav-id=settings]");
+  await click(view, "[data-nav-id=settings-tv]");
   await external(view, ["configured.1"]);
   await view.evaluate("history.back()");
   await focused(view, favorite(2));
-  await click(view, "[data-nav-id=settings]");
+  await click(view, "[data-nav-id=settings-tv]");
   await external(view, ["configured.2"]);
   await view.evaluate("history.back()");
   await focused(view, favorite(0));
-  await click(view, "[data-nav-id=settings]");
+  await click(view, "[data-nav-id=settings-tv]");
   await external(view, [punctuation]);
   await view.evaluate("history.back()");
   await focused(view, "add-apps");
   await view.evaluate(
-    "(()=>{history.pushState(null,'','?route=%2Ffavorites%3Fsearch%3Donly');window.dispatchEvent(new PopStateEvent('popstate'))})()",
+    "(()=>{history.pushState(null,'','?route=%2Fsettings%3Fsearch%3Donly');window.dispatchEvent(new PopStateEvent('popstate'))})()",
   );
   await focused(view, "add-apps");
   await view.press("Tab", { modifiers: ["Shift"] });
+  await focused(view, "settings-back-home");
+  await view.press("ArrowUp");
+  await view.press("ArrowUp");
+  await view.press("ArrowUp");
+  await view.press("ArrowUp");
   await focused(view, "screen-tabs");
-  await waitFor(view, "document.querySelector('h1')?.textContent==='Edit pinned apps'");
+  await waitFor(view, "document.querySelector('#favorites-heading')");
   await click(view, "nav a");
   await focused(view, "overview");
   await view.press("ArrowRight");

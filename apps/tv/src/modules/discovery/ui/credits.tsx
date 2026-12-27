@@ -20,7 +20,15 @@ export function Credits() {
         {nordWallpapers.map(({ source, title, author }, index) => (
           <span key={source}>
             {index > 0 && "; "}
-            <a className="underline" href={source} target="_blank" rel="noreferrer">
+            <a
+              className="underline"
+              href={source}
+              target="_blank"
+              rel="noreferrer"
+              data-nav-id={`wallpaper-credit-${index}`}
+              data-nav-row="wallpaper-credits"
+              data-focus-ring=""
+            >
               {title}
             </a>{" "}
             by {author}
@@ -35,6 +43,9 @@ export function Credits() {
           href="https://open-meteo.com/en/licence"
           target="_blank"
           rel="noreferrer"
+          data-nav-id="weather-credit"
+          data-nav-row="weather-credit"
+          data-focus-ring=""
         >
           Open-Meteo (CC BY 4.0)
         </a>

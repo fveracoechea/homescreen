@@ -44,6 +44,74 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
     await view.click(selector, { timeout: 2500 });
   }
 
+  async function settingsNavigation() {
+    const sidebar = 'nav[aria-label="Settings"]';
+    const selected = `document.querySelector(${JSON.stringify(`${sidebar} [aria-current=page]`)})`;
+    const active = "document.activeElement";
+    const focus = (id: string) => waitFor(`${active}.dataset.navId===${JSON.stringify(id)}`);
+    await focus("settings-pinned-apps");
+    await view.press("ArrowDown");
+    await focus("settings-tv");
+    expect(await view.evaluate(`${selected}.textContent.trim()`)).toBe("Pinned apps");
+    expect(await view.evaluate("document.querySelector('#default-home-heading')")).toBeNull();
+    expect(
+      await view.evaluate(`getComputedStyle(${active}).backgroundColor !== getComputedStyle(${selected}).backgroundColor &&
+        getComputedStyle(${active}).outlineStyle === 'solid'`),
+    ).toBe(true);
+    await view.press("Enter");
+    await waitFor("document.querySelector('#tv-settings-heading')");
+    await focus("settings-tv");
+    expect(await view.evaluate(`${selected}.textContent.trim()`)).toBe("TV");
+    expect(await view.evaluate("document.querySelector('#favorites-heading')")).toBeNull();
+    await Bun.write(`${directory}/settings-tv.png`, await view.screenshot());
+    await view.press("ArrowRight");
+    await focus("settings-content");
+    await view.press("ArrowLeft");
+    await focus("settings-tv");
+    await view.click(`${sidebar} [data-nav-id=settings-credits]`);
+    await waitFor("document.querySelector('#credits-heading')");
+    await focus("settings-credits");
+    expect(await view.evaluate(`${selected}.textContent.trim()`)).toBe("Credits");
+    await Bun.write(`${directory}/settings-credits.png`, await view.screenshot());
+    await view.press("ArrowRight");
+    await focus("wallpaper-credit-0");
+    await view.press("ArrowLeft");
+    await focus("settings-credits");
+
+    for (const [path, id, content] of [
+      ["/settings", "settings-pinned-apps", "#favorites-heading"],
+      ["/settings/tv", "settings-tv", "#default-home-heading"],
+      ["/settings/credits", "settings-credits", "#credits-heading"],
+      ["/favorites", "settings-pinned-apps", "#favorites-heading"],
+    ] as const) {
+      const direct = new URL(url);
+      direct.searchParams.set("route", path);
+      await view.navigate(direct.href);
+      const canonicalPath = path === "/favorites" ? "/settings" : path;
+      const assertPage = async () => {
+        await waitFor(`document.querySelector(${JSON.stringify(content)})`);
+        await focus(id);
+        expect(await view.evaluate("location.pathname")).toBe(direct.pathname);
+        expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe(
+          canonicalPath,
+        );
+      };
+      await assertPage();
+      await view.reload();
+      await assertPage();
+      if (id === "settings-pinned-apps") {
+        await view.press("ArrowRight");
+        await focus("add-apps");
+        await view.press("ArrowLeft");
+        await focus(id);
+      }
+      await clickNavigation(`${sidebar} [data-nav-id=settings-back-home]`);
+      await offlineHome();
+      expect(await view.evaluate("new URL(location.href).searchParams.has('route')")).toBe(false);
+      expect(await view.evaluate(`${active}.getAttribute('aria-label')`)).toBe("Preview YouTube");
+    }
+  }
+
   async function product() {
     await view.cdp("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: "reduce" }],
@@ -51,6 +119,25 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
     const initial = new URL(url).searchParams.get("route");
     if (initial) await heading(initial === "/settings" ? "Settings" : "Screen not found");
     else await offlineHome();
+    if (initial === "/settings") {
+      expect(
+        await view.evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Settings"] a'),
+          link => [link.textContent.trim(), link.getAttribute("aria-current")])`),
+      ).toEqual([
+        ["Pinned apps", "page"],
+        ["TV", null],
+        ["Credits", null],
+        ["Back to Home", null],
+      ]);
+      expect(await view.evaluate("document.querySelector('#favorites-heading')?.textContent")).toBe(
+        "Pinned apps",
+      );
+      expect(await view.evaluate("document.querySelector('#credits-heading')")).toBeNull();
+      expect(await view.evaluate("document.querySelector('#default-home-heading')")).toBeNull();
+      await settingsNavigation();
+      await view.navigate(url);
+      await heading("Settings");
+    }
     expect(await view.evaluate("location.pathname")).toBe(new URL(url).pathname);
     expect(
       await view.evaluate("Array.from(document.scripts, ({ type, src }) => ({ type, src }))"),
