@@ -23,7 +23,8 @@ interface ResultsProps {
 let visit: { key: string | undefined; top: number; id: string } | undefined;
 const columns = 6;
 
-function ResultPage({ items, offset }: PageProps) {
+function ResultPage(props: PageProps) {
+  const { items, offset } = props;
   const router = useRouter();
 
   function rememberVisit(event: MouseEvent<HTMLAnchorElement>) {
@@ -54,7 +55,12 @@ function ResultPage({ items, offset }: PageProps) {
   });
 }
 
-function Recovery({ retry }: { retry: (() => void) | undefined }) {
+interface RecoveryProps {
+  retry: (() => void) | undefined;
+}
+
+function Recovery(props: RecoveryProps) {
+  const { retry } = props;
   return (
     <div className="grid justify-items-center gap-5 py-12">
       <h2>{retry ? "Titles unavailable" : "No matches"}</h2>
@@ -67,7 +73,13 @@ function Recovery({ retry }: { retry: (() => void) | undefined }) {
   );
 }
 
-function Placeholders({ count, retry }: { count: number; retry: (() => void) | undefined }) {
+interface PlaceholdersProps {
+  count: number;
+  retry: (() => void) | undefined;
+}
+
+function Placeholders(props: PlaceholdersProps) {
+  const { count, retry } = props;
   return Array.from({ length: count }, (_, index) => {
     const recover = index === 0 ? retry : undefined;
     return (
