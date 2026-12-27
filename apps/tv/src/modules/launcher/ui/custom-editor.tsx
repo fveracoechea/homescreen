@@ -33,7 +33,10 @@ function EditorForm(props: CustomEditorProps) {
   const form = useForm({
     ...formOptions.customApp(app),
     onSubmit: ({ value }) => {
-      const result = PinnedApps.favoritesFor(window).saveCustom(value, app?.appId);
+      const result = PinnedApps.favoritesFor(window, adapter.kind === "demo").saveCustom(
+        value,
+        app?.appId,
+      );
       if (Result.isFailure(result)) {
         setError(editFailureMessage(result.failure));
         root.current?.querySelector<HTMLElement>("#custom-app-id")?.focus();

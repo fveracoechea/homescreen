@@ -50,6 +50,7 @@ export function demoOperations(mixed: boolean) {
     homeInfo,
     inputs,
     openInputPicker,
+    apps: Stream.empty,
     allSettingsDestination: Effect.succeed("remoteInstructions"),
     openAllSettings: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
   } satisfies TvHostShape;

@@ -20,13 +20,13 @@ interface FavoriteMove {
   total: number;
 }
 
-function createStore(browser: Window) {
+function createStore(browser: Window, demo: boolean) {
   function read(): Snapshot {
     try {
       const parsed = Preferences.read(browser.localStorage);
       if (parsed === null)
         return {
-          favorites: catalogApps.map(({ name, appId }) => ({ name, appId })),
+          favorites: demo ? catalogApps.map(({ name, appId }) => ({ name, appId })) : [],
           customApps: [],
           warning: null,
           preview: true,
@@ -198,12 +198,14 @@ function createStore(browser: Window) {
   };
 }
 
-const stores = new WeakMap<Window, ReturnType<typeof createStore>>();
+const demoStores = new WeakMap<Window, ReturnType<typeof createStore>>();
+const nativeStores = new WeakMap<Window, ReturnType<typeof createStore>>();
 
-export function favoritesFor(browser: Window) {
+export function favoritesFor(browser: Window, demo = true) {
+  const stores = demo ? demoStores : nativeStores;
   let store = stores.get(browser);
   if (!store) {
-    store = createStore(browser);
+    store = createStore(browser, demo);
     stores.set(browser, store);
   }
   return store;
