@@ -63,7 +63,9 @@
     --focus-offset: 0.3125rem;
     --page-gutter: 5.5rem;
     --control-size: 3.5rem;
-    --header-height: max(7rem, 54px);
+    --screen-bar-height: max(5rem, 44px);
+    --screen-content-gap: max(3rem, 16px);
+    --header-height: calc(var(--screen-bar-height) + var(--screen-content-gap));
     --artwork-shade: linear-gradient(
       90deg,
       var(--color-ink) 0%,
@@ -256,7 +258,7 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     overflow: hidden;
-    min-height: var(--header-height);
+    min-height: var(--screen-bar-height);
     border-radius: 0 0 var(--screen-curve) var(--screen-curve);
     background: var(--color-ink);
   }
@@ -264,6 +266,7 @@
   .screen-tab {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: max(0.75rem, 6px);
     padding-inline: max(1.25rem, 7px);
     color: var(--color-muted);
@@ -298,23 +301,10 @@
     outline-offset: calc(-1 * var(--screen-focus));
   }
 
-  .screen-tab-description {
-    display: block;
-    margin-top: 0.3rem;
-    color: var(--color-muted);
-    font-size: max(1rem, 10px);
-    font-weight: 400;
-  }
-
-  @media (max-width: 720px) {
+  @media (max-width: 420px) {
     .screen-tab {
       flex-direction: column;
-      justify-content: center;
       text-align: center;
-    }
-
-    .screen-tab-description {
-      display: none;
     }
   }
 

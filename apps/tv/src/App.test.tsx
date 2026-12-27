@@ -273,7 +273,7 @@ test("unknown routes preserve Home and Settings navigation", async () => {
     expect(page.root.querySelector("h1")?.textContent).toBe("Screen not found");
     expect(page.root.textContent).toContain("Use Home or Settings to continue.");
     expect(
-      Array.from(page.root.querySelectorAll("nav a"), (link) => link.getAttribute("aria-label")),
+      Array.from(page.root.querySelectorAll("nav a"), (link) => link.textContent?.trim()),
     ).toEqual(["Home", "Explore", "Settings", "Inputs"]);
     expect(page.root.querySelector("nav a")?.getAttribute("href")).toBe(
       "http://localhost/desktop/index.html",

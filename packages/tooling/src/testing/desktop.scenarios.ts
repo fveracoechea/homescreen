@@ -153,7 +153,7 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
           return {
             navTop: nav.getBoundingClientRect().top,
             wallpaperTop: wallpaper.getBoundingClientRect().top,
-            marked: marked.map(link => [link.getAttribute('aria-label'), link.getAttribute('aria-current')]),
+             marked: marked.map(link => [link.textContent.trim(), link.getAttribute('aria-current')]),
           };
         })()`),
       ).toEqual({ navTop: 0, wallpaperTop: 0, marked: [["Home", "page"]] });
@@ -172,9 +172,7 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       await waitFor("document.querySelector('#explore-controls')");
       await view.press("ArrowRight");
       await heading("Settings");
-      expect(await view.evaluate("document.activeElement?.getAttribute('aria-label')")).toBe(
-        "Settings",
-      );
+      expect(await view.evaluate("document.activeElement?.textContent.trim()")).toBe("Settings");
       expect(
         await view.evaluate(`(() => {
           const link = getComputedStyle(document.activeElement);
@@ -203,9 +201,7 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       await waitFor("document.querySelector('#explore-controls')");
       await view.press("ArrowLeft");
       await offlineHome();
-      expect(await view.evaluate("document.activeElement?.getAttribute('aria-label')")).toBe(
-        "Home",
-      );
+      expect(await view.evaluate("document.activeElement?.textContent.trim()")).toBe("Home");
       await clickNavigation("[data-nav-id=settings]");
       await heading("Settings");
     } else {
@@ -221,7 +217,7 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       await view.evaluate(`(() => {
         const link = document.querySelector('nav[aria-label="Screens"] a[aria-current=page]');
         return {
-          label: link.getAttribute('aria-label'),
+           label: link.textContent.trim(),
           marked: getComputedStyle(link).boxShadow !== 'none',
           gradient: getComputedStyle(document.querySelector('#main').parentElement)
             .backgroundImage.startsWith('radial-gradient('),

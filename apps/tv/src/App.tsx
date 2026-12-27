@@ -21,7 +21,7 @@ import type { DetailSearch } from "./routes/-detail";
 
 const shell = tv({
   slots: {
-    header: "relative z-10 flex min-h-[var(--header-height)]",
+    header: "relative z-10 flex min-h-[var(--header-height)] pb-[var(--screen-content-gap)]",
     footer: "flex justify-center pb-12 pt-8",
   },
 });
@@ -127,32 +127,23 @@ interface ScreenTabProps {
   id: string;
   href: string;
   label: string;
-  description: string;
   selected: boolean;
   children: ReactNode;
 }
 
 function ScreenTab(props: ScreenTabProps) {
-  const { id, href, label, description, selected, children } = props;
-  const descriptionId = `screen-tab-${id}-description`;
+  const { id, href, label, selected, children } = props;
 
   return (
     <a
       href={routeHref(href)}
       data-nav-id={id}
       className="screen-tab"
-      aria-label={label}
-      aria-describedby={descriptionId}
       aria-current={selected ? "page" : undefined}
       tabIndex={-1}
     >
       {children}
-      <span>
-        {label}
-        <small id={descriptionId} className="screen-tab-description">
-          {description}
-        </small>
-      </span>
+      <span>{label}</span>
     </a>
   );
 }
@@ -182,40 +173,21 @@ function ScreenTabs(props: ScreenTabsProps) {
           if (event.target === list) activateTab(adjacentTab({ list, target: list, step: 0 }));
         }}
       >
-        <ScreenTab
-          href={(home && activeHref) || "/"}
-          id="overview"
-          label="Home"
-          description="Your apps and picks"
-          selected={home}
-        >
+        <ScreenTab href={(home && activeHref) || "/"} id="overview" label="Home" selected={home}>
           <Icon name="home" />
         </ScreenTab>
         <ScreenTab
           href={(explore && activeHref) || "/explore"}
           id="explore"
           label="Explore"
-          description="Movies and TV shows"
           selected={explore}
         >
           <Compass aria-hidden="true" />
         </ScreenTab>
-        <ScreenTab
-          href="/settings"
-          id="settings"
-          label="Settings"
-          description="TV preferences"
-          selected={settings}
-        >
+        <ScreenTab href="/settings" id="settings" label="Settings" selected={settings}>
           <Icon name="settings" />
         </ScreenTab>
-        <ScreenTab
-          href="/inputs"
-          id="inputs"
-          label="Inputs"
-          description="Switch HDMI sources"
-          selected={inputs}
-        >
+        <ScreenTab href="/inputs" id="inputs" label="Inputs" selected={inputs}>
           <Cable aria-hidden="true" />
         </ScreenTab>
       </div>
