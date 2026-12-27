@@ -13,7 +13,7 @@ export type { TvAdapter, TargetRequest } from "./query-options/main";
 
 /** Device-local launches and explicitly simulated browser previews. */
 export const Launcher = {
-  UI: { Favorites, Apps },
+  UI: { AppInventory: PinnedApps.AppInventory, Favorites, Apps },
   homeOrder: { forWindow: PinnedApps.favoritesFor, shortcutId },
   editFeedback: { message: editFailureMessage, warnings: preferenceWarnings },
   appTileRow,

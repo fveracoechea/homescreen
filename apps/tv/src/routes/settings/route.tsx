@@ -10,6 +10,7 @@ import { Icon } from "../../components/icon/icon";
 import { Page } from "../../components/layout/layout";
 import { Text } from "../../components/typography/typography";
 import { routeHref } from "../../lib/file-history";
+import { Launcher } from "../../modules/launcher/main";
 import { Navigation } from "../../modules/navigation/main";
 
 export const Route = createFileRoute("/settings")({ component: Settings });
@@ -28,6 +29,7 @@ function Settings() {
 
   return (
     <Page className="settings-page">
+      <Launcher.UI.AppInventory />
       <div className="settings-rail">
         <Text as="h1" size="title">
           Settings

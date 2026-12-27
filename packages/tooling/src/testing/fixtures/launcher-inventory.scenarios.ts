@@ -25,14 +25,14 @@ const bridge = `
     entry(legacy.appId, "Media Player"),
     lgStore,
     entry("org.webosbrew.hbchannel", "Homebrew Channel"),
-    entry("owner.music1", "Music Player"),
+    { ...entry("owner.music1", "Music Player"), largeIcon: "large.png" },
     entry("owner.music2", "Music Player"),
     entry("com.webos.app.hdmi1", "HDMI 1"),
     { ...entry("owner.helper", "Invisible helper"), visible: false },
     entry("com.homescreen.launcher", "Homescreen"),
   ];
   window.PalmSystem = {};
-  window.inventory = { reads: 0, launches: [], permitted: true, apps: [...catalog, bookmark] };
+  window.inventory = { reads: 0, icons: [], launches: [], permitted: true, apps: [...catalog, bookmark] };
   window.WebOSServiceBridge = class {
     call(uri, parameters) {
       const method = uri.split('/').at(-1);
@@ -65,6 +65,12 @@ const bridge = `
         case "getAppLoadStatus":
           send({ exist: inventory.apps.some(app => app.id === JSON.parse(parameters).appId) });
           break;
+        case "getIcons": {
+          const { items } = JSON.parse(parameters);
+          inventory.icons.push(...items);
+          send({ icons: items.map(() => ({ errorCode: "noIcon" })) });
+          break;
+        }
         default:
           this.onservicecallback('{"returnValue":false}');
       }
@@ -111,9 +117,14 @@ export async function assertInstalledApps(view: Bun.WebView) {
   });
   await view.reload();
   await waitFor(view, "window.inventory?.reads === 1");
+  expect(await view.evaluate("inventory.icons")).toEqual([]);
   await click(view, pinnedApps);
   await click(view, "#add-apps");
   await waitFor(view, `${available}.length === 4`);
+  await waitFor(view, "inventory.icons.length === 1");
+  expect(await view.evaluate("inventory.icons")).toEqual([
+    { id: "owner.music1", size: "largeIcon" },
+  ]);
   expect(await view.evaluate(available)).toEqual([
     "Apps",
     "Homebrew Channel",
@@ -178,7 +189,10 @@ export async function assertInstalledApps(view: Bun.WebView) {
   await click(view, settings);
   await click(view, "#add-apps");
   await waitFor(view, `${notice}?.includes('Reading TV apps')`);
-  expect(await view.evaluate(available)).toEqual([]);
+  expect(await view.evaluate(available)).toEqual(["Music Player", "Music Player"]);
+  expect(
+    await view.evaluate(`document.querySelector('[aria-label="Pin Music Player"]').disabled`),
+  ).toBe(true);
   expect(await view.evaluate(pinned)).toEqual([
     "Old player",
     "My player",
@@ -193,7 +207,10 @@ export async function assertInstalledApps(view: Bun.WebView) {
   await waitFor(view, `${available}.includes('New app')`);
   await view.evaluate("inventory.deny()");
   await waitFor(view, `${notice}?.includes('Permission to read TV apps was denied')`);
-  expect(await view.evaluate(available)).toEqual([]);
+  expect(await view.evaluate(available)).toContain("New app");
+  expect(await view.evaluate(`document.querySelector('[aria-label="Pin New app"]').disabled`)).toBe(
+    true,
+  );
   await view.evaluate(`document.querySelector('[aria-label="Unpin Apps"]').focus()`);
   await view.press("Enter");
   await waitFor(view, `${pinned}.length === 3`);

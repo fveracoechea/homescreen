@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { watchTvApps, tvHost } from "../../../runtime";
 import type { TvAdapter } from "../query-options/main";
 import { TvHostError } from "../../tv-host/main";
@@ -104,4 +104,15 @@ export function useInventory(adapter: TvAdapter) {
 export function inventoryFor(adapter: TvAdapter) {
   if (adapter === tvHost && adapter.kind === "native") return discoveryFor(window);
   return adapter.kind === "demo" ? demo : idle;
+}
+
+export function AppInventory() {
+  const store = inventoryFor(tvHost);
+  useEffect(
+    function watchAppInventory() {
+      return store.subscribe(() => {});
+    },
+    [store],
+  );
+  return null;
 }
