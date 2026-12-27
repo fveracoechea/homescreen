@@ -23,7 +23,7 @@ export function Scope(props: ScopeProps) {
   }, []);
   useLayoutEffect(
     function restoreCommittedRouteFocus() {
-      owner.current?.route(path, entryFocus, historyTraversal);
+      owner.current?.route({ path, entryFocus, historyTraversal });
     },
     [path, entryFocus, historyTraversal],
   );

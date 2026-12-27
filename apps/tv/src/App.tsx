@@ -17,6 +17,7 @@ import { tv } from "tailwind-variants";
 import { Launcher } from "./modules/launcher/main";
 import { Navigation } from "./modules/navigation/main";
 import { browserOwnsClick, routeHref } from "./lib/file-history";
+import type { DetailSearch } from "./routes/-detail";
 
 const shell = tv({
   slots: {
@@ -54,7 +55,14 @@ function activateTab(tab: HTMLAnchorElement | undefined | null) {
   tab?.click();
 }
 
-function adjacentTab(list: HTMLElement, target: EventTarget, step: number) {
+interface AdjacentTabInput {
+  list: HTMLElement;
+  target: EventTarget;
+  step: number;
+}
+
+function adjacentTab(input: AdjacentTabInput) {
+  const { list, target, step } = input;
   const tabs = Array.from(list.querySelectorAll<HTMLAnchorElement>("a"));
   const index = tabs.findIndex((tab) =>
     target === list ? tab.getAttribute("aria-current") === "page" : tab === target,
@@ -82,11 +90,7 @@ function moveScreenFocus(event: KeyboardEvent<HTMLElement>) {
   if (key !== "ArrowLeft" && key !== "ArrowRight") return;
 
   event.preventDefault();
-  activateTab(adjacentTab(list, target, key === "ArrowLeft" ? -1 : 1));
-}
-
-interface DetailSearch {
-  returnTo?: string | undefined;
+  activateTab(adjacentTab({ list, target, step: key === "ArrowLeft" ? -1 : 1 }));
 }
 
 function selectReturnTo(search: DetailSearch) {
@@ -142,7 +146,7 @@ function ScreenTabs(props: ScreenTabsProps) {
         onKeyDown={moveScreenFocus}
         onClick={(event) => {
           const list = event.currentTarget;
-          if (event.target === list) activateTab(adjacentTab(list, list, 0));
+          if (event.target === list) activateTab(adjacentTab({ list, target: list, step: 0 }));
         }}
       >
         <a

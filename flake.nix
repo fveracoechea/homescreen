@@ -23,6 +23,7 @@
           pkgs.ares-cli
           pkgs.chromium
           pkgs.dbus
+          pkgs.imagemagick
           pkgs.nssTools
           pkgs.openssl
         ];

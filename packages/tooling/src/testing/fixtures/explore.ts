@@ -29,7 +29,14 @@ const point = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Number, y: Sche
 const tiles = `document.querySelectorAll('#explore-results a')`;
 const longTitle = "An unusually long title that wraps onto multiple lines";
 
-async function checkAppend(view: Bun.WebView, loaded: number, gate: ReturnType<typeof pageGate>) {
+interface CheckAppendInput {
+  view: Bun.WebView;
+  loaded: number;
+  gate: ReturnType<typeof pageGate>;
+}
+
+async function checkAppend(input: CheckAppendInput) {
+  const { view, loaded, gate } = input;
   const selected = `${tiles}[23]`;
   const busy = `document.querySelector('[aria-label="Loading titles"]')`;
   const layout = `Array.from(document.querySelectorAll('#explore-results li'), tile=>[tile.offsetTop,tile.offsetHeight])`;
@@ -80,7 +87,13 @@ function pageGate() {
   return { failure: Promise.withResolvers<void>(), retry: Promise.withResolvers<void>() };
 }
 
-async function checkDetailBack(view: Bun.WebView, detail: "#film-title" | "#show-title") {
+interface CheckDetailBackInput {
+  view: Bun.WebView;
+  detail: "#film-title" | "#show-title";
+}
+
+async function checkDetailBack(input: CheckDetailBackInput) {
+  const { view, detail } = input;
   const last = `${tiles}[71]`;
   await view.evaluate(`${last}.focus()`);
   const top = await view.evaluate("scrollY");
@@ -362,15 +375,15 @@ export const scenarios = [
           await view.click("[data-nav-id=title-search]", { timeout: 2000 });
           await view.press("Enter");
           await waitFor(view, `${tiles}[0]===document.activeElement`);
-          await checkAppend(view, 24, second);
-          await checkAppend(view, 48, third);
+          await checkAppend({ view, loaded: 24, gate: second });
+          await checkAppend({ view, loaded: 48, gate: third });
           for (const motion of ["no-preference", "reduce"]) {
             await view.cdp("Emulation.setEmulatedMedia", {
               features: [{ name: "prefers-reduced-motion", value: motion }],
             });
             await checkDirectionalFocus(view);
           }
-          await checkDetailBack(view, "#film-title");
+          await checkDetailBack({ view, detail: "#film-title" });
           expect(pages).toEqual([1, 2, 2, 3, 3]);
           await view.reload();
           await waitFor(view, `${tiles}.length===72`);
@@ -425,7 +438,7 @@ export const scenarios = [
           expect(await view.evaluate(`${input}.value`)).toBe("older");
           await view.evaluate(`${tiles}[47].scrollIntoView()`);
           await waitFor(view, `${tiles}.length===72`);
-          await checkDetailBack(view, "#show-title");
+          await checkDetailBack({ view, detail: "#show-title" });
           await waitFor(
             view,
             `document.querySelector('#kind-tab-tv[aria-selected=true]') &&

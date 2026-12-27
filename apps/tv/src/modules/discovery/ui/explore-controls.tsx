@@ -1,9 +1,9 @@
 import { genres, type ExploreFilters } from "@homescreen/contracts/media/main";
 import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { Search, X } from "lucide-react";
-import { Button } from "../../components/button/button";
-import { Tabs } from "../../components/tabs/tabs";
-import { Text } from "../../components/typography/typography";
+import { Button } from "../../../components/button/button";
+import { Tabs } from "../../../components/tabs/tabs";
+import { Text } from "../../../components/typography/typography";
 
 const kinds = [
   { value: "movie", label: "Movies" },

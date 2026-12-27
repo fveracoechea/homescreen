@@ -10,15 +10,15 @@ test("forward pointer navigation resets page scroll without taking focus or rese
   const scroll = spyOn(browser, "scrollTo");
   const owner = ownFocus(root);
   try {
-    owner.route("/");
+    owner.route({ path: "/" });
     expect(scroll).not.toHaveBeenCalled();
     root.dispatchEvent(new window.PointerEvent("pointerdown", { bubbles: true }));
-    owner.route("/movies/693134");
+    owner.route({ path: "/movies/693134" });
     expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" });
     expect(document.activeElement === document.body).toBe(true);
     scroll.mockClear();
     browser.dispatchEvent(new browser.PopStateEvent("popstate"));
-    owner.route("/");
+    owner.route({ path: "/" });
     expect(scroll).not.toHaveBeenCalled();
   } finally {
     owner.dispose();
@@ -35,13 +35,13 @@ test("keyboard and programmatic page changes reset instantly but category change
   const scroll = spyOn(browser, "scrollTo");
   const owner = ownFocus(root);
   try {
-    owner.route("/");
+    owner.route({ path: "/" });
     for (const path of ["/settings", "/movies/693134", "/movies/1368337", "/"]) {
       scroll.mockClear();
-      owner.route(path);
+      owner.route({ path });
       expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" });
       scroll.mockClear();
-      owner.route(path);
+      owner.route({ path });
       expect(scroll).not.toHaveBeenCalled();
     }
   } finally {
@@ -66,7 +66,7 @@ test("an initial arrow recovers eligible content focus from the document without
   const scroll = spyOn(hero, "scrollIntoView");
   const owner = ownFocus(root);
   try {
-    owner.route("/");
+    owner.route({ path: "/" });
     for (const key of ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"]) {
       hero.blur();
       expect(document.activeElement === document.body).toBe(true);
@@ -135,7 +135,7 @@ test("focusing tabs or cards reveals their section and observes content resizing
   const titleScroll = spyOn(title, "scrollIntoView");
   const owner = ownFocus(root);
   try {
-    owner.route("/");
+    owner.route({ path: "/" });
     movie.focus();
     movie.dispatchEvent(
       new window.KeyboardEvent("keydown", {
@@ -223,7 +223,7 @@ test("recovery leaves pointer activity, native editing and unregistered controls
   }
 
   try {
-    owner.route("/");
+    owner.route({ path: "/" });
     root.dispatchEvent(new window.PointerEvent("pointerdown", { bubbles: true }));
     root.dispatchEvent(new window.PointerEvent("pointermove", { bubbles: true }));
     expect(document.activeElement === document.body).toBe(true);
@@ -261,7 +261,7 @@ test("outside keyboard input does not replace a pending scoped pointer navigatio
   if (!film) throw new Error("Missing film control");
   const owner = ownFocus(root);
   try {
-    owner.route("/");
+    owner.route({ path: "/" });
     film.focus();
     film.dispatchEvent(new window.PointerEvent("pointerdown", { bubbles: true }));
     outside.focus();
@@ -270,7 +270,7 @@ test("outside keyboard input does not replace a pending scoped pointer navigatio
     outside.blur();
     root.innerHTML =
       '<button data-nav-id="refresh" data-nav-row="status" data-nav-fallback="content">Refresh</button>';
-    owner.route("/settings");
+    owner.route({ path: "/settings" });
     expect(document.activeElement === document.body).toBe(true);
   } finally {
     owner.dispose();
@@ -289,7 +289,7 @@ test("eligibility rejects detached, disabled, busy, inert and hidden ancestors w
   if (!node || !parent) throw new Error("Missing control");
   const rect = spyOn(node, "getBoundingClientRect");
   try {
-    expect(eligible(node, root)).toBe(true);
+    expect(eligible({ node, root })).toBe(true);
     for (const [attribute, value] of [
       ["hidden", ""],
       ["inert", ""],
@@ -300,14 +300,14 @@ test("eligibility rejects detached, disabled, busy, inert and hidden ancestors w
       ["style", "visibility:collapse"],
     ] satisfies [string, string][]) {
       parent.setAttribute(attribute, value);
-      expect(eligible(node, root)).toBe(false);
+      expect(eligible({ node, root })).toBe(false);
       parent.removeAttribute(attribute);
     }
     node.disabled = true;
-    expect(eligible(node, root)).toBe(false);
+    expect(eligible({ node, root })).toBe(false);
     node.disabled = false;
     parent.remove();
-    expect(eligible(node, root)).toBe(false);
+    expect(eligible({ node, root })).toBe(false);
     expect(rect).not.toHaveBeenCalled();
   } finally {
     rect.mockRestore();
@@ -330,7 +330,7 @@ test("owned repeated keys move once, scroll nearest, and dispose all listeners",
   const removeWindow = spyOn(browser, "removeEventListener");
   const owner = ownFocus(root);
   try {
-    owner.route("/");
+    owner.route({ path: "/" });
     a.focus();
     a.dispatchEvent(
       new window.KeyboardEvent("keydown", {
@@ -408,7 +408,7 @@ test("DOM history keeps content separate from shell targets and resolves survivi
       content.innerHTML =
         '<button data-nav-id="refresh" data-nav-row="refresh" data-nav-fallback="content">Refresh</button>';
     }
-    owner.route(path);
+    owner.route({ path });
   }
 
   function history() {
@@ -446,7 +446,7 @@ test("DOM history keeps content separate from shell targets and resolves survivi
     shell.focus();
     route("/settings");
     expect(current()).toBe("overview");
-    owner.route("/settings");
+    owner.route({ path: "/settings" });
     expect(current()).toBe("overview");
     history();
     route("/unknown");
@@ -487,7 +487,7 @@ test("the DOM owner traverses horizontal actions and up rows and prevents only o
   }
 
   try {
-    owner.route("/");
+    owner.route({ path: "/" });
     a.focus();
     expect(press("ArrowLeft")).toBe(true);
     expect(document.activeElement === a).toBe(true);
@@ -520,11 +520,11 @@ test("new keyboard input supersedes pending search-only history restoration", as
   if (!shell) throw new Error("Missing shell link");
   const owner = ownFocus(root);
   try {
-    owner.route("/");
+    owner.route({ path: "/" });
     browser.dispatchEvent(new browser.PopStateEvent("popstate"));
     shell.focus();
     shell.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    owner.route("/settings");
+    owner.route({ path: "/settings" });
     expect(document.activeElement === shell).toBe(true);
   } finally {
     owner.dispose();
@@ -556,7 +556,7 @@ test("DOM event ownership preserves native edits, handled keys and modifiers and
   }
 
   try {
-    owner.route("/");
+    owner.route({ path: "/" });
     a.focus();
     for (const options of [
       { altKey: true },

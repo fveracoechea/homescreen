@@ -236,10 +236,11 @@ The TV package contains only the five inline blur previews and their full-photo 
 To regenerate the assets, use the original Pexels JPEGs identified in
 [`theme.ts`](apps/tv/src/design-tokens/theme.ts) (the app shows the photo credits). Save the
 originals outside the repository as `28350221.jpeg`, `417222.jpeg`, `36638154.jpeg`,
-`30626339.jpeg`, and `30814735.jpeg`. With Bun 1.5.0 and ImageMagick's `magick` on `PATH`, run:
+`30626339.jpeg`, and `30814735.jpeg`.
+Use the locked development shell for Bun and ImageMagick:
 
 ```sh
-bun run wallpapers:prepare /path/to/originals
+nix develop --no-update-lock-file --command bun run wallpapers:prepare /path/to/originals
 ```
 
 Preparation crops around the existing `center 44%` anchor, then uses `Bun.Image` to downscale

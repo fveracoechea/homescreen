@@ -11,7 +11,7 @@ import {
   assertWallpaperRotation,
 } from "./navigation.scenarios";
 import type { BrowserScenario } from "../scenario";
-import { fixtureWallpaper, serveMediaFixture } from "../media-server";
+import { serveMediaFixture } from "../media-server";
 
 export const scenarios = [
   {
@@ -28,10 +28,7 @@ export const scenarios = [
       const release = Promise.withResolvers<void>();
       const fixture = serveMediaFixture({
         fileUrl,
-        async wallpaper(request) {
-          await release.promise;
-          return fixtureWallpaper(request);
-        },
+        beforeWallpaper: () => release.promise,
       });
       return {
         url: fixture.url,
@@ -39,7 +36,7 @@ export const scenarios = [
           release.resolve();
           return fixture.stop();
         },
-        run: (view) => assertWallpaperLoading(view, release.resolve, artifacts),
+        run: (view) => assertWallpaperLoading({ view, release: release.resolve, artifacts }),
       };
     },
   },
@@ -49,7 +46,7 @@ export const scenarios = [
     async setup({ fileUrl, artifacts }) {
       return {
         ...serveMediaFixture({ fileUrl }),
-        run: (view) => assertWallpaperRotation(view, artifacts),
+        run: (view) => assertWallpaperRotation({ view, artifacts }),
       };
     },
   },
