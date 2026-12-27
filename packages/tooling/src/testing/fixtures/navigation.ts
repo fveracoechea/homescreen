@@ -33,7 +33,7 @@ export const scenarios = [
     source: "apps/tv/src/testing/navigation.browser.tsx",
     async setup({ fileUrl }) {
       return {
-        url: `${fileUrl}?route=%2Fsettings`,
+        url: `${fileUrl}?route=%2Fsettings%2Ftv`,
         run: assertDefaultHomeSettings,
         stop() {},
       };
@@ -44,7 +44,7 @@ export const scenarios = [
     source: "apps/tv/src/testing/navigation.browser.tsx",
     async setup({ fileUrl }) {
       return {
-        url: `${fileUrl}?route=%2Fsettings`,
+        url: `${fileUrl}?route=%2Fsettings%2Ftv`,
         run: assertNativeSettings,
         stop() {},
       };

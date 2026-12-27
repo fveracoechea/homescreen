@@ -18,6 +18,7 @@ import { Launcher } from "./modules/launcher/main";
 import { Navigation } from "./modules/navigation/main";
 import { browserOwnsClick, routeHref } from "./lib/file-history";
 import type { DetailSearch } from "./routes/-detail";
+import { settingsDestination } from "./routes/settings/-destinations";
 
 const shell = tv({
   slots: {
@@ -130,7 +131,7 @@ function ScreenTabs(props: ScreenTabsProps) {
   const { path } = props;
   const activeHref = useRouterState({ select: selectActiveTabHref });
   const home = path === "/";
-  const settings = path === "/settings";
+  const settings = settingsDestination(path) !== undefined;
   const explore = path === "/explore";
   const inputs = path === "/inputs";
   return (
@@ -239,7 +240,8 @@ export function App() {
   });
   const mediaDetails = path.startsWith("/movies/") || path.startsWith("/tv/");
   const home = path === "/";
-  const entryFocus = home ? homeEntryFocus : mediaDetails ? detailBack : undefined;
+  const settings = settingsDestination(path);
+  const entryFocus = home ? homeEntryFocus : mediaDetails ? detailBack : settings;
 
   return (
     <Navigation.UI.Scope
