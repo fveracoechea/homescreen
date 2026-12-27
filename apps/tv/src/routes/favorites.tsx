@@ -1,19 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Page, Stack } from "../components/layout/layout";
-import { Text } from "../components/typography/typography";
-import { Launcher } from "../modules/launcher/main";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/favorites")({ component: FavoriteSettings });
-
-function FavoriteSettings() {
-  return (
-    <Page className="py-12">
-      <Stack>
-        <Text as="h1" size="title">
-          Edit pinned apps
-        </Text>
-        <Launcher.UI.Favorites />
-      </Stack>
-    </Page>
-  );
-}
+export const Route = createFileRoute("/favorites")({
+  beforeLoad: () => redirect({ to: "/settings", replace: true }),
+});

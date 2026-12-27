@@ -148,7 +148,7 @@ test("the remote Back key traverses within Homescreen and stops at Home", async 
   }
 });
 
-test("settings edits pinned apps and shows credits without a companion connection", async () => {
+test("settings edits pinned apps and opens Credits independently of the media server", async () => {
   const page = await mount();
   try {
     expect(page.root.querySelector("h1")?.id).toBe("home-heading");
@@ -157,9 +157,7 @@ test("settings edits pinned apps and shows credits without a companion connectio
     );
     expect(page.root.querySelector("h1")?.textContent).toBe("Settings");
     expect(page.root.textContent).not.toContain("Not configured");
-    expect(page.root.querySelector('[aria-labelledby="credits-heading"]')?.textContent).toContain(
-      "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-    );
+    expect(page.root.querySelector("#credits-heading")).toBeNull();
     expect(page.root.querySelector("#add-apps")?.getAttribute("aria-expanded")).toBe("false");
     expect(page.root.querySelector("#app-search") === null).toBe(true);
     await act(async () =>
@@ -168,7 +166,16 @@ test("settings edits pinned apps and shows credits without a companion connectio
     expect(page.root.querySelector('[aria-label="Pinned apps"] li h3')?.textContent).toBe(
       "Netflix",
     );
-    await act(async () => page.root.querySelector<HTMLAnchorElement>("nav a")?.click());
+    await act(async () =>
+      page.root.querySelector<HTMLAnchorElement>("[data-nav-id=settings-credits]")?.click(),
+    );
+    expect(page.root.querySelector("#favorites-heading")).toBeNull();
+    expect(page.root.querySelector('[aria-labelledby="credits-heading"]')?.textContent).toContain(
+      "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    );
+    await act(async () =>
+      page.root.querySelector<HTMLAnchorElement>("[data-nav-id=settings-back-home]")?.click(),
+    );
     expect(
       page.root.querySelector('[aria-label="Your Apps"] button')?.getAttribute("aria-label"),
     ).toBe("Preview Netflix");
@@ -181,9 +188,10 @@ test("settings edits pinned apps and shows credits without a companion connectio
 });
 
 test("Settings gives remote directions when no native settings destination is available", async () => {
-  const page = await mount("/settings");
+  const page = await mount("/settings/tv");
   try {
     const settings = page.root.querySelector('[aria-labelledby="tv-settings-heading"]');
+    expect(page.root.querySelector("#default-home-heading")?.textContent).toBe("Default Home");
     expect(settings?.textContent).toContain("Hold Settings on your LG remote");
     expect(settings?.textContent).toContain("Sound Out");
     expect(settings?.textContent).toContain("Press Input");
@@ -196,6 +204,7 @@ test("Settings gives remote directions when no native settings destination is av
 
 test("directional focus switches screens and stays in the navigation tabs", async () => {
   const page = await mount();
+  const focused = () => document.activeElement?.getAttribute("data-nav-id");
   function move(key: string) {
     document.activeElement?.dispatchEvent(
       new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
@@ -204,26 +213,30 @@ test("directional focus switches screens and stays in the navigation tabs", asyn
 
   try {
     await act(async () => move("ArrowUp"));
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("screen-tabs");
+    expect(focused()).toBe("screen-tabs");
     expect(page.root.querySelector("h1")?.id).toBe("home-heading");
     await act(async () => move("ArrowRight"));
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("explore");
+    expect(focused()).toBe("explore");
     await act(async () => move("ArrowRight"));
     expect(page.root.querySelector("h1")?.textContent).toBe("Settings");
     expect(document.activeElement?.getAttribute("aria-current")).toBe("page");
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("settings");
+    expect(focused()).toBe("settings");
 
     await act(async () => move("ArrowDown"));
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("add-apps");
+    expect(focused()).toBe("settings-pinned-apps");
+    await act(async () => move("ArrowRight"));
+    expect(focused()).toBe("add-apps");
+    await act(async () => move("ArrowLeft"));
+    expect(focused()).toBe("settings-pinned-apps");
     await act(async () => move("ArrowUp"));
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("screen-tabs");
+    expect(focused()).toBe("screen-tabs");
     expect(page.root.querySelector("h1")?.textContent).toBe("Settings");
 
     await act(async () => move("ArrowLeft"));
     await act(async () => move("ArrowLeft"));
     expect(page.root.querySelector("h1")?.id).toBe("home-heading");
     expect(document.activeElement?.getAttribute("aria-current")).toBe("page");
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("overview");
+    expect(focused()).toBe("overview");
   } finally {
     await page.close();
   }

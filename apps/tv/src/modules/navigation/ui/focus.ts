@@ -59,7 +59,9 @@ function control(node: HTMLElement): Control {
     row: node.dataset.navRow ?? "",
     action: node.dataset.navAction ?? "",
     group: node.dataset.navGroup,
-    selected: node.matches('[role="tab"][aria-selected="true"]'),
+    selected: node.matches('[role="tab"][aria-selected="true"], [aria-current="page"]'),
+    pane: node.closest<HTMLElement>("[data-nav-pane]")?.dataset.navPane,
+    paneRoot: node.hasAttribute("data-nav-pane"),
     item: node.dataset.navItem,
     shell: node.dataset.navShell !== undefined,
   };
@@ -264,6 +266,7 @@ function fallback(input: FallbackInput) {
   }
   return (
     targets.find((target) => target.node.dataset.navFallback === "content") ??
+    targets.find((target) => target.pane === "sidebar" && target.selected) ??
     targets.find((target) => target.node.dataset.navFallback === "shell")
   );
 }
