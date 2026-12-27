@@ -85,9 +85,14 @@ async function waitFor(view: Bun.WebView, expression: string) {
 }
 
 async function click(view: Bun.WebView, selector: string) {
-  await waitFor(view, `document.querySelector(${JSON.stringify(selector)})`);
+  const element = `document.querySelector(${JSON.stringify(selector)})`;
+  await waitFor(view, element);
+  await view.evaluate(`${element}.focus({ preventScroll: true })`);
+  await view.evaluate(
+    "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
+  );
   await view.scrollTo(selector);
-  await view.click(selector);
+  await view.click(selector, { timeout: 2500 });
 }
 
 const credits = '[data-nav-id="settings-credits"]';
@@ -105,6 +110,8 @@ export async function assertInstalledApps(view: Bun.WebView) {
     uploadThroughput: -1,
   });
   await view.reload();
+  await waitFor(view, "window.inventory?.reads === 1");
+  await click(view, pinnedApps);
   await click(view, "#add-apps");
   await waitFor(view, `${available}.length === 4`);
   expect(await view.evaluate(available)).toEqual([
@@ -116,9 +123,9 @@ export async function assertInstalledApps(view: Bun.WebView) {
   expect(await view.evaluate(pinned)).toEqual(["Old player", "My player"]);
   expect(
     await view.evaluate(
-      "document.querySelector('[aria-label=\"Pin Apps\"]').closest('li').querySelector('img')",
+      `document.querySelector('[aria-label="Pin Apps"]').closest('li').querySelector('span[aria-hidden] > span')?.textContent`,
     ),
-  ).toBeNull();
+  ).toBe("A");
   await click(view, "#app-search");
   await view.type("not found");
   await waitFor(
@@ -130,7 +137,9 @@ export async function assertInstalledApps(view: Bun.WebView) {
   expect(await view.evaluate("inventory.reads")).toBe(1);
   await click(view, "#add-apps");
   await click(view, '[aria-label="Pin Apps"]');
+  await waitFor(view, `${pinned}.includes('Apps')`);
   await click(view, '[aria-label="Pin Homebrew Channel"]');
+  await waitFor(view, `${pinned}.includes('Homebrew Channel')`);
   await click(view, '[aria-label="Move Homebrew Channel earlier"]');
   expect(await view.evaluate(pinned)).toEqual([
     "Old player",
@@ -149,8 +158,13 @@ export async function assertInstalledApps(view: Bun.WebView) {
     "Open Apps",
   ]);
   await waitFor(view, `document.querySelector('[aria-label="Open Old player"]')?.disabled`);
-  await click(view, '[aria-label="Open Apps"]');
-  await click(view, '[aria-label="Open Homebrew Channel"]');
+  for (const [index, name] of ["Apps", "Homebrew Channel"].entries()) {
+    const button = `document.querySelector('[aria-label="Open ${name}"]:enabled')`;
+    await waitFor(view, button);
+    await view.evaluate(`${button}.focus()`);
+    await view.press("Enter");
+    await waitFor(view, `inventory.launches.length === ${index + 1}`);
+  }
   expect(await view.evaluate("inventory.launches")).toEqual([
     { id: "com.webos.app.discovery" },
     { id: "org.webosbrew.hbchannel" },

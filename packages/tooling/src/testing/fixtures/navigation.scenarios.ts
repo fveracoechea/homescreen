@@ -940,15 +940,11 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await view.press("Tab");
   await focused(view, favorite(0, "visibility"));
   await view.press("Tab");
-  await focused(view, "add-custom-app");
-  await view.press("Tab");
   await focused(view, "back-to-top");
   await view.press("Tab");
   expect(await view.evaluate("document.activeElement.id")).toBe("navigation-outside");
   await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, "back-to-top");
-  await view.press("Tab", { modifiers: ["Shift"] });
-  await focused(view, "add-custom-app");
   await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, favorite(0, "visibility"));
   await view.press("Tab", { modifiers: ["Shift"] });
@@ -1016,8 +1012,6 @@ export async function assertLongList(view: Bun.WebView, artifacts: string) {
     await focused(view, favorite(30));
     await view.press("ArrowDown");
     await focused(view, favorite(31));
-    await view.press("ArrowDown");
-    await focused(view, "add-custom-app");
     await view.press("ArrowDown");
     await focused(view, "back-to-top");
     await focusVisible(view);

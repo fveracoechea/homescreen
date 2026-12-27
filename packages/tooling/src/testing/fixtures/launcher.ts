@@ -8,7 +8,7 @@ export const scenarios = [
     source: "apps/tv/src/modules/launcher/favorites.browser.tsx",
     async setup({ fileUrl }) {
       return {
-        url: `${fileUrl}?route=%2Fsettings`,
+        url: `${fileUrl}?route=%2Fsettings%2Fcredits`,
         run: assertInstalledApps,
         stop() {},
       };

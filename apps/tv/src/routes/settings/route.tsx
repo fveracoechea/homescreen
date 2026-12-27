@@ -3,6 +3,7 @@ import { ButtonLink } from "../../components/button/button";
 import { Page, Stack } from "../../components/layout/layout";
 import { Text } from "../../components/typography/typography";
 import { routeHref } from "../../lib/file-history";
+import { Launcher } from "../../modules/launcher/main";
 import { settingsDestination, settingsDestinations } from "./-destinations";
 
 export const Route = createFileRoute("/settings")({ component: Settings });
@@ -15,6 +16,7 @@ function Settings() {
   const active = useLocation({ select: selectSettingsDestination });
   return (
     <Page className="py-8">
+      <Launcher.UI.AppInventory />
       <Stack>
         <Text as="h1" size="title">
           Settings
