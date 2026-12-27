@@ -3,6 +3,11 @@ import { Privacy } from "./privacy";
 
 const strict = { onExcessProperty: "error" } as const;
 
+const Preference = Schema.Union([
+  Schema.Boolean,
+  Schema.Struct({ value: Schema.Boolean, required: Schema.Boolean }),
+]);
+
 const DisablePreload = Schema.Union([
   Schema.Literal(false),
   Schema.Struct({ value: Schema.Literal(false), required: Schema.Boolean }),
@@ -10,6 +15,11 @@ const DisablePreload = Schema.Union([
 
 const TvProfileSchema = Schema.Struct({
   version: Schema.Literal(1),
+  applications: Schema.optionalKey(
+    Schema.Struct({
+      hidePromotionalApps: Schema.optionalKey(Preference),
+    }),
+  ),
   privacy: Schema.optionalKey(Privacy),
   preloading: Schema.optionalKey(
     Schema.Struct({

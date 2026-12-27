@@ -1,11 +1,18 @@
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
-import { PrivacySettingName, WebOs, type SettingName, type WebOsDevice } from "../web-os/main";
+import { PrivacySettingName, PromotionalMembership, WebOs, type WebOsDevice } from "../web-os/main";
 import { privacyPreferences } from "./privacy";
 import type { Profile } from "./schemas";
 import { settingPath, type SettingPath } from "./setting-path";
 
-export type Setting = typeof SettingName.Type;
+export type Setting = ReviewedOperation["setting"];
+
+function regionOf(setting: string) {
+  const membership = Schema.decodeUnknownOption(PromotionalMembership)(setting);
+  if (Option.isNone(membership)) return undefined;
+  const [, , , , , region] = membership.value;
+  return region === "-" ? undefined : region;
+}
 
 export type Preference = Pick<ReviewedOperation, "setting" | "desired" | "required">;
 
@@ -97,11 +104,23 @@ export function planReport(
   settings: ReadonlyArray<ReviewedOperation>,
   history: RecoverySettings,
 ): PlanReport {
+  const managedRegions = new Set(Object.keys(history).map(regionOf));
+  managedRegions.delete(undefined);
   const operations = settings.map((operation) => {
-    const report = describe(operation, history);
-    return Schema.is(PrivacySettingName)(operation.setting)
-      ? { ...report, nativeSetting: WebOs.nativePrivacySetting(operation.setting) }
-      : report;
+    if (Schema.is(PrivacySettingName)(operation.setting)) {
+      return {
+        ...describe(operation, history),
+        nativeSetting: WebOs.nativePrivacySetting(operation.setting),
+      };
+    }
+    const region = regionOf(operation.setting);
+    const changed = region && managedRegions.size > 0 && !managedRegions.has(region);
+    return describe(
+      changed
+        ? { ...operation, observation: { status: "conflict", reason: "regional-list-changed" } }
+        : operation,
+      history,
+    );
   });
   return { profileVersion: 1, blocked: operations.some(({ blocked }) => blocked), operations };
 }

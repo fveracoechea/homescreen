@@ -6,6 +6,7 @@ import type { SettingName, SettingObservation, WebOsInspection, WebOsShape } fro
 import { observePerformance } from "./performance";
 import { observePreloadSetting } from "./preload";
 import { nativePrivacySetting } from "./privacy";
+import { makePromotionalApps } from "./promotional-apps";
 import {
   HomebrewConfiguration,
   HomebrewManifest,
@@ -215,7 +216,13 @@ export const make = Effect.gen(function* () {
       observation: { status: "unsupported", reason: "voice-not-separable" } as const,
     };
   });
-  return { inspect, identify, observeSetting, performance } satisfies WebOsShape;
+  return {
+    inspect,
+    identify,
+    observeSetting,
+    performance,
+    ...makePromotionalApps(ssh),
+  } satisfies WebOsShape;
 });
 
 function unknownEffect(error: ReadFailure) {

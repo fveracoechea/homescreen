@@ -1,8 +1,9 @@
-import { Effect, Equal, Result } from "effect";
+import { Effect, Equal, Result, Schema } from "effect";
 import type { JournalWriter, ReviewedOperation } from "../recovery-journal/main";
-import { WebOs, type WebOsDevice } from "../web-os/main";
+import { SettingName, WebOs, type SettingChange, type WebOsDevice } from "../web-os/main";
 import { ChangeFailed, ExecutionFailed, type ExecutionProgress } from "./errors";
 import type { Setting } from "./plan";
+import { observePromotionalMembership } from "./promotional-apps";
 import { settingPath } from "./setting-path";
 
 interface Step {
@@ -21,10 +22,10 @@ interface Execution {
 type ExecutionStep = Omit<Execution, "steps"> & Step;
 
 const recordVerified = Effect.fn("TvProfile.recordVerified")(function* (step: ExecutionStep) {
-  const { writer, setting, action, target } = step;
+  const { writer, setting, action, before, target } = step;
   const { review, settings } = writer.state;
   const entry = settings[setting];
-  if (!entry) return;
+  if (!entry && Schema.is(SettingName)(setting)) return;
   const nextReview =
     action === "apply" && review
       ? {
@@ -36,15 +37,15 @@ const recordVerified = Effect.fn("TvProfile.recordVerified")(function* (step: Ex
           ),
         }
       : review;
-  const pending = entry.pending;
+  const pending = entry?.pending;
   const interruptedApply = pending?.action === "apply" && pending.target === target;
   yield* writer.save({
     review: nextReview,
     settings: {
       ...settings,
       [setting]: {
-        original: entry.original,
-        verified: action === "apply" || interruptedApply ? target : entry.verified,
+        original: entry?.original ?? before,
+        verified: action === "apply" || interruptedApply ? target : (entry?.verified ?? null),
         pending: null,
       },
     },
@@ -53,8 +54,14 @@ const recordVerified = Effect.fn("TvProfile.recordVerified")(function* (step: Ex
 
 export const makeExecution = Effect.gen(function* () {
   const webOs = yield* WebOs;
+  const writeFor = (setting: Setting, change: SettingChange) =>
+    Schema.is(SettingName)(setting)
+      ? webOs.setSetting?.(setting, change)
+      : webOs.setPromotionalMembership?.(setting, change);
 
   const observe = Effect.fn("TvProfile.observe")(function* (device: WebOsDevice, setting: Setting) {
+    if (!Schema.is(SettingName)(setting))
+      return yield* observePromotionalMembership(webOs, device, setting);
     const { device: observed, observation } = yield* webOs.observeSetting(setting);
     if (!Equal.equals(device, observed)) return yield* new ChangeFailed({ reason: "conflict" });
     return observation;
@@ -65,7 +72,8 @@ export const makeExecution = Effect.gen(function* () {
     onStaged: () => void,
   ) {
     const { writer, device, action, setting, before, target } = step;
-    const write = webOs.setSetting;
+    const change = { device, before, value: target };
+    const write = writeFor(setting, change);
     if (!write) return yield* new ChangeFailed({ reason: "writes-disabled" });
     const { settings } = writer.state;
     const previous = settings[setting];
@@ -86,7 +94,7 @@ export const makeExecution = Effect.gen(function* () {
       },
     });
     onStaged();
-    yield* write(setting, { device, before, value: target });
+    yield* write;
     const verified = yield* observe(device, setting);
     if (verified.status !== "available" || verified.value !== target)
       return yield* new ChangeFailed({ reason: "unverified" });

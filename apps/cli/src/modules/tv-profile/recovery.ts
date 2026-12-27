@@ -1,4 +1,4 @@
-import { Effect, Equal } from "effect";
+import { Effect, Equal, Schema } from "effect";
 import {
   JournalFailed,
   RecoveryJournal,
@@ -10,6 +10,7 @@ import { SettingName, WebOs, type WebOsDevice } from "../web-os/main";
 import { ChangeFailed } from "./errors";
 import { makeExecution } from "./execution";
 import { planReport, preferences, type Plan, type PlanReport, type Preference } from "./plan";
+import { promotionalPreferences } from "./promotional-apps";
 import type { Profile } from "./schemas";
 import { settingPath, type SettingPath } from "./setting-path";
 
@@ -35,7 +36,7 @@ function matchesReview(proposed: ReadonlyArray<ReviewedOperation>, state: Journa
 }
 
 function mergeRecovery(local: RecoverySettings, imported: RecoverySettings) {
-  for (const setting of SettingName.literals) {
+  for (const setting of RecoveryJournal.settingNames(imported)) {
     const previous = local[setting];
     const backup = imported[setting];
     if (previous && backup && previous.original !== backup.original)
@@ -71,7 +72,7 @@ export const makeRecovery = Effect.gen(function* () {
     verifiedDevice?: WebOsDevice,
   ) {
     const first = desired[0];
-    if (!verifiedDevice && first) {
+    if (!verifiedDevice && first && Schema.is(SettingName)(first.setting)) {
       const { device, observation } = yield* webOs.observeSetting(first.setting);
       const rest = yield* Effect.forEach(desired.slice(1), (preference) =>
         observe(device, preference.setting).pipe(
@@ -89,8 +90,25 @@ export const makeRecovery = Effect.gen(function* () {
     return { device, settings };
   });
 
+  const observeDesired = Effect.fn("TvProfile.observeDesired")(function* (
+    profile: Profile,
+    verifiedDevice?: WebOsDevice,
+  ) {
+    const promotions = yield* promotionalPreferences(webOs, profile);
+    const observed = yield* observeProfile(
+      preferences(profile),
+      verifiedDevice ?? promotions?.device,
+    );
+    if (promotions && !Equal.equals(promotions.device, observed.device))
+      return yield* new ChangeFailed({ reason: "conflict" });
+    return {
+      device: observed.device,
+      settings: [...observed.settings, ...(promotions?.settings ?? [])],
+    };
+  });
+
   const plan = Effect.fn("TvProfile.plan")(function* (profile: Profile) {
-    const observed = yield* observeProfile(preferences(profile));
+    const observed = yield* observeDesired(profile);
     const state = yield* journal.read(observed.device);
     return { ...observed, report: planReport(observed.settings, state.settings) };
   });
@@ -98,8 +116,9 @@ export const makeRecovery = Effect.gen(function* () {
   const status = Effect.fn("TvProfile.status")(function* (profile?: Profile) {
     const device = yield* webOs.identify;
     const state = yield* journal.read(device);
-    const desired = profile ? preferences(profile) : (state.review?.settings ?? []);
-    const { settings } = yield* observeProfile(desired, device);
+    const { settings } = profile
+      ? yield* observeDesired(profile, device)
+      : yield* observeProfile(state.review?.settings ?? [], device);
     const report = planReport(settings, state.settings);
     const operations = report.operations.map((operation) => ({
       ...operation,
@@ -120,7 +139,7 @@ export const makeRecovery = Effect.gen(function* () {
 
   const apply = Effect.fn("TvProfile.apply")(function* (profile: Profile) {
     const open = yield* journal.writer;
-    const { device, settings } = yield* observeProfile(preferences(profile));
+    const { device, settings } = yield* observeDesired(profile);
     const writer = yield* open(device);
     const report = planReport(settings, writer.state.settings);
     if (report.operations.some(({ status }) => status === "conflict"))
@@ -130,7 +149,7 @@ export const makeRecovery = Effect.gen(function* () {
       settings.map((operation) => [operation.setting, operation.observation]),
     );
     const reconciled = { ...writer.state.settings };
-    for (const setting of SettingName.literals) {
+    for (const setting of RecoveryJournal.settingNames(reconciled)) {
       const entry = reconciled[setting];
       if (!entry?.pending) continue;
       const included = selected.get(setting);
@@ -176,7 +195,7 @@ export const makeRecovery = Effect.gen(function* () {
         : yield* journal
             .readBackup(from, device)
             .pipe(Effect.flatMap((imported) => mergeRecovery(local.settings, imported)));
-    const steps = yield* Effect.forEach(SettingName.literals, (setting) =>
+    const steps = yield* Effect.forEach(RecoveryJournal.settingNames(settings), (setting) =>
       Effect.gen(function* () {
         const entry = settings[setting];
         if (!entry) return [];
