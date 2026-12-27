@@ -154,7 +154,7 @@ export function Results(props: ResultsProps) {
         list.removeEventListener("focusin", onFocus);
       };
     },
-    [append, lastRow, lastRowStart],
+    [append, lastRow, lastRowStart, pages],
   );
 
   function recover() {
