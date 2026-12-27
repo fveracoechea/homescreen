@@ -1,12 +1,13 @@
 import { Schema, SchemaGetter } from "effect";
 import { catalogByTarget } from "./catalog";
-import { FavoriteSchema, customAppLimit, pinLimit, type Favorite } from "../schemas";
+import { AppVisibilitySchema, FavoriteSchema, customAppLimit, pinLimit } from "../schemas";
 
 const key = "homescreen.launcher.favorites";
 const maxLength = 65536;
 
 const uniqueAppIds = Schema.makeFilter(
-  (apps: readonly Favorite[]) => new Set(apps.map((app) => app.appId)).size === apps.length,
+  (apps: readonly { appId: string }[]) =>
+    new Set(apps.map((app) => app.appId)).size === apps.length,
 );
 const Favorites = Schema.Array(FavoriteSchema).check(Schema.isMaxLength(pinLimit), uniqueAppIds);
 const CustomApps = Schema.Array(FavoriteSchema).check(
@@ -14,19 +15,38 @@ const CustomApps = Schema.Array(FavoriteSchema).check(
   uniqueAppIds,
   Schema.makeFilter((apps) => apps.every((app) => !catalogByTarget.has(app.appId))),
 );
-const Current = Schema.Struct({ favorites: Favorites, customApps: CustomApps });
+const Visibility = Schema.Array(AppVisibilitySchema).check(uniqueAppIds);
+const Current = Schema.Struct({
+  favorites: Favorites,
+  customApps: CustomApps,
+  visibility: Schema.optionalKey(Visibility),
+  initialCatalog: Schema.optionalKey(Schema.Literal(true)),
+});
 const Version1 = Schema.Struct({ version: Schema.Literal(1), favorites: Favorites });
-const Version2 = Schema.Struct({ version: Schema.Literal(2), ...Current.fields });
+const Version2 = Schema.Struct({
+  version: Schema.Literal(2),
+  favorites: Favorites,
+  customApps: CustomApps,
+});
+const Version3 = Schema.Struct({ version: Schema.Literal(3), ...Current.fields });
 const StoredPreferences = Schema.fromJsonString(
-  Schema.Union([Version1, Version2]).pipe(
+  Schema.Union([Version1, Version2, Version3]).pipe(
     Schema.decodeTo(Current, {
       decode: SchemaGetter.transform((value) => ({
         favorites: value.favorites,
-        customApps: value.version === 2 ? value.customApps : [],
+        customApps: value.version === 1 ? [] : value.customApps,
+        ...(value.version === 3 && value.visibility ? { visibility: value.visibility } : {}),
+        ...(value.version === 3 && value.initialCatalog
+          ? { initialCatalog: value.initialCatalog }
+          : {}),
       })),
-      encode: SchemaGetter.transform(({ favorites, customApps }) =>
-        customApps.length ? { version: 2, favorites, customApps } : { version: 1, favorites },
-      ),
+      encode: SchemaGetter.transform((preferences) => {
+        const { favorites, customApps, visibility, initialCatalog } = preferences;
+        if (visibility?.length || initialCatalog) return { version: 3, ...preferences };
+        return customApps.length
+          ? { version: 2, favorites, customApps }
+          : { version: 1, favorites };
+      }),
     }),
   ),
 );

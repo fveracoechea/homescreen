@@ -1,15 +1,26 @@
 import { createStore as createPreferenceStore } from "@tanstack/react-store";
 import { Result, Schema } from "effect";
-import { FavoriteSchema, customAppLimit, pinLimit, type Favorite } from "../schemas";
+import {
+  AppVisibilitySchema,
+  FavoriteSchema,
+  customAppLimit,
+  pinLimit,
+  type AppVisibility,
+  type Favorite,
+} from "../schemas";
 import { catalogApps, catalogByTarget } from "./catalog";
 import { EditFailure } from "../errors";
 import { Preferences } from "./preferences";
 
 const decodeFavorite = Schema.decodeUnknownResult(FavoriteSchema, { onExcessProperty: "error" });
+const decodeVisibility = Schema.decodeUnknownResult(AppVisibilitySchema, {
+  onExcessProperty: "error",
+});
 
 interface Snapshot {
   favorites: readonly Favorite[];
   customApps: readonly Favorite[];
+  visibility: readonly AppVisibility[];
   warning: "ReadFailed" | "WriteFailed" | null;
   preview: boolean;
 }
@@ -28,14 +39,22 @@ function createStore(browser: Window, demo: boolean) {
         return {
           favorites: demo ? catalogApps.map(({ name, appId }) => ({ name, appId })) : [],
           customApps: [],
+          visibility: [],
           warning: null,
           preview: true,
         };
-      return { ...parsed, warning: null, preview: false };
+      return {
+        favorites: parsed.favorites,
+        customApps: parsed.customApps,
+        visibility: parsed.visibility ?? [],
+        warning: null,
+        preview: parsed.initialCatalog === true,
+      };
     } catch {
       return {
         favorites: [],
         customApps: [],
+        visibility: [],
         preview: false,
         warning: "ReadFailed",
       };
@@ -65,15 +84,25 @@ function createStore(browser: Window, demo: boolean) {
     reconcile();
   }
 
-  function save(favorites: readonly Favorite[], customApps = preferences.get().customApps) {
+  function persist(next: Snapshot) {
+    const { favorites, customApps, visibility, preview } = next;
     let warning: Snapshot["warning"] = null;
     try {
-      Preferences.write(browser.localStorage, { favorites, customApps });
+      Preferences.write(browser.localStorage, {
+        favorites,
+        customApps,
+        ...(visibility.length ? { visibility } : {}),
+        ...(preview ? { initialCatalog: true } : {}),
+      });
     } catch {
       warning = "WriteFailed";
     }
     unsaved = warning !== null;
-    preferences.setState(() => ({ favorites, customApps, warning, preview: false }));
+    preferences.setState(() => ({ ...next, warning }));
+  }
+
+  function save(favorites: readonly Favorite[], customApps = preferences.get().customApps) {
+    persist({ ...preferences.get(), favorites, customApps, preview: false });
   }
 
   return {
@@ -90,6 +119,15 @@ function createStore(browser: Window, demo: boolean) {
         listeners.delete(listener);
         if (listeners.size === 0) browser.removeEventListener("storage", storageChanged);
       };
+    },
+    setVisibility(input: AppVisibility): Result.Result<void, EditFailure<"InvalidFavorite">> {
+      const decoded = decodeVisibility(input);
+      if (Result.isFailure(decoded)) return Result.fail(EditFailure.InvalidFavorite());
+      const entry = decoded.success;
+      const snapshot = preferences.get();
+      const visibility = snapshot.visibility.filter((app) => app.appId !== entry.appId);
+      persist({ ...snapshot, visibility: [...visibility, entry] });
+      return Result.void;
     },
     add(
       input: Favorite,

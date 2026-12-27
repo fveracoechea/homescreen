@@ -928,6 +928,8 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
     "(()=>{const button=document.createElement('button');button.id='navigation-outside';button.textContent='Outside scope';document.body.append(button)})()",
   );
   await view.press("Tab");
+  await focused(view, favorite(0, "visibility"));
+  await view.press("Tab");
   await focused(view, "add-custom-app");
   await view.press("Tab");
   await focused(view, "back-to-top");
@@ -937,6 +939,8 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await focused(view, "back-to-top");
   await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, "add-custom-app");
+  await view.press("Tab", { modifiers: ["Shift"] });
+  await focused(view, favorite(0, "visibility"));
   await view.press("Tab", { modifiers: ["Shift"] });
   await focused(view, favorite(0));
   await view.evaluate("document.querySelector('#navigation-outside').remove()");

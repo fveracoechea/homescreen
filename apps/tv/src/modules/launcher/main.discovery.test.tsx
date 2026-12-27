@@ -97,6 +97,44 @@ test("the native Launcher catalog follows installed app changes and keeps launch
     expect(root.querySelectorAll('[aria-label^="Open "]')).toHaveLength(2);
     expect(browser.localStorage.length).toBe(0);
 
+    const unwanted = [
+      ["com.webos.app.amazon-echo", "Amazon Echo"],
+      ["com.webos.app.google-home", "Google Home"],
+      ["com.webos.app.googleassistant", "Google Assistant"],
+      ["com.webos.app.music", "Music"],
+      ["com.webos.app.photovideo", "Photo & Video"],
+      ["com.webos.app.cheeringtv", "Cheering TV"],
+      ["com.webos.app.tips", "Tips"],
+      ["com.webos.app.livetv", "Antenna"],
+    ].map(([id, title]) => ({ id, title, visible: true, systemApp: true }));
+    const similarName = { id: "owner.tv", title: "Live TV", visible: true, systemApp: false };
+    const recovery = {
+      id: "org.webosbrew.homechooser",
+      title: "Home Chooser",
+      visible: true,
+      systemApp: true,
+    };
+    await act(async () => publish([moonlight, ...unwanted, similarName, recovery]));
+    await act(async () => Bun.sleep(10));
+    expect(
+      [...root.querySelectorAll('[aria-label="Hidden apps"] h3')].map((row) => row.textContent),
+    ).toEqual([
+      "Amazon Echo",
+      "Antenna",
+      "Cheering TV",
+      "Google Assistant",
+      "Google Home",
+      "Music",
+      "Photo & Video",
+      "Tips",
+    ]);
+    expect(
+      [...root.querySelectorAll('[aria-label^="Open "]')].map((tile) =>
+        tile.getAttribute("aria-label"),
+      ),
+    ).toEqual(["Open Moonlight TV", "Open Live TV", "Open Home Chooser"]);
+    expect(root.querySelector('[aria-label="Hide Home Chooser"]')).toBeNull();
+
     await act(async () =>
       publish([moonlight, { ...unknown, id: "player", title: "Player", systemApp: false }]),
     );
@@ -137,6 +175,18 @@ test("the native Launcher catalog follows installed app changes and keeps launch
     expect(browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(
       '{"version":1,"favorites":[{"name":"Moonlight TV","appId":"com.limelight.webos"}]}',
     );
+
+    await act(async () => publish([moonlight, ...unwanted, similarName, recovery]));
+    await act(async () => Bun.sleep(10));
+    expect(root.querySelector('[aria-label="Pin Antenna"]')).toBeNull();
+    expect(root.querySelector('[aria-label="Pin Live TV"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label="Pin Home Chooser"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label="Hide Home Chooser"]')).toBeNull();
+    await act(async () =>
+      root.querySelector<HTMLButtonElement>('[aria-label="Show Antenna"]')?.click(),
+    );
+    expect(root.querySelector('[aria-label="Pin Antenna"]')).not.toBeNull();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Hide Antenna");
   } finally {
     await act(async () => view.unmount());
     await browser.happyDOM.close();

@@ -15,6 +15,7 @@ test("only absent storage offers the initial preview; explicit empty selections 
     store.add({ name: "Netflix", appId: "demo.netflix" });
     expect(store.getSnapshot()).toEqual({
       customApps: [],
+      visibility: [],
       favorites: [{ name: "Netflix", appId: "demo.netflix" }],
       preview: false,
       warning: null,
@@ -22,6 +23,7 @@ test("only absent storage offers the initial preview; explicit empty selections 
     store.remove("demo.netflix");
     expect(store.getSnapshot()).toEqual({
       customApps: [],
+      visibility: [],
       favorites: [],
       preview: false,
       warning: null,
@@ -38,6 +40,7 @@ test("only absent storage offers the initial preview; explicit empty selections 
       Object.assign(globalThis, { window: reloaded });
       expect(favoritesFor(window).getSnapshot()).toEqual({
         customApps: [],
+        visibility: [],
         favorites: [],
         preview: false,
         warning: null,
@@ -59,6 +62,7 @@ test("explicit edits append, move and remove stable app IDs and reload their exa
     expect(store).toHaveProperty("getSnapshot");
     expect(store.getSnapshot()).toEqual({
       customApps: [],
+      visibility: [],
       favorites: [],
       warning: null,
       preview: false,
@@ -172,6 +176,7 @@ test("subscription catches pre-subscribe changes and unsaved local edits take pr
     store.remove("external");
     expect(store.getSnapshot()).toEqual({
       customApps: [],
+      visibility: [],
       favorites: [{ name: "Local", appId: "local" }],
       warning: null,
       preview: false,
@@ -483,6 +488,7 @@ test("denied reads and quota writes keep accepted editing usable and warn until 
     store.remove("a");
     expect(store.getSnapshot()).toEqual({
       customApps: [],
+      visibility: [],
       favorites: [{ name: "Beta", appId: "b" }],
       warning: null,
       preview: false,
