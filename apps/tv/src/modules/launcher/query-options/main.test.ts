@@ -9,6 +9,4 @@ test("different launch adapters do not share check or mutation keys", () => {
   expect(mutationOptions.launch(input).mutationKey).not.toEqual(
     mutationOptions.launch(other).mutationKey,
   );
-  expect(queryOptions.checkCustom(input).enabled).toBe(false);
-  expect(queryOptions.checkCustom(input).queryKey).not.toEqual(queryOptions.check(input).queryKey);
 });

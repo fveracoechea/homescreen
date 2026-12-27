@@ -1,15 +1,15 @@
 import { assertFavorites, assertIsolatedFavorites } from "./launcher.scenarios";
 import type { BrowserScenario } from "../scenario";
-import { assertCustomApps } from "./custom-apps.scenarios";
+import { assertInstalledApps } from "./launcher-inventory.scenarios";
 
 export const scenarios = [
   {
-    name: "launcher-custom-apps",
+    name: "launcher-installed-apps",
     source: "apps/tv/src/modules/launcher/favorites.browser.tsx",
-    async setup({ fileUrl, artifacts }) {
+    async setup({ fileUrl }) {
       return {
-        url: `${fileUrl}?route=%2Ffavorites`,
-        run: (view) => assertCustomApps(view, artifacts),
+        url: `${fileUrl}?route=%2Fsettings%2Fcredits`,
+        run: assertInstalledApps,
         stop() {},
       };
     },

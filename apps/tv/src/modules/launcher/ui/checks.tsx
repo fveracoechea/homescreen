@@ -1,11 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import {
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-  useQueries,
-  type UseQueryResult,
-} from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery, useQueries } from "@tanstack/react-query";
 import { queryOptions, type TvAdapter } from "../query-options/main";
 import { PinnedApps } from "../pinned-apps/main";
 import type { Favorite } from "../schemas";
@@ -50,18 +44,4 @@ export function Checks(props: ChecksProps) {
     [adapter, client],
   );
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-}
-
-interface InstallationLabelInput {
-  adapter: TvAdapter;
-  check: UseQueryResult<"installed" | "missing"> | undefined;
-}
-
-export function installationLabel(input: InstallationLabelInput): string {
-  const { adapter, check } = input;
-  if (adapter.kind === "unsupported") return "Installation not checked";
-  if (check?.isFetching) return "Checking installation";
-  if (!check?.isSuccess) return "Installation unknown";
-  if (check.data === "missing") return "Not installed";
-  return adapter.kind === "demo" ? "Simulated installation" : "Installed";
 }

@@ -1,11 +1,21 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { watchTvApps, tvHost } from "../../../runtime";
 import type { TvAdapter } from "../query-options/main";
-import { Inventory, type InventoryState } from "./inventory";
+import { TvHostError } from "../../tv-host/main";
+import { Inventory, type InventoryFailure, type InventoryState } from "./inventory";
 
 const unsupported: InventoryState = { availability: "unsupported" };
 const idle = { subscribe: () => () => {}, getSnapshot: () => unsupported };
 const demo = { ...idle, getSnapshot: () => Inventory.preview };
+
+function failureFor(error: unknown): InventoryFailure {
+  if (!(error instanceof TvHostError)) return "error";
+  const { reason } = error;
+  if (reason === "RequestDenied" || reason === "SecurityRestricted") return "denied";
+  if (reason === "HomeChooserMissing") return "unconfigured";
+  if (reason === "HomeChooserApiUnsupported") return "unsupported";
+  return "error";
+}
 
 function createDiscovery(browser: Window) {
   const { document } = browser;
@@ -21,6 +31,11 @@ function createDiscovery(browser: Window) {
   function stop() {
     request?.abort();
     request = undefined;
+    publish(
+      "installedIds" in snapshot
+        ? { ...snapshot, availability: "refreshing" }
+        : { availability: "loading" },
+    );
   }
 
   function refresh() {
@@ -30,15 +45,17 @@ function createDiscovery(browser: Window) {
     request = controller;
     watchTvApps({
       signal: controller.signal,
-      onSnapshot(apps) {
-        if (!controller.signal.aborted) publish({ availability: "available", apps });
+      onSnapshot({ apps, installedIds, shortcutsKnown }) {
+        if (!controller.signal.aborted)
+          publish({ availability: shortcutsKnown ? "available" : "limited", apps, installedIds });
       },
-    }).catch(() => {
+    }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
+      const failure = failureFor(error);
       publish(
-        "apps" in snapshot
-          ? { availability: "stale", apps: snapshot.apps }
-          : { availability: "error" },
+        "installedIds" in snapshot
+          ? { ...snapshot, availability: "stale", failure }
+          : { availability: failure },
       );
     });
   }
@@ -79,11 +96,22 @@ function discoveryFor(browser: Window) {
 }
 
 export function useInventory(adapter: TvAdapter) {
-  const store =
-    adapter === tvHost && adapter.kind === "native"
-      ? discoveryFor(window)
-      : adapter.kind === "demo"
-        ? demo
-        : idle;
+  const store = inventoryFor(adapter);
   return useSyncExternalStore<InventoryState>(store.subscribe, store.getSnapshot);
+}
+
+export function inventoryFor(adapter: TvAdapter) {
+  if (adapter === tvHost && adapter.kind === "native") return discoveryFor(window);
+  return adapter.kind === "demo" ? demo : idle;
+}
+
+export function AppInventory() {
+  const store = inventoryFor(tvHost);
+  useEffect(
+    function watchAppInventory() {
+      return store.subscribe(() => {});
+    },
+    [store],
+  );
+  return null;
 }

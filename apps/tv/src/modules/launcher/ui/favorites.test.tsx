@@ -73,6 +73,9 @@ test("empty editor offers searchable A-Z preview apps without name/ID entry or a
       expect(root.querySelector('label[for="app-search"]')?.textContent).toBe(
         "Search available apps",
       );
+      expect(root.querySelector("#app-picker output")?.textContent).toContain(
+        "Simulated apps for this desktop preview",
+      );
       expect(names(root, "Available apps")).toEqual([
         "Aurora",
         "HBO Max",
@@ -137,6 +140,67 @@ test("pin/unpin moves between disjoint lists, saves exact order and restores foc
       expect(browser.localStorage.getItem(key)).toBe('{"version":1,"favorites":[]}');
       await remount();
       expect(names(root, "Pinned apps")).toEqual([]);
+    },
+  });
+});
+
+test("localized apps with the same name remain searchable and are excluded only by pinned ID", async () => {
+  await editor({
+    favorites: [{ name: "My music", appId: "music.a" }],
+    inventory: {
+      availability: "available",
+      installedIds: new Set(["music.a", "music.b", "music.c"]),
+      apps: [
+        { name: "Música", appId: "music.a", classification: "installed", homeShortcut: true },
+        { name: "Música", appId: "music.b", classification: "installed", homeShortcut: true },
+        { name: "Other", appId: "music.c", classification: "installed", homeShortcut: true },
+      ],
+    },
+    async run(root) {
+      await openCatalog(root);
+      const search = root.querySelector<HTMLInputElement>("#app-search");
+      if (!search) throw new Error("Missing search");
+      await act(async () => {
+        search.value = " MÚS ";
+        search.dispatchEvent(new window.Event("input", { bubbles: true }));
+      });
+      expect(names(root, "Pinned apps")).toEqual(["My music"]);
+      expect(names(root, "Available apps")).toEqual(["Música"]);
+      expect(
+        root.querySelector<HTMLButtonElement>('[aria-label="Pin Música"]')?.dataset.appId,
+      ).toBe("music.b");
+    },
+  });
+});
+
+test("a full picker preserves existing shortcuts and can pin after space is freed", async () => {
+  const legacy = { name: `<b>${"N".repeat(73)}</b>`, appId: "i".repeat(256) };
+  const favorites = [
+    legacy,
+    ...Array.from({ length: 31 }, (_, index) => ({
+      name: `Saved ${index}`,
+      appId: `saved.${index}`,
+    })),
+  ];
+  await editor({
+    favorites,
+    async run(root, browser) {
+      expect(names(root, "Pinned apps")[0]).toBe(legacy.name);
+      expect(root.querySelector('[aria-label="Pinned apps"] b')).toBeNull();
+      await openCatalog(root);
+      await click(root, "Pin Netflix");
+      expect(root.querySelector('[role="alert"]')?.textContent).toBe(
+        "You can pin at most 32 apps.",
+      );
+      expect(PinnedApps.preferences.read(browser.localStorage)?.favorites).toEqual(favorites);
+      await click(root, "Unpin Saved 0");
+      await click(root, "Pin Netflix");
+      expect(root.querySelector('[role="alert"]')).toBeNull();
+      expect(PinnedApps.preferences.read(browser.localStorage)?.favorites).toEqual([
+        legacy,
+        ...favorites.slice(2),
+        { name: "Netflix", appId: "netflix" },
+      ]);
     },
   });
 });
@@ -232,6 +296,31 @@ test("unpinning a renamed shortcut focuses its matching inventory result even wh
   }
 });
 
+test("an unpin from a stale view does not claim to remove an externally unpinned app", async () => {
+  const external = '{"version":1,"favorites":[]}';
+  await editor({
+    favorites: [{ name: "Player", appId: "owner.player" }],
+    async run(root, browser) {
+      const unpin = root.querySelector<HTMLButtonElement>('[aria-label="Unpin Player"]');
+      if (!unpin) throw new Error("Missing Unpin Player button");
+      await act(async () => {
+        unpin.focus();
+        browser.localStorage.setItem(key, external);
+        browser.dispatchEvent(
+          new browser.StorageEvent("storage", { key, storageArea: browser.localStorage }),
+        );
+        unpin.click();
+      });
+      expect(root.querySelector('[role="alert"]')?.textContent).toBe(
+        "That app is no longer pinned.",
+      );
+      expect(root.textContent).not.toContain("Player unpinned.");
+      expect(document.activeElement?.id).toBe("add-apps");
+      expect(browser.localStorage.getItem(key)).toBe(external);
+    },
+  });
+});
+
 test("legacy pins preserve configured names/IDs/order and render text safely", async () => {
   const appId = 'app.[a]"#b:c\\d';
   const favorites = [
@@ -325,7 +414,7 @@ test("unavailable and empty inventories retain pins without preview substitution
     { availability: "denied" },
     { availability: "unsupported" },
     { availability: "unconfigured" },
-    { availability: "available", apps: [] },
+    { availability: "available", apps: [], installedIds: new Set(["old"]) },
   ] satisfies InventoryState[]) {
     await editor({
       favorites: [{ name: "Old app", appId: "old" }],
@@ -335,7 +424,9 @@ test("unavailable and empty inventories retain pins without preview substitution
         expect(names(root, "Pinned apps")).toEqual(["Old app"]);
         expect(names(root, "Available apps")).toEqual([]);
         expect(root.textContent).not.toContain("uninstalled");
-        expect(root.textContent).toContain("No apps to add.");
+        expect(root.textContent?.includes("No apps to add.")).toBe(
+          inventory.availability === "available",
+        );
       },
     });
   }

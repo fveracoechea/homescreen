@@ -16,16 +16,21 @@ test("a custom Favorite keeps its label and position through discovery, refresh 
     systemApp: false,
   };
   const player = { id: "owner.player", title: "Movie Player", visible: true, systemApp: false };
+  const background = { id: "owner.background", title: "Background app", visible: false };
   const storageKey = "homescreen.launcher.favorites";
   const custom = { appId: moonlight.id, name: "Game streaming" };
   const saved = JSON.stringify({
     version: 2,
-    favorites: [{ appId: player.id, name: "Local movies" }, custom],
+    favorites: [
+      { appId: player.id, name: "Local movies" },
+      custom,
+      { appId: background.id, name: "Background app" },
+    ],
     customApps: [custom],
   });
   browser.localStorage.setItem(storageKey, saved);
   let sendApps = (_message: string) => {};
-  let apps = [player, moonlight];
+  let apps = [player, moonlight, background];
   function publish() {
     sendApps(JSON.stringify({ returnValue: true, subscribed: true, apps }));
   }
@@ -76,7 +81,10 @@ test("a custom Favorite keeps its label and position through discovery, refresh 
     );
     await act(async () => root.querySelector<HTMLButtonElement>("#add-apps")?.click());
     await act(async () => Bun.sleep(10));
-    expect(tiles()).toEqual(["Open Local movies", "Open Game streaming"]);
+    expect(tiles()).toEqual(["Open Local movies", "Open Game streaming", "Open Background app"]);
+    expect(
+      root.querySelector<HTMLButtonElement>('[aria-label="Open Background app"]')?.disabled,
+    ).toBe(false);
     expect(root.querySelector('[aria-label="Pin Moonlight TV"]')).toBeNull();
 
     await act(async () => sendApps('{"returnValue":false,"errorCode":"timeout"}'));
@@ -86,7 +94,7 @@ test("a custom Favorite keeps its label and position through discovery, refresh 
     );
     expect(favorite()?.disabled).toBe(false);
 
-    apps = [player];
+    apps = [player, background];
     await act(async () => browser.document.dispatchEvent(new browser.Event("webOSRelaunch")));
     await act(async () => Bun.sleep(10));
     expect(favorite()?.disabled).toBe(true);
@@ -94,10 +102,10 @@ test("a custom Favorite keeps its label and position through discovery, refresh 
     expect(root.querySelector('[aria-label="Unpin Game streaming"]')).not.toBeNull();
     expect(browser.localStorage.getItem(storageKey)).toBe(saved);
 
-    apps = [player, moonlight];
+    apps = [player, moonlight, background];
     await act(async () => publish());
     await act(async () => Bun.sleep(10));
-    expect(tiles()).toEqual(["Open Local movies", "Open Game streaming"]);
+    expect(tiles()).toEqual(["Open Local movies", "Open Game streaming", "Open Background app"]);
     expect(favorite()?.disabled).toBe(false);
     expect(browser.localStorage.getItem(storageKey)).toBe(saved);
   } finally {

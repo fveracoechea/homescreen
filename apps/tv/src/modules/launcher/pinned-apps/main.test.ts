@@ -312,90 +312,6 @@ test("rejected inputs, duplicates, full lists and impossible moves leave storage
   }
 });
 
-test("custom edits keep pins in place and rejected edits and deletes leave preferences untouched", async () => {
-  const browser = new Window({ url: "https://desktop.invalid" });
-  Object.assign(globalThis, { window: browser });
-  const key = "homescreen.launcher.favorites";
-  browser.localStorage.setItem(key, '{"version":1,"favorites":[]}');
-  try {
-    const store = favoritesFor(window);
-    const app = { name: "Player", appId: "owner.player" };
-    expect(store.saveCustom(app)).toMatchObject({ _tag: "Success", success: app });
-    store.add(app);
-
-    const before = store.getSnapshot();
-    const saved = browser.localStorage.getItem(key);
-    expect(store.saveCustom({ ...app, appId: "netflix" }, app.appId)).toMatchObject({
-      _tag: "Failure",
-      failure: { _tag: "AppIdInUse" },
-    });
-    expect(store.saveCustom({ ...app, name: " " }, app.appId)).toMatchObject({
-      _tag: "Failure",
-      failure: { _tag: "InvalidFavorite" },
-    });
-    expect(store.deleteCustom("owner.missing")).toMatchObject({
-      _tag: "Failure",
-      failure: { _tag: "CustomAppRemoved" },
-    });
-    expect(store.getSnapshot()).toBe(before);
-    expect(browser.localStorage.getItem(key)).toBe(saved);
-
-    const updated = { name: "New Player", appId: "owner.updated" };
-    expect(store.saveCustom({ ...updated, appId: " owner.updated " }, app.appId)).toMatchObject({
-      _tag: "Success",
-      success: updated,
-    });
-    expect(store.getSnapshot().favorites).toEqual([updated]);
-    expect(store.getSnapshot().customApps).toEqual([updated]);
-    expect(store.deleteCustom(updated.appId)).toMatchObject({ _tag: "Success" });
-    const afterDelete = store.getSnapshot();
-    expect(store.saveCustom(updated, updated.appId)).toMatchObject({
-      _tag: "Failure",
-      failure: { _tag: "CustomAppRemoved" },
-    });
-    expect(store.getSnapshot()).toBe(afterDelete);
-    expect(afterDelete.favorites).toEqual([]);
-    expect(afterDelete.customApps).toEqual([]);
-    expect(browser.localStorage.getItem(key)).toBe('{"version":1,"favorites":[]}');
-  } finally {
-    await browser.happyDOM.close();
-  }
-});
-
-test("a full custom list rejects another app but still permits corrections", async () => {
-  const browser = new Window({ url: "https://desktop.invalid" });
-  Object.assign(globalThis, { window: browser });
-  const key = "homescreen.launcher.favorites";
-  const saved = JSON.stringify({
-    version: 2,
-    favorites: [],
-    customApps: Array.from({ length: 128 }, (_, index) => ({
-      name: "Player",
-      appId: `owner.${index}`,
-    })),
-  });
-  browser.localStorage.setItem(key, saved);
-  try {
-    const store = favoritesFor(window);
-    const before = store.getSnapshot();
-    expect(store.saveCustom({ name: "Extra", appId: "owner.extra" })).toMatchObject({
-      _tag: "Failure",
-      failure: { _tag: "CustomAppLimitReached", limit: 128 },
-    });
-    expect(store.getSnapshot()).toBe(before);
-    expect(browser.localStorage.getItem(key)).toBe(saved);
-    const updated = { name: "Renamed", appId: "owner.0" };
-    expect(store.saveCustom(updated, updated.appId)).toMatchObject({
-      _tag: "Success",
-      success: updated,
-    });
-    expect(store.getSnapshot().customApps).toHaveLength(128);
-    expect(store.getSnapshot().customApps[0]).toEqual(updated);
-  } finally {
-    await browser.happyDOM.close();
-  }
-});
-
 test("invalid preferences recover without rewriting storage or reading unrelated keys", async () => {
   for (const raw of [
     "{",
@@ -408,6 +324,7 @@ test("invalid preferences recover without rewriting storage or reading unrelated
     '{"version":1,"favorites":[],"extra":true}',
     '{"version":1,"favorites":[{"name":"A","appId":""}]}',
     '{"version":1,"favorites":[{"name":"A","appId":"id"},{"name":"B","appId":" id "}]}',
+    '{"version":2,"favorites":[],"customApps":[{"name":"Bad","appId":"bad id"}]}',
     '{"version":2,"favorites":[],"customApps":[{"name":"Max","appId":"com.hbo.hbomax"}]}',
     '{"version":2,"favorites":[],"customApps":[{"name":"A","appId":"id"},{"name":"B","appId":" id "}]}',
     '{"version":2,"favorites":[],"customApps":[{"name":"A","appId":"id","extra":true}]}',

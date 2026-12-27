@@ -30,12 +30,38 @@ test("level one lists visible apps without treating removable as installed class
     }),
   });
   expect(snapshots).toEqual([
-    [{ appId: "moonlight", name: "Moonlight", classification: "unknown" }],
+    {
+      apps: [{ appId: "moonlight", name: "Moonlight", classification: "unknown" }],
+      installedIds: new Set(["moonlight"]),
+      shortcutsKnown: false,
+    },
   ]);
   expect(calls).toEqual([
     { method: "getInfo", params: {} },
     { method: "listApps", params: {} },
   ]);
+});
+
+test("discovery rejects a snapshot with an invalid app ID", async () => {
+  class Bridge {
+    onservicecallback = (_message: string) => {};
+    call(uri: string) {
+      this.onservicecallback(
+        uri.endsWith("/getInfo")
+          ? '{"returnValue":true,"apiVersion":1,"root":true,"permitted":true}'
+          : '{"returnValue":true,"apps":[{"id":"bad id","title":"Invalid","visible":true}]}',
+      );
+    }
+    cancel() {}
+  }
+  const result = await EffectTest.run({
+    layer: TvHost.layerNative(Bridge),
+    effect: Effect.gen(function* () {
+      const host = yield* TvHost;
+      return yield* Stream.runCollect(host.apps).pipe(Effect.result);
+    }),
+  });
+  expect(result).toMatchObject({ _tag: "Failure", failure: { reason: "InvalidResponse" } });
 });
 
 test("level three watches both app lists and deduplicates default launch points", async () => {
@@ -80,7 +106,9 @@ test("level three watches both app lists and deduplicates default launch points"
           subscribed: true,
           apps: [
             { id: "moonlight", systemApp: false },
+            { id: "moonlight", title: "Duplicate Moonlight", systemApp: false },
             { id: "helper", systemApp: false, visible: false },
+            { id: "untitled", title: " ", systemApp: false },
           ],
         }),
       );
@@ -94,14 +122,20 @@ test("level three watches both app lists and deduplicates default launch points"
     effect: Effect.gen(function* () {
       const host = yield* TvHost;
       return yield* host.apps.pipe(
-        Stream.filter((apps) => apps.length > 0),
+        Stream.filter(({ apps }) => apps.length > 0),
         Stream.take(1),
         Stream.runCollect,
       );
     }),
   });
   expect(snapshots).toEqual([
-    [{ appId: "moonlight", name: "Moonlight", classification: "installed" }],
+    {
+      apps: [
+        { appId: "moonlight", name: "Moonlight", classification: "installed", homeShortcut: true },
+      ],
+      shortcutsKnown: true,
+      installedIds: new Set(["moonlight", "helper", "untitled"]),
+    },
   ]);
   expect(cancelled).toEqual(new Set(["getInfo", "listApps", "listLaunchPoints"]));
 });
@@ -142,7 +176,13 @@ test("native icons are batched and individually optional without changing the la
                 requests.length === 1
                   ? [
                       { mimeType: "image/png", dataUrl, byteLength: 8 },
-                      ...Array.from({ length: 63 }, () => ({ errorCode: "noIcon" })),
+                      { mimeType: "image/png", dataUrl: "file:///private/app.png", byteLength: 8 },
+                      {
+                        mimeType: "image/png",
+                        dataUrl: "https://evil.invalid/tracker",
+                        byteLength: 8,
+                      },
+                      ...Array.from({ length: 61 }, () => ({ errorCode: "noIcon" })),
                     ]
                   : [{ mimeType: "image/png", dataUrl, byteLength: 8 }],
             }),
@@ -161,19 +201,21 @@ test("native icons are batched and individually optional without changing the la
     effect: Effect.gen(function* () {
       const host = yield* TvHost;
       const snapshots = yield* host.apps.pipe(
-        Stream.filter((snapshot) => snapshot[64]?.icon === dataUrl),
+        Stream.filter(({ apps }) => apps[64]?.icon === dataUrl),
         Stream.take(1),
         Stream.runCollect,
         Effect.timeout("500 millis"),
       );
-      const app = snapshots[0]?.[64];
+      const app = snapshots[0]?.apps[64];
       if (app) yield* host.launch(app);
       return snapshots;
     }),
   });
-  expect(snapshots[0]?.[0]).toMatchObject({ icon: dataUrl });
-  expect(snapshots[0]?.[1]).toMatchObject({ appId: "test.app1", name: "TV App 1" });
-  expect(snapshots[0]?.[1]?.icon).toBeUndefined();
+  expect(snapshots[0]?.apps[0]).toMatchObject({ icon: dataUrl });
+  expect(snapshots[0]?.apps[1]).toMatchObject({ appId: "test.app1", name: "TV App 1" });
+  expect(snapshots[0]?.apps[1]?.icon).toBeUndefined();
+  expect(snapshots[0]?.apps[2]?.icon).toBeUndefined();
+  expect(snapshots[0]?.apps[3]?.icon).toBeUndefined();
   expect(requests).toEqual([
     { items: apps.slice(0, 64).map(({ id }) => ({ id, size: "largeIcon" })) },
     { items: [{ id: "test.app64", size: "largeIcon" }] },

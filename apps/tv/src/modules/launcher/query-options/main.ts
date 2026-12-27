@@ -56,15 +56,6 @@ function check(input: CheckInput) {
   });
 }
 
-function checkCustom(input: CheckInput) {
-  const { adapter, appId } = input;
-  return tanstackQueryOptions({
-    ...check(input),
-    queryKey: ["launcher-custom-check", adapter.scope, scopeFor(adapter), appId],
-    enabled: false,
-  });
-}
-
 interface LaunchRequest {
   signal: AbortSignal;
   params?: LaunchTarget["params"];
@@ -91,6 +82,6 @@ function launch(input: CheckInput) {
   });
 }
 
-export const queryOptions = { check, checkCustom, scopeKey };
+export const queryOptions = { check, scopeKey };
 
 export const mutationOptions = { launch };

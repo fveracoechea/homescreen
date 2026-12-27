@@ -1,5 +1,5 @@
 import { Context, Effect, Layer, Stream } from "effect";
-import type { InstalledApp } from "./apps";
+import type { InstalledAppsSnapshot } from "./apps";
 import { TvHostError } from "./errors";
 import type { HdmiInput } from "./inputs";
 import {
@@ -16,7 +16,7 @@ export type { HomeInfo, LaunchTarget } from "./native";
 
 export type { HdmiInput } from "./inputs";
 
-export type { InstalledApp } from "./apps";
+export type { InstalledApp, InstalledAppsSnapshot } from "./apps";
 
 export type AllSettingsDestination = "allSettings" | "remoteInstructions";
 
@@ -43,7 +43,7 @@ export interface TvHostShape {
   readonly homeInfo: Effect.Effect<HomeInfo, TvHostError>;
   readonly inputs: Stream.Stream<readonly HdmiInput[], TvHostError>;
   readonly openInputPicker: Effect.Effect<void, TvHostError>;
-  readonly apps: Stream.Stream<readonly InstalledApp[], TvHostError>;
+  readonly apps: Stream.Stream<InstalledAppsSnapshot, TvHostError>;
   readonly allSettingsDestination: Effect.Effect<AllSettingsDestination>;
   readonly openAllSettings: Effect.Effect<void, TvHostError>;
 }
