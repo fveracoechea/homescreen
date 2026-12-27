@@ -144,16 +144,19 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
     ).toEqual([{ type: "", src: new URL("./main.js", url).href }]);
     if (!initial) {
       expect(
-        await view.evaluate(`Array.from(document.querySelectorAll('nav a'), link => ({
-          page: link.getAttribute('aria-current'),
-          background: getComputedStyle(link).backgroundColor,
-        }))`),
-      ).toEqual([
-        { page: "page", background: "rgb(236, 239, 244)" },
-        { page: null, background: "rgba(0, 0, 0, 0)" },
-        { page: null, background: "rgba(0, 0, 0, 0)" },
-        { page: null, background: "rgba(0, 0, 0, 0)" },
-      ]);
+        await view.evaluate(`(() => {
+          const nav = document.querySelector('nav[aria-label="Screens"]');
+          const wallpaper = document.querySelector('[data-slot=home-wallpapers]');
+          const marked = Array.from(nav.querySelectorAll('a')).filter(
+            link => getComputedStyle(link).boxShadow !== 'none'
+          );
+          return {
+            navTop: nav.getBoundingClientRect().top,
+            wallpaperTop: wallpaper.getBoundingClientRect().top,
+            marked: marked.map(link => [link.getAttribute('aria-label'), link.getAttribute('aria-current')]),
+          };
+        })()`),
+      ).toEqual({ navTop: 0, wallpaperTop: 0, marked: [["Home", "page"]] });
       await Bun.write(`${directory}/overview.png`, await view.screenshot());
       expect(await view.evaluate("document.activeElement.getAttribute('aria-label')")).toBe(
         "Preview YouTube",
@@ -169,23 +172,25 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       await waitFor("document.querySelector('#explore-controls')");
       await view.press("ArrowRight");
       await heading("Settings");
-      expect(await view.evaluate("document.activeElement?.textContent")).toBe(" Settings");
+      expect(await view.evaluate("document.activeElement?.getAttribute('aria-label')")).toBe(
+        "Settings",
+      );
       expect(
         await view.evaluate(`(() => {
           const link = getComputedStyle(document.activeElement);
            const nav = getComputedStyle(document.querySelector('[role=toolbar]'));
-          return {
-            linkOutline: link.outlineStyle,
-            linkDecoration: link.textDecorationLine,
-            navOutline: nav.outlineStyle,
-            navColor: nav.outlineColor,
+           return {
+             linkOutline: link.outlineStyle,
+             linkColor: link.outlineColor,
+             linkDecoration: link.textDecorationLine,
+             navColor: nav.outlineColor,
           };
         })()`),
       ).toEqual({
-        linkOutline: "none",
+        linkOutline: "solid",
+        linkColor: "rgb(136, 192, 208)",
         linkDecoration: "none",
-        navOutline: "solid",
-        navColor: "rgb(136, 192, 208)",
+        navColor: "rgba(0, 0, 0, 0)",
       });
       await view.press("Tab");
       expect(
@@ -198,7 +203,9 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       await waitFor("document.querySelector('#explore-controls')");
       await view.press("ArrowLeft");
       await offlineHome();
-      expect(await view.evaluate("document.activeElement?.textContent.trim()")).toBe("Home");
+      expect(await view.evaluate("document.activeElement?.getAttribute('aria-label')")).toBe(
+        "Home",
+      );
       await clickNavigation("[data-nav-id=settings]");
       await heading("Settings");
     } else {
@@ -211,10 +218,16 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       await heading("Settings");
     }
     expect(
-      await view.evaluate(
-        "getComputedStyle(document.querySelector('nav a[aria-current=page]')).backgroundColor",
-      ),
-    ).toBe("rgb(236, 239, 244)");
+      await view.evaluate(`(() => {
+        const link = document.querySelector('nav[aria-label="Screens"] a[aria-current=page]');
+        return {
+          label: link.getAttribute('aria-label'),
+          marked: getComputedStyle(link).boxShadow !== 'none',
+          gradient: getComputedStyle(document.querySelector('#main').parentElement)
+            .backgroundImage.startsWith('radial-gradient('),
+        };
+      })()`),
+    ).toEqual({ label: "Settings", marked: true, gradient: true });
     await Bun.write(`${directory}/settings.png`, await view.screenshot());
     expect(await view.evaluate("document.querySelector('#app-search')===null")).toBe(true);
     expect(await view.evaluate("document.querySelector('#add-apps')!==null")).toBe(true);
