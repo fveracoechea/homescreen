@@ -13,8 +13,11 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as ExploreRouteImport } from "./routes/explore";
 import { Route as FavoritesRouteImport } from "./routes/favorites";
 import { Route as InputsRouteImport } from "./routes/inputs";
-import { Route as SettingsRouteImport } from "./routes/settings";
+import { Route as SettingsRouteRouteImport } from "./routes/settings/route";
 import { Route as MoviesIdRouteImport } from "./routes/movies/$id";
+import { Route as SettingsIndexRouteImport } from "./routes/settings/index";
+import { Route as SettingsCreditsRouteImport } from "./routes/settings/credits";
+import { Route as SettingsTvRouteImport } from "./routes/settings/tv";
 import { Route as TvIdRouteImport } from "./routes/tv/$id";
 
 const IndexRoute = IndexRouteImport.update({
@@ -37,7 +40,7 @@ const InputsRoute = InputsRouteImport.update({
   path: "/inputs",
   getParentRoute: () => rootRouteImport,
 } as any);
-const SettingsRoute = SettingsRouteImport.update({
+const SettingsRouteRoute = SettingsRouteRouteImport.update({
   id: "/settings",
   path: "/settings",
   getParentRoute: () => rootRouteImport,
@@ -47,6 +50,21 @@ const MoviesIdRoute = MoviesIdRouteImport.update({
   path: "/movies/$id",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: "/",
+  path: "/",
+  getParentRoute: () => SettingsRouteRoute,
+} as any);
+const SettingsCreditsRoute = SettingsCreditsRouteImport.update({
+  id: "/credits",
+  path: "/credits",
+  getParentRoute: () => SettingsRouteRoute,
+} as any);
+const SettingsTvRoute = SettingsTvRouteImport.update({
+  id: "/tv",
+  path: "/tv",
+  getParentRoute: () => SettingsRouteRoute,
+} as any);
 const TvIdRoute = TvIdRouteImport.update({
   id: "/tv/$id",
   path: "/tv/$id",
@@ -55,68 +73,84 @@ const TvIdRoute = TvIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
+  "/settings": typeof SettingsRouteRouteWithChildren;
   "/explore": typeof ExploreRoute;
   "/favorites": typeof FavoritesRoute;
   "/inputs": typeof InputsRoute;
-  "/settings": typeof SettingsRoute;
   "/movies/$id": typeof MoviesIdRoute;
+  "/settings/credits": typeof SettingsCreditsRoute;
+  "/settings/tv": typeof SettingsTvRoute;
   "/tv/$id": typeof TvIdRoute;
+  "/settings/": typeof SettingsIndexRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/explore": typeof ExploreRoute;
   "/favorites": typeof FavoritesRoute;
   "/inputs": typeof InputsRoute;
-  "/settings": typeof SettingsRoute;
   "/movies/$id": typeof MoviesIdRoute;
+  "/settings/credits": typeof SettingsCreditsRoute;
+  "/settings/tv": typeof SettingsTvRoute;
   "/tv/$id": typeof TvIdRoute;
+  "/settings": typeof SettingsIndexRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
+  "/settings": typeof SettingsRouteRouteWithChildren;
   "/explore": typeof ExploreRoute;
   "/favorites": typeof FavoritesRoute;
   "/inputs": typeof InputsRoute;
-  "/settings": typeof SettingsRoute;
   "/movies/$id": typeof MoviesIdRoute;
+  "/settings/credits": typeof SettingsCreditsRoute;
+  "/settings/tv": typeof SettingsTvRoute;
   "/tv/$id": typeof TvIdRoute;
+  "/settings/": typeof SettingsIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | "/"
+    | "/settings"
     | "/explore"
     | "/favorites"
     | "/inputs"
-    | "/settings"
     | "/movies/$id"
-    | "/tv/$id";
+    | "/settings/credits"
+    | "/settings/tv"
+    | "/tv/$id"
+    | "/settings/";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
     | "/explore"
     | "/favorites"
     | "/inputs"
-    | "/settings"
     | "/movies/$id"
-    | "/tv/$id";
+    | "/settings/credits"
+    | "/settings/tv"
+    | "/tv/$id"
+    | "/settings";
   id:
     | "__root__"
     | "/"
+    | "/settings"
     | "/explore"
     | "/favorites"
     | "/inputs"
-    | "/settings"
     | "/movies/$id"
-    | "/tv/$id";
+    | "/settings/credits"
+    | "/settings/tv"
+    | "/tv/$id"
+    | "/settings/";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
+  SettingsRouteRoute: typeof SettingsRouteRouteWithChildren;
   ExploreRoute: typeof ExploreRoute;
   FavoritesRoute: typeof FavoritesRoute;
   InputsRoute: typeof InputsRoute;
-  SettingsRoute: typeof SettingsRoute;
   MoviesIdRoute: typeof MoviesIdRoute;
   TvIdRoute: typeof TvIdRoute;
 }
@@ -155,7 +189,7 @@ declare module "@tanstack/react-router" {
       id: "/settings";
       path: "/settings";
       fullPath: "/settings";
-      preLoaderRoute: typeof SettingsRouteImport;
+      preLoaderRoute: typeof SettingsRouteRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/movies/$id": {
@@ -164,6 +198,27 @@ declare module "@tanstack/react-router" {
       fullPath: "/movies/$id";
       preLoaderRoute: typeof MoviesIdRouteImport;
       parentRoute: typeof rootRouteImport;
+    };
+    "/settings/": {
+      id: "/settings/";
+      path: "/";
+      fullPath: "/settings/";
+      preLoaderRoute: typeof SettingsIndexRouteImport;
+      parentRoute: typeof SettingsRouteRoute;
+    };
+    "/settings/credits": {
+      id: "/settings/credits";
+      path: "/credits";
+      fullPath: "/settings/credits";
+      preLoaderRoute: typeof SettingsCreditsRouteImport;
+      parentRoute: typeof SettingsRouteRoute;
+    };
+    "/settings/tv": {
+      id: "/settings/tv";
+      path: "/tv";
+      fullPath: "/settings/tv";
+      preLoaderRoute: typeof SettingsTvRouteImport;
+      parentRoute: typeof SettingsRouteRoute;
     };
     "/tv/$id": {
       id: "/tv/$id";
@@ -175,12 +230,28 @@ declare module "@tanstack/react-router" {
   }
 }
 
+interface SettingsRouteRouteChildren {
+  SettingsCreditsRoute: typeof SettingsCreditsRoute;
+  SettingsTvRoute: typeof SettingsTvRoute;
+  SettingsIndexRoute: typeof SettingsIndexRoute;
+}
+
+const SettingsRouteRouteChildren: SettingsRouteRouteChildren = {
+  SettingsCreditsRoute: SettingsCreditsRoute,
+  SettingsTvRoute: SettingsTvRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
+};
+
+const SettingsRouteRouteWithChildren = SettingsRouteRoute._addFileChildren(
+  SettingsRouteRouteChildren,
+);
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SettingsRouteRoute: SettingsRouteRouteWithChildren,
   ExploreRoute: ExploreRoute,
   FavoritesRoute: FavoritesRoute,
   InputsRoute: InputsRoute,
-  SettingsRoute: SettingsRoute,
   MoviesIdRoute: MoviesIdRoute,
   TvIdRoute: TvIdRoute,
 };
