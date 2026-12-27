@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { lunaSend } from "./luna-send";
 
 export const systemSettings = {
   homePromotion: { category: "general", key: "homePromotion" },
@@ -23,10 +24,9 @@ export function isSystemSetting(probe: string): probe is SystemSettingKey {
   return Object.hasOwn(systemSettings, probe);
 }
 
-const settingsCommand =
-  `test "$(id -u)" = 0 || exit 46; ` +
-  `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
-  `luna://com.webos.settingsservice/`;
+const checkRoot = `test "$(id -u)" = 0 || exit 46; `;
+const settingsService = "luna://com.webos.settingsservice";
+const writeCommand = `${checkRoot}exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service`;
 
 export function readSystemSetting(setting: SystemSettingKey) {
   const { category, key } = systemSettings[setting];
@@ -38,11 +38,11 @@ export function readSystemSettings(
   keys: readonly SystemSettingKey[],
 ) {
   const request = JSON.stringify({ category, keys });
-  return `${settingsCommand}getSystemSettings '${request}'`;
+  return `${checkRoot}${lunaSend} ${settingsService}/getSystemSettings '${request}'`;
 }
 
 export function writeSystemSetting(setting: SystemSettingKey, value: boolean) {
   const { category, key } = systemSettings[setting];
   const request = JSON.stringify({ category, settings: { [key]: value ? "on" : "off" } });
-  return `${settingsCommand}setSystemSettings '${request}'`;
+  return `${writeCommand} ${settingsService}/setSystemSettings '${request}'`;
 }

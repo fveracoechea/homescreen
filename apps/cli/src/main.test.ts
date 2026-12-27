@@ -19,6 +19,10 @@ const fail = (message, code) => {
 if (host === "untrusted") fail("Host key verification failed. private-192.0.2.15", 255);
 if (host === "unreachable") fail("ssh: connect to host 192.0.2.15 port 22: Connection refused", 255);
 if (host === "unauthorized") fail("root@192.0.2.15: Permission denied (publickey).", 255);
+if (probe.includes("luna-send ") && !probe.includes("</dev/null")) process.exit(0);
+if (probe.includes("/getSystemInfo") && probe.includes("-m org.webosbrew.hbchannel.service")) {
+  fail("LUNASERVICE ERROR -1028: Attempted to register for a service name that already exists", 1);
+}
 
 const memoryProbe = probe === "exec cat /proc/meminfo";
 if (Bun.argv.includes("FingerprintHash=sha256") && host !== "no-fingerprint" &&
@@ -300,13 +304,8 @@ test("separate CLI processes persist and compare resource and preload observatio
     }
   }));
 
-test("the standalone CLI inspects a simulated C3 without exposing identifiers", async () => {
-  const { stdout, stderr, exitCode } = await runCommand(
-    "inspect",
-    "--host",
-    "private-tv",
-    "--json",
-  );
+test("doctor reads a simulated C3 over noninteractive SSH without exposing identifiers", async () => {
+  const { stdout, stderr, exitCode } = await runCommand("doctor", "--host", "private-tv", "--json");
   expect(exitCode).toBe(0);
   expect(stderr).toBe("");
   expect(JSON.parse(stdout)).toEqual({

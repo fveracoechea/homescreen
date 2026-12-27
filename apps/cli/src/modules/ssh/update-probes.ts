@@ -1,13 +1,15 @@
+import { lunaSend } from "./luna-send";
+
 const checkRoot = `test "$(id -u)" = 0 || exit 46; `;
 
 export const updateProbes = {
   softwareUpdateEnable:
     checkRoot +
-    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
+    `${lunaSend} ` +
     `luna://com.webos.settingsservice/getSystemSettings '{"category":"support","keys":["softwareUpdateEnable"]}'`,
   homebrewUpdateConfig:
     checkRoot +
-    `exec luna-send -w 5000 -n 1 -a org.webosbrew.hbchannel ` +
+    `${lunaSend} -a org.webosbrew.hbchannel ` +
     `luna://org.webosbrew.hbchannel.service/getConfiguration '{}'`,
   homebrewUpdateBoot:
     checkRoot +

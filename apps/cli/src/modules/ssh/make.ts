@@ -10,6 +10,7 @@ import {
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SshReadFailed } from "./errors";
+import { lunaSend } from "./luna-send";
 import type { SshShape } from "./main";
 import { promotionalAppProbes } from "./promotional-apps";
 import {
@@ -33,33 +34,26 @@ const commands = {
   identity: readUserId,
   profileIdentity: readUserId,
   system:
-    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
+    `${lunaSend} ` +
     `luna://com.webos.service.tv.systemproperty/getSystemInfo '{"keys":["modelName","firmwareVersion","sdkVersion"]}'`,
   homebrew:
     `test -f ${homebrewManifest} || exit 44; cat ${homebrewManifest} || exit $?; ` +
     `test -x /var/lib/webosbrew/startup.sh || exit 45`,
   homebrewRoot:
-    `exec luna-send -w 5000 -n 1 -a org.webosbrew.hbchannel ` +
+    `${lunaSend} -a org.webosbrew.hbchannel ` +
     `luna://org.webosbrew.hbchannel.service/getConfiguration '{}'`,
   homeChooser:
-    `exec luna-send -w 5000 -n 1 -a org.webosbrew.homechooser ` +
+    `${lunaSend} -a org.webosbrew.homechooser ` +
     `luna://org.webosbrew.homechooser.service/getInfo '{}'`,
   memory: "exec cat /proc/meminfo",
   uptime: "exec cat /proc/uptime",
   bootId: rootOnly + "exec cat /proc/sys/kernel/random/boot_id",
   storage: "exec df -kP /var /media",
   processes: "exec ps -e -o pid=",
-  runningApps:
-    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
-    `luna://com.webos.applicationManager/running '{}'`,
+  runningApps: `${lunaSend} ` + `luna://com.webos.applicationManager/running '{}'`,
   preloadPolicies:
-    rootOnly +
-    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
-    `luna://com.webos.service.preloadmanager/getPreloadPolicy '{}'`,
-  installedApps:
-    rootOnly +
-    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
-    `luna://com.webos.applicationManager/listApps '{}'`,
+    rootOnly + `${lunaSend} ` + `luna://com.webos.service.preloadmanager/getPreloadPolicy '{}'`,
+  installedApps: rootOnly + `${lunaSend} ` + `luna://com.webos.applicationManager/listApps '{}'`,
   preloadConfiguration:
     rootOnly +
     `test ! -L ${preloadFile} || exit 47; test -e ${preloadFile} || exit 44; ` +

@@ -52,13 +52,15 @@ if (command === "exec id -u") {
   process.exit(0);
 }
 const rootCheck = 'test "$(id -u)" = 0 || exit 46; ';
-const luna = "exec luna-send -w 5000 -n 1 ";
+const luna = "exec </dev/null luna-send -w 5000 -n 1 ";
 if (command === rootCheck + luna + "-a org.webosbrew.hbchannel luna://org.webosbrew.hbchannel.service/getConfiguration '{}'") {
   console.log('{"returnValue":true,"root":true,"blockUpdates":false,"failsafe":false}');
   process.exit(0);
 }
-const method = writing ? "setSystemSettings" : "getSystemSettings";
-const start = rootCheck + luna + "-m org.webosbrew.hbchannel.service luna://com.webos.settingsservice/" + method + " '";
+const settingsService = "luna://com.webos.settingsservice";
+const start = writing
+  ? rootCheck + "exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service " + settingsService + "/setSystemSettings '"
+  : rootCheck + luna + settingsService + "/getSystemSettings '";
 if (!command.startsWith(start) || !command.endsWith("'")) process.exit(93);
 const request = JSON.parse(command.slice(start.length, -1));
 const [setting] = writing ? Object.keys(request.settings) : request.keys;

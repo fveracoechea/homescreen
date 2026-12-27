@@ -1,4 +1,5 @@
 import type { Redacted } from "effect";
+import { lunaSend } from "./luna-send";
 
 const directory = "/var/preferences/com.webos.applicationManager";
 
@@ -10,7 +11,7 @@ export const promotionalListDirectories = {
 export const promotionalAppProbes = {
   promotionalInventoryFallback:
     `test "$(id -u)" = 0 || exit 46; ` +
-    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
+    `${lunaSend} ` +
     `luna://com.webos.service.applicationmanager/listApps '{}'`,
   promotionalBlockLists: `
     test "$(id -u)" = 0 || exit 46
