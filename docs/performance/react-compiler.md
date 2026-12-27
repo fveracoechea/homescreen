@@ -92,43 +92,24 @@ Counts were identical across all five runs per arm for the measured poster paths
 
 ## Reproduction
 
-Run from the repository root on each named revision. The frozen flake uses nixpkgs `a349d4b3ce421fa2a68b233bf13609665ebf0884`. The measurement used Chromium 159.0.8154.112 explicitly via `BUN_CHROME_PATH`; the flake development shell may select a different patch version.
+Run the [comparison harness](../../packages/tooling/src/testing/fixtures/performance/reproduce.sh) from the repository root.
+It archives the two named revisions and builds their IPKs and separate profiling bundles.
+The frozen inputs include nixpkgs `a349d4b3ce421fa2a68b233bf13609665ebf0884`.
+Select Chromium 159.0.8154.112 explicitly because the development shell may select a different patch version.
 
 ```sh
-# Open each build revision in turn. Set ARM=baseline on 0829175 and ARM=compiler on 552e361.
-EVIDENCE=/tmp/opencode/homescreen-spec142/evidence/143
-nix build .#tv-ipk --out-link "$EVIDENCE/$ARM-ipk"
-mkdir -p "$EVIDENCE/$ARM"
-ar p "$EVIDENCE/$ARM-ipk/"*.ipk data.tar.gz | tar -xzf - -C "$EVIDENCE/$ARM"
-
-# A packaged build contains the following relative entry path.
-ENTRY=usr/palm/applications/com.homescreen.launcher/index.html
-BASELINE="$EVIDENCE/baseline/$ENTRY"
-COMPILER="$EVIDENCE/compiler/$ENTRY"
-bun "$EVIDENCE/package-sizes.ts" "$EVIDENCE/$ARM-ipk/"*.ipk "$EVIDENCE/$ARM/${ENTRY%/*}" \
-  e399ff984af6b0d5.webp 7e298a40398ccb68.webp 9bac4245295c67a8.webp \
-  57d71ae9c5e0905d.webp f2420c334a3d679b.webp
+H=packages/tooling/src/testing/fixtures/performance
 export BUN_CHROME_PATH=/path/to/chromium-159.0.8154.112/bin/chromium
-bun "$EVIDENCE/workload.ts" compare launch no-preference 20 "$EVIDENCE/matched-launch.json" "$BASELINE" "$COMPILER"
-bun "$EVIDENCE/workload.ts" compare interaction no-preference 8 "$EVIDENCE/matched-interaction.json" "$BASELINE" "$COMPILER"
-bun "$EVIDENCE/workload.ts" compare interaction reduce 4 "$EVIDENCE/matched-interaction-reduced.json" "$BASELINE" "$COMPILER"
-bun "$EVIDENCE/workload.ts" compare decode no-preference 10 "$EVIDENCE/matched-decode.json" "$BASELINE" "$COMPILER"
-bun "$EVIDENCE/workload.ts" compare slow no-preference 2 "$EVIDENCE/matched-slow.json" "$BASELINE" "$COMPILER"
-bun "$EVIDENCE/workload.ts" compare fail reduce 2 "$EVIDENCE/matched-fail.json" "$BASELINE" "$COMPILER"
-bun "$EVIDENCE/workload.ts" compare trace no-preference 3 "$EVIDENCE/matched-trace.json" "$BASELINE" "$COMPILER"
-
-# Diagnostic builds: run once on each revision before comparing; never use them for visible timings.
-bun install --frozen-lockfile
-bun "$EVIDENCE/profile-build.ts" "$EVIDENCE/profile-$ARM"
-bun "$EVIDENCE/workload.ts" compare profile no-preference 5 "$EVIDENCE/matched-profile.json" \
-  "$EVIDENCE/profile-baseline/index.html" "$EVIDENCE/profile-compiler/index.html"
-bun "$EVIDENCE/summarize.ts" "$EVIDENCE"/matched-*.json
-
-# Verification in the pinned development environment, with the comparison browser selected.
 nix develop --no-update-lock-file --command env BUN_CHROME_PATH="$BUN_CHROME_PATH" \
-  bun --no-env-file run quality
+  bash "$H/reproduce.sh" compiler /tmp/homescreen-compiler-repeat
 ```
 
-The shared evidence directory contains the workload, compiler logger and sanitized JSON. Its fixtures use the repository's first Discovery rail, a fixed Weather response and three 24-title Explore pages with no remote artwork. It clicks Trending **This week**, loads Explore, tests Right / Left / Down / Up at 24, 48 and 72 titles, then types `abc` with 35 ms gaps. It focuses the last poster to trigger each append and delays page two, page three and search RPC responses by 100 ms. Each direction gets a 380 ms sample for the final scroll event. The workload checks the first sampled focus frame has the fully colored ring and that the previous ring is gone. User-visible timings use the uninstrumented production IPKs; the optional trace samples browser presentation feedback. The profiling build separately counts function attempts and measures React's render and commit phases.
+The harness uses the repository's first Discovery rail, a fixed Weather response and three 24-title Explore pages with no remote artwork.
+It clicks Trending **This week**, loads Explore, tests Right / Left / Down / Up at 24, 48 and 72 titles, then types `abc` with 35 ms gaps.
+It focuses the last poster to trigger each append and delays page two, page three and search RPC responses by 100 ms.
+Each direction gets a 380 ms sample for the final scroll event.
+The common workload now also samples the typed field and serializes simultaneous DevTools fixture replies.
+User-visible timings use uninstrumented production IPKs; React profiling and Chromium presentation are sampled separately.
+Builds and measurements are written to the supplied directory; the repository carries the harness and summarized results.
 
 For later integrated workloads that include #148, point both the package API setting and `HOMESCREEN_WORKLOAD_API_ORIGIN` at the same isolated `127.0.0.1` server. The workload continues to fixture RPC traffic and lets real static wallpaper requests reach that server. Its decode probe then samples the first decoded photo layer published by Home; report that separately from this ticket's explicit `Image.decode()` timing. The standalone #148 browser scenarios cover wallpaper cache, rotation and recovery.

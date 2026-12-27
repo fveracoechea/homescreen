@@ -1,9 +1,15 @@
-import { nordWallpapers } from "../../design-tokens/theme";
-import { Env } from "../../env";
+import { nordWallpapers } from "../../../design-tokens/theme";
+import { Env } from "../../../env";
 
 const wallpaperInterval = 8_000;
 
-function preparePhoto(index: number, onDecoded?: (ready: boolean) => void) {
+interface PreparePhotoInput {
+  index: number;
+  onDecoded?: (ready: boolean) => void;
+}
+
+function preparePhoto(input: PreparePhotoInput) {
+  const { index, onDecoded } = input;
   const { file } = nordWallpapers[index] ?? nordWallpapers[0];
   const url = `${Env.apiUrl}/wallpapers/${file}`;
   const image = new window.Image();
@@ -25,30 +31,38 @@ function preparePhoto(index: number, onDecoded?: (ready: boolean) => void) {
   };
 }
 
-export function startWallpaperRotation(start: number, show: (url: string) => void) {
+interface RotationInput {
+  start: number;
+  show: (url: string) => void;
+}
+
+export function startWallpaperRotation(input: RotationInput) {
   if (!Env.apiUrl && location.protocol === "file:") return;
 
-  let shown: string | undefined;
+  const { start, show } = input;
+  let showingPhoto = false;
   let candidate = (start + 1) % nordWallpapers.length;
   let first: ReturnType<typeof preparePhoto> | undefined;
   let next: ReturnType<typeof preparePhoto> | undefined;
 
   function display(url: string) {
-    shown = url;
+    showingPhoto = true;
     show(url);
   }
 
   function prepareNext() {
-    if (navigator.onLine) next ??= preparePhoto(candidate);
+    if (navigator.onLine) next ??= preparePhoto({ index: candidate });
   }
 
   function loadSelected() {
-    if (shown || !navigator.onLine || first) return;
-    const selected = preparePhoto(start, (ready) => {
-      if (first !== selected) return;
-      first = undefined;
-      if (ready && !shown) display(selected.url);
-      prepareNext();
+    if (showingPhoto || !navigator.onLine || first) return;
+    const selected = preparePhoto({
+      index: start,
+      onDecoded(ready) {
+        if (first !== selected) return;
+        first = undefined;
+        if (ready) display(selected.url);
+      },
     });
     first = selected;
   }
@@ -70,14 +84,20 @@ export function startWallpaperRotation(start: number, show: (url: string) => voi
     prepareNext();
   }
 
-  loadSelected();
+  function resume() {
+    loadSelected();
+    prepareNext();
+  }
+
+  resume();
   const timer = setInterval(rotate, wallpaperInterval);
-  window.addEventListener("online", loadSelected);
+  window.addEventListener("online", resume);
   return () => {
     clearInterval(timer);
-    window.removeEventListener("online", loadSelected);
+    window.removeEventListener("online", resume);
     first?.cancel();
     first = undefined;
     next?.cancel();
+    next = undefined;
   };
 }

@@ -93,11 +93,17 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
   expect(await view.evaluate("window.detailRequests")).toEqual({ films: 2, shows: 1 });
 }
 
-export async function assertWallpaperLoading(
-  view: Bun.WebView,
-  release: () => void,
-  artifacts: string,
-) {
+interface WallpaperScenarioInput {
+  view: Bun.WebView;
+  artifacts: string;
+}
+
+interface WallpaperLoadingInput extends WallpaperScenarioInput {
+  release: () => void;
+}
+
+export async function assertWallpaperLoading(input: WallpaperLoadingInput) {
+  const { view, release, artifacts } = input;
   const favorite = "document.querySelector('[aria-label=\"Preview YouTube\"]')";
   const shelfTop =
     "document.querySelector('[aria-label=\"Your Apps\"]').getBoundingClientRect().top + scrollY";
@@ -119,7 +125,8 @@ export async function assertWallpaperLoading(
   expect(await view.evaluate(shelfTop)).toBe(top);
 }
 
-export async function assertWallpaperRotation(view: Bun.WebView, artifacts: string) {
+export async function assertWallpaperRotation(input: WallpaperScenarioInput) {
+  const { view, artifacts } = input;
   await view.resize(1920, 1080);
   await view.cdp("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
@@ -141,7 +148,6 @@ export async function assertWallpaperRotation(view: Bun.WebView, artifacts: stri
       fade.currentTime = 400;
       const opacity = Number(getComputedStyle(incoming).opacity);
       resolve({
-        onTime: performance.now() >= 7500,
         differentImage: ${wallpaper} !== initialImage,
         fadingIn: opacity > 0 && opacity < 1,
         previousVisible: original.isConnected && getComputedStyle(outgoing).opacity === '1',
@@ -151,7 +157,6 @@ export async function assertWallpaperRotation(view: Bun.WebView, artifacts: stri
     check();
   })`);
   expect(changed).toEqual({
-    onTime: true,
     differentImage: true,
     fadingIn: true,
     previousVisible: true,

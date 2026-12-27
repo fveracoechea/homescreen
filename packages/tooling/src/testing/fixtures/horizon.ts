@@ -1,5 +1,6 @@
 import { expect } from "bun:test";
 import { mediaResponse, weatherRpcResponse } from "@homescreen/tv/testing/media-fixtures";
+import { nordWallpapers } from "../../../../../apps/tv/src/design-tokens/theme";
 import { serveMediaFixture } from "../media-server";
 import type { BrowserScenario } from "../scenario";
 
@@ -54,7 +55,13 @@ async function waitFor(view: Bun.WebView, expression: string) {
   })`);
 }
 
-async function setPhoto(view: Bun.WebView, file: string) {
+interface SetPhotoInput {
+  view: Bun.WebView;
+  file: string;
+}
+
+async function setPhoto(input: SetPhotoInput) {
+  const { view, file } = input;
   await view.evaluate(`(async () => {
     const image = new Image();
     image.src = '/wallpapers/${file}';
@@ -148,7 +155,7 @@ export const scenarios = [1920, 2560, 3840].map((width): BrowserScenario => ({
         await expectFirstTileVisible(view);
         await waitFor(view, `document.querySelector('${tile} img')?.naturalWidth > 0`);
         await waitFor(view, `document.querySelector('${wallpaper}')?.hasAttribute('data-photo')`);
-        await setPhoto(view, "6760c5a578ef62d5.webp");
+        await setPhoto({ view, file: nordWallpapers[1].file });
         const tileTop = `document.querySelector('${tile}').getBoundingClientRect().top`;
         const initialTop = await view.evaluate(tileTop);
         expect(await view.evaluate(`!document.querySelector('${hourly}')`)).toBe(true);
@@ -162,7 +169,7 @@ export const scenarios = [1920, 2560, 3840].map((width): BrowserScenario => ({
         await expectFirstTileVisible(view);
         expect(await view.evaluate(tileTop)).toBe(initialTop);
         await Bun.write(`${artifacts}/home-bright.png`, await view.screenshot());
-        await setPhoto(view, "84eae58f2896cce9.webp");
+        await setPhoto({ view, file: nordWallpapers[0].file });
         await Bun.write(`${artifacts}/home-dark.png`, await view.screenshot());
         await view.evaluate(`document.querySelector('${tile} img').src = 'data:,'`);
         await waitFor(view, `document.querySelector('${tile}').textContent === 'YouTube'`);

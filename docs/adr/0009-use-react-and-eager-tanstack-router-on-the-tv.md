@@ -30,6 +30,6 @@ Route transitions do not depend on a second script download from the packaged ap
 
 Keeping Preact with a compatibility layer would retain two renderer contracts. Lazy routes would reintroduce the suspension failures observed in the preview. Vite's default module output cannot load the packaged entry directly.
 
-Leaving the compiler disabled avoids transform and script costs but forgoes automatic memoization of eligible components and hooks. The native compiler is still experimental.
+Leaving the compiler disabled avoids transform and script costs but forgoes automatic memoization of eligible components and hooks.
 
 Related: ADR-0004 records the original fixed-file constraints. ADR-0001 requires runtime checks.

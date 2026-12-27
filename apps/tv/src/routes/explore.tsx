@@ -2,17 +2,12 @@ import {
   ExploreInput,
   genres,
   explorePages,
-  explorePageSize,
   type ExploreFilters,
-  type ExploreOutput,
 } from "@homescreen/contracts/media/main";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { Effect, Schema } from "effect";
 import { Page } from "../components/layout/layout";
 import { Discovery } from "../modules/discovery/main";
-import { Controls } from "./-explore/controls";
-import { Results } from "./-explore/results";
 
 function optional<S extends Schema.Top>(schema: S) {
   return Schema.optional(schema).pipe(Schema.catchDecoding(() => Effect.succeedSome(undefined)));
@@ -53,38 +48,10 @@ function selectPage(search: typeof searchSchema.Type) {
   return Number(search.page ?? 1);
 }
 
-function combineTitles(results: readonly UseQueryResult<typeof ExploreOutput.Type>[]) {
-  const pages = [];
-  let total: number | undefined;
-  let itemCount = 0;
-  for (const [index, { data }] of results.entries()) {
-    if (!data) break;
-    pages.push({ number: index + 1, items: data.items, offset: itemCount });
-    itemCount += data.items.length;
-    total = data.total;
-  }
-  const next = results[pages.length];
-  const retry = next?.isError && !next.isFetching ? next.refetch : undefined;
-  const end = results.length * explorePageSize;
-  const reserved = Math.max(0, Math.min(total ?? end, end) - pages.length * explorePageSize);
-  const more = !next && results.length < explorePages.length && total !== undefined && total > end;
-  return { pages, itemCount, more, reserved, retry };
-}
-
-function useTitles(filters: ExploreFilters, page: number) {
-  return useQueries({
-    queries: explorePages
-      .slice(0, page)
-      .map((number) => Discovery.queryOptions.explore({ ...filters, page: number })),
-    combine: combineTitles,
-  });
-}
-
 function Explore() {
   const filters = Route.useSearch({ select: resolve, structuralSharing: true });
   const page = Route.useSearch({ select: selectPage });
   const navigate = Route.useNavigate();
-  const { pages, itemCount, more, reserved, retry } = useTitles(filters, page);
 
   function change(patch: Partial<ExploreFilters>) {
     navigate({
@@ -113,21 +80,8 @@ function Explore() {
 
   return (
     <Page className="min-h-[85vh] pb-12 pt-[var(--space-section)]">
-      <Controls filters={filters} change={change} />
-      <Results
-        pages={pages}
-        itemCount={itemCount}
-        filters={filters}
-        reserved={reserved}
-        retry={
-          retry
-            ? () => {
-                retry().catch(() => {});
-              }
-            : undefined
-        }
-        append={more ? append : undefined}
-      />
+      <Discovery.UI.ExploreControls filters={filters} change={change} />
+      <Discovery.UI.ExploreResults filters={filters} page={page} onRequestPage={append} />
     </Page>
   );
 }

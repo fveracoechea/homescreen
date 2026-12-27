@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { nordWallpapers } from "../../design-tokens/theme";
-import { startWallpaperRotation } from "./wallpaper-rotation";
+import { nordWallpapers } from "../../../design-tokens/theme";
+import { startWallpaperRotation } from "./rotation";
 
 interface WallpaperLayer {
   url: string;
@@ -29,12 +29,15 @@ export function HomeWallpaper() {
 
   useEffect(
     function loadWallpapers() {
-      return startWallpaperRotation(start, (url) => {
-        setFrame((frame) =>
-          frame.current.url === url
-            ? frame
-            : { current: { url, photo: true }, previous: frame.current },
-        );
+      return startWallpaperRotation({
+        start,
+        show(url) {
+          setFrame((frame) =>
+            frame.current.url === url
+              ? frame
+              : { current: { url, photo: true }, previous: frame.current },
+          );
+        },
       });
     },
     [start],
