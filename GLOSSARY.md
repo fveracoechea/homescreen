@@ -7,6 +7,9 @@ Homescreen is a TV app for choosing what to watch and opening apps and inputs.
 **Home**:
 The main screen inside Homescreen.
 
+**Wallpaper**:
+A photo shown behind the greeting, clock, and weather on **Home**.
+
 **Default Home**:
 The app the TV opens when someone presses the Home button on the remote.
 
