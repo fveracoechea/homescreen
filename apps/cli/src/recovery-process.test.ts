@@ -160,18 +160,20 @@ test("the conservative privacy profile previews native settings and restores fir
     );
     const status = await run(["status"]);
     expect(status.exit).toBe(0);
-    expect(JSON.parse(status.out)).toEqual(
-      expect.objectContaining({
-        operations: expect.arrayContaining([
-          expect.objectContaining({
-            setting: "privacy.promotions",
-            status: "drift",
-            current: true,
-            desired: false,
-          }),
-        ]),
-      }),
-    );
+    expect(JSON.parse(status.out)).toMatchObject({
+      operations: [
+        { setting: "privacy.promotions", status: "drift", current: true, desired: false },
+        { status: "compliant" },
+        { status: "compliant" },
+        { status: "compliant" },
+        { status: "unsupported" },
+        { status: "compliant" },
+        { status: "unknown" },
+        { status: "compliant" },
+        { status: "compliant" },
+        { status: "unsupported" },
+      ],
+    });
     expect((await run(["plan"], flags)).exit).toBe(0);
     expect((await run(["apply"], flags)).exit).toBe(0);
     const preview = await run(["restore"], ["--dry-run"]);
