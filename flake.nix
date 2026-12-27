@@ -2,7 +2,7 @@
   description = "Homescreen server and LG webOS TV packages";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   outputs =
-    { nixpkgs, ... }:
+    { self, nixpkgs, ... }:
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs {
@@ -12,6 +12,17 @@
       builds = import ./nix/packages.nix { inherit pkgs; };
     in
     {
+      nixosModules.default = self.nixosModules.homescreen;
+      nixosModules.homescreen = import ./nix/homescreen.nix self;
+      checks.${system} = {
+        nixos-module = import ./nix/tests/module-eval.nix {
+          inherit nixpkgs pkgs;
+          homescreen = self;
+        };
+        nixos-service = pkgs.testers.runNixOSTest (
+          import ./nix/tests/media-service.nix { inherit (self.nixosModules) homescreen; }
+        );
+      };
       packages.${system} = {
         inherit (builds) app-server tv-ipk;
         default = builds.app-server;
