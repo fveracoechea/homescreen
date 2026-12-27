@@ -92,8 +92,10 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await view.evaluate(
       "document.addEventListener('homescreen:launch',()=>{throw new Error('Unexpected launch dispatch')})",
     );
-    await click(view, "#add-apps");
+    await waitFor(view, "document.activeElement.dataset.navId==='settings-pinned-apps'");
+    await view.press("ArrowRight");
     expect(await view.evaluate("document.activeElement.id")).toBe("add-apps");
+    await view.press("Enter");
     await view.press("ArrowDown");
     expect(await view.evaluate("document.activeElement.id")).toBe("app-search");
     await view.type("net");
@@ -160,8 +162,8 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await click(view, '[aria-label="Show Twitch"]');
     await focus(view, "Hide Twitch");
     expect(await view.evaluate(available)).toContain("Twitch");
-    await click(view, '[data-nav-id="settings-credits"]');
-    await waitFor(view, `document.querySelector('[aria-label="Credits page"]')!==null`);
+    await click(view, "[data-nav-id=settings-tv]");
+    await waitFor(view, "document.querySelector('#default-home-heading')");
     await view.evaluate("history.back()");
     await waitFor(view, "document.querySelector('#add-apps')!==null");
     expect(await view.evaluate(names)).toEqual(["Netflix", "Aurora"]);
@@ -263,8 +265,8 @@ async function recovery(view: Bun.WebView, artifacts: string) {
   expect(await view.evaluate("document.querySelector('output').textContent")).toContain(
     "not saved",
   );
-  await click(view, '[data-nav-id="settings-credits"]');
-  await waitFor(view, `document.querySelector('[aria-label="Credits page"]')!==null`);
+  await click(view, "[data-nav-id=settings-tv]");
+  await waitFor(view, "document.querySelector('#default-home-heading')");
   await view.evaluate("history.back()");
   await waitFor(view, "document.querySelector('#add-apps')!==null");
   expect(await view.evaluate(names)).toEqual(["Netflix"]);
