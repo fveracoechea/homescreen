@@ -74,7 +74,7 @@ The direct terms page returned `403`; the search-indexed text of TMDB's own page
 [show]: ../../apps/server/src/modules/media-catalog/main.ts#L27-L51
 [client]: ../../apps/server/src/modules/tmdb/main.ts#L5-L13
 [hono]: ../../apps/server/src/main.ts#L19-L25
-[server-policy]: ../../README.md#L150-L156
+[server-policy]: ../../LLMS.md#media-contracts-and-assets
 [highlight]: ../../apps/tv/src/modules/discovery/ui/home.tsx#L103-L125
 [queries]: ../../apps/tv/src/modules/media-catalog/main.ts#L44-L113
 [tests]: ../../apps/server/src/main.test.ts#L373-L399

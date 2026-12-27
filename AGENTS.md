@@ -1,4 +1,5 @@
 - Read [CODE_STYLE.md](CODE_STYLE.md) before writing or reviewing code.
+- TV runtime, media contracts, packaging, or TV management: Read the relevant section of [LLMS.md](LLMS.md).
 - Use Operator workflows for code reviews; discover commands with `operator --help`.
 - Follow the [verification steps](CODE_STYLE.md#verification) before handing back changes.
 - Find and load matching [Intent skills](CODE_STYLE.md#upstream-references) before substantial edits.
