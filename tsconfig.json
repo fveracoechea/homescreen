@@ -8,6 +8,7 @@
     { "path": "./apps/tv/tsconfig.json" },
     { "path": "./apps/tv/tsconfig.tests.json" },
     { "path": "./apps/server/tsconfig.json" },
+    { "path": "./apps/cli/tsconfig.json" },
     { "path": "./tsconfig.tv.json" }
   ]
 }
