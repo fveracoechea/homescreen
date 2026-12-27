@@ -26,6 +26,147 @@ async function waitFor(view: Bun.WebView, condition: string) {
 }
 
 const point = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Number, y: Schema.Number }));
+const tiles = `document.querySelectorAll('#explore-results a')`;
+const longTitle = "An unusually long title that wraps onto multiple lines";
+
+interface CheckAppendInput {
+  view: Bun.WebView;
+  loaded: number;
+  gate: ReturnType<typeof pageGate>;
+}
+
+async function checkAppend(input: CheckAppendInput) {
+  const { view, loaded, gate } = input;
+  const selected = `${tiles}[23]`;
+  const busy = `document.querySelector('[aria-label="Loading titles"]')`;
+  const layout = `Array.from(document.querySelectorAll('#explore-results li'), tile=>[tile.offsetTop,tile.offsetHeight])`;
+  const boundary = `${layout}.slice(0,${loaded + 1}).map(([top,height],index)=>index===${loaded}?[top]:[top,height])`;
+  if (loaded === 24) {
+    await view.evaluate(`(() => {
+      ${selected}.focus();
+      ${tiles}[18].scrollIntoView({block:'center'});
+    })()`);
+  } else {
+    await view.evaluate(`${tiles}[47].scrollIntoView()`);
+  }
+  await waitFor(view, busy);
+  const reserved = await view.evaluate(layout);
+  const beforeAppend = await view.evaluate(boundary);
+  expect(await view.evaluate(`${layout}.length`)).toBe(loaded + 24);
+  expect(await view.evaluate(`${selected}===document.activeElement`)).toBe(true);
+  if (loaded === 24) {
+    await view.press("ArrowLeft");
+    await waitFor(view, `${tiles}[22]===document.activeElement`);
+    await view.press("ArrowRight");
+    await waitFor(view, `${selected}===document.activeElement`);
+  }
+
+  gate.failure.resolve();
+  await waitFor(view, `document.body.innerText.includes('Titles unavailable')`);
+  expect(await view.evaluate(`${tiles}.length`)).toBe(loaded);
+  expect(await view.evaluate(layout)).toEqual(reserved);
+  expect(await view.evaluate(`${selected}===document.activeElement`)).toBe(true);
+  await view.scrollTo("[data-nav-id=explore-recovery]");
+  await view.click("[data-nav-id=explore-recovery]");
+  await waitFor(view, busy);
+  expect(await view.evaluate(`${selected}===document.activeElement`)).toBe(true);
+  expect(await view.evaluate(layout)).toEqual(reserved);
+  gate.retry.resolve();
+  await waitFor(view, `${tiles}.length===${loaded + 24}`);
+  expect(await view.evaluate(boundary)).toEqual(beforeAppend);
+  expect(await view.evaluate(`${selected}===document.activeElement`)).toBe(true);
+
+  expect(
+    await view.evaluate(`Array.from(${tiles}, tile=>tile.querySelector('h3').textContent)`),
+  ).toEqual(
+    Array.from({ length: loaded + 24 }, (_, index) => (index === 1 ? longTitle : `Title ${index}`)),
+  );
+}
+
+function pageGate() {
+  return { failure: Promise.withResolvers<void>(), retry: Promise.withResolvers<void>() };
+}
+
+interface CheckDetailBackInput {
+  view: Bun.WebView;
+  detail: "#film-title" | "#show-title";
+}
+
+async function checkDetailBack(input: CheckDetailBackInput) {
+  const { view, detail } = input;
+  const last = `${tiles}[71]`;
+  await view.evaluate(`${last}.focus()`);
+  const top = await view.evaluate("scrollY");
+  expect(top).toBeGreaterThan(0);
+  const route = await view.evaluate("location.search");
+  await view.press("Enter");
+  await waitFor(view, `document.querySelector('${detail}')`);
+  if (detail === "#film-title") await view.evaluate("history.back()");
+  else await view.click("[data-nav-id=detail-back]");
+  await waitFor(view, `${last}===document.activeElement && ${tiles}.length===72`);
+  expect(await view.evaluate("scrollY")).toBe(top);
+  expect(await view.evaluate("location.search")).toBe(route);
+}
+
+async function checkDirectionalFocus(view: Bun.WebView) {
+  await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+  await view.press("Tab");
+  await view.evaluate(`(() => {
+    const [first, second, hidden, disabled, removed, original] =
+      document.querySelectorAll('#explore-results a');
+    const removedTile = removed.parentElement;
+    const replacement = original.cloneNode(true);
+    replacement.dataset.navId = 'replacement-poster';
+    first.focus({ preventScroll: true });
+    second.addEventListener('focus', () => {
+      hidden.parentElement.style.display = 'none';
+      disabled.setAttribute('aria-disabled', 'true');
+      removed.replaceWith(document.createComment('removed poster'));
+      original.replaceWith(replacement);
+    }, { once: true });
+    window.restorePosters = () => {
+      hidden.parentElement.style.removeProperty('display');
+      disabled.removeAttribute('aria-disabled');
+      removedTile.replaceChildren(removed);
+      replacement.replaceWith(original);
+      delete window.restorePosters;
+    };
+    delete window.firstFocusFrame;
+    second.addEventListener('focus', () => requestAnimationFrame(() => {
+      const ring = getComputedStyle(second);
+      const margin = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
+      const bounds = second.getBoundingClientRect();
+      window.firstFocusFrame = {
+        focused: document.activeElement === second,
+        visible: ring.outlineColor === 'rgb(136, 192, 208)' && ring.outlineStyle === 'solid',
+        cleared: getComputedStyle(first).outlineColor === 'rgba(0, 0, 0, 0)',
+        unclipped: bounds.left >= margin && bounds.right + margin <= innerWidth &&
+          bounds.top >= margin && bounds.bottom + margin <= innerHeight,
+      };
+    }), { once: true });
+  })()`);
+  const arrow = { key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 };
+  try {
+    await view.cdp("Input.dispatchKeyEvent", { ...arrow, type: "keyDown", autoRepeat: false });
+    await waitFor(view, "window.firstFocusFrame !== undefined");
+    expect(await view.evaluate("window.firstFocusFrame")).toEqual({
+      focused: true,
+      visible: true,
+      cleared: true,
+      unclipped: true,
+    });
+    await view.cdp("Input.dispatchKeyEvent", { ...arrow, type: "keyDown", autoRepeat: true });
+    await view.cdp("Input.dispatchKeyEvent", { ...arrow, type: "keyUp" });
+    expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("replacement-poster");
+    await view.evaluate("new Promise(resolve => setTimeout(resolve, 300))");
+    expect(await view.evaluate("document.activeElement.dataset.navId")).toBe("replacement-poster");
+    await view.press("ArrowDown");
+    expect(await view.evaluate("document.activeElement.dataset.navRow")).toBe("posters-1");
+    expect(await view.evaluate("document.activeElement.dataset.navAction")).toBe("5");
+  } finally {
+    await view.evaluate("window.restorePosters()");
+  }
+}
 
 async function posterStates(view: Bun.WebView, selector: string) {
   const target = `document.querySelector(${JSON.stringify(selector)})`;
@@ -121,7 +262,8 @@ export const scenarios = [
     async setup({ fileUrl, artifacts }) {
       const pages: number[] = [];
       const initial = Promise.withResolvers<void>();
-      const nextPage = Promise.withResolvers<void>();
+      const second = pageGate();
+      const third = pageGate();
       const delayed = Promise.withResolvers<void>();
       const started = Promise.withResolvers<void>();
       const server = serveMediaFixture({
@@ -135,7 +277,14 @@ export const scenarios = [
           } = rpc.value;
           if (!query && kind === "movie") pages.push(page);
           await initial.promise;
-          if (page === 2) await nextPage.promise;
+          const gate = page === 2 ? second : page === 3 ? third : undefined;
+          if (gate && !query && kind === "movie") {
+            if (pages.filter((number) => number === page).length === 1) {
+              await gate.failure.promise;
+              return new Response(null, { status: 503 });
+            }
+            await gate.retry.promise;
+          }
           if (query === "old") {
             started.resolve();
             await delayed.promise;
@@ -145,12 +294,9 @@ export const scenarios = [
           const items = Array.from({ length: total ? 24 : 0 }, (_, i) => {
             const index = (page - 1) * 24 + i;
             return {
-              id: 693134 + index - 71,
+              id: (kind === "movie" ? 693134 : 84773) + index - 71,
               kind,
-              title:
-                !query && index === 1
-                  ? "An unusually long title that wraps onto multiple lines"
-                  : `${query || "Title"} ${index}`,
+              title: !query && index === 1 ? longTitle : `${query || "Title"} ${index}`,
               poster: null,
               artwork: null,
               overview: "",
@@ -179,12 +325,14 @@ export const scenarios = [
         ...server,
         async stop() {
           initial.resolve();
-          nextPage.resolve();
+          for (const gate of [second, third]) {
+            gate.failure.resolve();
+            gate.retry.resolve();
+          }
           delayed.resolve();
           await server.stop();
         },
         async run(view) {
-          const tiles = `document.querySelectorAll('#explore-results a')`;
           await waitFor(view, "document.querySelector('[data-nav-id=trending-movie-693134]')");
           const home = await posterStates(view, "[data-nav-id=trending-movie-693134]");
           await view.evaluate("document.querySelector('[data-nav-id=screen-tabs]').focus()");
@@ -227,32 +375,20 @@ export const scenarios = [
           await view.click("[data-nav-id=title-search]", { timeout: 2000 });
           await view.press("Enter");
           await waitFor(view, `${tiles}[0]===document.activeElement`);
-          await view.evaluate(`${tiles}[23].focus()`);
-          await waitFor(
-            view,
-            `document.querySelectorAll('#explore-results li[aria-hidden=true]').length===24`,
-          );
-          const layout = `Array.from(document.querySelectorAll('#explore-results li')).slice(0,25)
-             .map((tile,index)=>index===24?[tile.offsetTop]:[tile.offsetTop,tile.offsetHeight])`;
-          const reserved = await view.evaluate(layout);
-          expect(await view.evaluate(`${tiles}[23]===document.activeElement`)).toBe(true);
-          nextPage.resolve();
-          await waitFor(view, `${tiles}.length===48`);
-          expect(await view.evaluate(layout)).toEqual(reserved);
-          expect(await view.evaluate(`${tiles}[23]===document.activeElement`)).toBe(true);
-          await view.evaluate(`${tiles}[47].scrollIntoView()`);
-          await waitFor(view, `${tiles}.length===72`);
-          await view.evaluate(`${tiles}[71].focus()`);
-          const top = await view.evaluate("scrollY");
-          await view.press("Enter");
-          await waitFor(view, "document.querySelector('#film-title')");
-          await view.evaluate("history.back()");
-          await waitFor(view, `${tiles}[71]===document.activeElement`);
-          expect(await view.evaluate("scrollY")).toBe(top);
-          expect(pages).toEqual([1, 2, 3]);
+          await checkAppend({ view, loaded: 24, gate: second });
+          await checkAppend({ view, loaded: 48, gate: third });
+          for (const motion of ["no-preference", "reduce"]) {
+            await view.cdp("Emulation.setEmulatedMedia", {
+              features: [{ name: "prefers-reduced-motion", value: motion }],
+            });
+            await checkDirectionalFocus(view);
+          }
+          await checkDetailBack({ view, detail: "#film-title" });
+          expect(pages).toEqual([1, 2, 2, 3, 3]);
           await view.reload();
           await waitFor(view, `${tiles}.length===72`);
           await checkFilters(view);
+          await view.click("[data-nav-id=title-search]");
           await view.type("old");
           await started.promise;
           await view.type("er");
@@ -270,10 +406,46 @@ export const scenarios = [
             `${tiles}[0]?.textContent.includes('older 0') && ${tiles}.length===24`,
           );
           expect(await view.evaluate("document.querySelector('input').value")).toBe("older");
+          await view.scrollTo("[data-nav-id=title-search]");
+          await view.click("[data-nav-id=title-search]");
+          await view.press("End");
+          await view.press("ArrowLeft");
+          expect(await view.evaluate("document.activeElement.selectionStart")).toBe(4);
+          await view.press("ArrowDown");
+          expect(await view.evaluate("document.activeElement.dataset.navRow")).toBe("genres");
           await view.evaluate(`${tiles}[23].focus()`);
           await waitFor(
             view,
             `${tiles}.length===48 && ${tiles}[47].textContent.includes('older 47')`,
+          );
+          await view.evaluate(`(() => {
+            const link = document.createElement('a');
+            const url = new URL(location.href);
+            url.searchParams.set('route', '/explore?query=other');
+            link.href = url.href;
+            document.body.append(link);
+            link.click();
+            link.remove();
+          })()`);
+          const input = "document.querySelector('[data-nav-id=title-search]')";
+          await waitFor(view, `${tiles}[0]?.textContent.includes('other 0')`);
+          expect(await view.evaluate(`${input}.value`)).toBe("other");
+          await view.evaluate("history.back()");
+          await waitFor(
+            view,
+            `${tiles}.length===48 && ${tiles}[47].textContent.includes('older 47')`,
+          );
+          expect(await view.evaluate(`${input}.value`)).toBe("older");
+          await view.evaluate(`${tiles}[47].scrollIntoView()`);
+          await waitFor(view, `${tiles}.length===72`);
+          await checkDetailBack({ view, detail: "#show-title" });
+          await waitFor(
+            view,
+            `document.querySelector('#kind-tab-tv[aria-selected=true]') &&
+              document.querySelector('#sort-tab-rating[aria-selected=true]') &&
+              document.querySelector('[data-nav-id=genre-18][aria-pressed=true]') &&
+              ${input}.value==='older' &&
+              ${tiles}[71].textContent.includes('older 71')`,
           );
         },
       };

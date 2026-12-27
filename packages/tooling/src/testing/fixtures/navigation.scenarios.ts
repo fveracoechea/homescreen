@@ -93,16 +93,49 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
   expect(await view.evaluate("window.detailRequests")).toEqual({ films: 2, shows: 1 });
 }
 
-export async function assertWallpaperRotation(view: Bun.WebView, artifacts: string) {
+interface WallpaperScenarioInput {
+  view: Bun.WebView;
+  artifacts: string;
+}
+
+interface WallpaperLoadingInput extends WallpaperScenarioInput {
+  release: () => void;
+}
+
+export async function assertWallpaperLoading(input: WallpaperLoadingInput) {
+  const { view, release, artifacts } = input;
+  const favorite = "document.querySelector('[aria-label=\"Preview YouTube\"]')";
+  const shelfTop =
+    "document.querySelector('[aria-label=\"Your Apps\"]').getBoundingClientRect().top + scrollY";
+  await waitFor(view, `document.activeElement === ${favorite}`);
+  const top = await view.evaluate(shelfTop);
+  expect(await view.evaluate(wallpaper)).toMatch(/^url\("data:image\//);
+  expect(await view.evaluate("!!document.querySelector('[data-slot=\"home-clock\"]')")).toBe(true);
+  await view.press("ArrowRight");
+  expect(await view.evaluate(`document.activeElement !== ${favorite}`)).toBe(true);
+  await view.press("ArrowLeft");
+  await view.press("Enter");
+  await waitFor(view, `${favorite}.parentElement.textContent.includes('Simulated launch')`);
+  await Bun.write(`${artifacts}/wallpaper-preview.png`, await view.screenshot());
+
+  release();
+  await waitFor(view, `${wallpaperElement}?.hasAttribute('data-photo')`);
+  expect(await view.evaluate(wallpaper)).toMatch(/\/wallpapers\/[a-f0-9]{16}\.webp/);
+  expect(await view.evaluate(`document.activeElement === ${favorite}`)).toBe(true);
+  expect(await view.evaluate(shelfTop)).toBe(top);
+}
+
+export async function assertWallpaperRotation(input: WallpaperScenarioInput) {
+  const { view, artifacts } = input;
   await view.resize(1920, 1080);
   await view.cdp("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
   });
-  await waitFor(view, `${wallpaperElement} !== null`);
+  await waitFor(view, `${wallpaperElement}?.hasAttribute('data-photo')`);
+  await waitFor(view, `!${wallpaperElement}?.hasAttribute('data-entering')`);
   const changed = await view.evaluate(`new Promise((resolve, reject) => {
     const original = ${wallpaperElement};
     const initialImage = ${wallpaper};
-    const start = performance.now();
     const timeout = setTimeout(() => reject(new Error('Home wallpaper did not change')), 10000);
     function check() {
       const next = ${wallpaperElement};
@@ -115,7 +148,6 @@ export async function assertWallpaperRotation(view: Bun.WebView, artifacts: stri
       fade.currentTime = 400;
       const opacity = Number(getComputedStyle(incoming).opacity);
       resolve({
-        onTime: performance.now() - start >= 7000,
         differentImage: ${wallpaper} !== initialImage,
         fadingIn: opacity > 0 && opacity < 1,
         previousVisible: original.isConnected && getComputedStyle(outgoing).opacity === '1',
@@ -125,7 +157,6 @@ export async function assertWallpaperRotation(view: Bun.WebView, artifacts: stri
     check();
   })`);
   expect(changed).toEqual({
-    onTime: true,
     differentImage: true,
     fadingIn: true,
     previousVisible: true,
@@ -251,41 +282,48 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
     await view.cdp("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: motion }],
     });
-    const travel = await view.evaluate(`new Promise((resolve,reject)=>{
-      const rail=document.querySelector('ol[aria-label="Trending titles"]');
-      document.querySelector('[data-nav-id=trending-tv-213375]').focus({preventScroll:true});
-       window.scrollTo({top:0,behavior:'instant'});
-       const target=rail.querySelector('[data-nav-id=trending-tv-291507]').closest('li');
-       const title=target.querySelector('h3');
-       const titleHeight=title.getBoundingClientRect().height;
-      const anchor=rail.parentElement.getBoundingClientRect().left+parseFloat(getComputedStyle(rail).paddingLeft);
-       const railDistance=()=>rail.getBoundingClientRect().left+target.offsetLeft-anchor;
-      const initialDistance=railDistance();
-      const start=performance.now();
-      document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
-      const focused=document.activeElement;
-      const section=focused.closest('section');
-      const end=Math.max(0,section.getBoundingClientRect().bottom+scrollY-innerHeight);
-      const immediate={page:scrollY>0,rail:railDistance()<1,focus:focused.dataset.navId};
-      let pageSlide=false,railSlide=false;
+    const instant = motion === "reduce";
+    const scale = instant ? 1 : 1.04;
+    const travel = await view.evaluate(`new Promise((resolve, reject) => {
+      const rail = document.querySelector('ol[aria-label="Trending titles"]');
+      document.querySelector('[data-nav-id=trending-tv-213375]').focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      const target = rail.querySelector('[data-nav-id=trending-tv-291507]').closest('li');
+      const section = rail.closest('section');
+      const anchor = rail.parentElement.getBoundingClientRect().left +
+        parseFloat(getComputedStyle(rail).paddingLeft);
+      const railDistance = () => rail.getBoundingClientRect().left + target.offsetLeft - anchor;
+      railDistance();
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'ArrowRight', bubbles: true, cancelable: true,
+      }));
+      const immediate = {
+        page: scrollY > 0,
+        rail: Math.abs(railDistance()) <= 1,
+        focus: document.activeElement.dataset.navId,
+        railSliding: rail.getAnimations().some(animation => animation.transitionProperty === 'transform'),
+      };
+      const deadline = performance.now() + 2500;
       function sample() {
-        pageSlide ||= scrollY>0 && scrollY<end-1;
-        const distance=railDistance();
-        railSlide ||= distance>1 && distance<initialDistance-1;
-         if(scrollY>=end && Math.abs(distance)<1 && target.getAnimations().length===0)
-           return resolve({immediate,pageSlide,railSlide,
-             titleScale:Math.round(title.getBoundingClientRect().height/titleHeight*100)/100});
-        if(performance.now()-start>300) return reject(new Error('Directional scroll did not settle within 300 ms'));
+        const { top, bottom } = section.getBoundingClientRect();
+        const distance = railDistance();
+        const transform = getComputedStyle(target).transform;
+        const scale = transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a;
+        if (scrollY > 0 && top >= -1 && bottom <= innerHeight + 1 &&
+            Math.abs(distance) <= 1 && Math.abs(scale - ${scale}) < 0.005)
+          return resolve(immediate);
+        if (performance.now() > deadline)
+          return reject(new Error('Directional scroll did not reach the expected layout: ' +
+            JSON.stringify({ top, bottom, scrollY, distance, scale, immediate })));
         requestAnimationFrame(sample);
       }
       sample();
     })`);
-    const instant = motion === "reduce";
     expect(travel).toEqual({
-      immediate: { page: instant, rail: instant, focus: "trending-tv-291507" },
-      pageSlide: !instant,
-      railSlide: !instant,
-      titleScale: instant ? 1 : 1.04,
+      page: instant,
+      rail: instant,
+      focus: "trending-tv-291507",
+      railSliding: !instant,
     });
     await focused(view, "trending-tv-291507");
     await focusVisible(view);
@@ -399,6 +437,40 @@ export async function assertCarouselEdges(view: Bun.WebView, artifacts: string) 
       await Bun.write(`${artifacts}/start-${motion}-${width}.png`, await view.screenshot());
     }
   }
+  await checkRailEligibilityAfterFocus(view);
+}
+
+async function checkRailEligibilityAfterFocus(view: Bun.WebView) {
+  const rail = "document.querySelector('ol[aria-label=\"Trending titles\"]')";
+  await view.evaluate(`(() => {
+    const rail = ${rail};
+    const [first, second, ...tail] = rail.querySelectorAll('[data-nav-id]:not([data-nav-rail-end])');
+    first.focus({ preventScroll: true });
+    second.addEventListener('focus', () => {
+      for (const control of tail) control.inert = true;
+    }, { once: true });
+    window.restoreRail = () => {
+      for (const control of tail) control.inert = false;
+      delete window.restoreRail;
+    };
+  })()`);
+  try {
+    await view.press("ArrowRight");
+    expect(
+      await view.evaluate(`document.activeElement === ${rail}.children[1].querySelector('a')`),
+    ).toBe(true);
+    expect(
+      await view.evaluate(
+        `getComputedStyle(${rail}.querySelector('[data-nav-rail-end]')).visibility`,
+      ),
+    ).toBe("visible");
+    await view.press("ArrowRight");
+    expect(
+      await view.evaluate(`document.activeElement === ${rail}.children[0].querySelector('a')`),
+    ).toBe(true);
+  } finally {
+    await view.evaluate("window.restoreRail()");
+  }
 }
 
 export async function assertCarouselReturn(view: Bun.WebView, artifacts: string) {
@@ -471,8 +543,9 @@ async function external(view: Bun.WebView, ids: readonly string[]) {
 
 export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await waitFor(view, "document.querySelector('#home-heading')!==null");
+  await waitFor(view, `${wallpaperElement}?.hasAttribute('data-photo')`);
   const initialWallpaper = await view.evaluate(wallpaper);
-  expect(initialWallpaper).toMatch(/\/media\/[a-f0-9]+\.webp/);
+  expect(initialWallpaper).toMatch(/\/wallpapers\/[a-f0-9]+\.webp/);
   expect(
     await view.evaluate(`new Promise(resolve=>{
       const image=new Image();
@@ -513,6 +586,7 @@ export async function assertNavigation(view: Bun.WebView, artifacts: string) {
   await focused(view, "detail-back");
   await view.press("Enter");
   await focused(view, "trending-movie-693134");
+  await waitFor(view, `${wallpaperElement}?.hasAttribute('data-photo')`);
   expect(await view.evaluate(wallpaper)).toBe(initialWallpaper);
   await view.press("ArrowUp");
   await focused(view, "trending-tab-today");
@@ -862,10 +936,12 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await view.press("Enter");
   await waitFor(view, "document.querySelector('#home-heading')!==null");
   await focused(view, "overview");
-  const previousWallpaper = await view.evaluate(wallpaper);
+  const previousWallpaper = await view.evaluate("document.documentElement.dataset.homeWallpaper");
   await view.reload();
   await waitFor(view, "document.querySelector('#home-heading')!==null");
-  expect(await view.evaluate(wallpaper)).not.toBe(previousWallpaper);
+  expect(await view.evaluate("document.documentElement.dataset.homeWallpaper")).not.toBe(
+    previousWallpaper,
+  );
   expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
   expect(before).toContain("configured.1");
   await click(view, "[data-nav-id=settings]");

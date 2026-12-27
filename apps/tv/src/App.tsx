@@ -17,6 +17,7 @@ import { tv } from "tailwind-variants";
 import { Launcher } from "./modules/launcher/main";
 import { Navigation } from "./modules/navigation/main";
 import { browserOwnsClick, routeHref } from "./lib/file-history";
+import type { DetailSearch } from "./routes/-detail";
 
 const shell = tv({
   slots: {
@@ -43,12 +44,25 @@ function selectCommittedLocation(state: RouterState) {
   return state.resolvedLocation ?? state.location;
 }
 
+function selectActiveTabHref(state: RouterState) {
+  const committed = selectCommittedLocation(state);
+  if (committed.pathname === "/") return `/${committed.searchStr}`;
+  if (committed.pathname === "/explore") return committed.href;
+}
+
 function activateTab(tab: HTMLAnchorElement | undefined | null) {
   tab?.focus({ preventScroll: true });
   tab?.click();
 }
 
-function adjacentTab(list: HTMLElement, target: EventTarget, step: number) {
+interface AdjacentTabInput {
+  list: HTMLElement;
+  target: EventTarget;
+  step: number;
+}
+
+function adjacentTab(input: AdjacentTabInput) {
+  const { list, target, step } = input;
   const tabs = Array.from(list.querySelectorAll<HTMLAnchorElement>("a"));
   const index = tabs.findIndex((tab) =>
     target === list ? tab.getAttribute("aria-current") === "page" : tab === target,
@@ -76,15 +90,15 @@ function moveScreenFocus(event: KeyboardEvent<HTMLElement>) {
   if (key !== "ArrowLeft" && key !== "ArrowRight") return;
 
   event.preventDefault();
-  activateTab(adjacentTab(list, target, key === "ArrowLeft" ? -1 : 1));
+  activateTab(adjacentTab({ list, target, step: key === "ArrowLeft" ? -1 : 1 }));
 }
 
-interface DetailBackProps {
-  returnTo: string | undefined;
+function selectReturnTo(search: DetailSearch) {
+  return search.returnTo;
 }
 
-function DetailBack(props: DetailBackProps) {
-  const { returnTo } = props;
+function DetailBack() {
+  const returnTo = useSearch({ strict: false, select: selectReturnTo });
   const { history } = useRouter();
   return (
     <ButtonLink
@@ -107,20 +121,86 @@ function DetailBack(props: DetailBackProps) {
   );
 }
 
+interface ScreenTabsProps {
+  path: string;
+}
+
+function ScreenTabs(props: ScreenTabsProps) {
+  const { path } = props;
+  const activeHref = useRouterState({ select: selectActiveTabHref });
+  const home = path === "/";
+  const settings = path === "/settings";
+  const explore = path === "/explore";
+  return (
+    <nav aria-label="Screens">
+      <div
+        role="toolbar"
+        aria-label="Screen tabs"
+        data-slot={screenTabs}
+        data-nav-id={screenTabs}
+        data-nav-row="shell"
+        data-nav-shell=""
+        data-nav-fallback="shell"
+        tabIndex={0}
+        className={screenNav.group()}
+        onKeyDown={moveScreenFocus}
+        onClick={(event) => {
+          const list = event.currentTarget;
+          if (event.target === list) activateTab(adjacentTab({ list, target: list, step: 0 }));
+        }}
+      >
+        <a
+          href={routeHref((home && activeHref) || "/")}
+          data-nav-id="overview"
+          className={screenNav.item({ selected: home, class: screenLink })}
+          aria-current={home ? "page" : undefined}
+          tabIndex={-1}
+        >
+          <Icon name="home" className="size-5" /> Home
+        </a>
+        <a
+          href={routeHref((explore && activeHref) || "/explore")}
+          data-nav-id="explore"
+          className={screenNav.item({ selected: explore, class: screenLink })}
+          aria-current={explore ? "page" : undefined}
+          tabIndex={-1}
+        >
+          <Compass className="size-5" aria-hidden="true" /> Explore
+        </a>
+        <a
+          href={routeHref("/settings")}
+          data-nav-id="settings"
+          className={screenNav.item({ selected: settings, class: screenLink })}
+          aria-current={settings ? "page" : undefined}
+          tabIndex={-1}
+        >
+          <Icon name="settings" className="size-5" /> Settings
+        </a>
+      </div>
+    </nav>
+  );
+}
+
 export function App() {
   const isHistoryTraversal = useRouteContext({
     from: "__root__",
     select: selectTraversal,
   });
-  const committed = useRouterState({ select: selectCommittedLocation });
-  const path = committed.pathname;
-  const historyTraversal = isHistoryTraversal(committed.state);
-  const { returnTo } = useSearch({ strict: false });
+
+  function selectShellRoute(state: RouterState) {
+    const committed = selectCommittedLocation(state);
+    return {
+      path: committed.pathname,
+      historyTraversal: isHistoryTraversal(committed.state),
+    };
+  }
+
+  const { path, historyTraversal } = useRouterState({
+    select: selectShellRoute,
+    structuralSharing: true,
+  });
   const mediaDetails = path.startsWith("/movies/") || path.startsWith("/tv/");
   const home = path === "/";
-  const settings = path === "/settings";
-  const explore = path === "/explore";
-  const homeRoute = home ? `/${committed.searchStr}` : "/";
   const entryFocus = home ? homeEntryFocus : mediaDetails ? detailBack : undefined;
 
   return (
@@ -130,56 +210,7 @@ export function App() {
           data-slot="screen-header"
           className={classes.header({ class: mediaDetails ? "justify-start" : "justify-center" })}
         >
-          {mediaDetails ? (
-            <DetailBack returnTo={returnTo} />
-          ) : (
-            <nav aria-label="Screens">
-              <div
-                role="toolbar"
-                aria-label="Screen tabs"
-                data-slot={screenTabs}
-                data-nav-id={screenTabs}
-                data-nav-row="shell"
-                data-nav-shell=""
-                data-nav-fallback="shell"
-                tabIndex={0}
-                className={screenNav.group()}
-                onKeyDown={moveScreenFocus}
-                onClick={(event) => {
-                  const list = event.currentTarget;
-                  if (event.target === list) activateTab(adjacentTab(list, list, 0));
-                }}
-              >
-                <a
-                  href={routeHref(homeRoute)}
-                  data-nav-id="overview"
-                  className={screenNav.item({ selected: home, class: screenLink })}
-                  aria-current={home ? "page" : undefined}
-                  tabIndex={-1}
-                >
-                  <Icon name="home" className="size-5" /> Home
-                </a>
-                <a
-                  href={routeHref(explore ? committed.href : "/explore")}
-                  data-nav-id="explore"
-                  className={screenNav.item({ selected: explore, class: screenLink })}
-                  aria-current={explore ? "page" : undefined}
-                  tabIndex={-1}
-                >
-                  <Compass className="size-5" aria-hidden="true" /> Explore
-                </a>
-                <a
-                  href={routeHref("/settings")}
-                  data-nav-id="settings"
-                  className={screenNav.item({ selected: settings, class: screenLink })}
-                  aria-current={settings ? "page" : undefined}
-                  tabIndex={-1}
-                >
-                  <Icon name="settings" className="size-5" /> Settings
-                </a>
-              </div>
-            </nav>
-          )}
+          {mediaDetails ? <DetailBack /> : <ScreenTabs path={path} />}
         </header>
       </Page>
       <main id="main">

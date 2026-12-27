@@ -22,45 +22,81 @@ export type EntryFocus = string | EntryFocusRow;
 
 const controlSelector = "[data-nav-id][data-nav-row]";
 
-export function eligible(node: HTMLElement, root: HTMLElement) {
+interface VisibilityInput {
+  node: HTMLElement;
+  visibility?: Map<HTMLElement, boolean> | undefined;
+}
+
+function visible(input: VisibilityInput): boolean {
+  const { node, visibility } = input;
+  const cached = visibility?.get(node);
+  if (cached !== undefined) return cached;
+  const style = node.ownerDocument.defaultView?.getComputedStyle(node);
+  const shown =
+    style?.display !== "none" &&
+    style?.visibility !== "hidden" &&
+    style?.visibility !== "collapse" &&
+    (!node.parentElement || visible({ node: node.parentElement, visibility }));
+  visibility?.set(node, shown);
+  return shown;
+}
+
+interface EligibleInput extends VisibilityInput {
+  root: HTMLElement;
+}
+
+export function eligible(input: EligibleInput) {
+  const { node, root } = input;
   if (!node.isConnected || !root.contains(node) || node.matches(":disabled")) return false;
   if (node.closest('[hidden], [inert], [aria-disabled="true"], [aria-busy="true"]')) return false;
-  const view = node.ownerDocument.defaultView;
-  for (let ancestor: HTMLElement | null = node; ancestor; ancestor = ancestor.parentElement) {
-    const style = view?.getComputedStyle(ancestor);
-    if (
-      style?.display === "none" ||
-      style?.visibility === "hidden" ||
-      style?.visibility === "collapse"
-    )
-      return false;
-  }
-  return true;
+  return visible(input);
 }
 
-function controls(root: HTMLElement) {
-  return Array.from(root.querySelectorAll<HTMLElement>(controlSelector)).reduce<Control[]>(
-    (result, node) => {
-      if (eligible(node, root))
-        result.push({
-          node,
-          id: node.dataset.navId ?? "",
-          row: node.dataset.navRow ?? "",
-          action: node.dataset.navAction ?? "",
-          group: node.dataset.navGroup,
-          selected: node.matches('[role="tab"][aria-selected="true"]'),
-          item: node.dataset.navItem,
-          shell: node.dataset.navShell !== undefined,
-        });
-      return result;
-    },
-    [],
-  );
+function control(node: HTMLElement): Control {
+  return {
+    node,
+    id: node.dataset.navId ?? "",
+    row: node.dataset.navRow ?? "",
+    action: node.dataset.navAction ?? "",
+    group: node.dataset.navGroup,
+    selected: node.matches('[role="tab"][aria-selected="true"]'),
+    item: node.dataset.navItem,
+    shell: node.dataset.navShell !== undefined,
+  };
 }
 
-function activeControl(targets: readonly Control[], active: Element | null) {
+interface ControlsInput {
+  root: HTMLElement;
+  visibility?: Map<HTMLElement, boolean> | undefined;
+  selector?: string;
+}
+
+function controls(input: ControlsInput) {
+  const { root, visibility, selector = controlSelector } = input;
+  const targets: Control[] = [];
+  for (const node of root.querySelectorAll<HTMLElement>(selector))
+    if (eligible({ node, root, visibility })) targets.push(control(node));
+  return targets;
+}
+
+interface ActiveControlInput {
+  targets: readonly Control[];
+  active: Element | null;
+}
+
+function activeControl(input: ActiveControlInput) {
+  const { targets, active } = input;
   const control = active?.closest(controlSelector);
   return targets.find((target) => target.node === control);
+}
+
+function currentControl(root: HTMLElement) {
+  const node = root.ownerDocument.activeElement?.closest<HTMLElement>(controlSelector);
+  if (node?.closest(carousel)) {
+    const railTargets = controls({ root });
+    return { active: activeControl({ targets: railTargets, active: node }), railTargets };
+  }
+  return { active: node && eligible({ node, root }) ? control(node) : undefined };
 }
 
 const nearest: ScrollIntoViewOptions = { block: "nearest", inline: "nearest", behavior: "instant" };
@@ -73,7 +109,14 @@ interface DirectionalReveal {
   slidePage?: ((target: HTMLElement) => void) | undefined;
 }
 
-function selectCarouselItem(rail: HTMLElement, node: HTMLElement, slide: boolean) {
+interface CarouselItemInput {
+  rail: HTMLElement;
+  node: HTMLElement;
+  slide: boolean;
+}
+
+function selectCarouselItem(input: CarouselItemInput) {
+  const { rail, node, slide } = input;
   const item = node.closest("li");
   if (item?.parentElement !== rail) return;
   const index = Array.from(rail.children).indexOf(item);
@@ -81,11 +124,14 @@ function selectCarouselItem(rail: HTMLElement, node: HTMLElement, slide: boolean
   rail.style.setProperty("--rail-index", String(index));
 }
 
-function updateRailEnd(
-  previous: HTMLElement | undefined,
-  active: Control | undefined,
-  targets: readonly Control[],
-) {
+interface RailEndInput {
+  previous: HTMLElement | undefined;
+  active: Control | undefined;
+  targets: readonly Control[];
+}
+
+function updateRailEnd(input: RailEndInput) {
+  const { previous, active, targets } = input;
   const previousRail = previous?.closest(carousel);
   const rail = active?.node.closest(carousel);
   if (previousRail !== rail) previousRail?.removeAttribute("data-nav-at-end");
@@ -99,12 +145,18 @@ function updateRailEnd(
   rail.toggleAttribute("data-nav-at-end", active === last);
 }
 
-function revealCarousel(
-  node: HTMLElement,
-  section: HTMLElement | null,
-  move: DirectionalReveal | undefined,
-  keepRail: boolean,
-) {
+interface RevealInput {
+  node: HTMLElement;
+  move?: DirectionalReveal | undefined;
+  keepRail?: boolean | undefined;
+}
+
+interface RevealCarouselInput extends RevealInput {
+  section: HTMLElement | null;
+}
+
+function revealCarousel(input: RevealCarouselInput) {
+  const { node, section, move, keepRail } = input;
   const rail = node.closest<HTMLOListElement>(carousel);
   if (!rail) return false;
 
@@ -114,13 +166,14 @@ function revealCarousel(
 
   if (move?.slidePage && pageTarget.offsetHeight > 0) move.slidePage(pageTarget);
   else pageTarget.scrollIntoView(nearest);
-  if (!keepRail) selectCarouselItem(rail, node, move?.slideRail ?? false);
+  if (!keepRail) selectCarouselItem({ rail, node, slide: move?.slideRail ?? false });
   return true;
 }
 
-function reveal(node: HTMLElement, move?: DirectionalReveal, keepRail = false) {
+function reveal(input: RevealInput) {
+  const { node, move, keepRail } = input;
   const section = node.closest("section");
-  if (revealCarousel(node, section, move, keepRail)) return;
+  if (revealCarousel({ node, section, move, keepRail })) return;
   const tab = node.getAttribute("role") === "tab";
   if (
     move?.slidePage &&
@@ -142,7 +195,13 @@ function focusInView(node: HTMLElement) {
   return box.top >= 0 && box.bottom <= viewport.clientHeight;
 }
 
-function nativeKey(event: KeyboardEvent, root: HTMLElement) {
+interface NativeKeyInput {
+  event: KeyboardEvent;
+  root: HTMLElement;
+}
+
+function nativeKey(input: NativeKeyInput) {
+  const { event, root } = input;
   const node = event.target;
   const view = root.ownerDocument.defaultView;
   const element = view && node instanceof view.Element ? node : null;
@@ -163,12 +222,15 @@ function nativeKey(event: KeyboardEvent, root: HTMLElement) {
   );
 }
 
-function rememberedTarget(
-  targets: readonly Control[],
-  origin: Control,
-  next: Control,
-  memory: Memory | undefined,
-) {
+interface RememberedTargetInput {
+  targets: readonly Control[];
+  origin: Control;
+  next: Control;
+  memory: Memory | undefined;
+}
+
+function rememberedTarget(input: RememberedTargetInput) {
+  const { targets, origin, next, memory } = input;
   if (next.row === origin.row) return next;
   const id = memory?.rails.get(next.row);
   const rail = next.node.closest(carousel);
@@ -176,7 +238,13 @@ function rememberedTarget(
   return targets.find((target) => target.id === id && rail.contains(target.node)) ?? next;
 }
 
-function fallback(targets: readonly Control[], memory: Memory | undefined) {
+interface FallbackInput {
+  targets: readonly Control[];
+  memory: Memory | undefined;
+}
+
+function fallback(input: FallbackInput) {
+  const { targets, memory } = input;
   const exact = targets.find((target) => target.id === memory?.id);
   if (exact) return exact;
   if (memory?.item !== undefined) {
@@ -200,9 +268,47 @@ function fallback(targets: readonly Control[], memory: Memory | undefined) {
   );
 }
 
-function entryTarget(targets: readonly Control[], entry: EntryFocus | undefined) {
+interface EntryTargetInput {
+  targets: readonly Control[];
+  entry: EntryFocus | undefined;
+}
+
+function entryTarget(input: EntryTargetInput) {
+  const { targets, entry } = input;
   if (typeof entry === "string") return targets.find((target) => target.id === entry);
   return entry && targets.find((target) => target.row === entry.row);
+}
+
+interface RecordFocusInput {
+  active: Control | undefined;
+  targets?: readonly Control[] | undefined;
+}
+
+interface ClaimFocusInput extends ActiveControlInput {
+  event: KeyboardEvent;
+}
+
+interface MoveFocusInput {
+  origin: Control;
+  target: Control;
+  singleStep: boolean;
+}
+
+interface WrapRailInput {
+  end: HTMLElement;
+  targets: readonly Control[];
+}
+
+interface RestoreFocusInput {
+  targets: readonly Control[];
+  initial: boolean;
+  nextPath: string;
+}
+
+interface RouteFocusInput {
+  path: string;
+  entryFocus?: EntryFocus | undefined;
+  historyTraversal?: boolean | undefined;
 }
 
 export function ownFocus(root: HTMLElement) {
@@ -220,7 +326,7 @@ export function ownFocus(root: HTMLElement) {
   let pendingRestore: { path: string; id: string } | undefined;
   const contentObserver = new view.MutationObserver(() => {
     if (!pendingRestore || pendingRestore.path !== path) return;
-    const target = controls(root).find((control) => control.id === pendingRestore?.id);
+    const target = controls({ root }).find((control) => control.id === pendingRestore?.id);
     if (!target) return;
     pendingRestore = undefined;
     target.node.focus({ preventScroll: true });
@@ -237,15 +343,13 @@ export function ownFocus(root: HTMLElement) {
             !motion.isActive() &&
             !focusInView(focusedControl)
           )
-            reveal(focusedControl, undefined, true);
+            reveal({ node: focusedControl, keepRail: true });
         });
 
   function record() {
     motion.cancel();
-    const targets = controls(root);
-    const active = activeControl(targets, doc.activeElement);
-    if (active?.node.matches(railEnd) && wrapRail(active.node, targets)) return;
-    updateRailEnd(focusedControl, active, targets);
+    const { active, railTargets } = currentControl(root);
+    if (recordRail({ active, targets: railTargets })) return;
     focusedControl = active?.node;
     const section = focusedControl?.closest("section") ?? null;
     if (section !== observedSection) {
@@ -254,15 +358,23 @@ export function ownFocus(root: HTMLElement) {
       if (section) observer?.observe(section);
     }
     if (focusedControl)
-      reveal(
-        focusedControl,
-        focusedControl === directionalReveal?.node ? directionalReveal : undefined,
-        pointer,
-      );
-    remember(active, targets);
+      reveal({
+        node: focusedControl,
+        move: focusedControl === directionalReveal?.node ? directionalReveal : undefined,
+        keepRail: pointer,
+      });
+    remember({ active, targets: railTargets });
   }
 
-  function remember(active: Control | undefined, targets: readonly Control[]) {
+  function recordRail(input: RecordFocusInput) {
+    const { active, targets = [] } = input;
+    if (active?.node.matches(railEnd) && wrapRail({ end: active.node, targets })) return true;
+    updateRailEnd({ previous: focusedControl, active, targets });
+    return false;
+  }
+
+  function remember(input: RecordFocusInput) {
+    const { active, targets } = input;
     if (!active || active.shell || path === undefined) return;
     lastContent = active.node;
     const rails = memory.get(path)?.rails ?? new Map<string, string>();
@@ -270,21 +382,26 @@ export function ownFocus(root: HTMLElement) {
     memory.set(path, {
       id: active.id,
       item: active.item,
-      items: [
-        ...new Set(targets.flatMap((target) => (target.item === undefined ? [] : [target.item]))),
-      ],
+      items:
+        active.item === undefined
+          ? []
+          : [
+              ...new Set(
+                (
+                  targets ?? controls({ root, selector: `${controlSelector}[data-nav-item]` })
+                ).flatMap((target) => (target.item === undefined ? [] : [target.item])),
+              ),
+            ],
       rails,
     });
   }
 
-  function claimDirectionalFocus(
-    event: KeyboardEvent,
-    active: Element | null,
-    targets: readonly Control[],
-  ) {
+  function claimDirectionalFocus(input: ClaimFocusInput) {
+    const { event, active, targets } = input;
     if (active !== doc.body && !active?.matches("a[href]")) return;
     const target =
-      fallback(targets, path === undefined ? undefined : memory.get(path)) ?? targets[0];
+      fallback({ targets, memory: path === undefined ? undefined : memory.get(path) }) ??
+      targets[0];
     if (!target) return;
     event.preventDefault();
     target.node.focus({ preventScroll: true });
@@ -297,21 +414,24 @@ export function ownFocus(root: HTMLElement) {
     if (!unclaimed && !root.contains(active)) return;
     pointer = false;
     historyReturn = false;
-    if (nativeKey(event, root)) return;
+    if (nativeKey({ event, root })) return;
     const key = event.key;
     if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "ArrowUp" && key !== "ArrowDown")
       return;
-    const targets = controls(root);
-    const origin = activeControl(targets, active);
-    if (!origin) return claimDirectionalFocus(event, active, targets);
+    const visibility = active?.closest(carousel) ? undefined : new Map<HTMLElement, boolean>();
+    const targets = controls({ root, visibility });
+    const origin = activeControl({ targets, active });
+    if (!origin) return claimDirectionalFocus({ event, active, targets });
     event.preventDefault();
     const next = destination(targets, origin, key);
     if (!next) return;
     const saved = path === undefined ? undefined : memory.get(path);
-    moveDirectionalFocus(origin, rememberedTarget(targets, origin, next, saved), !event.repeat);
+    const target = rememberedTarget({ targets, origin, next, memory: saved });
+    moveDirectionalFocus({ origin, target, singleStep: !event.repeat });
   }
 
-  function moveDirectionalFocus(origin: Control, target: Control, singleStep: boolean) {
+  function moveDirectionalFocus(input: MoveFocusInput) {
+    const { origin, target, singleStep } = input;
     const slide = singleStep && motion.allowsAnimation();
     const sectionChanged = origin.node.closest("section") !== target.node.closest("section");
     directionalReveal = {
@@ -335,7 +455,8 @@ export function ownFocus(root: HTMLElement) {
     pointer = true;
   }
 
-  function wrapRail(end: HTMLElement, targets: readonly Control[]) {
+  function wrapRail(input: WrapRailInput) {
+    const { end, targets } = input;
     const rail = end.closest(carousel);
     const first = targets.find(
       (target) =>
@@ -353,9 +474,9 @@ export function ownFocus(root: HTMLElement) {
     if (!rail) return;
     const end = event.target.closest<HTMLButtonElement>(railEnd);
     if (end) {
-      wrapRail(end, controls(root));
+      wrapRail({ end, targets: controls({ root }) });
     } else if (pointer && focusedControl?.contains(event.target)) {
-      selectCarouselItem(rail, focusedControl, true);
+      selectCarouselItem({ rail, node: focusedControl, slide: true });
     }
   }
 
@@ -365,16 +486,17 @@ export function ownFocus(root: HTMLElement) {
     pointer = false;
   }
 
-  function restoreRouteFocus(targets: readonly Control[], initial: boolean, nextPath: string) {
+  function restoreRouteFocus(input: RestoreFocusInput) {
+    const { targets, initial, nextPath } = input;
     const lost =
       lastContent !== undefined && !lastContent.isConnected && doc.activeElement === doc.body;
-    const active = activeControl(targets, doc.activeElement);
+    const active = activeControl({ targets, active: doc.activeElement });
     const shouldRestore = historyReturn || (!pointer && lost && !active?.shell);
     if (!initial && shouldRestore) {
       const saved = memory.get(nextPath);
       if (saved && !targets.some((target) => target.id === saved.id))
         pendingRestore = { path: nextPath, id: saved.id };
-      const target = fallback(targets, memory.get(nextPath));
+      const target = fallback({ targets, memory: saved });
       target?.node.focus({ preventScroll: true });
       return target !== undefined;
     }
@@ -392,7 +514,8 @@ export function ownFocus(root: HTMLElement) {
   doc.addEventListener("wheel", motion.cancel, { passive: true });
   view.addEventListener("popstate", popstate);
   return {
-    route(nextPath: string, entryFocus?: EntryFocus, historyTraversal = historyReturn) {
+    route(input: RouteFocusInput) {
+      const { path: nextPath, entryFocus, historyTraversal = historyReturn } = input;
       if (path === nextPath) {
         historyReturn = false;
         return;
@@ -401,15 +524,15 @@ export function ownFocus(root: HTMLElement) {
       historyReturn = historyTraversal;
       pendingRestore = undefined;
       path = nextPath;
-      const targets = controls(root);
-      const entry = entryTarget(targets, entryFocus);
+      const targets = controls({ root });
+      const entry = entryTarget({ targets, entry: entryFocus });
       const rowEntry = typeof entryFocus === "object";
       let restored = false;
       if (entry && !historyReturn) {
         if (rowEntry && !initial) scrollToTop();
-        if (!rowEntry || !activeControl(targets, doc.activeElement)?.shell)
+        if (!rowEntry || !activeControl({ targets, active: doc.activeElement })?.shell)
           entry.node.focus({ preventScroll: true });
-      } else restored = restoreRouteFocus(targets, initial, nextPath);
+      } else restored = restoreRouteFocus({ targets, initial, nextPath });
       record();
       const resetScroll = entry ? !rowEntry : !initial;
       if (!historyReturn && !restored && resetScroll) scrollToTop();

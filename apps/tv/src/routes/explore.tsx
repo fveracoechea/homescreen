@@ -2,16 +2,12 @@ import {
   ExploreInput,
   genres,
   explorePages,
-  explorePageSize,
   type ExploreFilters,
 } from "@homescreen/contracts/media/main";
 import { createFileRoute } from "@tanstack/react-router";
-import { useQueries } from "@tanstack/react-query";
 import { Effect, Schema } from "effect";
 import { Page } from "../components/layout/layout";
 import { Discovery } from "../modules/discovery/main";
-import { Controls } from "./-explore/controls";
-import { Results } from "./-explore/results";
 
 function optional<S extends Schema.Top>(schema: S) {
   return Schema.optional(schema).pipe(Schema.catchDecoding(() => Effect.succeedSome(undefined)));
@@ -48,45 +44,28 @@ function resolve(search: typeof searchSchema.Type): ExploreFilters {
   };
 }
 
-function useTitles(filters: ExploreFilters, page: number) {
-  const results = useQueries({
-    queries: explorePages
-      .slice(0, page)
-      .map((number) => Discovery.queryOptions.explore({ ...filters, page: number })),
-  });
-  const failure = results.find((result) => result.isError);
-  const missing = results.findIndex((result) => !result.data);
-  const loaded = missing === -1 ? page : missing;
-  const total = results[loaded - 1]?.data?.total;
-  const items = results.slice(0, loaded).flatMap((result) => result.data?.items ?? []);
-  const end = page * explorePageSize;
-  const pending = failure ? 0 : Math.max(0, Math.min(total ?? end, end) - loaded * explorePageSize);
-  const more =
-    page < explorePages.length &&
-    loaded === page &&
-    total !== undefined &&
-    total > page * explorePageSize;
-  return { items, more, pending, failure };
+function selectPage(search: typeof searchSchema.Type) {
+  return Number(search.page ?? 1);
 }
 
 function Explore() {
-  const search = Route.useSearch();
+  const filters = Route.useSearch({ select: resolve, structuralSharing: true });
+  const page = Route.useSearch({ select: selectPage });
   const navigate = Route.useNavigate();
-  const filters = resolve(search);
-  const page = Number(search.page ?? 1);
-  const { items, more, pending, failure } = useTitles(filters, page);
 
   function change(patch: Partial<ExploreFilters>) {
-    const next = { ...filters, ...patch };
-    const genre = compatibleGenre(next);
     navigate({
       replace: true,
       resetScroll: false,
-      search: {
-        kind: next.kind === "movie" ? undefined : next.kind,
-        genre: genre ? String(genre) : undefined,
-        sort: next.sort === "popularity" ? undefined : next.sort,
-        query: next.query || undefined,
+      search(previous) {
+        const next = { ...resolve(previous), ...patch };
+        const genre = compatibleGenre(next);
+        return {
+          kind: next.kind === "movie" ? undefined : next.kind,
+          genre: genre ? String(genre) : undefined,
+          sort: next.sort === "popularity" ? undefined : next.sort,
+          query: next.query || undefined,
+        };
       },
     }).catch(() => {});
   }
@@ -95,26 +74,14 @@ function Explore() {
     navigate({
       replace: true,
       resetScroll: false,
-      search: { ...search, page: String(page + 1) },
+      search: (previous) => ({ ...previous, page: String(page + 1) }),
     }).catch(() => {});
   }
 
   return (
     <Page className="min-h-[85vh] pb-12 pt-[var(--space-section)]">
-      <Controls filters={filters} change={change} />
-      <Results
-        items={items}
-        filters={filters}
-        pending={pending}
-        retry={
-          failure
-            ? () => {
-                failure.refetch().catch(() => {});
-              }
-            : undefined
-        }
-        append={more ? append : undefined}
-      />
+      <Discovery.UI.ExploreControls filters={filters} change={change} />
+      <Discovery.UI.ExploreResults filters={filters} page={page} onRequestPage={append} />
     </Page>
   );
 }

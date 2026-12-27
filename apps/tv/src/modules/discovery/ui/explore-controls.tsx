@@ -1,9 +1,9 @@
 import { genres, type ExploreFilters } from "@homescreen/contracts/media/main";
-import { useRef, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { Search, X } from "lucide-react";
-import { Button } from "../../components/button/button";
-import { Tabs } from "../../components/tabs/tabs";
-import { Text } from "../../components/typography/typography";
+import { Button } from "../../../components/button/button";
+import { Tabs } from "../../../components/tabs/tabs";
+import { Text } from "../../../components/typography/typography";
 
 const kinds = [
   { value: "movie", label: "Movies" },
@@ -45,6 +45,13 @@ export function Controls(props: ControlsProps) {
   const { filters, change } = props;
   const { kind, query, genre, sort } = filters;
   const input = useRef<HTMLInputElement>(null);
+  useLayoutEffect(
+    function syncSearchInput() {
+      const field = input.current;
+      if (field && field.value !== query) field.value = query;
+    },
+    [query],
+  );
   const options = Object.entries({ All: 0, ...genres[kind] }).sort(([a], [b]) =>
     a === "All" ? -1 : b === "All" ? 1 : a.localeCompare(b),
   );
@@ -85,7 +92,7 @@ export function Controls(props: ControlsProps) {
               onChange={(event) => change({ query: event.currentTarget.value })}
               className="min-w-0 flex-1 self-stretch bg-transparent text-[var(--color-text)] outline-none placeholder:text-[var(--color-muted)] [&::-webkit-search-cancel-button]:hidden"
             />
-            {query && (
+            {query ? (
               <Button
                 size="icon"
                 variant="ghost"
@@ -96,7 +103,7 @@ export function Controls(props: ControlsProps) {
               >
                 <X aria-hidden="true" className="size-5" />
               </Button>
-            )}
+            ) : null}
           </div>
         </div>
         <div className="grid grid-rows-[auto_1fr] gap-2">

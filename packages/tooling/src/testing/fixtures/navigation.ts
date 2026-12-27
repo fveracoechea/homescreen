@@ -7,6 +7,7 @@ import {
   assertCarouselEdges,
   assertCarouselReturn,
   assertDetailPrefetch,
+  assertWallpaperLoading,
   assertWallpaperRotation,
 } from "./navigation.scenarios";
 import type { BrowserScenario } from "../scenario";
@@ -21,12 +22,31 @@ export const scenarios = [
     },
   },
   {
+    name: "home-wallpaper-loading",
+    source: "apps/tv/src/testing/navigation.browser.tsx",
+    async setup({ fileUrl, artifacts }) {
+      const release = Promise.withResolvers<void>();
+      const fixture = serveMediaFixture({
+        fileUrl,
+        beforeWallpaper: () => release.promise,
+      });
+      return {
+        url: fixture.url,
+        stop() {
+          release.resolve();
+          return fixture.stop();
+        },
+        run: (view) => assertWallpaperLoading({ view, release: release.resolve, artifacts }),
+      };
+    },
+  },
+  {
     name: "home-wallpaper-rotation",
     source: "apps/tv/src/testing/navigation.browser.tsx",
     async setup({ fileUrl, artifacts }) {
       return {
         ...serveMediaFixture({ fileUrl }),
-        run: (view) => assertWallpaperRotation(view, artifacts),
+        run: (view) => assertWallpaperRotation({ view, artifacts }),
       };
     },
   },
