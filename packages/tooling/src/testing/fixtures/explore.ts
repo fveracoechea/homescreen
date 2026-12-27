@@ -133,13 +133,14 @@ async function checkDirectionalFocus(view: Bun.WebView) {
     };
     delete window.firstFocusFrame;
     second.addEventListener('focus', () => requestAnimationFrame(() => {
-      const ring = getComputedStyle(second);
+      const poster = second.querySelector('[data-focus-ring]');
+      const ring = getComputedStyle(poster);
       const margin = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
-      const bounds = second.getBoundingClientRect();
+      const bounds = poster.getBoundingClientRect();
       window.firstFocusFrame = {
         focused: document.activeElement === second,
         visible: ring.outlineColor === 'rgb(136, 192, 208)' && ring.outlineStyle === 'solid',
-        cleared: getComputedStyle(first).outlineColor === 'rgba(0, 0, 0, 0)',
+        cleared: getComputedStyle(first.querySelector('[data-focus-ring]')).outlineColor === 'rgba(0, 0, 0, 0)',
         unclipped: bounds.left >= margin && bounds.right + margin <= innerWidth &&
           bounds.top >= margin && bounds.bottom + margin <= innerHeight,
       };
@@ -180,16 +181,19 @@ async function posterStates(view: Bun.WebView, selector: string) {
     await view.evaluate(`${target}.focus()`);
     const style = `(()=>{
       const link=${target}, tile=link.closest('li'), neighbor=tile.nextElementSibling;
-      const outline = getComputedStyle(link).outlineColor;
+       const poster = link.querySelector('[data-focus-ring]');
+       const outline = getComputedStyle(poster).outlineColor;
+       const cardOutlineWidth = getComputedStyle(link).outlineWidth;
       for(const node of [tile,neighbor]) for(const animation of node.getAnimations())animation.finish();
-      const rect=link.getBoundingClientRect();
-      return {outline,scale:getComputedStyle(tile).transform,
+       const rect=poster.getBoundingClientRect();
+       return {outline,cardOutlineWidth,scale:getComputedStyle(tile).transform,
         dim:getComputedStyle(neighbor).opacity,timing:getComputedStyle(tile).transitionDuration,
         inside:rect.left>0 && rect.right<innerWidth};
     })()`;
     const focus = await view.evaluate(style);
     expect(focus).toMatchObject({
       outline: "rgb(136, 192, 208)",
+      cardOutlineWidth: "0px",
       dim: "0.75",
       inside: true,
       scale: motion === "reduce" ? "none" : "matrix(1.04, 0, 0, 1.04, 0, 0)",
@@ -203,7 +207,11 @@ async function posterStates(view: Bun.WebView, selector: string) {
     await view.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...center });
     await waitFor(view, `${target}.matches(':hover')`);
     const hover = await view.evaluate(style);
-    expect(hover).toMatchObject({ outline: "rgb(136, 192, 208)", inside: true });
+    expect(hover).toMatchObject({
+      outline: "rgb(136, 192, 208)",
+      cardOutlineWidth: "0px",
+      inside: true,
+    });
     states.push({ focus, hover });
   }
   return states;

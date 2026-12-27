@@ -641,16 +641,18 @@ export async function assertCarouselEdges(view: Bun.WebView, artifacts: string) 
           await view.evaluate(`(() => {
             const rail = ${rail};
             const before = document.activeElement;
-            const ring = link => getComputedStyle(link).outlineColor;
+             const ringTarget = control => control.querySelector('[data-focus-ring]') ?? control;
+             const ring = control => getComputedStyle(ringTarget(control)).outlineColor;
             const expected = ring(before);
             const resting = ring(rail.children[1].querySelector('[data-nav-id]'));
             before.dispatchEvent(new KeyboardEvent('keydown', {
               key: 'ArrowRight', bubbles: true, cancelable: true, repeat: true,
             }));
             const after = document.activeElement;
-            const style = getComputedStyle(after);
+             const target = ringTarget(after);
+             const style = getComputedStyle(target);
             const margin = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
-            const bounds = after.getBoundingClientRect();
+             const bounds = target.getBoundingClientRect();
             const clip = rail.parentElement.getBoundingClientRect();
             return {
               changed: before !== after,

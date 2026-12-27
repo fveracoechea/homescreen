@@ -119,8 +119,9 @@ function pageProbe(launcher: string, discovery: string, mode: string) {
         evidence.focusFrame = {
           at: performance.now(),
           target: next.dataset.navId,
-          outline: getComputedStyle(next).outlineColor,
-          previousOutline: getComputedStyle(previous).outlineColor,
+          outline: getComputedStyle(next.querySelector("[data-focus-ring]") ?? next).outlineColor,
+          previousOutline: getComputedStyle(previous.querySelector("[data-focus-ring]") ?? previous)
+            .outlineColor,
         };
         if (evidence.traceLabel) performance.mark(`${evidence.traceLabel}:focus`);
       });

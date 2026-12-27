@@ -24,6 +24,10 @@ const styles = tv({
     poster: [
       "relative flex aspect-[2/3] items-center justify-center overflow-hidden",
       "rounded-[var(--radius-card)] bg-[var(--color-panel)]",
+      "group-hover:outline group-hover:outline-[length:var(--focus-width)]",
+      "group-hover:outline-offset-[var(--focus-offset)] group-hover:outline-[var(--color-focus)]",
+      "group-focus-visible:outline group-focus-visible:outline-[length:var(--focus-width)]",
+      "group-focus-visible:outline-offset-[var(--focus-offset)] group-focus-visible:outline-[var(--color-focus)]",
     ],
     image: "h-full w-full object-cover",
     copy: "space-y-1 px-1 pt-4",
@@ -162,9 +166,9 @@ export function PosterCard(props: PosterCardProps) {
       ]
         .filter(Boolean)
         .join(", ")}
-      className="bg-transparent hover:bg-transparent"
+      className="group bg-transparent hover:bg-transparent hover:outline-0 focus-visible:shadow-none focus-visible:outline-0"
     >
-      <span className={classes.poster()}>
+      <span className={classes.poster()} data-focus-ring="">
         {item.poster ? (
           <>
             <MediaImage
