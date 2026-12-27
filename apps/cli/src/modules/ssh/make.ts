@@ -6,6 +6,8 @@ import type { SshShape } from "./main";
 const homebrewManifest =
   "/media/developer/apps/usr/palm/applications/org.webosbrew.hbchannel/appinfo.json";
 const readUserId = "exec id -u";
+const preloadFile = "/var/preferences/webos-preload-manager-conf.json";
+const rootOnly = `test "$(id -u)" = 0 || exit 46; `;
 const commands = {
   identity: readUserId,
   profileIdentity: readUserId,
@@ -29,8 +31,17 @@ const commands = {
     `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
     `luna://com.webos.applicationManager/running '{}'`,
   preloadPolicies:
+    rootOnly +
     `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
     `luna://com.webos.service.preloadmanager/getPreloadPolicy '{}'`,
+  installedApps:
+    rootOnly +
+    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
+    `luna://com.webos.applicationManager/listApps '{}'`,
+  preloadConfiguration:
+    rootOnly +
+    `test ! -L ${preloadFile} || exit 47; test -e ${preloadFile} || exit 44; ` +
+    `test -f ${preloadFile} || exit 47; exec cat ${preloadFile}`,
   homePromotion:
     `test "$(id -u)" = 0 || exit 46; ` +
     `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
@@ -90,8 +101,9 @@ const outputLimit = 16 * 1024;
 
 const readOutput = Effect.fn("Ssh.readOutput")(function* (
   output: Stream.Stream<Uint8Array, PlatformError.PlatformError>,
+  limit = outputLimit,
 ) {
-  const buffer = new Uint8Array(outputLimit);
+  const buffer = new Uint8Array(limit);
   let offset = 0;
   yield* output.pipe(
     Stream.runForEach((chunk) =>
@@ -112,7 +124,12 @@ export const make = (host: string, timeout: Duration.Input) =>
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
     const read = Effect.fn("Ssh.read")(
       function* (probe: SshProbe) {
-        const observeHostKey = probe === "homePromotion" || probe === "profileIdentity";
+        const observeHostKey =
+          probe === "homePromotion" ||
+          probe === "profileIdentity" ||
+          probe === "installedApps" ||
+          probe === "preloadPolicies" ||
+          probe === "preloadConfiguration";
         const options = observeHostKey ? ["-v", "-o", "FingerprintHash=sha256"] : [];
         const process = yield* processes.spawn(
           ChildProcess.make("ssh", [...options, ...sshOptions, "--", host, commands[probe]], {
@@ -124,7 +141,11 @@ export const make = (host: string, timeout: Duration.Input) =>
           }),
         );
         const [stdout, stderr, exitCode] = yield* Effect.all(
-          [readOutput(process.stdout), readOutput(process.stderr), process.exitCode],
+          [
+            readOutput(process.stdout, probe === "installedApps" ? 512 * 1024 : outputLimit),
+            readOutput(process.stderr),
+            process.exitCode,
+          ],
           { concurrency: 3 },
         );
         if (exitCode === 255) return yield* new SshReadFailed({ reason: classify(stderr) });

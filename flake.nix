@@ -22,9 +22,16 @@
         nixos-service = pkgs.testers.runNixOSTest (
           import ./nix/tests/media-service.nix { inherit (self.nixosModules) homescreen; }
         );
+        nixos-management = pkgs.testers.runNixOSTest (
+          import ./nix/tests/management.nix { inherit (self.nixosModules) homescreen; }
+        );
+        standalone-cli = import ./nix/tests/standalone-cli.nix {
+          inherit pkgs;
+          inherit (self.packages.${system}) cli;
+        };
       };
       packages.${system} = {
-        inherit (builds) app-server tv-ipk;
+        inherit (builds) app-server cli tv-ipk;
         default = builds.app-server;
       };
       devShells.${system}.default = pkgs.mkShellNoCC {
