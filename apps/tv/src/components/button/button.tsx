@@ -19,6 +19,7 @@ const button = tv({
       small: "min-h-11 px-5 py-2 text-[length:var(--type-caption)] leading-none",
       pill: "min-h-11 rounded-full px-4 py-2 text-[length:var(--type-caption)] leading-none",
       icon: "size-10 shrink-0",
+      square: "size-[var(--control-size)] shrink-0",
     },
     variant: {
       primary: "bg-[var(--color-text)] text-[var(--color-ink)] hover:bg-white",

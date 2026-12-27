@@ -7,6 +7,12 @@ import {
   ArrowLeftIcon,
   ClockIcon,
   ExternalLinkIcon,
+  TvIcon,
+  PinIcon,
+  PlusIcon,
+  XIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
 } from "lucide-react";
 
 const icon = tv({ base: "size-6 shrink-0" });
@@ -18,6 +24,12 @@ const icons = {
   back: ArrowLeftIcon,
   clock: ClockIcon,
   external: ExternalLinkIcon,
+  tv: TvIcon,
+  pin: PinIcon,
+  plus: PlusIcon,
+  close: XIcon,
+  down: ArrowDownIcon,
+  up: ArrowUpIcon,
 };
 
 interface IconProps {

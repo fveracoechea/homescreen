@@ -17,6 +17,7 @@ import { tv } from "tailwind-variants";
 import { Launcher } from "./modules/launcher/main";
 import { Navigation } from "./modules/navigation/main";
 import { browserOwnsClick, routeHref } from "./lib/file-history";
+import { webosBack } from "./lib/remote-keys";
 import type { DetailSearch } from "./routes/-detail";
 import { settingsDestination } from "./routes/settings/-destinations";
 
@@ -32,7 +33,6 @@ const screenLink = "flex min-h-11 min-w-32 items-center justify-center gap-2";
 const screenTabs = "screen-tabs";
 const detailBack = "detail-back";
 const homeEntryFocus = { row: Launcher.appTileRow };
-const webosBack = 461;
 
 interface TraversalContext {
   readonly isHistoryTraversal: (state: ParsedHistoryState) => boolean;
@@ -205,7 +205,7 @@ export function App() {
       }
 
       function back(event: globalThis.KeyboardEvent) {
-        if (event.keyCode !== webosBack) return;
+        if (event.defaultPrevented || event.keyCode !== webosBack) return;
         event.preventDefault();
         if (event.repeat || router.history.location.pathname === "/") return;
         if (router.history.canGoBack()) router.history.back();

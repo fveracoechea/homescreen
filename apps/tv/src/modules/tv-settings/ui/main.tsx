@@ -80,14 +80,14 @@ function OpenAllSettings() {
 export function Settings() {
   return (
     <Section title="LG TV settings" headingId="tv-settings-heading">
-      <Stack space="tight">
+      <Stack>
         <Suspense fallback={<Text as="p">Checking the LG All Settings shortcut…</Text>}>
           <AllSettingsShortcut />
         </Suspense>
         <Text as="p">
           Hold Settings on your LG remote to open All Settings. Press it briefly for Quick Settings.
         </Text>
-        <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+        <dl className="settings-facts settings-directions">
           {directions.map(([panel, path]) => (
             <div key={panel}>
               <Text as="dt" size="label">
