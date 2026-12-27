@@ -61,3 +61,28 @@ export const HomePromotionReply = Schema.fromJsonString(
 );
 
 export type LunaFailure = typeof LunaFailure.Type;
+
+export const AppId = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/));
+
+const Quantity = Schema.NullOr(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)));
+const PreloadPolicy = Schema.Struct({
+  appId: AppId,
+  enabled: Schema.Boolean,
+  allowed: Schema.NullOr(Schema.Boolean),
+});
+
+export const PerformanceObservation = Schema.Struct({
+  deviceIdentity: Schema.NullOr(Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))),
+  system: Schema.NullOr(Schema.Struct({ model: Model, firmware: Version, platform: Version })),
+  availableMemory: Quantity,
+  swapUsed: Quantity,
+  swapTotal: Quantity,
+  uptime: Quantity,
+  varAvailable: Quantity,
+  mediaAvailable: Quantity,
+  osProcessCount: Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  runningApps: Schema.NullOr(Schema.Array(AppId)),
+  preloadPolicies: Schema.NullOr(Schema.Array(PreloadPolicy)),
+});
+
+export type PerformanceObservation = typeof PerformanceObservation.Type;

@@ -22,6 +22,26 @@ if (Bun.argv.includes("FingerprintHash=sha256") && host !== "no-fingerprint") {
 }
 if (probe === "exec id -u") {
   console.log(host === "non-root" ? "1000" : "0");
+} else if (probe === "exec cat /proc/meminfo") {
+  if (host === "partial-metrics") console.log("MemFree: 12345 kB");
+  else console.log("MemFree: 12345 kB\\nMemAvailable: " + (host === "after-cleanup" ? 360448 : 327680) +
+    " kB\\nSwapTotal: 614400 kB\\nSwapFree: 327680 kB");
+} else if (probe === "exec cat /proc/uptime") {
+  console.log(host === "partial-metrics" ? "" : "320.50 100.12");
+} else if (probe === "exec df -kP /var /media") {
+  console.log("Filesystem 1024-blocks Used Available Capacity Mounted on\\n" +
+    "/dev/private-a 1000000 100000 512000 20% /var\\n" +
+    "/dev/private-b 4200000 100000 4194304 10% /media");
+} else if (probe === "exec ps -e -o pid=") {
+  console.log(host === "partial-metrics" ? "" : "    1\\n   99\\n 3012");
+} else if (probe.includes("/running")) {
+  if (host === "partial-metrics") fail("private-app-manager-error", 1);
+  console.log(JSON.stringify({ returnValue: true, running: [{ id: "private-app", processid: "99" }] }));
+} else if (probe.includes("/getPreloadPolicy")) {
+  console.log(JSON.stringify({
+    returnValue: true,
+    applications: [{ id: "private-app", isEnabled: host !== "after-cleanup", isAllowed: true }],
+  }));
 } else if (probe.includes("/getSystemInfo")) {
   console.log(JSON.stringify({
     returnValue: true,
@@ -68,31 +88,88 @@ if (probe === "exec id -u") {
 }
 `;
 
-async function runCommand(...args: ReadonlyArray<string>) {
+async function withFakeSsh<T>(run: (directory: string) => Promise<T>) {
   const directory = await mkdtemp(join(tmpdir(), "homescreen-cli-test-"));
   try {
     const ssh = join(directory, "ssh");
     await Bun.write(ssh, `#!${process.execPath}\n${fakeSsh}`);
     await chmod(ssh, 0o700);
-    const cli = Bun.spawn(
-      [
-        process.execPath,
-        "--no-env-file",
-        fileURLToPath(new URL("./main.ts", import.meta.url)),
-        ...args,
-      ],
-      { env: { PATH: directory }, stdout: "pipe", stderr: "pipe" },
-    );
-    const [stdout, stderr, exitCode] = await Promise.all([
-      cli.stdout.text(),
-      cli.stderr.text(),
-      cli.exited,
-    ]);
-    return { stdout, stderr, exitCode };
+    return await run(directory);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 }
+
+async function spawnCli(directory: string, args: ReadonlyArray<string>) {
+  const cli = Bun.spawn(
+    [
+      process.execPath,
+      "--no-env-file",
+      fileURLToPath(new URL("./main.ts", import.meta.url)),
+      ...args,
+    ],
+    { env: { PATH: directory, HOMESCREEN_STATE_ROOT: directory }, stdout: "pipe", stderr: "pipe" },
+  );
+  const [stdout, stderr, exitCode] = await Promise.all([
+    cli.stdout.text(),
+    cli.stderr.text(),
+    cli.exited,
+  ]);
+  return { stdout, stderr, exitCode };
+}
+
+function runCommand(...args: ReadonlyArray<string>) {
+  return withFakeSsh((directory) => spawnCli(directory, args));
+}
+
+test("separate CLI processes persist and compare resource and preload observations", () =>
+  withFakeSsh(async (directory) => {
+    const args = ["inspect", "performance", "--workload", "idle-v1", "--json"];
+    const saved = await spawnCli(directory, [
+      ...args,
+      "--host",
+      "before-cleanup",
+      "--save",
+      "baseline",
+    ]);
+    expect(saved.exitCode).toBe(0);
+    const compared = await spawnCli(directory, [
+      ...args,
+      "--host",
+      "after-cleanup",
+      "--compare",
+      "baseline",
+    ]);
+    expect(compared.stderr).toBe("");
+    expect(compared.exitCode).toBe(0);
+    const metrics: unknown = expect.arrayContaining([
+      { metric: "availableMemory", unit: "MiB", baseline: 320, current: 352, delta: 32 },
+      { metric: "swapUsed", unit: "MiB", baseline: 280, current: 280, delta: 0 },
+      { metric: "uptime", unit: "seconds", baseline: 320.5, current: 320.5, delta: 0 },
+      { metric: "varAvailable", unit: "MiB", baseline: 500, current: 500, delta: 0 },
+      { metric: "mediaAvailable", unit: "MiB", baseline: 4096, current: 4096, delta: 0 },
+      { metric: "runningAppCount", unit: "count", baseline: 1, current: 1, delta: 0 },
+      { metric: "osProcessCount", unit: "count", baseline: 3, current: 3, delta: 0 },
+      { metric: "enabledPreloadPolicyCount", unit: "count", baseline: 1, current: 0, delta: -1 },
+    ]);
+    expect(JSON.parse(compared.stdout)).toMatchObject({
+      comparison: { status: "comparable", reasons: [] },
+      metrics,
+    });
+    expect(compared.stdout).not.toMatch(/private-|GyuAKqkg|before-cleanup|after-cleanup|idle-v1/);
+
+    const unverified = await spawnCli(directory, [
+      ...args,
+      "--host",
+      "no-fingerprint",
+      "--compare",
+      "baseline",
+    ]);
+    expect(unverified.exitCode).toBe(0);
+    expect(JSON.parse(unverified.stdout)).toMatchObject({
+      comparison: { status: "incomparable", reasons: ["device-unverified"] },
+    });
+  }));
 
 test("the standalone CLI inspects a simulated C3 without exposing identifiers", async () => {
   const { stdout, stderr, exitCode } = await runCommand(
@@ -112,6 +189,17 @@ test("the standalone CLI inspects a simulated C3 without exposing identifiers", 
     launcherPermission: { status: "unknown" },
     defaultHome: { status: "unknown" },
   });
+});
+
+test("human performance output identifies apps and policies and reports unsupported metrics", async () => {
+  const result = await runCommand("inspect", "performance", "--host", "partial-metrics");
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toContain("Available memory: unavailable");
+  expect(result.stdout).toContain("Running app-manager applications: unavailable");
+  expect(result.stdout).toContain("Uptime: unavailable");
+  expect(result.stdout).toContain("OS processes: unavailable");
+  expect(result.stdout).toContain("private-app: enabled, allowed");
+  expect(`${result.stdout}${result.stderr}`).not.toContain("private-app-manager-error");
 });
 
 test.each([

@@ -1,7 +1,9 @@
-import { Effect, Schema } from "effect";
+import { createHash } from "node:crypto";
+import { Effect, Redacted, Schema } from "effect";
 import { Ssh, type SshReadFailed, type SshReply } from "../ssh/main";
 import { InspectionFailed } from "./errors";
 import type { HomePromotionObservation, WebOsInspection, WebOsShape } from "./main";
+import { observePerformance } from "./performance";
 import {
   HomebrewConfiguration,
   HomebrewManifest,
@@ -177,7 +179,21 @@ export const make = Effect.gen(function* () {
     return { system, homebrewChannel: homebrewReadiness(homebrew, system), homeChooser };
   });
 
-  return { inspect, identify, observeHomePromotion } satisfies WebOsShape;
+  const performance = Effect.gen(function* () {
+    const key = yield* identify.pipe(
+      Effect.catchTag("WebOs.InspectionFailed", (error) =>
+        error.reason === "device-identity" ? Effect.succeed(null) : Effect.fail(error),
+      ),
+    );
+    const deviceIdentity = key
+      ? createHash("sha256")
+          .update(`homescreen/performance/ssh-host-key:${Redacted.value(key)}`)
+          .digest("hex")
+      : null;
+    const observation = yield* observePerformance(ssh);
+    return { deviceIdentity, ...observation };
+  });
+  return { inspect, identify, observeHomePromotion, performance } satisfies WebOsShape;
 });
 
 function unknownEffect(error: ReadFailure) {
