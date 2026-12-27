@@ -124,12 +124,13 @@ With the Homescreen flake available as an input, import its module in your NixOS
 
 `nixosModules.homescreen` is an alias for the same module. The server is disabled by default.
 
-| `services.homescreen` option | Default                     | Purpose                                     |
-| ---------------------------- | --------------------------- | ------------------------------------------- |
-| `dataRoot`                   | `/var/lib/homescreen`       | Dedicated root-owned directory, mode `0700` |
-| `server.environmentFile`     | `<dataRoot>/homescreen.env` | Required runtime systemd environment file   |
-| `server.host`                | `127.0.0.1`                 | Media API bind address                      |
-| `server.port`                | `3002`                      | Media API TCP port                          |
+| `services.homescreen` option | Default                     | Purpose                                                |
+| ---------------------------- | --------------------------- | ------------------------------------------------------ |
+| `dataRoot`                   | `/var/lib/homescreen`       | Dedicated root-owned directory, mode `0700`            |
+| `server.environmentFile`     | `<dataRoot>/homescreen.env` | Required runtime systemd environment file              |
+| `server.host`                | `127.0.0.1`                 | Media API bind address                                 |
+| `server.port`                | `3002`                      | Media API TCP port                                     |
+| `cli.enable`                 | `false`                     | Install the management CLI and provision private state |
 
 Provision `server.environmentFile` at runtime, owned by root with mode `0600`.
 Set `TMDB_API_ACCESS_TOKEN` there and optionally `ZIP_CODE`. Systemd reads the file before starting the
@@ -158,6 +159,71 @@ Caddy checks the connecting IP, regardless of forwarded headers. Use Caddy's dec
 Set both certificate references if using an existing ACME deployment and grant the Caddy user runtime
 access to them. If omitted, Caddy handles certificates according to its configuration.
 The consumer manages Caddy, DNS, certificate provisioning and renewal, and firewall rules.
+
+### NixOS TV management
+
+Enable the management CLI to stage a TV Profile on the NixOS host.
+
+```nix
+services.homescreen = {
+  enable = true;
+  cli.enable = true;
+  tv = {
+    host = "lg-c3";
+    profile = {
+      version = 1;
+      privacy.promotions = false;
+    };
+  };
+};
+```
+
+`tv.host` is an OpenSSH alias or hostname, separate from the profile.
+The module stages the desired profile at `/etc/homescreen/tv-profile.json`.
+The current Nix contract supports `privacy.promotions`, `privacy.adCookie`, and `privacy.livePlus`.
+Each accepts a boolean or `{ value = false; required = true; }`.
+Omitted settings are unmanaged.
+Extend the typed options and profile parity checks when the CLI schemas for #124–#127 land.
+Use `homescreen profile-schema` for the authoritative JSON contract.
+
+Activation stages files and provisions directories without connecting to the TV.
+With the CLI enabled, `dataRoot` is root-owned and grants the `homescreen-manager` group traversal only.
+The `operator`, `recovery`, `backups`, and `snapshots` directories beneath it are private to `homescreen-manager`.
+For a custom `dataRoot`, make its ancestors traversable to that identity.
+Keep the media environment file root-owned with mode `0600`, outside manager-owned directories.
+
+Use existing administrator authorization to run commands as `homescreen-manager`.
+Provision its OpenSSH configuration, credentials and independently verified `known_hosts` at runtime in `<dataRoot>/operator/.ssh`.
+Use mode `0700` for `.ssh` and mode `0600` for the private key.
+Keep keys and other secrets out of Nix expressions and the TV Profile.
+
+```sh
+manage() { sudo -u homescreen-manager -H -- /run/current-system/sw/bin/homescreen "$@"; }
+manage doctor
+manage plan
+# Review the Plan before requesting an apply.
+manage apply
+manage status
+```
+
+The production CLI still gates TV writes pending owner-approved rehearsal.
+Use `manage plan --profile /absolute/path/profile.json` to preview a private standalone profile readable by the manager.
+Outside NixOS, build `nix build .#cli` or run the same package directly:
+
+```sh
+nix run .#cli -- plan --host lg-c3 --profile ./profile.json
+```
+
+Export a private recovery backup and keep a protected copy off the host.
+To rehearse recovery, install the backup at the same path with `homescreen-manager` ownership and mode `0600`.
+
+```sh
+manage recovery export --output /var/lib/homescreen/backups/original.json
+manage restore --dry-run --from /var/lib/homescreen/backups/original.json
+```
+
+For an authorized restoration, omit `--dry-run` once the write gate allows it.
+Restore the previous Default Home separately in Home Chooser.
 
 ## TV build mode
 

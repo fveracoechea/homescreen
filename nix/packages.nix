@@ -6,6 +6,7 @@ let
     ../package.json
     ../bun.lock
     ../bunfig.toml
+    ../apps/cli/package.json
     ../apps/server/package.json
     ../apps/tv/package.json
     ../packages/contracts/package.json
@@ -43,7 +44,7 @@ let
     '';
     outputHashMode = "recursive";
     outputHashAlgo = "sha256";
-    outputHash = "sha256-Rne9zSv3V4YbvMROAtzZXK8Igwix2s6omMHkzbjbSQo=";
+    outputHash = "sha256-0eFgUzQvPfqDJYuIrp7uNEi5fpDCZmAmQs6q3GnfOpQ=";
   };
   src = lib.fileset.toSource {
     inherit root;
@@ -79,6 +80,42 @@ let
 in
 {
   inherit bun;
+  cli = pkgs.stdenvNoCC.mkDerivation (
+    common
+    // {
+      pname = "homescreen-cli";
+      version = (builtins.fromJSON (builtins.readFile ../apps/cli/package.json)).version;
+      src = lib.fileset.toSource {
+        inherit root;
+        fileset = lib.fileset.unions [
+          manifests
+          ../apps/cli/src
+        ];
+      };
+      nativeBuildInputs = common.nativeBuildInputs ++ [ pkgs.makeWrapper ];
+      buildPhase = ''
+        runHook preBuild
+        bun --no-env-file build apps/cli/src/main.ts \
+          --compile --minify --target=bun-linux-x64-baseline \
+          --compile-executable-path=${bun}/bin/bun \
+          --no-compile-autoload-dotenv \
+          --no-compile-autoload-bunfig \
+          --no-compile-autoload-tsconfig \
+          --no-compile-autoload-package-json \
+          --outfile=homescreen
+        runHook postBuild
+      '';
+      installPhase = ''
+        install -Dm755 homescreen "$out/libexec/homescreen"
+        makeWrapper "$out/libexec/homescreen" "$out/bin/homescreen" \
+          --prefix PATH : ${lib.makeBinPath [ pkgs.openssh ]}
+      '';
+      dontFixup = true;
+      meta = common.meta // {
+        mainProgram = "homescreen";
+      };
+    }
+  );
   app-server = pkgs.stdenvNoCC.mkDerivation (
     common
     // {
