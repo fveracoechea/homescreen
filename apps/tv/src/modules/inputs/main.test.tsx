@@ -60,7 +60,6 @@ test("Inputs updates from webOS, keeps focus usable, and refreshes on return", a
       const respond = subscriptions[index];
       if (!respond) throw new Error("No native subscription");
       respond(JSON.stringify({ returnValue: true, subscribed: true, inputs }));
-      await Bun.sleep(10);
     });
   }
 
@@ -70,6 +69,18 @@ test("Inputs updates from webOS, keeps focus usable, and refreshes on return", a
     );
     if (!target) throw new Error(`Missing ${name} button`);
     return target;
+  }
+
+  async function waitForRender<Value>(read: () => Value) {
+    const deadline = performance.now() + 1000;
+    while (true) {
+      try {
+        return read();
+      } catch (failure) {
+        if (performance.now() >= deadline) throw failure;
+        await act(async () => Bun.sleep(1));
+      }
+    }
   }
 
   async function visibility(hidden: boolean) {
@@ -88,41 +99,38 @@ test("Inputs updates from webOS, keeps focus usable, and refreshes on return", a
       ),
     );
     await snapshot(0, [deck, receiver]);
-    const deckButton = button("Deck");
+    const deckButton = await waitForRender(() => button("Deck"));
     expect(deckButton.textContent).toContain("Connected");
     expect(deckButton.textContent).toContain("Signal unknown");
     expect(button("Receiver").textContent).toContain("No signal");
     await act(async () => {
       deckButton.focus();
       deckButton.click();
-      await Bun.sleep(10);
     });
+    await waitForRender(() => expect(root.textContent).toContain("Could not switch to Deck"));
     expect(launches).toEqual([
       { id: "com.webos.app.hdmi4", params: { id: "uniqueId", value: "74001" } },
     ]);
-    expect(root.textContent).toContain("Could not switch to Deck");
     await snapshot(0, [receiver, { ...deck, connected: false, signal: false }]);
+    await waitForRender(() => expect(deckButton.textContent).toContain("Disconnected"));
     expect(button("Deck")).toBe(deckButton);
     expect(document.activeElement).toBe(deckButton);
-    expect(deckButton.textContent).toContain("Disconnected");
     await snapshot(0, [receiver]);
-    expect(document.activeElement).toBe(button("Open TV input picker"));
+    await waitForRender(() => expect(document.activeElement).toBe(button("Open TV input picker")));
     await visibility(true);
     await visibility(false);
     expect(subscriptions).toHaveLength(2);
     await snapshot(1, [{ ...deck, signal: true, activate: true }]);
-    expect(button("Deck").textContent).toContain("In use");
+    await waitForRender(() => expect(button("Deck").textContent).toContain("In use"));
     await act(async () => {
       subscriptions[1]?.('{"returnValue":false,"errorCode":"noPermission"}');
-      await Bun.sleep(10);
     });
-    expect(root.textContent).toContain("Could not refresh HDMI inputs");
+    await waitForRender(() => expect(root.textContent).toContain("Could not refresh HDMI inputs"));
     expect(button("Deck")).toBeDefined();
     await act(async () => {
       button("Open TV input picker").click();
-      await Bun.sleep(10);
     });
-    expect(root.textContent).toContain("Press Input on your remote");
+    await waitForRender(() => expect(root.textContent).toContain("Press Input on your remote"));
     expect(cancelled.filter((uri) => uri.endsWith("/listInputs"))).toHaveLength(2);
   } finally {
     await act(async () => view.unmount());
