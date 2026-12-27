@@ -36,27 +36,57 @@ let
     };
   };
   configuredSite = configured.services.caddy.virtualHosts."media.example.com";
-  management = consumer homescreen.nixosModules.default {
-    services.homescreen = {
-      enable = true;
-      cli.enable = true;
-      tv = {
-        host = "offline.example.test";
-        profile.enforcement.afterBoot = "deferred";
-        profile.privacy = {
-          promotions = false;
-          livePlus = {
-            value = false;
-            required = true;
-          };
+  managementConsumer =
+    profile:
+    consumer homescreen.nixosModules.default {
+      services.homescreen = {
+        enable = true;
+        cli.enable = true;
+        tv = {
+          host = "offline.example.test";
+          inherit profile;
         };
       };
     };
+  generatedJson = config: config.environment.etc."homescreen/tv-profile.json".text;
+  generatedProfile = profile: builtins.fromJSON (generatedJson (managementConsumer profile));
+  invalidProfile = profile: !(builtins.tryEval (generatedJson (managementConsumer profile))).success;
+  fullProfile = {
+    version = 1;
+    enforcement.afterBoot = "deferred";
+    applications.hidePromotionalApps = {
+      value = true;
+      required = false;
+    };
+    privacy = {
+      promotions = false;
+      recommendations = true;
+      contentRecognition = false;
+      handsFreeVoice = {
+        value = false;
+        required = false;
+      };
+      homePromotion = true;
+      adCookie = false;
+      livePlus = {
+        value = false;
+        required = true;
+      };
+    };
+    preloading = {
+      browser = false;
+      assistant = {
+        value = false;
+        required = false;
+      };
+      tips = {
+        value = false;
+        required = true;
+      };
+    };
+    updates.firmware = false;
   };
-  invalid = consumer homescreen.nixosModules.default {
-    services.homescreen.tv.profile.privacy.promotions = "false";
-    services.homescreen.tv.profile.enforcement.afterBoot = "continuous";
-  };
+  management = managementConsumer fullProfile;
 in
 assert !(disabled.systemd.services ? homescreen);
 assert !(disabled.systemd.tmpfiles.settings ? homescreen);
@@ -83,18 +113,56 @@ assert !(nixpkgs.lib.hasInfix "reverse_proxy" configuredSite.extraConfig);
 assert management.users.users.homescreen-manager.isSystemUser;
 assert !(management.systemd.services ? homescreen-manager);
 assert management.systemd.tmpfiles.settings.homescreen."/var/lib/homescreen".d.mode == "0710";
+assert generatedProfile fullProfile == fullProfile;
+assert generatedProfile { } == { version = 1; };
 assert
-  builtins.fromJSON management.environment.etc."homescreen/tv-profile.json".text == {
+  generatedProfile {
+    applications.hidePromotionalApps = false;
+    privacy.promotions = null;
+    preloading.browser = false;
+    updates.firmware = null;
+    enforcement.afterBoot = "manual";
+  } == {
     version = 1;
-    enforcement.afterBoot = "deferred";
-    privacy = {
-      promotions = false;
-      livePlus = {
-        value = false;
-        required = true;
-      };
-    };
+    applications.hidePromotionalApps = false;
+    privacy = { };
+    preloading.browser = false;
+    updates = { };
+    enforcement.afterBoot = "manual";
   };
-assert !(builtins.tryEval invalid.services.homescreen.tv.profile.privacy.promotions).success;
-assert !(builtins.tryEval invalid.services.homescreen.tv.profile.enforcement.afterBoot).success;
+assert invalidProfile { version = 2; };
+assert invalidProfile { privacy.promotions = "false"; };
+assert invalidProfile {
+  privacy.promotions = {
+    value = false;
+  };
+};
+assert invalidProfile {
+  applications.hidePromotionalApps = {
+    required = true;
+  };
+};
+assert invalidProfile { preloading.browser = true; };
+assert invalidProfile {
+  preloading.assistant = {
+    value = true;
+    required = false;
+  };
+};
+assert invalidProfile {
+  updates.firmware = {
+    value = false;
+    required = true;
+  };
+};
+assert invalidProfile { enforcement.afterBoot = "continuous"; };
+assert invalidProfile { application.hidePromotionalApps = true; };
+assert invalidProfile { privacy.livePromotion = false; };
+assert invalidProfile {
+  preloading.tips = {
+    value = false;
+    required = true;
+    extra = false;
+  };
+};
 pkgs.runCommand "homescreen-module-eval" { } "touch $out"
