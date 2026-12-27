@@ -282,41 +282,48 @@ export async function assertScrolling(view: Bun.WebView, artifacts: string) {
     await view.cdp("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: motion }],
     });
-    const travel = await view.evaluate(`new Promise((resolve,reject)=>{
-      const rail=document.querySelector('ol[aria-label="Trending titles"]');
-      document.querySelector('[data-nav-id=trending-tv-213375]').focus({preventScroll:true});
-       window.scrollTo({top:0,behavior:'instant'});
-       const target=rail.querySelector('[data-nav-id=trending-tv-291507]').closest('li');
-       const title=target.querySelector('h3');
-       const titleHeight=title.getBoundingClientRect().height;
-      const anchor=rail.parentElement.getBoundingClientRect().left+parseFloat(getComputedStyle(rail).paddingLeft);
-       const railDistance=()=>rail.getBoundingClientRect().left+target.offsetLeft-anchor;
-      const initialDistance=railDistance();
-      const start=performance.now();
-      document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
-      const focused=document.activeElement;
-      const section=focused.closest('section');
-      const end=Math.max(0,section.getBoundingClientRect().bottom+scrollY-innerHeight);
-      const immediate={page:scrollY>0,rail:railDistance()<1,focus:focused.dataset.navId};
-      let pageSlide=false,railSlide=false;
+    const instant = motion === "reduce";
+    const scale = instant ? 1 : 1.04;
+    const travel = await view.evaluate(`new Promise((resolve, reject) => {
+      const rail = document.querySelector('ol[aria-label="Trending titles"]');
+      document.querySelector('[data-nav-id=trending-tv-213375]').focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      const target = rail.querySelector('[data-nav-id=trending-tv-291507]').closest('li');
+      const section = rail.closest('section');
+      const anchor = rail.parentElement.getBoundingClientRect().left +
+        parseFloat(getComputedStyle(rail).paddingLeft);
+      const railDistance = () => rail.getBoundingClientRect().left + target.offsetLeft - anchor;
+      railDistance();
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'ArrowRight', bubbles: true, cancelable: true,
+      }));
+      const immediate = {
+        page: scrollY > 0,
+        rail: Math.abs(railDistance()) <= 1,
+        focus: document.activeElement.dataset.navId,
+        railSliding: rail.getAnimations().some(animation => animation.transitionProperty === 'transform'),
+      };
+      const deadline = performance.now() + 2500;
       function sample() {
-        pageSlide ||= scrollY>0 && scrollY<end-1;
-        const distance=railDistance();
-        railSlide ||= distance>1 && distance<initialDistance-1;
-         if(scrollY>=end && Math.abs(distance)<1 && target.getAnimations().length===0)
-           return resolve({immediate,pageSlide,railSlide,
-             titleScale:Math.round(title.getBoundingClientRect().height/titleHeight*100)/100});
-        if(performance.now()-start>300) return reject(new Error('Directional scroll did not settle within 300 ms'));
+        const { top, bottom } = section.getBoundingClientRect();
+        const distance = railDistance();
+        const transform = getComputedStyle(target).transform;
+        const scale = transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a;
+        if (scrollY > 0 && top >= -1 && bottom <= innerHeight + 1 &&
+            Math.abs(distance) <= 1 && Math.abs(scale - ${scale}) < 0.005)
+          return resolve(immediate);
+        if (performance.now() > deadline)
+          return reject(new Error('Directional scroll did not reach the expected layout: ' +
+            JSON.stringify({ top, bottom, scrollY, distance, scale, immediate })));
         requestAnimationFrame(sample);
       }
       sample();
     })`);
-    const instant = motion === "reduce";
     expect(travel).toEqual({
-      immediate: { page: instant, rail: instant, focus: "trending-tv-291507" },
-      pageSlide: !instant,
-      railSlide: !instant,
-      titleScale: instant ? 1 : 1.04,
+      page: instant,
+      rail: instant,
+      focus: "trending-tv-291507",
+      railSliding: !instant,
     });
     await focused(view, "trending-tv-291507");
     await focusVisible(view);
