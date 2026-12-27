@@ -1,5 +1,6 @@
 import { Deferred, Effect, Queue, Schema, Stream, type Duration } from "effect";
 import { homeChooserFailure, TvHostError } from "./errors";
+import { watchInputs } from "./inputs";
 import type { AllSettingsDestination, TvHostShape } from "./main";
 import { installedApps } from "./apps";
 
@@ -13,7 +14,7 @@ export type BridgeConstructor = new () => ServiceBridge;
 
 export interface LaunchTarget {
   appId: string;
-  params?: Record<string, string>;
+  params?: Readonly<Record<string, Schema.Json>>;
 }
 
 const decodeReply = Schema.decodeUnknownEffect(
@@ -175,10 +176,16 @@ export function nativeOperations(Bridge: BridgeConstructor) {
       Effect.mapError(() => new TvHostError({ reason: "InvalidResponse" })),
     );
   }).pipe(Effect.withSpan("TvHost.homeInfo"));
+  const subscribe = (input: RequestInput) => nativeSubscription(Bridge, input);
+  const inputs = watchInputs({ homeInfo, subscribe });
+  const openInputPicker = requestAppManager({
+    uri: "luna://com.webos.surfacemanager/showInputPicker",
+    parameters: {},
+  }).pipe(Effect.asVoid);
   const apps = installedApps({
     homeInfo,
     request: requestHomeChooser,
-    subscribe: (input) => nativeSubscription(Bridge, input),
+    subscribe,
   });
   const allSettingsDestination = check(allSettingsAppId).pipe(
     Effect.map((status): AllSettingsDestination =>
@@ -192,6 +199,8 @@ export function nativeOperations(Bridge: BridgeConstructor) {
     check,
     launch,
     homeInfo,
+    inputs,
+    openInputPicker,
     apps,
     allSettingsDestination,
     openAllSettings,
