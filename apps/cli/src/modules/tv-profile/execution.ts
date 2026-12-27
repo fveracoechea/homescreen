@@ -40,6 +40,7 @@ const recordVerified = Effect.fn("TvProfile.recordVerified")(function* (step: Ex
   const pending = entry?.pending;
   const interruptedApply = pending?.action === "apply" && pending.target === target;
   yield* writer.save({
+    ...writer.state,
     review: nextReview,
     settings: {
       ...settings,

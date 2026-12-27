@@ -15,6 +15,7 @@
         cli.enable = true;
         tv = {
           host = "127.0.0.2";
+          profile.enforcement.afterBoot = "deferred";
           profile.privacy = {
             promotions = false;
             livePlus = {
@@ -26,6 +27,8 @@
       };
 
       specialisation.unmanaged.configuration.services.homescreen.tv.profile.privacy = lib.mkForce null;
+      specialisation.unmanaged.configuration.services.homescreen.tv.profile.enforcement =
+        lib.mkForce null;
 
       systemd.services.homescreen = {
         wantedBy = lib.mkForce [ ];
@@ -71,7 +74,7 @@
             )
     machine.succeed("sha256sum " + " ".join(f"{state}/{file}" for file in files) + " > /tmp/before")
 
-    first_profile = '{"version":1,"privacy":{"promotions":false,"livePlus":{"value":false,"required":true}}}'
+    first_profile = '{"version":1,"enforcement":{"afterBoot":"deferred"},"privacy":{"promotions":false,"livePlus":{"value":false,"required":true}}}'
     machine.succeed(
         f"printf '%s' '{first_profile}' > /tmp/standalone.json",
         f"jq -e --slurpfile standalone /tmp/standalone.json '. == $standalone[0]' {profile}",

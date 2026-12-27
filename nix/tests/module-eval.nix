@@ -42,6 +42,7 @@ let
       cli.enable = true;
       tv = {
         host = "offline.example.test";
+        profile.enforcement.afterBoot = "deferred";
         profile.privacy = {
           promotions = false;
           livePlus = {
@@ -54,6 +55,7 @@ let
   };
   invalid = consumer homescreen.nixosModules.default {
     services.homescreen.tv.profile.privacy.promotions = "false";
+    services.homescreen.tv.profile.enforcement.afterBoot = "continuous";
   };
 in
 assert !(disabled.systemd.services ? homescreen);
@@ -84,6 +86,7 @@ assert management.systemd.tmpfiles.settings.homescreen."/var/lib/homescreen".d.m
 assert
   builtins.fromJSON management.environment.etc."homescreen/tv-profile.json".text == {
     version = 1;
+    enforcement.afterBoot = "deferred";
     privacy = {
       promotions = false;
       livePlus = {
@@ -93,4 +96,5 @@ assert
     };
   };
 assert !(builtins.tryEval invalid.services.homescreen.tv.profile.privacy.promotions).success;
+assert !(builtins.tryEval invalid.services.homescreen.tv.profile.enforcement.afterBoot).success;
 pkgs.runCommand "homescreen-module-eval" { } "touch $out"

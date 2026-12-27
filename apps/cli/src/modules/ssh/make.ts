@@ -30,6 +30,7 @@ const commands = {
     `luna://org.webosbrew.homechooser.service/getInfo '{}'`,
   memory: "exec cat /proc/meminfo",
   uptime: "exec cat /proc/uptime",
+  bootId: rootOnly + "exec cat /proc/sys/kernel/random/boot_id",
   storage: "exec df -kP /var /media",
   processes: "exec ps -e -o pid=",
   runningApps:
@@ -53,6 +54,7 @@ export type SshProbe = keyof typeof commands | SystemSettingKey;
 
 const hostKeyProbes = new Set([
   "profileIdentity",
+  "bootId",
   "installedApps",
   "preloadPolicies",
   "preloadConfiguration",

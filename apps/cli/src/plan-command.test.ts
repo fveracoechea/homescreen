@@ -31,6 +31,7 @@ test("plan is deterministic for the same TV state and leaves promotions unchange
       const run = Command.runWith(
         createCommand(() =>
           Layer.mock(WebOs, {
+            identify: Effect.succeed(Redacted.make("simulated-private-host-key")),
             observeSetting: () =>
               Ref.get(device).pipe(
                 Effect.map((observation) => ({
@@ -62,6 +63,14 @@ test("plan is deterministic for the same TV state and leaves promotions unchange
       expect(JSON.parse(String(output[0]))).toEqual({
         profileVersion: 1,
         blocked: false,
+        reboot: { status: "no-baseline", observations: [] },
+        enforcement: {
+          requested: "manual",
+          effective: "manual",
+          reason: "manual-requested",
+          scheduled: [],
+          removal: "none",
+        },
         operations: [
           {
             setting: "privacy.promotions",
@@ -95,6 +104,7 @@ test("plan skips optional unsupported settings and fails unmet requirements", ()
       const run = Command.runWith(
         createCommand(() =>
           Layer.mock(WebOs, {
+            identify: Effect.succeed(Redacted.make("simulated-private-host-key")),
             observeSetting: () =>
               Ref.get(device).pipe(
                 Effect.map((observation) => ({
