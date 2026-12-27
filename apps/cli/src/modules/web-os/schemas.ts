@@ -48,6 +48,18 @@ export const HomeChooserReply = Schema.fromJsonString(
 
 export const UserId = Schema.Trim.check(Schema.isPattern(/^\d{1,10}$/));
 
+export const HomePromotionReply = Schema.fromJsonString(
+  Schema.Union([
+    Schema.Struct({
+      returnValue: Schema.Literal(true),
+      settings: Schema.Struct({
+        homePromotion: Schema.optionalKey(Schema.Literals(["on", "off"])),
+      }),
+    }),
+    LunaFailure,
+  ]),
+);
+
 export type LunaFailure = typeof LunaFailure.Type;
 
 export const AppId = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/));

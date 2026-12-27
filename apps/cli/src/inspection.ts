@@ -13,6 +13,7 @@ const accessDiagnostics = {
   "invalid-response":
     "The SSH access check returned an invalid response. Check the TV's SSH setup.",
   "ssh-failed": "SSH could not complete the access check. Check the OpenSSH client and host setup.",
+  "device-identity": "The TV's verified SSH host key could not be identified.",
 } satisfies Record<InspectionFailed["reason"], string>;
 
 const capabilityDiagnostics = {

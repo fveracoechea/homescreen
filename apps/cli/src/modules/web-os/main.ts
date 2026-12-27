@@ -1,4 +1,4 @@
-import { Context, Layer, type Effect } from "effect";
+import { Context, Layer, type Effect, type Redacted } from "effect";
 import { Ssh } from "../ssh/main";
 import type { InspectionFailed } from "./errors";
 import { make } from "./make";
@@ -48,6 +48,23 @@ export interface WebOsInspection {
 export interface WebOsShape {
   readonly inspect: Effect.Effect<WebOsInspection, InspectionFailed>;
   readonly performance: Effect.Effect<PerformanceObservation, InspectionFailed>;
+  readonly identify: Effect.Effect<WebOsDevice, InspectionFailed>;
+  readonly observeHomePromotion: Effect.Effect<WebOsProfileObservation, InspectionFailed>;
+}
+
+export type WebOsDevice = Redacted.Redacted<string>;
+
+export type HomePromotionObservation =
+  | { readonly status: "available"; readonly value: boolean }
+  | { readonly status: "unsupported"; readonly reason: "not-supported" }
+  | {
+      readonly status: "unknown";
+      readonly reason: "denied" | "invalid-response" | "read-failed";
+    };
+
+export interface WebOsProfileObservation {
+  readonly device: WebOsDevice;
+  readonly homePromotion: HomePromotionObservation;
 }
 
 export class WebOs extends Context.Service<WebOs, WebOsShape>()("homescreen/modules/web-os/WebOs") {

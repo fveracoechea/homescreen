@@ -174,6 +174,81 @@ export async function assertDefaultHomeSettings(view: Bun.WebView) {
   expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe("/settings");
 }
 
+export async function assertNativeSettings(view: Bun.WebView) {
+  await view.cdp("Page.addScriptToEvaluateOnNewDocument", {
+    source: `
+      window.PalmSystem = {};
+      window.allSettingsInstalled = true;
+      window.settingsLaunch = { returnValue: true };
+      window.settingsRequests = [];
+      window.checkedSettings = false;
+      window.WebOSServiceBridge = class {
+        call(uri, payload) {
+          const { appId, id } = JSON.parse(payload);
+          if (uri.endsWith('/getAppLoadStatus') && appId === 'com.palm.app.settings') {
+            window.checkedSettings = true;
+            this.onservicecallback(JSON.stringify({ returnValue: true, exist: window.allSettingsInstalled }));
+          } else if (uri.endsWith('/launch') && id === 'com.palm.app.settings') {
+            window.settingsRequests.push(JSON.parse(payload));
+            this.onservicecallback(JSON.stringify(window.settingsLaunch));
+          } else {
+            this.onservicecallback('{"returnValue":false}');
+          }
+        }
+        cancel() {}
+      };
+    `,
+  });
+  await view.cdp("Network.emulateNetworkConditions", {
+    offline: true,
+    latency: 0,
+    downloadThroughput: -1,
+    uploadThroughput: -1,
+  });
+  await view.reload();
+  const open = "document.querySelector('[data-nav-id=open-all-settings]')";
+  await waitFor(view, open);
+  expect(await view.evaluate(`${open}.textContent`)).toBe("Open LG All Settings");
+  expect(await view.evaluate("window.settingsRequests")).toEqual([]);
+  await view.evaluate(`${open}.focus()`);
+  await view.press("Enter");
+  await waitFor(view, "window.settingsRequests.length === 1");
+  expect(await view.evaluate("window.settingsRequests")).toEqual([{ id: "com.palm.app.settings" }]);
+  await view.evaluate(`(() => {
+    const setHidden = hidden => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    setHidden(true);
+    document.activeElement.blur();
+    setHidden(false);
+  })()`);
+  await focused(view, "open-all-settings");
+
+  await view.evaluate("window.settingsLaunch = { returnValue: false, errorCode: -103 }");
+  await view.press("Enter");
+  const settings = "document.querySelector('[aria-labelledby=tv-settings-heading]')";
+  await waitFor(view, `${settings}.textContent.includes('Could not open LG All Settings')`);
+  expect(await view.evaluate(`${settings}.querySelector('output').textContent`)).toContain(
+    "Hold Settings on your LG remote.",
+  );
+  await focused(view, "open-all-settings");
+  expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe("/settings");
+  expect(await view.evaluate("navigator.onLine")).toBe(false);
+
+  await view.cdp("Page.addScriptToEvaluateOnNewDocument", {
+    source: "window.allSettingsInstalled = false;",
+  });
+  await view.reload();
+  await waitFor(view, "window.checkedSettings");
+  await waitFor(view, `${settings} && !${settings}.textContent.includes('Checking')`);
+  expect(await view.evaluate(`!!${open}`)).toBe(false);
+  expect(await view.evaluate("window.settingsRequests")).toEqual([]);
+  expect(await view.evaluate(`${settings}.textContent`)).toContain(
+    "Hold Settings on your LG remote",
+  );
+}
+
 export async function assertDetailPrefetch(view: Bun.WebView) {
   const film = "[data-nav-id=trending-movie-693134]";
   const show = "[data-nav-id=trending-tv-291507]";

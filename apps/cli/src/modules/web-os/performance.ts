@@ -1,9 +1,7 @@
-import { createHash } from "node:crypto";
 import { Effect, Schema } from "effect";
 import type { SshProbe, SshShape } from "../ssh/main";
 import { AppId, SystemReply, type PerformanceObservation } from "./schemas";
 
-const MachineId = Schema.Trim.check(Schema.isPattern(/^(?!0{32}$)[0-9a-f]{32}$/));
 const UInt = Schema.FiniteFromString.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0));
 const Seconds = Schema.FiniteFromString.check(Schema.isGreaterThanOrEqualTo(0));
 const ProcessIds = Schema.Array(UInt);
@@ -47,20 +45,18 @@ export function observePerformance(ssh: SshShape) {
       Effect.catchTag("Ssh.SshReadFailed", () => Effect.succeed(null)),
     );
   return Effect.gen(function* () {
-    const [systemReply, machineId, memory, uptime, storage, processes, running, preload] =
-      yield* Effect.all(
-        [
-          read("system").pipe(Effect.map(Schema.decodeUnknownOption(SystemReply))),
-          read("machineId").pipe(Effect.map(Schema.decodeUnknownOption(MachineId))),
-          read("memory"),
-          read("uptime"),
-          read("storage"),
-          read("processes"),
-          read("runningApps").pipe(Effect.map(Schema.decodeUnknownOption(RunningReply))),
-          read("preloadPolicies").pipe(Effect.map(Schema.decodeUnknownOption(PreloadReply))),
-        ],
-        { concurrency: 2 },
-      );
+    const [systemReply, memory, uptime, storage, processes, running, preload] = yield* Effect.all(
+      [
+        read("system").pipe(Effect.map(Schema.decodeUnknownOption(SystemReply))),
+        read("memory"),
+        read("uptime"),
+        read("storage"),
+        read("processes"),
+        read("runningApps").pipe(Effect.map(Schema.decodeUnknownOption(RunningReply))),
+        read("preloadPolicies").pipe(Effect.map(Schema.decodeUnknownOption(PreloadReply))),
+      ],
+      { concurrency: 2 },
+    );
     const system =
       systemReply._tag === "Some" && systemReply.value.returnValue
         ? {
@@ -68,12 +64,6 @@ export function observePerformance(ssh: SshShape) {
             firmware: systemReply.value.firmwareVersion,
             platform: systemReply.value.sdkVersion,
           }
-        : null;
-    const deviceIdentity =
-      machineId._tag === "Some"
-        ? createHash("sha256")
-            .update(`homescreen/performance/machine-id:${machineId.value}`)
-            .digest("hex")
         : null;
     const memoryMiB = quantities(memory, MemoryRow);
     const storageMiB = quantities(storage, DfRow);
@@ -83,7 +73,6 @@ export function observePerformance(ssh: SshShape) {
     const pids = Schema.decodeUnknownOption(ProcessIds)(processes?.trim().split(/\s+/));
     return {
       system,
-      deviceIdentity,
       availableMemory: memoryMiB("MemAvailable"),
       swapTotal,
       swapUsed:
@@ -106,6 +95,6 @@ export function observePerformance(ssh: SshShape) {
               allowed: isAllowed ?? null,
             }))
           : null,
-    } satisfies PerformanceObservation;
+    } satisfies Omit<PerformanceObservation, "deviceIdentity">;
   });
 }

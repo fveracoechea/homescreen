@@ -17,10 +17,11 @@ if (host === "untrusted") fail("Host key verification failed. private-192.0.2.15
 if (host === "unreachable") fail("ssh: connect to host 192.0.2.15 port 22: Connection refused", 255);
 if (host === "unauthorized") fail("root@192.0.2.15: Permission denied (publickey).", 255);
 
+if (Bun.argv.includes("FingerprintHash=sha256") && host !== "no-fingerprint") {
+  console.error("debug1: Server host key: ssh-ed25519 SHA256:GyuAKqkgJD69AM+DOP6KBBAlw4EVqPGM+IjwgTx5c1k");
+}
 if (probe === "exec id -u") {
   console.log(host === "non-root" ? "1000" : "0");
-} else if (probe.includes("/etc/machine-id")) {
-  console.log("0123456789abcdef0123456789abcdef");
 } else if (probe === "exec cat /proc/meminfo") {
   if (host === "partial-metrics") console.log("MemFree: 12345 kB");
   else console.log("MemFree: 12345 kB\\nMemAvailable: " + (host === "after-cleanup" ? 360448 : 327680) +
@@ -50,6 +51,15 @@ if (probe === "exec id -u") {
     serialNumber: "private-serial",
     ipAddress: "192.0.2.15",
   }));
+} else if (probe.includes("/getSystemSettings")) {
+  if (host === "unmanaged") process.exit(94);
+  if (!probe.includes('"category":"general","keys":["homePromotion"]')) process.exit(92);
+  if (!Bun.argv.includes("FingerprintHash=sha256")) process.exit(93);
+  const settings = host === "unsupported" ? {} : {
+    homePromotion: host === "ambiguous" ? "private-native-value" : "on",
+    otherSetting: "private-unmanaged-value",
+  };
+  console.log(JSON.stringify({ returnValue: true, settings }));
 } else if (probe.includes("org.webosbrew.hbchannel/appinfo.json")) {
   if (host === "missing") process.exit(44);
   console.log(JSON.stringify({
@@ -146,9 +156,19 @@ test("separate CLI processes persist and compare resource and preload observatio
       comparison: { status: "comparable", reasons: [] },
       metrics,
     });
-    expect(compared.stdout).not.toMatch(
-      /private-|0123456789abcdef|before-cleanup|after-cleanup|idle-v1/,
-    );
+    expect(compared.stdout).not.toMatch(/private-|GyuAKqkg|before-cleanup|after-cleanup|idle-v1/);
+
+    const unverified = await spawnCli(directory, [
+      ...args,
+      "--host",
+      "no-fingerprint",
+      "--compare",
+      "baseline",
+    ]);
+    expect(unverified.exitCode).toBe(0);
+    expect(JSON.parse(unverified.stdout)).toMatchObject({
+      comparison: { status: "incomparable", reasons: ["device-unverified"] },
+    });
   }));
 
 test("the standalone CLI inspects a simulated C3 without exposing identifiers", async () => {
@@ -231,3 +251,52 @@ test.each([
     expect(`${inspect.stdout}${doctor.stderr}`).not.toContain("private");
   },
 );
+
+test("plan only proposes writes for recognized settings on an identified TV", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "homescreen-plan-test-"));
+  try {
+    const profile = join(directory, "living-room.json");
+    await Bun.write(profile, '{"version":1,"privacy":{"promotions":false}}');
+    for (const [host, status, operation, current] of [
+      ["private-tv", "change-required", "set", true],
+      ["unsupported", "unsupported", "skip", null],
+      ["ambiguous", "unknown", "skip", null],
+    ] as const) {
+      const result = await runCommand("plan", "--host", host, "--profile", profile, "--json");
+      expect(result.exitCode).toBe(0);
+      expect(result.stderr).toBe("");
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        blocked: false,
+        operations: [{ status, operation, current, desired: false }],
+      });
+      expect(result.stdout).not.toMatch(/private|SHA256:/);
+    }
+    const result = await runCommand(
+      "plan",
+      "--host",
+      "no-fingerprint",
+      "--profile",
+      profile,
+      "--json",
+    );
+    expect(result.exitCode).toBe(1);
+    expect(JSON.parse(result.stdout)).toEqual({ error: "device-identity" });
+
+    await Bun.write(profile, '{"version":1,"privacy":{}}');
+    const plan = await runCommand("plan", "--host", "unmanaged", "--profile", profile, "--json");
+    expect(plan.exitCode).toBe(0);
+    expect(JSON.parse(plan.stdout)).toEqual({ profileVersion: 1, blocked: false, operations: [] });
+    const unverified = await runCommand(
+      "plan",
+      "--host",
+      "no-fingerprint",
+      "--profile",
+      profile,
+      "--json",
+    );
+    expect(unverified.exitCode).toBe(1);
+    expect(JSON.parse(unverified.stdout)).toEqual({ error: "device-identity" });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

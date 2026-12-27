@@ -4,6 +4,38 @@ import { TestClock } from "effect/testing";
 import { EffectTest } from "../../testing/effect-test";
 import { TvHost } from "./main";
 
+test("native Settings offers the installed LG All Settings app and launches it without parameters", async () => {
+  const calls: { uri: string; parameters: unknown }[] = [];
+  class Bridge {
+    onservicecallback = (_message: string) => {};
+    call(uri: string, parameters: string) {
+      calls.push({ uri, parameters: JSON.parse(parameters) });
+      this.onservicecallback('{"returnValue":true,"exist":true}');
+    }
+    cancel() {}
+  }
+  const destination = await EffectTest.run({
+    layer: TvHost.layerNative(Bridge),
+    effect: Effect.gen(function* () {
+      const host = yield* TvHost;
+      const destination = yield* host.allSettingsDestination;
+      yield* host.openAllSettings;
+      return destination;
+    }),
+  });
+  expect(destination).toBe("allSettings");
+  expect(calls).toEqual([
+    {
+      uri: "luna://com.webos.applicationManager/getAppLoadStatus",
+      parameters: { appId: "com.palm.app.settings" },
+    },
+    {
+      uri: "luna://com.webos.applicationManager/launch",
+      parameters: { id: "com.palm.app.settings" },
+    },
+  ]);
+});
+
 test("Home Chooser reports its actual API, root, permission and Home selection", async () => {
   const calls: { uri: string; parameters: unknown }[] = [];
   class Bridge {

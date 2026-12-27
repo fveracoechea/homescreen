@@ -1,6 +1,6 @@
 import { Effect, Schema, type Duration } from "effect";
 import { TvHostError } from "./errors";
-import type { TvHostShape } from "./main";
+import type { AllSettingsDestination, TvHostShape } from "./main";
 
 interface ServiceBridge {
   onservicecallback: (message: string) => void;
@@ -33,6 +33,7 @@ const decodeHomeInfo = Schema.decodeUnknownEffect(homeInfoSchema);
 export type HomeInfo = typeof homeInfoSchema.Type;
 
 const applicationManager = "luna://com.webos.applicationManager";
+const allSettingsAppId = "com.palm.app.settings";
 
 function serviceFailure(code: unknown): TvHostError {
   switch (code) {
@@ -143,5 +144,13 @@ export function nativeOperations(Bridge: BridgeConstructor) {
       Effect.mapError(() => new TvHostError({ reason: "InvalidResponse" })),
     );
   }).pipe(Effect.withSpan("TvHost.homeInfo"));
-  return { check, launch, homeInfo } satisfies TvHostShape;
+  const allSettingsDestination = check(allSettingsAppId).pipe(
+    Effect.map((status): AllSettingsDestination =>
+      status === "installed" ? "allSettings" : "remoteInstructions",
+    ),
+    Effect.orElseSucceed((): AllSettingsDestination => "remoteInstructions"),
+    Effect.withSpan("TvHost.allSettingsDestination"),
+  );
+  const openAllSettings = launch({ appId: allSettingsAppId });
+  return { check, launch, homeInfo, allSettingsDestination, openAllSettings } satisfies TvHostShape;
 }
