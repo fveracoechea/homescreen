@@ -67,14 +67,17 @@ interface CatalogNoticeProps {
 
 function CatalogNotice(props: CatalogNoticeProps) {
   const { inventory, showCatalog } = props;
-  const unavailable = inventory.availability === "stale" || inventory.availability === "error";
+  if (inventory.availability === "stale") {
+    return <p>TV apps could not be refreshed. Showing the last available list.</p>;
+  }
+  const unavailable = inventory.availability === "error" || inventory.availability === "denied";
   if (inventory.availability === "available" || (!showCatalog && !unavailable)) return null;
   return <p>{PinnedApps.inventory.note(inventory)}</p>;
 }
 
 function emptyRow(hasHiddenApps: boolean, hasCatalog: boolean) {
   if (hasHiddenApps) return "All apps in this row are hidden. Show them in Settings.";
-  if (hasCatalog) return "No launchable TV apps were found. You can add a custom app in Settings.";
+  if (hasCatalog) return "No launchable TV apps were found.";
   return "No pinned apps. Choose apps in Settings.";
 }
 
@@ -114,7 +117,10 @@ function AppTiles(props: AppTilesProps) {
               app={app}
               metadata={byId.get(app.appId)}
               adapter={adapter}
-              checkInstallation={!showCatalog && !byId.has(app.appId)}
+              checkInstallation={(!native || !("installedIds" in inventory)) && !showCatalog}
+              missingFromInventory={
+                native && "installedIds" in inventory && !inventory.installedIds.has(app.appId)
+              }
             />
           ))}
         </Carousel>
@@ -133,17 +139,19 @@ interface AppTileProps {
   metadata: CatalogApp | undefined;
   adapter: TvAdapter;
   checkInstallation: boolean;
+  missingFromInventory: boolean;
 }
 
 function AppTile(props: AppTileProps) {
-  const { app, adapter, metadata, checkInstallation } = props;
+  const { app, adapter, metadata, checkInstallation, missingFromInventory } = props;
   const tile = useRef<HTMLButtonElement>(null);
   const simulated = adapter.kind === "demo";
   const supported = adapter.kind !== "unsupported";
   const catalog = PinnedApps.lookup(app.appId);
   const check = useAppCheck(adapter, app, checkInstallation);
   const { mutation: launch, start } = useLaunch(adapter, app.appId);
-  const missing = checkInstallation && check.isSuccess && check.data === "missing";
+  const missing =
+    missingFromInventory || (checkInstallation && check.isSuccess && check.data === "missing");
   return (
     <CarouselItem>
       <CardButton

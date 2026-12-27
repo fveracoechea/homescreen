@@ -5,12 +5,8 @@ type Failures = Data.TaggedEnum<{
   AlreadyPinned: {};
   SupportedAppAlreadyPinned: {};
   PinLimitReached: { limit: number };
-  CustomAppRemoved: {};
-  AppIdInUse: {};
-  CustomAppLimitReached: { limit: number };
   NotPinned: {};
   CannotMove: {};
-  UnsupportedTarget: {};
 }>;
 
 export type EditFailure<Tag extends Failures["_tag"] = Failures["_tag"]> = Extract<

@@ -1,7 +1,7 @@
 import { Effect, Layer, ManagedRuntime, Stream } from "effect";
 import { Env } from "./env";
 import { MediaApiService } from "./modules/media-api/main";
-import { TvHost, type InstalledApp } from "./modules/tv-host/main";
+import { TvHost, type InstalledAppsSnapshot } from "./modules/tv-host/main";
 
 export const tvHost = TvHost.select({
   host: globalThis.window,
@@ -14,7 +14,7 @@ export const runtime = ManagedRuntime.make(
 
 interface WatchTvAppsInput {
   signal: AbortSignal;
-  onSnapshot(this: void, apps: readonly InstalledApp[]): void;
+  onSnapshot(this: void, snapshot: InstalledAppsSnapshot): void;
 }
 
 export function watchTvApps(input: WatchTvAppsInput) {

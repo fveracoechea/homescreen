@@ -29,12 +29,6 @@ export const AppVisibilitySchema = Schema.Struct({
 
 export type AppVisibility = typeof AppVisibilitySchema.Type;
 
-export const favoriteFormSchema = Schema.toStandardSchemaV1(FavoriteSchema, {
-  parseOptions: { errors: "all" },
-});
-
-export const isFavoriteAppId = Schema.is(FavoriteAppId);
-
 export const parseFavorite: (input: unknown) => Favorite = Schema.decodeUnknownSync(
   FavoriteSchema,
   {

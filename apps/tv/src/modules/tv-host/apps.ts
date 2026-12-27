@@ -31,7 +31,14 @@ export interface InstalledApp {
   readonly appId: string;
   readonly name: string;
   readonly classification: "installed" | "system" | "unknown";
+  readonly homeShortcut?: true;
   readonly icon?: string;
+}
+
+export interface InstalledAppsSnapshot {
+  readonly apps: readonly InstalledApp[];
+  readonly installedIds: ReadonlySet<string>;
+  readonly shortcutsKnown: boolean;
 }
 
 interface InstalledAppsInput {
@@ -85,13 +92,14 @@ function iconFor(metadata: AppMetadata): IconRequest | undefined {
 
 function launchable(metadata: AppMetadata): InstalledApp | undefined {
   const { app, point, version } = metadata;
-  const name = app.title?.trim() || point?.title?.trim();
+  const name = point?.title?.trim() || app.title?.trim();
   const system = version >= 3 ? app.systemApp : undefined;
   if (!name || (version >= 2 && app.visible !== true && !point && system !== false)) return;
   return {
     appId: app.id,
     name,
     classification: system === false ? "installed" : system === true ? "system" : "unknown",
+    ...(point ? { homeShortcut: true } : {}),
   };
 }
 
@@ -137,7 +145,6 @@ function appLists(input: InstalledAppsInput, version: number) {
           return { points } satisfies Lists;
         }),
       ),
-      Stream.catchTag("TvHost.TvHostError", () => Stream.empty),
     );
   return Stream.merge(apps, points);
 }
@@ -161,10 +168,24 @@ export function installedApps(input: InstalledAppsInput) {
           (): Lists => ({}),
           (lists, update) => ({ ...lists, ...update }),
         ),
-        Stream.filter((lists) => lists.apps !== undefined),
-        Stream.map((lists) => visibleApps(lists, version)),
+        Stream.filter(
+          (lists) => lists.apps !== undefined && (version < 2 || lists.points !== undefined),
+        ),
+        Stream.map((lists) => ({
+          entries: visibleApps(lists, version),
+          ids: lists.apps?.map(({ id }) => id),
+        })),
         Stream.changesWith((previous, next) => JSON.stringify(previous) === JSON.stringify(next)),
-        Stream.switchMap(withIcons),
+        Stream.switchMap(({ entries, ids }) => {
+          const installedIds = new Set(ids);
+          return withIcons(entries).pipe(
+            Stream.map((apps): InstalledAppsSnapshot => ({
+              apps,
+              installedIds,
+              shortcutsKnown: version >= 2,
+            })),
+          );
+        }),
       );
     }),
   );

@@ -325,7 +325,7 @@ test("unavailable and empty inventories retain pins without preview substitution
     { availability: "denied" },
     { availability: "unsupported" },
     { availability: "unconfigured" },
-    { availability: "available", apps: [] },
+    { availability: "available", apps: [], installedIds: new Set(["old"]) },
   ] satisfies InventoryState[]) {
     await editor({
       favorites: [{ name: "Old app", appId: "old" }],
@@ -335,7 +335,9 @@ test("unavailable and empty inventories retain pins without preview substitution
         expect(names(root, "Pinned apps")).toEqual(["Old app"]);
         expect(names(root, "Available apps")).toEqual([]);
         expect(root.textContent).not.toContain("uninstalled");
-        expect(root.textContent).toContain("No apps to add.");
+        expect(root.textContent?.includes("No apps to add.")).toBe(
+          inventory.availability === "available",
+        );
       },
     });
   }

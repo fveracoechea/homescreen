@@ -11,6 +11,7 @@ const names =
   "[...document.querySelectorAll('[aria-label=\"Pinned apps\"] li h3')].map(item=>item.textContent)";
 const available =
   "[...document.querySelectorAll('[aria-label=\"Available apps\"] li h3')].map(item=>item.textContent)";
+const backHome = '[data-nav-id="settings-back-home"]';
 
 async function waitFor(view: Bun.WebView, expression: string) {
   await view.evaluate(
@@ -91,10 +92,8 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await view.evaluate(
       "document.addEventListener('homescreen:launch',()=>{throw new Error('Unexpected launch dispatch')})",
     );
-    expect(await view.evaluate("document.activeElement===document.body")).toBe(true);
-    await view.press("ArrowDown");
+    await click(view, "#add-apps");
     expect(await view.evaluate("document.activeElement.id")).toBe("add-apps");
-    await view.press("Enter");
     await view.press("ArrowDown");
     expect(await view.evaluate("document.activeElement.id")).toBe("app-search");
     await view.type("net");
@@ -139,7 +138,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await view.reload();
     await waitFor(view, `document.querySelector('[aria-label="Show Aurora"]')!==null`);
     expect(await view.evaluate(names)).toEqual(["Netflix", "Aurora"]);
-    await click(view, "nav a");
+    await click(view, backHome);
     await waitFor(view, "document.querySelector('[aria-label=\"Preview Netflix\"]')!==null");
     expect(
       await view.evaluate("document.querySelector('[aria-label=\"Preview Aurora\"]')===null"),
@@ -161,12 +160,12 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await click(view, '[aria-label="Show Twitch"]');
     await focus(view, "Hide Twitch");
     expect(await view.evaluate(available)).toContain("Twitch");
-    await click(view, "[data-nav-id=settings]");
-    await waitFor(view, "document.querySelector('h1').textContent==='Settings'");
+    await click(view, '[data-nav-id="settings-credits"]');
+    await waitFor(view, `document.querySelector('[aria-label="Credits page"]')!==null`);
     await view.evaluate("history.back()");
     await waitFor(view, "document.querySelector('#add-apps')!==null");
     expect(await view.evaluate(names)).toEqual(["Netflix", "Aurora"]);
-    await click(view, "nav a");
+    await click(view, backHome);
     await waitFor(view, `document.querySelector('section[aria-label="Your Apps"]')!==null`);
     expect(
       await view.evaluate(
@@ -194,7 +193,7 @@ export async function assertFavorites(view: Bun.WebView, artifacts: string) {
     await click(view, '[aria-label="Unpin Aurora"]');
     expect(await view.evaluate("document.activeElement.id")).toBe("add-apps");
     expect(await view.evaluate(names)).toEqual([]);
-    await click(view, "nav a");
+    await click(view, backHome);
     await waitFor(view, `document.querySelector('section[aria-label="Your Apps"]')!==null`);
     expect(
       await view.evaluate("document.querySelectorAll('[aria-label=\"Your Apps\"] li').length"),
@@ -264,7 +263,8 @@ async function recovery(view: Bun.WebView, artifacts: string) {
   expect(await view.evaluate("document.querySelector('output').textContent")).toContain(
     "not saved",
   );
-  await click(view, "[data-nav-id=settings]");
+  await click(view, '[data-nav-id="settings-credits"]');
+  await waitFor(view, `document.querySelector('[aria-label="Credits page"]')!==null`);
   await view.evaluate("history.back()");
   await waitFor(view, "document.querySelector('#add-apps')!==null");
   expect(await view.evaluate(names)).toEqual(["Netflix"]);

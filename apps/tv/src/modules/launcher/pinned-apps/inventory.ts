@@ -1,27 +1,23 @@
-import { parseFavorite, type Favorite } from "../schemas";
+import type { Favorite } from "../schemas";
 import type { InstalledApp } from "../../tv-host/main";
 import { catalogApps, catalogByTarget } from "./catalog";
 
-export type CatalogApp = Favorite & Partial<Pick<InstalledApp, "classification" | "icon">>;
+export type CatalogApp = Favorite &
+  Partial<Pick<InstalledApp, "classification" | "homeShortcut" | "icon">>;
 
-type InventoryOutput =
-  | { availability: "available"; apps: Favorite[] }
-  | { availability: "unsupported" | "unconfigured" | "denied" };
+interface NativeCatalog {
+  apps: readonly InstalledApp[];
+  installedIds: ReadonlySet<string>;
+}
+
 export type InventoryState =
   | { availability: "unsupported" | "unconfigured" | "denied" }
-  | { availability: "preview" | "available" | "stale"; apps: readonly CatalogApp[] }
+  | { availability: "preview"; apps: readonly Favorite[] }
+  | (NativeCatalog & { availability: "available" | "refreshing" | "limited" })
+  | (NativeCatalog & { availability: "stale"; failure: InventoryFailure })
   | { availability: "loading" | "error" };
 
-/** A future approved adapter supplies normalized records, never resource URLs. */
-export interface InventoryReader {
-  scope: string;
-  read(input: { signal: AbortSignal }): Promise<unknown>;
-}
-
-interface ReadInput {
-  reader: InventoryReader;
-  signal: AbortSignal;
-}
+export type InventoryFailure = "denied" | "unconfigured" | "unsupported" | "error";
 
 interface AvailableInput {
   inventory: InventoryState;
@@ -30,50 +26,27 @@ interface AvailableInput {
 }
 
 export const Inventory = {
+  canBrowse(inventory: InventoryState) {
+    return inventory.availability === "available" || inventory.availability === "preview";
+  },
   preview: {
     availability: "preview",
     apps: catalogApps.map(({ name, appId }) => ({ name, appId })),
   } satisfies InventoryState,
-  async read(input: ReadInput): Promise<InventoryOutput> {
-    const { reader, signal } = input;
-    signal.throwIfAborted();
-    const result = await reader.read({ signal });
-    signal.throwIfAborted();
-    if (!result || typeof result !== "object" || !("availability" in result))
-      throw new Error("Invalid TV app list");
-    if (result.availability === "available") {
-      if (
-        Object.keys(result).length !== 2 ||
-        !("apps" in result) ||
-        !Array.isArray(result.apps) ||
-        result.apps.length > 512
-      )
-        throw new Error("Invalid TV app list");
-      const apps = result.apps.map(parseFavorite);
-      if (new Set(apps.map((app) => app.appId)).size !== apps.length)
-        throw new Error("Duplicate TV app");
-      return { availability: "available", apps };
-    }
-    if (
-      Object.keys(result).length === 1 &&
-      (result.availability === "unsupported" ||
-        result.availability === "unconfigured" ||
-        result.availability === "denied")
-    )
-      return { availability: result.availability };
-    throw new Error("Invalid TV app list");
-  },
   available(input: AvailableInput) {
     const { inventory, favorites, search } = input;
-    if (!("apps" in inventory)) return [];
-    const pinned = new Set(
-      favorites.map((app) => catalogByTarget.get(app.appId)?.appId ?? app.appId),
-    );
+    if (inventory.availability !== "available" && inventory.availability !== "preview") return [];
+    const identity = (appId: string) =>
+      inventory.availability === "preview" ? (catalogByTarget.get(appId)?.appId ?? appId) : appId;
+    const pinned = new Set(favorites.map((app) => identity(app.appId)));
     const term = search.trim().toLocaleLowerCase();
-    return inventory.apps
+    const apps: readonly CatalogApp[] = inventory.apps;
+    return apps
       .filter(
         (app) =>
-          !pinned.has(catalogByTarget.get(app.appId)?.appId ?? app.appId) &&
+          (inventory.availability === "preview" ||
+            (app.homeShortcut && !/^com\.webos\.app\.hdmi\d+$/.test(app.appId))) &&
+          !pinned.has(identity(app.appId)) &&
           app.name.toLocaleLowerCase().includes(term),
       )
       .sort((a, b) => a.name.localeCompare(b.name) || a.appId.localeCompare(b.appId));
@@ -81,21 +54,24 @@ export const Inventory = {
   note(inventory: InventoryState): string {
     switch (inventory.availability) {
       case "preview":
-        return "Preview apps. Not read from your TV. Installation is simulated; TV app listing is unsupported.";
+        return "Simulated apps for this desktop preview.";
       case "stale":
-        return "TV apps could not be refreshed. Showing the last available list.";
+        return Inventory.note({ availability: inventory.failure });
       case "unsupported":
-        return "TV app listing is unsupported. Your pinned apps are kept; installation is not checked.";
+        return "The TV app list is unsupported. No new apps can be pinned.";
       case "unconfigured":
-        return "No TV app source is configured. Your pinned apps are kept; installation is not checked.";
+        return "Home Chooser is unavailable. No new apps can be pinned.";
       case "denied":
-        return "Permission to read TV apps was denied. Your pinned apps are kept; installation is not checked.";
+        return "Permission to read TV apps was denied. No new apps can be pinned.";
+      case "refreshing":
       case "loading":
-        return "Reading TV apps. Your pinned apps remain editable; installation is not checked yet.";
+        return "Reading TV apps…";
       case "error":
-        return "TV apps could not be read. Your pinned apps are kept; installation is not checked.";
+        return "TV apps could not be read. No new apps can be pinned.";
       case "available":
         return "TV app list. Pinning only saves a shortcut; it does not launch an app.";
+      case "limited":
+        return "This TV app service does not report Home shortcuts, so no new apps can be pinned.";
     }
   },
 };

@@ -3,7 +3,6 @@ import { Result, Schema } from "effect";
 import {
   AppVisibilitySchema,
   FavoriteSchema,
-  customAppLimit,
   pinLimit,
   type AppVisibility,
   type Favorite,
@@ -101,8 +100,8 @@ function createStore(browser: Window, demo: boolean) {
     preferences.setState(() => ({ ...next, warning }));
   }
 
-  function save(favorites: readonly Favorite[], customApps = preferences.get().customApps) {
-    persist({ ...preferences.get(), favorites, customApps, preview: false });
+  function save(favorites: readonly Favorite[]) {
+    persist({ ...preferences.get(), favorites, preview: false });
   }
 
   return {
@@ -143,7 +142,7 @@ function createStore(browser: Window, demo: boolean) {
       const favorite = decoded.success;
       if (snapshot.favorites.some((entry) => entry.appId === favorite.appId))
         return Result.fail(EditFailure.AlreadyPinned());
-      const catalog = catalogByTarget.get(favorite.appId);
+      const catalog = demo ? catalogByTarget.get(favorite.appId) : undefined;
       if (
         catalog &&
         snapshot.favorites.some((entry) => catalogByTarget.get(entry.appId) === catalog)
@@ -152,45 +151,6 @@ function createStore(browser: Window, demo: boolean) {
       if (snapshot.favorites.length >= pinLimit)
         return Result.fail(EditFailure.PinLimitReached({ limit: pinLimit }));
       save([...snapshot.favorites, favorite]);
-      return Result.void;
-    },
-    saveCustom(
-      input: Favorite,
-      previousId?: string,
-    ): Result.Result<
-      Favorite,
-      EditFailure<"InvalidFavorite" | "CustomAppRemoved" | "AppIdInUse" | "CustomAppLimitReached">
-    > {
-      const snapshot = preferences.get();
-      const decoded = decodeFavorite(input);
-      if (Result.isFailure(decoded)) return Result.fail(EditFailure.InvalidFavorite());
-      const app = decoded.success;
-      if (previousId && !snapshot.customApps.some((item) => item.appId === previousId))
-        return Result.fail(EditFailure.CustomAppRemoved());
-      if (
-        catalogByTarget.has(app.appId) ||
-        [...snapshot.customApps, ...snapshot.favorites].some(
-          (item) => item.appId === app.appId && item.appId !== previousId,
-        )
-      )
-        return Result.fail(EditFailure.AppIdInUse());
-      if (!previousId && snapshot.customApps.length >= customAppLimit)
-        return Result.fail(EditFailure.CustomAppLimitReached({ limit: customAppLimit }));
-      const customApps = previousId
-        ? snapshot.customApps.map((item) => (item.appId === previousId ? app : item))
-        : [...snapshot.customApps, app];
-      const favorites = snapshot.favorites.map((item) => (item.appId === previousId ? app : item));
-      save(favorites, customApps);
-      return Result.succeed(app);
-    },
-    deleteCustom(appId: string): Result.Result<void, EditFailure<"CustomAppRemoved">> {
-      const snapshot = preferences.get();
-      if (!snapshot.customApps.some((app) => app.appId === appId))
-        return Result.fail(EditFailure.CustomAppRemoved());
-      save(
-        snapshot.favorites.filter((app) => app.appId !== appId),
-        snapshot.customApps.filter((app) => app.appId !== appId),
-      );
       return Result.void;
     },
     remove(appId: string): Result.Result<void, EditFailure<"NotPinned">> {
@@ -216,22 +176,6 @@ function createStore(browser: Window, demo: boolean) {
       reordered[nextIndex] = favorite;
       save(reordered);
       return Result.succeed({ favorite, position: nextIndex + 1, total: favorites.length });
-    },
-    selectTarget(
-      appId: string,
-      target: string,
-    ): Result.Result<void, EditFailure<"UnsupportedTarget" | "AlreadyPinned">> {
-      const snapshot = preferences.get();
-      const catalog = catalogByTarget.get(appId);
-      if (!catalog || catalogByTarget.get(target) !== catalog)
-        return Result.fail(EditFailure.UnsupportedTarget());
-      if (appId === target) return Result.void;
-      if (snapshot.favorites.some((app) => app.appId === target))
-        return Result.fail(EditFailure.AlreadyPinned());
-      save(
-        snapshot.favorites.map((app) => (app.appId === appId ? { ...app, appId: target } : app)),
-      );
-      return Result.void;
     },
   };
 }

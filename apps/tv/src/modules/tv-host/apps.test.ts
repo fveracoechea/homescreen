@@ -30,7 +30,11 @@ test("level one lists visible apps without treating removable as installed class
     }),
   });
   expect(snapshots).toEqual([
-    [{ appId: "moonlight", name: "Moonlight", classification: "unknown" }],
+    {
+      apps: [{ appId: "moonlight", name: "Moonlight", classification: "unknown" }],
+      installedIds: new Set(["moonlight"]),
+      shortcutsKnown: false,
+    },
   ]);
   expect(calls).toEqual([
     { method: "getInfo", params: {} },
@@ -94,14 +98,20 @@ test("level three watches both app lists and deduplicates default launch points"
     effect: Effect.gen(function* () {
       const host = yield* TvHost;
       return yield* host.apps.pipe(
-        Stream.filter((apps) => apps.length > 0),
+        Stream.filter(({ apps }) => apps.length > 0),
         Stream.take(1),
         Stream.runCollect,
       );
     }),
   });
   expect(snapshots).toEqual([
-    [{ appId: "moonlight", name: "Moonlight", classification: "installed" }],
+    {
+      apps: [
+        { appId: "moonlight", name: "Moonlight", classification: "installed", homeShortcut: true },
+      ],
+      shortcutsKnown: true,
+      installedIds: new Set(["moonlight", "helper"]),
+    },
   ]);
   expect(cancelled).toEqual(new Set(["getInfo", "listApps", "listLaunchPoints"]));
 });
@@ -161,19 +171,19 @@ test("native icons are batched and individually optional without changing the la
     effect: Effect.gen(function* () {
       const host = yield* TvHost;
       const snapshots = yield* host.apps.pipe(
-        Stream.filter((snapshot) => snapshot[64]?.icon === dataUrl),
+        Stream.filter(({ apps }) => apps[64]?.icon === dataUrl),
         Stream.take(1),
         Stream.runCollect,
         Effect.timeout("500 millis"),
       );
-      const app = snapshots[0]?.[64];
+      const app = snapshots[0]?.apps[64];
       if (app) yield* host.launch(app);
       return snapshots;
     }),
   });
-  expect(snapshots[0]?.[0]).toMatchObject({ icon: dataUrl });
-  expect(snapshots[0]?.[1]).toMatchObject({ appId: "test.app1", name: "TV App 1" });
-  expect(snapshots[0]?.[1]?.icon).toBeUndefined();
+  expect(snapshots[0]?.apps[0]).toMatchObject({ icon: dataUrl });
+  expect(snapshots[0]?.apps[1]).toMatchObject({ appId: "test.app1", name: "TV App 1" });
+  expect(snapshots[0]?.apps[1]?.icon).toBeUndefined();
   expect(requests).toEqual([
     { items: apps.slice(0, 64).map(({ id }) => ({ id, size: "largeIcon" })) },
     { items: [{ id: "test.app64", size: "largeIcon" }] },
