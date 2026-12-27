@@ -102,16 +102,62 @@ The address must be an HTTP(S) origin without credentials, a path, or a query.
 Changing it requires rebuilding the IPK.
 The package contains UI assets, not server credentials or a bundled media catalog.
 
-For homelab integration, consume `inputs.homescreen.packages.x86_64-linux.app-server` from this repository's flake.
-Run `${package}/bin/app-server` with the runtime environment described below.
-This repository provides no service module, service management, proxy, or deployment automation.
-Dotfiles owns those settings and remains unchanged.
+For standalone deployment, consume `inputs.homescreen.packages.x86_64-linux.app-server` from this repository's flake.
+Run `${package}/bin/app-server` with the runtime environment described below, or use the NixOS module.
 
 The builds share a fixed-output dependency derivation with a frozen install and no lifecycle scripts.
 When dependencies change, refresh its hash in `nix/packages.nix`.
 `bun2nix` 2.1.2 does not support this project's Bun lockfile version 2, so it is not an input.
 When upgrading Bun, update the root runtime pin and nixpkgs lock together.
 The build rejects a nixpkgs Bun version that differs from `package.json`.
+
+### NixOS media service
+
+With the Homescreen flake available as an input, import its module in your NixOS configuration:
+
+```nix
+{
+  imports = [ inputs.homescreen.nixosModules.default ];
+  services.homescreen.enable = true;
+}
+```
+
+`nixosModules.homescreen` is an alias for the same module. The server is disabled by default.
+
+| `services.homescreen` option | Default                     | Purpose                                     |
+| ---------------------------- | --------------------------- | ------------------------------------------- |
+| `dataRoot`                   | `/var/lib/homescreen`       | Dedicated root-owned directory, mode `0700` |
+| `server.environmentFile`     | `<dataRoot>/homescreen.env` | Required runtime systemd environment file   |
+| `server.host`                | `127.0.0.1`                 | Media API bind address                      |
+| `server.port`                | `3002`                      | Media API TCP port                          |
+
+Provision `server.environmentFile` at runtime, owned by root with mode `0600`.
+Set `TMDB_API_ACCESS_TOKEN` there and optionally `ZIP_CODE`. Systemd reads the file before starting the
+`homescreen.service` dynamic user, which cannot read the file or access `dataRoot`.
+Keep secret values out of Nix expressions and store-backed files such as `environment.etc.*.text`.
+Set the listener through `server.host` and `server.port`; these options take precedence over equivalent file entries.
+The module opens no firewall ports.
+
+For an existing Caddy deployment, opt into a virtual host with an explicit allowlist:
+
+```nix
+{
+  services.caddy.enable = true;
+  services.homescreen.caddy = {
+    enable = true;
+    domain = "homescreen.veracoechea.com";
+    allowedNetworks = [ "10.0.0.0/24" ];
+    certificateFile = "/var/lib/acme/veracoechea.com/fullchain.pem";
+    keyFile = "/var/lib/acme/veracoechea.com/key.pem";
+  };
+}
+```
+
+The proxy connects to the configured media listener. An empty `allowedNetworks` denies every request;
+Caddy checks the connecting IP, regardless of forwarded headers. Use Caddy's declarative virtual hosts.
+Set both certificate references if using an existing ACME deployment and grant the Caddy user runtime
+access to them. If omitted, Caddy handles certificates according to its configuration.
+The consumer manages Caddy, DNS, certificate provisioning and renewal, and firewall rules.
 
 ## TV build mode
 
