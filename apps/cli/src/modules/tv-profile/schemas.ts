@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { Privacy } from "./privacy";
 
 const strict = { onExcessProperty: "error" } as const;
 
@@ -19,19 +20,7 @@ const TvProfileSchema = Schema.Struct({
       hidePromotionalApps: Schema.optionalKey(Preference),
     }),
   ),
-  privacy: Schema.optionalKey(
-    Schema.Struct({
-      promotions: Schema.optionalKey(
-        Preference.annotate({ description: "Home Promotion. Omit to leave it unmanaged." }),
-      ),
-      adCookie: Schema.optionalKey(
-        Preference.annotate({ description: "Advertising cookies. Requires device support." }),
-      ),
-      livePlus: Schema.optionalKey(
-        Preference.annotate({ description: "Live Plus. Requires device support." }),
-      ),
-    }),
-  ),
+  privacy: Schema.optionalKey(Privacy),
   preloading: Schema.optionalKey(
     Schema.Struct({
       browser: Schema.optionalKey(DisablePreload),

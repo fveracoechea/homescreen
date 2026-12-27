@@ -17,9 +17,9 @@ const recoveryFixture = Effect.gen(function* () {
   );
   const stateDir = join(directory, "state");
   const profile = join(directory, "profile.json");
-  const setProfile = (promotions: boolean) =>
+  const setProfile = (homePromotion: boolean) =>
     Effect.promise(() =>
-      Bun.write(profile, JSON.stringify({ version: 1, privacy: { promotions } })),
+      Bun.write(profile, JSON.stringify({ version: 1, privacy: { homePromotion } })),
     );
   yield* setProfile(false);
   const current = yield* Ref.make(true);

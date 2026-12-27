@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
 import { PrivacySettingName, PromotionalMembership, WebOs, type WebOsDevice } from "../web-os/main";
+import { privacyPreferences } from "./privacy";
 import type { Profile } from "./schemas";
 import { settingPath, type SettingPath } from "./setting-path";
 
@@ -17,6 +18,7 @@ export type Preference = Pick<ReviewedOperation, "setting" | "desired" | "requir
 
 export interface PlanOperation {
   readonly setting: typeof SettingPath.Type;
+  readonly nativeSetting?: ReturnType<typeof WebOs.nativePrivacySetting>;
   readonly current: boolean | null;
   readonly desired: boolean;
   readonly required: boolean;
@@ -49,16 +51,7 @@ export interface Plan {
 }
 
 export function preferences(profile: Profile): Preference[] {
-  const managed: Preference[] = [];
-  for (const setting of PrivacySettingName.literals) {
-    const preference = profile.privacy?.[setting];
-    if (preference === undefined) continue;
-    managed.push({
-      setting,
-      desired: typeof preference === "boolean" ? preference : preference.value,
-      required: typeof preference !== "boolean" && preference.required,
-    });
-  }
+  const managed = profile.privacy ? privacyPreferences(profile.privacy) : [];
   for (const { target, setting, scope } of WebOs.preloadSettings) {
     const preference = profile.preloading?.[target];
     if (preference === undefined) continue;
@@ -114,6 +107,12 @@ export function planReport(
   const managedRegions = new Set(Object.keys(history).map(regionOf));
   managedRegions.delete(undefined);
   const operations = settings.map((operation) => {
+    if (Schema.is(PrivacySettingName)(operation.setting)) {
+      return {
+        ...describe(operation, history),
+        nativeSetting: WebOs.nativePrivacySetting(operation.setting),
+      };
+    }
     const region = regionOf(operation.setting);
     const changed = region && managedRegions.size > 0 && !managedRegions.has(region);
     return describe(

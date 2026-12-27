@@ -3,6 +3,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SshReadFailed } from "./errors";
 import type { SshShape } from "./main";
 import { promotionalAppProbes } from "./promotional-apps";
+import { isSystemSetting, readSystemSetting, type SystemSettingKey } from "./system-settings";
 
 const homebrewManifest =
   "/media/developer/apps/usr/palm/applications/org.webosbrew.hbchannel/appinfo.json";
@@ -44,13 +45,9 @@ const commands = {
     rootOnly +
     `test ! -L ${preloadFile} || exit 47; test -e ${preloadFile} || exit 44; ` +
     `test -f ${preloadFile} || exit 47; exec cat ${preloadFile}`,
-  homePromotion:
-    `test "$(id -u)" = 0 || exit 46; ` +
-    `exec luna-send -w 5000 -n 1 -m org.webosbrew.hbchannel.service ` +
-    `luna://com.webos.settingsservice/getSystemSettings '{"category":"general","keys":["homePromotion"]}'`,
 } as const;
 
-export type SshProbe = keyof typeof commands;
+export type SshProbe = keyof typeof commands | SystemSettingKey;
 
 export interface SshReply {
   readonly stdout: string;
@@ -126,18 +123,20 @@ export const make = (host: string, timeout: Duration.Input) =>
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
     const read = Effect.fn("Ssh.read")(
       function* (probe: SshProbe) {
+        const systemSetting = isSystemSetting(probe);
         const promotionalProbe = Object.hasOwn(promotionalAppProbes, probe);
         const observeHostKey =
           promotionalProbe ||
-          probe === "homePromotion" ||
+          systemSetting ||
           probe === "profileIdentity" ||
           probe === "installedApps" ||
           probe === "preloadPolicies" ||
           probe === "preloadConfiguration";
+        const command = systemSetting ? readSystemSetting(probe) : commands[probe];
         const extendedOutput = promotionalProbe || probe === "installedApps";
         const options = observeHostKey ? ["-v", "-o", "FingerprintHash=sha256"] : [];
         const process = yield* processes.spawn(
-          ChildProcess.make("ssh", [...options, ...sshOptions, "--", host, commands[probe]], {
+          ChildProcess.make("ssh", [...options, ...sshOptions, "--", host, command], {
             env: { LC_ALL: "C" },
             extendEnv: true,
             stdin: "ignore",

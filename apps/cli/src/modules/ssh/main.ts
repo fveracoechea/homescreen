@@ -2,10 +2,13 @@ import { Context, Effect, Layer, type Duration } from "effect";
 import type { SshReadFailed } from "./errors";
 import { make, type SshProbe, type SshReply } from "./make";
 import { promotionalListDirectories, type PromotionalListEdit } from "./promotional-apps";
+import { systemSettings } from "./system-settings";
 
 export { SshReadFailed } from "./errors";
 
 export type { SshProbe, SshReply } from "./make";
+
+export type { SystemSettingKey } from "./system-settings";
 
 export interface SshShape {
   readonly read: (probe: SshProbe) => Effect.Effect<SshReply, SshReadFailed>;
@@ -16,6 +19,8 @@ export interface SshShape {
 
 export class Ssh extends Context.Service<Ssh, SshShape>()("homescreen/modules/ssh/Ssh") {
   static readonly promotionalListDirectories = promotionalListDirectories;
+
+  static readonly systemSettings = systemSettings;
 
   static readonly ReadTimeout = Context.Reference<Duration.Input>("cli/modules/ssh/ReadTimeout", {
     defaultValue: () => "8 seconds",

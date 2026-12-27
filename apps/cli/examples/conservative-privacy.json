@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "privacy": {
+    "promotions": false,
+    "recommendations": false,
+    "contentRecognition": false,
+    "handsFreeVoice": false
+  }
+}

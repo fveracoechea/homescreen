@@ -3,6 +3,7 @@ import { Ssh } from "../ssh/main";
 import type { InspectionFailed, SettingWriteFailed } from "./errors";
 import { make } from "./make";
 import { preloadSettings } from "./preload-settings";
+import { nativePrivacySetting } from "./privacy";
 import type { PromotionalSetting } from "./promotional-schemas";
 import type { PerformanceObservation, SettingName, SettingObservation } from "./schemas";
 
@@ -98,6 +99,8 @@ export interface WebOsSettingObservation {
 
 export class WebOs extends Context.Service<WebOs, WebOsShape>()("homescreen/modules/web-os/WebOs") {
   static readonly preloadSettings = preloadSettings;
+
+  static readonly nativePrivacySetting = nativePrivacySetting;
 
   static readonly layerNoDeps = Layer.effect(this, make);
 

@@ -94,6 +94,115 @@ function multiSettingCli(directory: string) {
   return { run, profile, device };
 }
 
+test("the conservative privacy profile previews native settings and restores first originals across CLI processes", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "homescreen-privacy-recovery-"));
+  const { run, profile, device } = multiSettingCli(directory);
+  const flags = ["--profile", profile];
+  const settings = {
+    promotions: true,
+    adCookie: true,
+    livePlus: false,
+    welcomeFeature: false,
+    sportsAlarm: { status: "unsupported", reason: "not-supported" },
+    livePromotion: true,
+    webOSPromotionVideo: { status: "unknown", reason: "invalid-response" },
+    promotionStreamer: false,
+    contentRecommendation: true,
+    handsFreeVoice: { status: "unsupported", reason: "voice-not-separable" },
+    agreements: "accepted",
+    combinedVoice: "on",
+  };
+  try {
+    await Bun.write(
+      profile,
+      Bun.file(new URL("../examples/conservative-privacy.json", import.meta.url)),
+    );
+    await Bun.write(device, JSON.stringify({ settings, writes: [] }));
+    const plan = await run(["plan"], flags);
+    expect(plan.exit).toBe(0);
+    expect(JSON.parse(plan.out)).toMatchObject({
+      blocked: false,
+      operations: [
+        { setting: "privacy.promotions", status: "change-required" },
+        { setting: "privacy.adCookie", status: "change-required" },
+        { setting: "privacy.livePlus", status: "compliant" },
+        { setting: "privacy.welcomeFeature", status: "compliant" },
+        { setting: "privacy.sportsAlarm", status: "unsupported" },
+        { setting: "privacy.livePromotion", status: "change-required" },
+        { setting: "privacy.webOSPromotionVideo", status: "unknown" },
+        { setting: "privacy.promotionStreamer", status: "compliant" },
+        { setting: "privacy.contentRecommendation", status: "change-required" },
+        { setting: "privacy.handsFreeVoice", status: "unsupported", reason: "voice-not-separable" },
+      ],
+    });
+    expect(await Bun.file(device).json()).toEqual({ settings, writes: [] });
+
+    const apply = await run(["apply"], flags);
+    expect(apply.exit).toBe(0);
+    const appliedSettings = {
+      ...settings,
+      promotions: false,
+      adCookie: false,
+      livePromotion: false,
+      contentRecommendation: false,
+    };
+    const writes = [
+      ["promotions", false],
+      ["adCookie", false],
+      ["livePromotion", false],
+      ["contentRecommendation", false],
+    ];
+    expect(await Bun.file(device).json()).toEqual({ settings: appliedSettings, writes });
+
+    await Bun.write(
+      device,
+      JSON.stringify({ settings: { ...appliedSettings, promotions: true }, writes }),
+    );
+    const status = await run(["status"]);
+    expect(status.exit).toBe(0);
+    expect(JSON.parse(status.out)).toMatchObject({
+      operations: [
+        { setting: "privacy.promotions", status: "drift", current: true, desired: false },
+        { status: "compliant" },
+        { status: "compliant" },
+        { status: "compliant" },
+        { status: "unsupported" },
+        { status: "compliant" },
+        { status: "unknown" },
+        { status: "compliant" },
+        { status: "compliant" },
+        { status: "unsupported" },
+      ],
+    });
+    expect((await run(["plan"], flags)).exit).toBe(0);
+    expect((await run(["apply"], flags)).exit).toBe(0);
+    const preview = await run(["restore"], ["--dry-run"]);
+    expect(preview.exit).toBe(0);
+    expect(JSON.parse(preview.out)).toMatchObject({
+      operations: [
+        { setting: "privacy.promotions", original: true },
+        { setting: "privacy.adCookie", original: true },
+        { setting: "privacy.livePromotion", original: true },
+        { setting: "privacy.contentRecommendation", original: true },
+      ],
+    });
+    expect((await run(["restore"])).exit).toBe(0);
+    expect(await Bun.file(device).json()).toEqual({
+      settings,
+      writes: [
+        ...writes,
+        ["promotions", false],
+        ["promotions", true],
+        ["adCookie", true],
+        ["livePromotion", true],
+        ["contentRecommendation", true],
+      ],
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test.each(["apply", "restore"])(
   "a restarted CLI can %s after losing change two of three",
   async (recovery) => {
@@ -102,7 +211,7 @@ test.each(["apply", "restore"])(
     try {
       await Bun.write(
         profile,
-        '{"version":1,"privacy":{"promotions":false,"adCookie":false,"livePlus":false}}',
+        '{"version":1,"privacy":{"homePromotion":false,"adCookie":false,"livePlus":false}}',
       );
       await Bun.write(
         device,
@@ -165,7 +274,7 @@ test("a precondition that changes during execution invalidates the remaining rev
   try {
     await Bun.write(
       profile,
-      '{"version":1,"privacy":{"promotions":false,"adCookie":false,"livePlus":false}}',
+      '{"version":1,"privacy":{"homePromotion":false,"adCookie":false,"livePlus":false}}',
     );
     await Bun.write(
       device,
@@ -211,7 +320,7 @@ test("status distinguishes Drift from a revised profile, unsupported, unknown an
   try {
     await Bun.write(
       profile,
-      '{"version":1,"privacy":{"promotions":{"value":false,"required":true},"adCookie":true,"livePlus":false}}',
+      '{"version":1,"privacy":{"homePromotion":{"value":false,"required":true},"adCookie":true,"livePlus":false}}',
     );
     await Bun.write(
       device,
@@ -224,7 +333,7 @@ test("status distinguishes Drift from a revised profile, unsupported, unknown an
     });
     await Bun.write(
       profile,
-      '{"version":1,"privacy":{"promotions":true,"adCookie":true,"livePlus":false}}',
+      '{"version":1,"privacy":{"homePromotion":true,"adCookie":true,"livePlus":false}}',
     );
     expect(JSON.parse((await run(["status"], flags)).out)).toMatchObject({
       operations: [
@@ -281,7 +390,7 @@ test("portable recovery restores first originals and only managed fields in a fr
   const fresh = join(directory, "fresh");
   const from = ["--from", backup];
   try {
-    await Bun.write(profile, '{"version":1,"privacy":{"promotions":false,"adCookie":true}}');
+    await Bun.write(profile, '{"version":1,"privacy":{"homePromotion":false,"adCookie":true}}');
     await Bun.write(
       device,
       '{"settings":{"promotions":true,"adCookie":false,"livePlus":true,"unrelated":"initial"},"writes":[]}',
@@ -295,7 +404,7 @@ test("portable recovery restores first originals and only managed fields in a fr
         ["adCookie", true],
       ],
     });
-    await Bun.write(profile, '{"version":1,"privacy":{"promotions":true}}');
+    await Bun.write(profile, '{"version":1,"privacy":{"homePromotion":true}}');
     expect((await run(["plan"], flags)).exit).toBe(0);
     expect((await run(["apply"], flags)).exit).toBe(0);
     await Bun.write(
@@ -431,7 +540,7 @@ test.each([
     }
 
     try {
-      await Bun.write(profile, '{"version":1,"privacy":{"promotions":false}}');
+      await Bun.write(profile, '{"version":1,"privacy":{"homePromotion":false}}');
       await Bun.write(state, '{"value":true,"writes":[],"unrelated":"retained"}');
       expect(await run("plan")).toMatchObject({ exit: 0, error: "" });
       const writer = start(pause, "apply");
