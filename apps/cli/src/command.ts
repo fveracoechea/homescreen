@@ -5,11 +5,13 @@ import { Command, Flag } from "effect/cli";
 import { inspection } from "./inspection";
 import { RecoveryJournal } from "./modules/recovery-journal/main";
 import { TvProfile } from "./modules/tv-profile/main";
-import type { WebOs } from "./modules/web-os/main";
+import type { WebOs, WebOsDevice } from "./modules/web-os/main";
 import { performanceCommand } from "./performance-command";
 import { createProfileCommands, profileSchemaCommand } from "./plan-command";
 
-export function createCommand<R>(webOsLayer: (host: string) => Layer.Layer<WebOs, never, R>) {
+export function createCommand<R>(
+  webOsLayer: (host: string, authorizedDevice?: WebOsDevice) => Layer.Layer<WebOs, never, R>,
+) {
   const host = Flag.String("host").pipe(
     Flag.withDescription("OpenSSH host alias or hostname (or set HOMESCREEN_TV_HOST)"),
     Flag.withFallbackConfig(Config.String("HOMESCREEN_TV_HOST")),
@@ -22,7 +24,11 @@ export function createCommand<R>(webOsLayer: (host: string) => Layer.Layer<WebOs
     Flag.withDescription("Private Recovery Journal directory"),
     Flag.optional,
   );
-  const profileLayer = (host: string, directory: Option.Option<string>) => {
+  const profileLayer = (
+    host: string,
+    directory: Option.Option<string>,
+    authorizedDevice?: WebOsDevice,
+  ) => {
     const defaultState = Effect.gen(function* () {
       const override = yield* Config.option(Config.String("HOMESCREEN_STATE_ROOT"));
       if (Option.isSome(override)) return join(override.value, "recovery");
@@ -37,7 +43,9 @@ export function createCommand<R>(webOsLayer: (host: string) => Layer.Layer<WebOs
       Effect.gen(function* () {
         const path = Option.isSome(directory) ? directory.value : yield* defaultState;
         return TvProfile.layerNoDeps.pipe(
-          Layer.provide(Layer.merge(webOsLayer(host), RecoveryJournal.layer(path))),
+          Layer.provide(
+            Layer.merge(webOsLayer(host, authorizedDevice), RecoveryJournal.layer(path)),
+          ),
         );
       }),
     );

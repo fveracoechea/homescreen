@@ -1,8 +1,8 @@
-import { Context, Effect, Layer, type Duration } from "effect";
+import { Context, Effect, Layer, type Duration, type Redacted } from "effect";
 import type { SshReadFailed } from "./errors";
 import { make, type SshProbe, type SshReply } from "./make";
 import { promotionalListDirectories, type PromotionalListEdit } from "./promotional-apps";
-import { systemSettings } from "./system-settings";
+import { HostFingerprint, systemSettings, type SystemSettingKey } from "./system-settings";
 
 export { SshReadFailed } from "./errors";
 
@@ -14,6 +14,11 @@ export type { UpdateProbe } from "./update-probes";
 
 export interface SshShape {
   readonly read: (probe: SshProbe) => Effect.Effect<SshReply, SshReadFailed>;
+  readonly writeSystemSetting?: (input: {
+    readonly setting: SystemSettingKey;
+    readonly value: boolean;
+    readonly device: Redacted.Redacted<string>;
+  }) => Effect.Effect<SshReply, SshReadFailed> | undefined;
   readonly compareAndSwapPromotionalList?: (
     edit: PromotionalListEdit,
   ) => Effect.Effect<void, SshReadFailed>;
@@ -24,14 +29,16 @@ export class Ssh extends Context.Service<Ssh, SshShape>()("homescreen/modules/ss
 
   static readonly systemSettings = systemSettings;
 
+  static readonly HostFingerprint = HostFingerprint;
+
   static readonly ReadTimeout = Context.Reference<Duration.Input>("cli/modules/ssh/ReadTimeout", {
     defaultValue: () => "8 seconds",
   });
 
-  static layer(host: string) {
+  static layer(host: string, authorizedDevice?: Redacted.Redacted<string>) {
     return Layer.effect(
       this,
-      Effect.flatMap(this.ReadTimeout, (timeout) => make(host, timeout)),
+      Effect.flatMap(this.ReadTimeout, (timeout) => make(host, timeout, authorizedDevice)),
     );
   }
 }

@@ -81,7 +81,7 @@ export interface WebOsShape {
   readonly setSetting?: (
     setting: typeof SettingName.Type,
     change: SettingChange,
-  ) => Effect.Effect<void, SettingWriteFailed>;
+  ) => Effect.Effect<void, SettingWriteFailed> | undefined;
   readonly observePromotionalApps?: Effect.Effect<
     {
       readonly device: WebOsDevice;
@@ -110,7 +110,10 @@ export class WebOs extends Context.Service<WebOs, WebOsShape>()("homescreen/modu
 
   static readonly nativePrivacySetting = nativePrivacySetting;
 
+  static readonly HostFingerprint = Ssh.HostFingerprint;
+
   static readonly layerNoDeps = Layer.effect(this, make);
 
-  static readonly layer = (host: string) => WebOs.layerNoDeps.pipe(Layer.provide(Ssh.layer(host)));
+  static readonly layer = (host: string, authorizedDevice?: WebOsDevice) =>
+    WebOs.layerNoDeps.pipe(Layer.provide(Ssh.layer(host, authorizedDevice)));
 }

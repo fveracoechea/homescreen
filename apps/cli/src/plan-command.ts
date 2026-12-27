@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { Config, Console, Effect, Layer, Option, Schema } from "effect";
+import { Config, Console, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { CliError, Command, Flag } from "effect/cli";
 import { inspection } from "./inspection";
 import {
@@ -15,7 +15,12 @@ import {
   type RestoreReport,
   type UpdateStatus,
 } from "./modules/tv-profile/main";
-import { PromotionalMembership, type PromotionalSetting } from "./modules/web-os/main";
+import {
+  PromotionalMembership,
+  WebOs,
+  type PromotionalSetting,
+  type WebOsDevice,
+} from "./modules/web-os/main";
 
 const inputDiagnostics = {
   "unreadable-profile": "Could not read the TV Profile.",
@@ -230,6 +235,7 @@ interface ProfileCommandInput<R> {
   readonly profileLayer: (
     host: string,
     stateDir: Option.Option<string>,
+    authorizedDevice?: WebOsDevice,
   ) => Layer.Layer<TvProfile, never, R>;
 }
 
@@ -239,6 +245,12 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
   const profile = Flag.String("profile").pipe(
     Flag.withDescription("TV Profile JSON file (or set HOMESCREEN_TV_PROFILE)"),
     Flag.withFallbackConfig(Config.String("HOMESCREEN_TV_PROFILE")),
+  );
+  const authorizeNativeWrites = Flag.String("authorize-native-writes").pipe(
+    Flag.withDescription("Authorize this run's native writes to the approved SSH SHA256 host key"),
+    Flag.filter(Schema.is(WebOs.HostFingerprint), () => "Use an OpenSSH SHA256 host fingerprint."),
+    Flag.map(Redacted.make),
+    Flag.optional,
   );
   const tvDnsEvidence = Flag.Literals("tv-dns-evidence", DnsEvidence.literals).pipe(
     Flag.withDescription(
@@ -268,8 +280,9 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
           return yield* new CliError.UserError({ cause: changeDiagnostics[reason] });
         }
       });
-  const change = (name: "plan" | "apply", description: string) =>
-    Command.make(name, { ...common, profile }, ({ json, profile }) => {
+  const change =
+    (name: "plan" | "apply") =>
+    ({ json, profile }: { readonly json: boolean; readonly profile: string }) => {
       const operation = Effect.gen(function* () {
         const profiles = yield* TvProfile;
         const desired = yield* readProfile(profile);
@@ -284,14 +297,26 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
           reportPlan(json)(report, name === "apply" ? "\nTV Profile applied." : ""),
         ),
       );
-    }).pipe(
-      Command.withDescription(description),
-      Command.provide(({ host, stateDir }) => profileLayer(host, stateDir)),
-    );
+    };
+  const plan = Command.make("plan", { ...common, profile }, change("plan")).pipe(
+    Command.withDescription("Preview a TV Profile without changing the TV"),
+    Command.provide(({ host, stateDir }) => profileLayer(host, stateDir)),
+  );
+  const apply = Command.make(
+    "apply",
+    { ...common, profile, authorizeNativeWrites },
+    change("apply"),
+  ).pipe(
+    Command.withDescription("Apply a reviewed TV Profile"),
+    Command.provide(({ host, stateDir, authorizeNativeWrites }) =>
+      profileLayer(host, stateDir, Option.getOrUndefined(authorizeNativeWrites)),
+    ),
+  );
   const restore = Command.make(
     "restore",
     {
       ...common,
+      authorizeNativeWrites,
       dryRun: Flag.Boolean("dry-run").pipe(Flag.withDefault(false)),
       from: Flag.String("from").pipe(Flag.optional),
     },
@@ -312,7 +337,13 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
       }).pipe(Effect.catch(reportFailure(json))),
   ).pipe(
     Command.withDescription("Restore settings recorded in the Recovery Journal"),
-    Command.provide(({ host, stateDir }) => profileLayer(host, stateDir)),
+    Command.provide(({ host, stateDir, dryRun, authorizeNativeWrites }) =>
+      profileLayer(
+        host,
+        stateDir,
+        dryRun ? undefined : Option.getOrUndefined(authorizeNativeWrites),
+      ),
+    ),
   );
   const status = Command.make(
     "status",
@@ -360,8 +391,8 @@ export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
     Command.provide(({ host, stateDir }) => profileLayer(host, stateDir)),
   );
   return [
-    change("plan", "Preview a TV Profile without changing the TV"),
-    change("apply", "Apply a reviewed TV Profile"),
+    plan,
+    apply,
     restore,
     status,
     Command.make("recovery").pipe(Command.withSubcommands([exportRecovery])),

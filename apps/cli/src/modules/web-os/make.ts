@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { Effect, Equal, Redacted, Schema } from "effect";
 import { Ssh, type SshReadFailed, type SshReply, type SystemSettingKey } from "../ssh/main";
-import { InspectionFailed } from "./errors";
+import { InspectionFailed, SettingWriteFailed } from "./errors";
 import type {
+  SettingChange,
   SettingName,
   SettingObservation,
   WebOsDevice,
@@ -34,6 +35,12 @@ type HomebrewChannel = WebOsInspection["homebrewChannel"];
 type HomeChooser = WebOsInspection["homeChooser"];
 
 const unexpectedExit = { status: "unknown", reason: "read-failed" } as const;
+const WriteAcknowledgement = Schema.fromJsonString(
+  Schema.Struct({
+    returnValue: Schema.Literal(true),
+    method: Schema.optionalKey(Schema.Literal("setSystemSettings")),
+  }),
+);
 
 function unknown(error: ReadFailure) {
   if (error._tag === "SchemaError" || error.reason === "output-limit") {
@@ -127,6 +134,8 @@ const decodeSystemSetting = Effect.fn("WebOs.decodeSystemSetting")(function* (
     return unexpectedExit;
   }
   if (reply.exitCode !== 0) return unexpectedExit;
+  if (decoded.category !== undefined && decoded.category !== Ssh.systemSettings[key].category)
+    return { status: "unknown", reason: "invalid-response" };
   if (!Object.hasOwn(decoded.settings, key))
     return { status: "unsupported", reason: "not-supported" };
   const value = yield* Schema.decodeUnknownEffect(OnOff)(decoded.settings[key]);
@@ -250,12 +259,41 @@ export const make = Effect.gen(function* () {
       observation: { status: "unsupported", reason: "voice-not-separable" } as const,
     };
   });
+  const setSetting = (setting: typeof SettingName.Type, change: SettingChange) => {
+    const key =
+      setting === "autoUpdate"
+        ? Ssh.systemSettings.automaticUpdate.key
+        : Schema.is(PrivacySettingName)(setting)
+          ? nativePrivacySetting(setting)?.key
+          : undefined;
+    if (!key) return undefined;
+    const { device, before, value } = change;
+    const write = ssh.writeSystemSetting?.({ setting: key, value, device });
+    if (!write) return undefined;
+    return Effect.gen(function* () {
+      const current = yield* observeSetting(setting);
+      if (
+        !Equal.equals(device, current.device) ||
+        current.observation.status !== "available" ||
+        current.observation.value !== before
+      )
+        return yield* new SettingWriteFailed({ reason: "write-unconfirmed" });
+      const reply = yield* write;
+      if (
+        reply.exitCode !== 0 ||
+        !Equal.equals(device, reply.hostKey) ||
+        !Schema.decodeOption(WriteAcknowledgement)(reply.stdout).valueOrUndefined
+      )
+        return yield* new SettingWriteFailed({ reason: "write-unconfirmed" });
+    }).pipe(Effect.mapError(() => new SettingWriteFailed({ reason: "write-unconfirmed" })));
+  };
   return {
     inspect,
     identify,
     observeBoot,
     observeSetting,
     performance,
+    ...(ssh.writeSystemSetting ? { setSetting } : {}),
     ...makePromotionalApps(ssh),
     observeUpdateProtection: updates.observeUpdateProtection,
   } satisfies WebOsShape;
