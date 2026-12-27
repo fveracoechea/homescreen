@@ -8,11 +8,7 @@ import { Command } from "effect/cli";
 import { TestConsole } from "effect/testing";
 import { createCommand } from "./command";
 import { EffectTest } from "./lib/effect-test";
-import {
-  HomePromotionWriteFailed,
-  WebOs,
-  type HomePromotionObservation,
-} from "./modules/web-os/main";
+import { SettingWriteFailed, WebOs, type SettingObservation } from "./modules/web-os/main";
 
 const recoveryFixture = Effect.gen(function* () {
   const directory = yield* Effect.acquireRelease(
@@ -34,13 +30,15 @@ const recoveryFixture = Effect.gen(function* () {
   const reachedWrite = yield* Deferred.make<void>();
   const pauseBeforeWrite = yield* Ref.make(false);
   const webOs = Layer.mock(WebOs, {
-    observeHomePromotion: Effect.gen(function* () {
-      const homePromotion: HomePromotionObservation = (yield* Ref.get(unavailable))
-        ? { status: "unknown", reason: "read-failed" }
-        : { status: "available", value: yield* Ref.get(current) };
-      return { device: yield* Ref.get(device), homePromotion };
-    }),
-    setHomePromotion: ({ before, value, device: expected }) =>
+    identify: Ref.get(device),
+    observeSetting: () =>
+      Effect.gen(function* () {
+        const observation: typeof SettingObservation.Type = (yield* Ref.get(unavailable))
+          ? { status: "unknown", reason: "read-failed" }
+          : { status: "available", value: yield* Ref.get(current) };
+        return { device: yield* Ref.get(device), observation };
+      }),
+    setSetting: (_setting, { before, value, device: expected }) =>
       Effect.gen(function* () {
         expect(yield* Ref.get(current)).toBe(before);
         expect(yield* Ref.get(device)).toBe(expected);
@@ -52,7 +50,7 @@ const recoveryFixture = Effect.gen(function* () {
         const mode = yield* Ref.get(writeMode);
         if (mode !== "no-readback") yield* Ref.set(current, value);
         if (mode === "lost-reply")
-          return yield* new HomePromotionWriteFailed({ reason: "write-unconfirmed" });
+          return yield* new SettingWriteFailed({ reason: "write-unconfirmed" });
       }),
   });
   const run = (command: "plan" | "apply" | "restore", ...flags: string[]) =>

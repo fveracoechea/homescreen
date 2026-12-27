@@ -2,15 +2,23 @@ import { Schema } from "effect";
 
 const strict = { onExcessProperty: "error" } as const;
 
+const Preference = Schema.Union([
+  Schema.Boolean,
+  Schema.Struct({ value: Schema.Boolean, required: Schema.Boolean }),
+]);
+
 const TvProfileSchema = Schema.Struct({
   version: Schema.Literal(1),
   privacy: Schema.optionalKey(
     Schema.Struct({
       promotions: Schema.optionalKey(
-        Schema.Union([
-          Schema.Boolean,
-          Schema.Struct({ value: Schema.Boolean, required: Schema.Boolean }),
-        ]).annotate({ description: "Home Promotion. Omit to leave it unmanaged." }),
+        Preference.annotate({ description: "Home Promotion. Omit to leave it unmanaged." }),
+      ),
+      adCookie: Schema.optionalKey(
+        Preference.annotate({ description: "Advertising cookies. Requires device support." }),
+      ),
+      livePlus: Schema.optionalKey(
+        Preference.annotate({ description: "Live Plus. Requires device support." }),
       ),
     }),
   ),

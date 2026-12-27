@@ -1,19 +1,29 @@
-import type { HomePromotionObservation, WebOsDevice } from "../web-os/main";
+import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
+import { SettingName, type WebOsDevice } from "../web-os/main";
 import type { Profile } from "./schemas";
 
-type PromotionPreference = NonNullable<NonNullable<Profile["privacy"]>["promotions"]>;
+export type Setting = typeof SettingName.Type;
 
-interface PlanOperation {
-  readonly setting: "privacy.promotions";
+export type Preference = Pick<ReviewedOperation, "setting" | "desired" | "required">;
+
+export interface PlanOperation {
+  readonly setting: `privacy.${Setting}`;
   readonly current: boolean | null;
   readonly desired: boolean;
   readonly required: boolean;
-  readonly status: "compliant" | "change-required" | "unsupported" | "unknown";
+  readonly status:
+    | "compliant"
+    | "change-required"
+    | "drift"
+    | "unsupported"
+    | "unknown"
+    | "conflict";
   readonly operation: "none" | "set" | "skip";
   readonly reason:
     | "already-matches"
     | "value-differs"
-    | Exclude<HomePromotionObservation, { status: "available" }>["reason"];
+    | "drifted"
+    | Exclude<ReviewedOperation["observation"], { status: "available" }>["reason"];
   readonly blocked: boolean;
 }
 
@@ -24,65 +34,65 @@ export interface PlanReport {
 }
 
 export interface Plan {
-  readonly profile: Profile;
   readonly device: WebOsDevice;
-  readonly observation: HomePromotionObservation | null;
+  readonly settings: ReadonlyArray<ReviewedOperation>;
   readonly report: PlanReport;
 }
 
-function planPromotions(
-  preference: PromotionPreference,
-  observation: HomePromotionObservation,
-): PlanOperation {
-  const desired = typeof preference === "boolean" ? preference : preference.value;
-  const required = typeof preference !== "boolean" && preference.required;
+export function preferences(profile: Profile): Preference[] {
+  const managed: Preference[] = [];
+  for (const setting of SettingName.literals) {
+    const preference = profile.privacy?.[setting];
+    if (preference === undefined) continue;
+    managed.push({
+      setting,
+      desired: typeof preference === "boolean" ? preference : preference.value,
+      required: typeof preference !== "boolean" && preference.required,
+    });
+  }
+  return managed;
+}
+
+function describe(operation: ReviewedOperation, history: RecoverySettings): PlanOperation {
+  const { setting, desired, required, observation } = operation;
+  const name = `privacy.${setting}` as const;
   if (observation.status !== "available") {
     return {
-      setting: "privacy.promotions",
+      setting: name,
       current: null,
       desired,
       required,
       status: observation.status,
       operation: "skip",
       reason: observation.reason,
-      blocked: required,
+      blocked: required || observation.status === "conflict",
     };
   }
   const current = observation.value;
   const compliant = current === desired;
+  const entry = history[setting];
+  const pending = entry?.pending;
+  const verified =
+    pending?.action === "apply" && pending.target === current
+      ? current
+      : (entry?.verified ?? current);
+  const drift = current !== verified;
   return {
-    setting: "privacy.promotions",
+    setting: name,
     current,
     desired,
     required,
-    status: compliant ? "compliant" : "change-required",
+    status: drift ? "drift" : compliant ? "compliant" : "change-required",
     operation: compliant ? "none" : "set",
-    reason: compliant ? "already-matches" : "value-differs",
+    reason: drift ? "drifted" : compliant ? "already-matches" : "value-differs",
     blocked: false,
   };
 }
 
-interface PlanInput {
-  readonly profile: Profile;
-  readonly device: WebOsDevice;
-  readonly observation: HomePromotionObservation | null;
-}
-
-export function planProfile(input: PlanInput): Plan {
-  const { profile, device, observation } = input;
-  const preference = profile.privacy?.promotions;
-  const operation =
-    preference === undefined || observation === null
-      ? null
-      : planPromotions(preference, observation);
-  return {
-    profile,
-    device,
-    observation,
-    report: {
-      profileVersion: profile.version,
-      blocked: operation?.blocked ?? false,
-      operations: operation === null ? [] : [operation],
-    },
-  };
+export function planReport(
+  settings: ReadonlyArray<ReviewedOperation>,
+  history: RecoverySettings,
+): PlanReport {
+  const operations = settings.map((operation) => describe(operation, history));
+  return { profileVersion: 1, blocked: operations.some(({ blocked }) => blocked), operations };
 }

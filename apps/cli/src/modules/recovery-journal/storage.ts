@@ -1,10 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { mkdir, open, rename, unlink, type FileHandle } from "node:fs/promises";
+import { link, mkdir, open, rename, unlink, type FileHandle } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { Effect, Redacted, Schema } from "effect";
+import { Effect, Option, Redacted, Schema } from "effect";
+import { SettingName } from "../web-os/main";
 import { JournalFailed } from "./errors";
-import { JournalFile, type JournalState, type JournalWriter } from "./state";
+import {
+  JournalFile,
+  LegacyFile,
+  RecoveryBackup,
+  type JournalState,
+  type JournalWriter,
+} from "./state";
 
 const journalName = "recovery.json";
 const backupName = "recovery.json.bak";
@@ -45,7 +52,7 @@ async function assertPrivateDirectory(directory: FileHandle) {
   if (((await directory.stat()).mode & 0o077) !== 0) throw new JournalFailed({ reason: "storage" });
 }
 
-async function readFile(path: string) {
+async function readFile(path: string, invalid: "invalid-journal" | "invalid-backup") {
   let file: FileHandle;
   try {
     file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -56,20 +63,21 @@ async function readFile(path: string) {
   try {
     const stat = await file.stat();
     if (!stat.isFile() || (stat.mode & 0o077) !== 0 || stat.size > 16_384)
-      throw new JournalFailed({ reason: "invalid-journal" });
-    const data = await file.readFile("utf8");
-    return {
-      data,
-      decoded: Schema.decodeSync(JournalFile, { onExcessProperty: "error" })(data),
-    };
+      throw new JournalFailed({ reason: invalid });
+    return await file.readFile("utf8");
   } catch {
-    throw new JournalFailed({ reason: "invalid-journal" });
+    throw new JournalFailed({ reason: invalid });
   } finally {
     await file.close();
   }
 }
 
-async function durableReplace(directory: FileHandle, path: string, data: string) {
+async function durableWrite(
+  directory: FileHandle,
+  path: string,
+  data: string,
+  publish: typeof rename,
+) {
   const temporary = `${path}.${randomUUID()}.tmp`;
   const file = await open(temporary, "wx", 0o600);
   try {
@@ -80,7 +88,7 @@ async function durableReplace(directory: FileHandle, path: string, data: string)
     } finally {
       await file.close();
     }
-    await rename(temporary, path);
+    await publish(temporary, path);
     await directory.sync();
   } finally {
     await unlink(temporary).catch((error: unknown) => {
@@ -89,7 +97,31 @@ async function durableReplace(directory: FileHandle, path: string, data: string)
   }
 }
 
-const empty: JournalState = { review: null, homePromotion: null };
+const empty: JournalState = { review: null, settings: {} };
+const strict = { onExcessProperty: "error" } as const;
+
+interface StoredJournal {
+  readonly data: string;
+  readonly decoded: JournalState & { readonly identity: string };
+}
+
+async function readJournal(path: string): Promise<StoredJournal | undefined> {
+  const data = await readFile(path, "invalid-journal");
+  if (data === undefined) return undefined;
+  const decoded = Schema.decodeOption(JournalFile)(data, strict);
+  if (Option.isSome(decoded)) return { data, decoded: decoded.value };
+  const legacy = Schema.decodeOption(LegacyFile)(data, strict);
+  if (Option.isNone(legacy)) throw new JournalFailed({ reason: "invalid-journal" });
+  const { identity, homePromotion } = legacy.value;
+  return {
+    data,
+    decoded: {
+      identity,
+      review: null,
+      settings: homePromotion ? { promotions: homePromotion } : {},
+    },
+  };
+}
 
 export function make(directoryPath: string) {
   const path = resolve(directoryPath);
@@ -98,14 +130,16 @@ export function make(directoryPath: string) {
 
   async function load(device: Redacted.Redacted<string>) {
     const identity = Redacted.value(device);
-    const previous = await readFile(backup);
-    const current = await readFile(journal);
+    const previous = await readJournal(backup);
+    const current = await readJournal(journal);
     if (previous && !current) throw new JournalFailed({ reason: "invalid-journal" });
     if ([previous, current].some((file) => file && file.decoded.identity !== identity))
       throw new JournalFailed({ reason: "wrong-device" });
-    const original = previous?.decoded.homePromotion?.original;
-    if (original !== undefined && current?.decoded.homePromotion?.original !== original)
-      throw new JournalFailed({ reason: "invalid-journal" });
+    for (const setting of SettingName.literals) {
+      const original = previous?.decoded.settings[setting]?.original;
+      if (original !== undefined && current?.decoded.settings[setting]?.original !== original)
+        throw new JournalFailed({ reason: "invalid-journal" });
+    }
     return current;
   }
 
@@ -128,21 +162,56 @@ export function make(directoryPath: string) {
     }
   });
 
+  const read = (device: Redacted.Redacted<string>) =>
+    storage(async () => {
+      const directory = await openDirectory(path).catch((error: unknown) => {
+        if (!missing(error)) throw error;
+        return undefined;
+      });
+      if (!directory) return empty;
+      try {
+        await assertPrivateDirectory(directory);
+        return (await load(device))?.decoded ?? empty;
+      } finally {
+        await directory.close();
+      }
+    });
+
   return {
-    read: (device: Redacted.Redacted<string>) =>
+    read,
+    readBackup: (file: string, device: Redacted.Redacted<string>) =>
       storage(async () => {
-        const directory = await openDirectory(path).catch((error: unknown) => {
-          if (!missing(error)) throw error;
-          return undefined;
-        });
-        if (!directory) return empty;
-        try {
-          await assertPrivateDirectory(directory);
-          return (await load(device))?.decoded ?? empty;
-        } finally {
-          await directory.close();
-        }
+        const data = await readFile(file, "invalid-backup");
+        if (data === undefined) throw new JournalFailed({ reason: "invalid-backup" });
+        const backup = Schema.decodeOption(RecoveryBackup)(data, strict);
+        if (Option.isNone(backup)) throw new JournalFailed({ reason: "invalid-backup" });
+        if (backup.value.identity !== Redacted.value(device))
+          throw new JournalFailed({ reason: "wrong-device" });
+        return backup.value.settings;
       }),
+    exportBackup: (file: string, device: Redacted.Redacted<string>) =>
+      read(device).pipe(
+        Effect.flatMap(({ settings }) =>
+          storage(async () => {
+            const target = resolve(file);
+            if (target === journal || target === backup)
+              throw new JournalFailed({ reason: "storage" });
+            const directory = await openDirectory(dirname(target));
+            try {
+              const data = Schema.encodeSync(RecoveryBackup)({
+                format: "homescreen-recovery",
+                version: 1,
+                identity: Redacted.value(device),
+                settings,
+              });
+              await durableWrite(directory, target, data, link);
+            } finally {
+              await directory.close();
+            }
+          }),
+        ),
+        Effect.uninterruptible,
+      ),
     writer: Effect.acquireRelease(acquire, (directory) =>
       Effect.promise(() => directory.close()),
     ).pipe(
@@ -151,18 +220,20 @@ export function make(directoryPath: string) {
           storage(async () => {
             let current = await load(device);
             return {
-              state: current?.decoded ?? empty,
+              get state() {
+                return current?.decoded ?? empty;
+              },
               save: (state: JournalState) =>
                 storage(async () => {
                   const decoded = {
                     ...state,
-                    version: 1,
+                    version: 2,
                     identity: Redacted.value(device),
                   } as const;
                   const data = Schema.encodeSync(JournalFile)(decoded);
                   if (data === current?.data) return directory.sync();
-                  if (current) await durableReplace(directory, backup, current.data);
-                  await durableReplace(directory, journal, data);
+                  if (current) await durableWrite(directory, backup, current.data, rename);
+                  await durableWrite(directory, journal, data, rename);
                   current = { decoded, data };
                 }).pipe(Effect.uninterruptible),
             } satisfies JournalWriter;

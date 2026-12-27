@@ -1,180 +1,212 @@
-import { Effect, Equal, type Scope } from "effect";
+import { Effect, Equal } from "effect";
 import {
+  JournalFailed,
   RecoveryJournal,
-  type JournalFailed,
   type JournalState,
-  type JournalWriter,
+  type RecoverySettings,
+  type ReviewedOperation,
 } from "../recovery-journal/main";
-import {
-  WebOs,
-  type HomePromotionWriteFailed,
-  type InspectionFailed,
-  type WebOsDevice,
-} from "../web-os/main";
+import { SettingName, WebOs, type WebOsDevice } from "../web-os/main";
 import { ChangeFailed } from "./errors";
-import { planProfile, type Plan } from "./plan";
+import { makeExecution } from "./execution";
+import { planReport, preferences, type Plan, type PlanReport, type Preference } from "./plan";
 import type { Profile } from "./schemas";
 
-function reviewKey(input: Pick<Plan, "profile" | "observation">) {
-  const { profile, observation } = input;
-  return JSON.stringify([profile, observation]);
+function matchesReview(proposed: ReadonlyArray<ReviewedOperation>, state: JournalState) {
+  const { review, settings } = state;
+  if (!review?.valid || review.settings.length !== proposed.length) return false;
+  return proposed.every((operation, index) => {
+    const reviewed = review.settings[index];
+    if (Equal.equals(reviewed, operation)) return true;
+    const { setting, observation, desired } = operation;
+    const pending = settings[setting]?.pending;
+    return (
+      pending?.action === "apply" &&
+      pending.target === desired &&
+      observation.status === "available" &&
+      observation.value === pending.target &&
+      Equal.equals(reviewed, {
+        ...operation,
+        observation: { status: "available", value: pending.before },
+      })
+    );
+  });
 }
 
-function matchesReview(proposed: Plan, state: JournalState) {
-  if (state.review === reviewKey(proposed)) return true;
-  const pending = state.homePromotion?.pending;
-  const { profile, observation, report } = proposed;
-  return (
-    pending?.action === "apply" &&
-    report.operations[0]?.desired === pending.target &&
-    observation?.status === "available" &&
-    observation.value === pending.target &&
-    state.review ===
-      reviewKey({ profile, observation: { status: "available", value: pending.before } })
-  );
+function mergeRecovery(local: RecoverySettings, imported: RecoverySettings) {
+  for (const setting of SettingName.literals) {
+    const previous = local[setting];
+    const backup = imported[setting];
+    if (previous && backup && previous.original !== backup.original)
+      return Effect.fail(new JournalFailed({ reason: "backup-conflict" }));
+  }
+  return Effect.succeed({ ...imported, ...local });
+}
+
+interface RestoreInput {
+  readonly dryRun: boolean;
+  readonly from: string | undefined;
+}
+
+interface RestoreOperation {
+  readonly setting: `privacy.${typeof SettingName.Type}`;
+  readonly current: boolean;
+  readonly original: boolean;
+  readonly status: "compliant" | "change-required" | "restored";
 }
 
 export interface RestoreReport {
-  readonly current: boolean | null;
-  readonly original: boolean | null;
-  readonly status: "unmanaged" | "compliant" | "change-required" | "restored";
+  readonly status: "unmanaged" | RestoreOperation["status"];
+  readonly operations: ReadonlyArray<RestoreOperation>;
 }
 
-interface Mutation {
-  readonly writer: JournalWriter;
-  readonly device: WebOsDevice;
-  readonly before: boolean;
-  readonly target: boolean;
-  readonly action: "apply" | "restore";
-  readonly verifiedReview: string | null;
-}
+export const makeRecovery = Effect.gen(function* () {
+  const webOs = yield* WebOs;
+  const journal = yield* RecoveryJournal;
+  const { observe, execute } = yield* makeExecution;
 
-export const makeRecovery = (plan: (profile: Profile) => Effect.Effect<Plan, InspectionFailed>) =>
-  Effect.gen(function* () {
-    const webOs = yield* WebOs;
-    const journal = yield* RecoveryJournal;
-
-    const observeExpected = Effect.fn("TvProfile.observeExpected")(function* (
-      device: WebOsDevice,
-      value: boolean,
-    ) {
-      const observed = yield* webOs.observeHomePromotion;
-      return (
-        Equal.equals(device, observed.device) &&
-        observed.homePromotion.status === "available" &&
-        observed.homePromotion.value === value
+  const observeProfile = Effect.fn("TvProfile.observeProfile")(function* (
+    desired: ReadonlyArray<Preference>,
+    verifiedDevice?: WebOsDevice,
+  ) {
+    const first = desired[0];
+    if (!verifiedDevice && first) {
+      const { device, observation } = yield* webOs.observeSetting(first.setting);
+      const rest = yield* Effect.forEach(desired.slice(1), (preference) =>
+        observe(device, preference.setting).pipe(
+          Effect.map((observation) => ({ ...preference, observation })),
+        ),
       );
-    });
-
-    const review = Effect.fn("TvProfile.review")(function* (reviewed: Plan) {
-      const open = yield* journal.writer;
-      const writer = yield* open(reviewed.device);
-      yield* writer.save({ ...writer.state, review: reviewKey(reviewed) });
-    }, Effect.scoped);
-
-    const mutate = Effect.fn("TvProfile.mutate")(function* (input: Mutation) {
-      const { writer, device, before, target, action, verifiedReview } = input;
-      const write = webOs.setHomePromotion;
-      if (!write) return yield* new ChangeFailed({ reason: "writes-disabled" });
-      const previous = writer.state.homePromotion;
-      const original = previous?.original ?? before;
-      yield* writer.save({
-        ...writer.state,
-        homePromotion: {
-          original,
-          verified: previous?.verified ?? null,
-          pending: { action, before, target },
-        },
-      });
-      if (!(yield* observeExpected(device, before)))
-        return yield* new ChangeFailed({ reason: "unsafe-observation" });
-      yield* write({ device, before, value: target });
-      if (!(yield* observeExpected(device, target)))
-        return yield* new ChangeFailed({ reason: "unverified" });
-      yield* writer.save({
-        review: verifiedReview,
-        homePromotion: { original, verified: target, pending: null },
-      });
-    });
-
-    const apply = Effect.fn("TvProfile.apply")(function* (profile: Profile) {
-      const open = yield* journal.writer;
-      const proposed = yield* plan(profile);
-      const writer = yield* open(proposed.device);
-      const { observation, report } = proposed;
-      const operation = report.operations[0];
-      const promotion = writer.state.homePromotion;
-      const pending = promotion?.pending;
-      if (report.blocked) return yield* new ChangeFailed({ reason: "required-setting" });
-      if (pending && operation && observation?.status !== "available")
-        return yield* new ChangeFailed({ reason: "unsafe-observation" });
-      if (!matchesReview(proposed, writer.state))
-        return yield* new ChangeFailed({ reason: "review-required" });
-      if (!operation || observation?.status !== "available") return report;
-      if (observation.value === operation.desired) {
-        if (promotion && pending) {
-          yield* writer.save({
-            review: reviewKey(proposed),
-            homePromotion: {
-              original: promotion.original,
-              verified: observation.value,
-              pending: null,
-            },
-          });
-        }
-        return report;
-      }
-      const verified = planProfile({
-        profile,
-        device: proposed.device,
-        observation: { status: "available", value: operation.desired },
-      });
-      yield* mutate({
-        writer,
-        device: proposed.device,
-        before: observation.value,
-        target: operation.desired,
-        action: "apply",
-        verifiedReview: reviewKey(verified),
-      });
-      return verified.report;
-    }, Effect.scoped);
-
-    const restore = Effect.fn("TvProfile.restore")(function* (
-      dryRun: boolean,
-    ): Effect.fn.Return<
-      RestoreReport,
-      InspectionFailed | HomePromotionWriteFailed | JournalFailed | ChangeFailed,
-      Scope.Scope
-    > {
-      const open = dryRun ? null : yield* journal.writer;
-      const { device, homePromotion } = yield* webOs.observeHomePromotion;
-      const writer = open ? yield* open(device) : null;
-      const state = writer?.state ?? (yield* journal.read(device));
-      const promotion = state.homePromotion;
-      if (!promotion) return { current: null, original: null, status: "unmanaged" };
-      if (homePromotion.status !== "available")
-        return yield* new ChangeFailed({ reason: "unsafe-observation" });
-      const current = homePromotion.value;
-      const { original } = promotion;
-      if (current === original) {
-        if (writer && promotion.pending)
-          yield* writer.save({
-            review: null,
-            homePromotion: { original, verified: current, pending: null },
-          });
-        return { current, original, status: "compliant" };
-      }
-      if (!writer) return { current, original, status: "change-required" };
-      yield* mutate({
-        writer,
-        device,
-        before: current,
-        target: original,
-        action: "restore",
-        verifiedReview: null,
-      });
-      return { current, original, status: "restored" };
-    }, Effect.scoped);
-    return { review, apply, restore };
+      return { device, settings: [{ ...first, observation }, ...rest] };
+    }
+    const device = verifiedDevice ?? (yield* webOs.identify);
+    const settings = yield* Effect.forEach(desired, (preference) =>
+      observe(device, preference.setting).pipe(
+        Effect.map((observation) => ({ ...preference, observation })),
+      ),
+    );
+    return { device, settings };
   });
+
+  const plan = Effect.fn("TvProfile.plan")(function* (profile: Profile) {
+    const observed = yield* observeProfile(preferences(profile));
+    const state = yield* journal.read(observed.device);
+    return { ...observed, report: planReport(observed.settings, state.settings) };
+  });
+
+  const status = Effect.fn("TvProfile.status")(function* (profile?: Profile) {
+    const device = yield* webOs.identify;
+    const state = yield* journal.read(device);
+    const desired = profile ? preferences(profile) : (state.review?.settings ?? []);
+    const { settings } = yield* observeProfile(desired, device);
+    const report = planReport(settings, state.settings);
+    const operations = report.operations.map((operation) => ({
+      ...operation,
+      blocked: operation.blocked || (operation.required && operation.current !== operation.desired),
+    }));
+    return {
+      ...report,
+      operations,
+      blocked: operations.some(({ blocked }) => blocked),
+    } satisfies PlanReport;
+  });
+
+  const review = Effect.fn("TvProfile.review")(function* (reviewed: Plan) {
+    const open = yield* journal.writer;
+    const writer = yield* open(reviewed.device);
+    yield* writer.save({ ...writer.state, review: { valid: true, settings: reviewed.settings } });
+  }, Effect.scoped);
+
+  const apply = Effect.fn("TvProfile.apply")(function* (profile: Profile) {
+    const open = yield* journal.writer;
+    const { device, settings } = yield* observeProfile(preferences(profile));
+    const writer = yield* open(device);
+    const report = planReport(settings, writer.state.settings);
+    if (report.operations.some(({ status }) => status === "conflict"))
+      return yield* new ChangeFailed({ reason: "conflict" });
+    if (report.blocked) return yield* new ChangeFailed({ reason: "required-setting" });
+    const selected = new Map(
+      settings.map((operation) => [operation.setting, operation.observation]),
+    );
+    const reconciled = { ...writer.state.settings };
+    for (const setting of SettingName.literals) {
+      const entry = reconciled[setting];
+      if (!entry?.pending) continue;
+      const included = selected.get(setting);
+      const observation = included ?? (yield* observe(device, setting));
+      if (observation.status !== "available")
+        return yield* new ChangeFailed({ reason: "unsafe-observation" });
+      if (!included) {
+        const { action, target } = entry.pending;
+        reconciled[setting] = {
+          ...entry,
+          verified: action === "apply" && observation.value === target ? target : entry.verified,
+          pending: null,
+        };
+      }
+    }
+    if (!matchesReview(settings, writer.state))
+      return yield* new ChangeFailed({ reason: "review-required" });
+    if (!Equal.equals(reconciled, writer.state.settings))
+      yield* writer.save({ ...writer.state, settings: reconciled });
+    const steps = settings.flatMap(({ setting, observation, desired }) =>
+      observation.status === "available"
+        ? [{ setting, before: observation.value, target: desired }]
+        : [],
+    );
+    yield* execute({ writer, device, steps, action: "apply" });
+    const applied = settings.map((operation): ReviewedOperation =>
+      operation.observation.status === "available"
+        ? { ...operation, observation: { status: "available", value: operation.desired } }
+        : operation,
+    );
+    return planReport(applied, writer.state.settings);
+  }, Effect.scoped);
+
+  const restore = Effect.fn("TvProfile.restore")(function* (input: RestoreInput) {
+    const { dryRun, from } = input;
+    const open = dryRun ? null : yield* journal.writer;
+    const device = yield* webOs.identify;
+    const writer = open ? yield* open(device) : null;
+    const local = writer?.state ?? (yield* journal.read(device));
+    const settings =
+      from === undefined
+        ? local.settings
+        : yield* journal
+            .readBackup(from, device)
+            .pipe(Effect.flatMap((imported) => mergeRecovery(local.settings, imported)));
+    const steps = yield* Effect.forEach(SettingName.literals, (setting) =>
+      Effect.gen(function* () {
+        const entry = settings[setting];
+        if (!entry) return [];
+        const observation = yield* observe(device, setting);
+        if (observation.status !== "available")
+          return yield* new ChangeFailed({ reason: "unsafe-observation" });
+        return [{ setting, before: observation.value, target: entry.original }];
+      }),
+    ).pipe(Effect.map((groups) => groups.flat()));
+    if (writer && steps.length > 0) {
+      const { review } = local;
+      yield* writer.save({ settings, review: review ? { ...review, valid: false } : null });
+      yield* execute({ writer, device, steps, action: "restore" });
+    }
+    const operations = steps.map(({ setting, before, target }): RestoreOperation => ({
+      setting: `privacy.${setting}`,
+      current: before,
+      original: target,
+      status: before === target ? "compliant" : dryRun ? "change-required" : "restored",
+    }));
+    const change = operations.find(({ status }) => status !== "compliant");
+    return {
+      status: change?.status ?? (operations.length ? "compliant" : "unmanaged"),
+      operations,
+    } satisfies RestoreReport;
+  }, Effect.scoped);
+
+  const exportRecovery = Effect.fn("TvProfile.exportRecovery")(function* (path: string) {
+    const device = yield* webOs.identify;
+    yield* journal.exportBackup(path, device);
+  });
+
+  return { plan, status, review, apply, restore, exportRecovery };
+});

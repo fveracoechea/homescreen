@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Effect, Redacted, Schema } from "effect";
 import { Ssh, type SshReadFailed, type SshReply } from "../ssh/main";
 import { InspectionFailed } from "./errors";
-import type { HomePromotionObservation, WebOsInspection, WebOsShape } from "./main";
+import type { SettingName, SettingObservation, WebOsInspection, WebOsShape } from "./main";
 import { observePerformance } from "./performance";
 import {
   HomebrewConfiguration,
@@ -103,7 +103,7 @@ const homeChooserInformation = Effect.fn("WebOs.homeChooserInformation")(functio
 
 const homePromotion = Effect.fn("WebOs.homePromotion")(function* (
   reply: SshReply,
-): Effect.fn.Return<HomePromotionObservation, Schema.SchemaError> {
+): Effect.fn.Return<typeof SettingObservation.Type, Schema.SchemaError> {
   const decoded = yield* Schema.decodeEffect(HomePromotionReply)(reply.stdout);
   if (!decoded.returnValue) {
     const access = unavailable(decoded);
@@ -148,7 +148,7 @@ export const make = Effect.gen(function* () {
         Effect.succeed({ status: "unknown", reason: "invalid-response" } as const),
       ),
     );
-    return { device: reply.hostKey, homePromotion: observation };
+    return { device: reply.hostKey, observation };
   });
   const readHomebrew = Effect.fn("WebOs.readHomebrew")(function* () {
     const installation = yield* ssh
@@ -193,7 +193,16 @@ export const make = Effect.gen(function* () {
     const observation = yield* observePerformance(ssh);
     return { deviceIdentity, ...observation };
   });
-  return { inspect, identify, observeHomePromotion, performance } satisfies WebOsShape;
+  const observeSetting = Effect.fn("WebOs.observeSetting")(function* (
+    setting: typeof SettingName.Type,
+  ) {
+    if (setting === "promotions") return yield* observeHomePromotion;
+    return {
+      device: yield* identify,
+      observation: { status: "unsupported", reason: "not-supported" } as const,
+    };
+  });
+  return { inspect, identify, observeSetting, performance } satisfies WebOsShape;
 });
 
 function unknownEffect(error: ReadFailure) {

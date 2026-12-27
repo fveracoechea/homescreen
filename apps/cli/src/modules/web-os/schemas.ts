@@ -1,5 +1,20 @@
 import { Schema } from "effect";
 
+export const SettingName = Schema.Literals(["promotions", "adCookie", "livePlus"]);
+
+export const SettingObservation = Schema.Union([
+  Schema.Struct({ status: Schema.Literal("available"), value: Schema.Boolean }),
+  Schema.Struct({ status: Schema.Literal("unsupported"), reason: Schema.Literal("not-supported") }),
+  Schema.Struct({
+    status: Schema.Literal("unknown"),
+    reason: Schema.Literals(["denied", "invalid-response", "read-failed"]),
+  }),
+  Schema.Struct({
+    status: Schema.Literal("conflict"),
+    reason: Schema.Literal("conflicting-values"),
+  }),
+]);
+
 const Version = Schema.String.check(Schema.isPattern(/^\d{1,2}\.\d{1,2}\.\d{1,2}$/));
 const Model = Schema.String.check(
   Schema.isPattern(/^(?:OLED)?\d{2}[A-Z][A-Z\d]{2,17}(?:\.[A-Z\d]{1,8})?$/),
