@@ -3,22 +3,27 @@ import { Result, Schema } from "effect";
 import {
   AppVisibilitySchema,
   FavoriteSchema,
+  ShortcutSchema,
   customAppLimit,
   pinLimit,
+  shortcutId,
   type AppVisibility,
   type Favorite,
+  type HdmiFavorite,
+  type Shortcut,
 } from "../schemas";
 import { catalogApps, catalogByTarget } from "./catalog";
 import { EditFailure } from "../errors";
 import { Preferences } from "./preferences";
 
 const decodeFavorite = Schema.decodeUnknownResult(FavoriteSchema, { onExcessProperty: "error" });
+const decodeShortcut = Schema.decodeUnknownResult(ShortcutSchema, { onExcessProperty: "error" });
 const decodeVisibility = Schema.decodeUnknownResult(AppVisibilitySchema, {
   onExcessProperty: "error",
 });
 
 interface Snapshot {
-  favorites: readonly Favorite[];
+  favorites: readonly Shortcut[];
   customApps: readonly Favorite[];
   visibility: readonly AppVisibility[];
   warning: "ReadFailed" | "WriteFailed" | null;
@@ -26,7 +31,7 @@ interface Snapshot {
 }
 
 interface FavoriteMove {
-  favorite: Favorite;
+  favorite: Shortcut;
   position: number;
   total: number;
 }
@@ -101,7 +106,7 @@ function createStore(browser: Window, demo: boolean) {
     preferences.setState(() => ({ ...next, warning }));
   }
 
-  function save(favorites: readonly Favorite[], customApps = preferences.get().customApps) {
+  function save(favorites: readonly Shortcut[], customApps = preferences.get().customApps) {
     persist({ ...preferences.get(), favorites, customApps, preview: false });
   }
 
@@ -130,7 +135,7 @@ function createStore(browser: Window, demo: boolean) {
       return Result.void;
     },
     add(
-      input: Favorite,
+      input: Shortcut,
     ): Result.Result<
       void,
       EditFailure<
@@ -138,15 +143,16 @@ function createStore(browser: Window, demo: boolean) {
       >
     > {
       const snapshot = preferences.get();
-      const decoded = decodeFavorite(input);
+      const decoded = decodeShortcut(input);
       if (Result.isFailure(decoded)) return Result.fail(EditFailure.InvalidFavorite());
       const favorite = decoded.success;
-      if (snapshot.favorites.some((entry) => entry.appId === favorite.appId))
+      const id = shortcutId(favorite);
+      if (snapshot.favorites.some((entry) => shortcutId(entry) === id))
         return Result.fail(EditFailure.AlreadyPinned());
-      const catalog = catalogByTarget.get(favorite.appId);
+      const catalog = catalogByTarget.get(id);
       if (
         catalog &&
-        snapshot.favorites.some((entry) => catalogByTarget.get(entry.appId) === catalog)
+        snapshot.favorites.some((entry) => catalogByTarget.get(shortcutId(entry)) === catalog)
       )
         return Result.fail(EditFailure.SupportedAppAlreadyPinned());
       if (snapshot.favorites.length >= pinLimit)
@@ -170,7 +176,7 @@ function createStore(browser: Window, demo: boolean) {
       if (
         catalogByTarget.has(app.appId) ||
         [...snapshot.customApps, ...snapshot.favorites].some(
-          (item) => item.appId === app.appId && item.appId !== previousId,
+          (item) => shortcutId(item) === app.appId && app.appId !== previousId,
         )
       )
         return Result.fail(EditFailure.AppIdInUse());
@@ -179,7 +185,9 @@ function createStore(browser: Window, demo: boolean) {
       const customApps = previousId
         ? snapshot.customApps.map((item) => (item.appId === previousId ? app : item))
         : [...snapshot.customApps, app];
-      const favorites = snapshot.favorites.map((item) => (item.appId === previousId ? app : item));
+      const favorites = snapshot.favorites.map((item) =>
+        shortcutId(item) === previousId ? app : item,
+      );
       save(favorites, customApps);
       return Result.succeed(app);
     },
@@ -188,16 +196,27 @@ function createStore(browser: Window, demo: boolean) {
       if (!snapshot.customApps.some((app) => app.appId === appId))
         return Result.fail(EditFailure.CustomAppRemoved());
       save(
-        snapshot.favorites.filter((app) => app.appId !== appId),
+        snapshot.favorites.filter((app) => shortcutId(app) !== appId),
         snapshot.customApps.filter((app) => app.appId !== appId),
       );
       return Result.void;
     },
+    renameInput(
+      input: HdmiFavorite,
+    ): Result.Result<void, EditFailure<"InvalidFavorite" | "NotPinned">> {
+      const decoded = decodeShortcut(input);
+      if (Result.isFailure(decoded)) return Result.fail(EditFailure.InvalidFavorite());
+      const { favorites } = preferences.get();
+      const index = favorites.findIndex((app) => "inputId" in app && app.inputId === input.inputId);
+      if (index < 0) return Result.fail(EditFailure.NotPinned());
+      save(favorites.map((item, position) => (position === index ? decoded.success : item)));
+      return Result.void;
+    },
     remove(appId: string): Result.Result<void, EditFailure<"NotPinned">> {
       const snapshot = preferences.get();
-      if (!snapshot.favorites.some((favorite) => favorite.appId === appId))
+      if (!snapshot.favorites.some((favorite) => shortcutId(favorite) === appId))
         return Result.fail(EditFailure.NotPinned());
-      save(snapshot.favorites.filter((favorite) => favorite.appId !== appId));
+      save(snapshot.favorites.filter((favorite) => shortcutId(favorite) !== appId));
       return Result.void;
     },
     move(
@@ -205,7 +224,7 @@ function createStore(browser: Window, demo: boolean) {
       direction: -1 | 1,
     ): Result.Result<FavoriteMove, EditFailure<"NotPinned" | "CannotMove">> {
       const { favorites } = preferences.get();
-      const index = favorites.findIndex((favorite) => favorite.appId === appId);
+      const index = favorites.findIndex((favorite) => shortcutId(favorite) === appId);
       const favorite = favorites[index];
       if (!favorite) return Result.fail(EditFailure.NotPinned());
       const nextIndex = index + direction;
@@ -226,10 +245,12 @@ function createStore(browser: Window, demo: boolean) {
       if (!catalog || catalogByTarget.get(target) !== catalog)
         return Result.fail(EditFailure.UnsupportedTarget());
       if (appId === target) return Result.void;
-      if (snapshot.favorites.some((app) => app.appId === target))
+      if (snapshot.favorites.some((app) => shortcutId(app) === target))
         return Result.fail(EditFailure.AlreadyPinned());
       save(
-        snapshot.favorites.map((app) => (app.appId === appId ? { ...app, appId: target } : app)),
+        snapshot.favorites.map((app) =>
+          shortcutId(app) === appId ? { name: app.name, appId: target } : app,
+        ),
       );
       return Result.void;
     },

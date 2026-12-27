@@ -1,4 +1,4 @@
-import { parseFavorite, type Favorite } from "../schemas";
+import { parseFavorite, shortcutId, type Favorite, type Shortcut } from "../schemas";
 import type { InstalledApp } from "../../tv-host/main";
 import { catalogApps, catalogByTarget } from "./catalog";
 
@@ -25,7 +25,7 @@ interface ReadInput {
 
 interface AvailableInput {
   inventory: InventoryState;
-  favorites: readonly Favorite[];
+  favorites: readonly Shortcut[];
   search: string;
 }
 
@@ -67,7 +67,10 @@ export const Inventory = {
     const { inventory, favorites, search } = input;
     if (!("apps" in inventory)) return [];
     const pinned = new Set(
-      favorites.map((app) => catalogByTarget.get(app.appId)?.appId ?? app.appId),
+      favorites.map((app) => {
+        const id = shortcutId(app);
+        return catalogByTarget.get(id)?.appId ?? id;
+      }),
     );
     const term = search.trim().toLocaleLowerCase();
     return inventory.apps
