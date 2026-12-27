@@ -33,8 +33,16 @@ export function performanceCommand<R>(input: PerformanceCommandInput<R>) {
       Flag.withSchema(Workload),
       Flag.optional,
     ),
-    save: Flag.String("save").pipe(Flag.withSchema(SnapshotName), Flag.optional),
-    compare: Flag.String("compare").pipe(Flag.withSchema(SnapshotName), Flag.optional),
+    save: Flag.String("save").pipe(
+      Flag.withDescription("Save this observation under a new snapshot name"),
+      Flag.withSchema(SnapshotName),
+      Flag.optional,
+    ),
+    compare: Flag.String("compare").pipe(
+      Flag.withDescription("Compare this observation to the named snapshot"),
+      Flag.withSchema(SnapshotName),
+      Flag.optional,
+    ),
   };
   return Command.make("performance", config, ({ json, save, compare, workload, stateRoot }) =>
     Effect.gen(function* () {

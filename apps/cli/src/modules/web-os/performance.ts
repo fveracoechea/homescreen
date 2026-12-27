@@ -4,7 +4,8 @@ import { AppId, SystemReply, type PerformanceObservation } from "./schemas";
 
 const UInt = Schema.FiniteFromString.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0));
 const Seconds = Schema.FiniteFromString.check(Schema.isGreaterThanOrEqualTo(0));
-const ProcessIds = Schema.Array(UInt);
+const ProcessIds = Schema.Array(UInt.check(Schema.isGreaterThan(0)));
+const UptimeRow = /^(\d+(?:\.\d+)?)\s+\d+(?:\.\d+)?$/;
 const DfRow = /^\S+\s+\d+\s+\d+\s+(?<quantity>\d+)\s+\d+%\s+(?<key>\/\w+)$/;
 const MemoryRow = /^(?<key>\w+):\s+(?<quantity>\d+)\s+kB$/;
 
@@ -69,8 +70,10 @@ export function observePerformance(ssh: SshShape) {
     const storageMiB = quantities(storage, DfRow);
     const swapTotal = memoryMiB("SwapTotal");
     const swapFree = memoryMiB("SwapFree");
-    const uptimeSeconds = Schema.decodeUnknownOption(Seconds)(uptime?.trim().split(/\s+/, 1)[0]);
-    const pids = Schema.decodeUnknownOption(ProcessIds)(processes?.trim().split(/\s+/));
+    const uptimeSeconds = Schema.decodeUnknownOption(Seconds)(
+      UptimeRow.exec(uptime?.trim() ?? "")?.[1],
+    );
+    const pids = Schema.decodeUnknownOption(ProcessIds)(processes?.match(/\S+/g));
     return {
       system,
       availableMemory: memoryMiB("MemAvailable"),

@@ -27,13 +27,13 @@ if (probe === "exec id -u") {
   else console.log("MemFree: 12345 kB\\nMemAvailable: " + (host === "after-cleanup" ? 360448 : 327680) +
     " kB\\nSwapTotal: 614400 kB\\nSwapFree: 327680 kB");
 } else if (probe === "exec cat /proc/uptime") {
-  console.log("320.50 100.12");
+  console.log(host === "partial-metrics" ? "" : "320.50 100.12");
 } else if (probe === "exec df -kP /var /media") {
   console.log("Filesystem 1024-blocks Used Available Capacity Mounted on\\n" +
     "/dev/private-a 1000000 100000 512000 20% /var\\n" +
     "/dev/private-b 4200000 100000 4194304 10% /media");
 } else if (probe === "exec ps -e -o pid=") {
-  console.log("    1\\n   99\\n 3012");
+  console.log(host === "partial-metrics" ? "" : "    1\\n   99\\n 3012");
 } else if (probe.includes("/running")) {
   if (host === "partial-metrics") fail("private-app-manager-error", 1);
   console.log(JSON.stringify({ returnValue: true, running: [{ id: "private-app", processid: "99" }] }));
@@ -196,7 +196,8 @@ test("human performance output identifies apps and policies and reports unsuppor
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toContain("Available memory: unavailable");
   expect(result.stdout).toContain("Running app-manager applications: unavailable");
-  expect(result.stdout).toContain("OS processes: 3");
+  expect(result.stdout).toContain("Uptime: unavailable");
+  expect(result.stdout).toContain("OS processes: unavailable");
   expect(result.stdout).toContain("private-app: enabled, allowed");
   expect(`${result.stdout}${result.stderr}`).not.toContain("private-app-manager-error");
 });
