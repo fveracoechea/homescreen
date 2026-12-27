@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { Console, Effect, Layer, Option } from "effect";
+import { Config, Console, Effect, Layer, Option } from "effect";
 import { CliError, Command, Flag } from "effect/cli";
 import { inspection } from "./inspection";
 import {
@@ -161,7 +161,10 @@ interface ProfileCommandInput<R> {
 export function createProfileCommands<R>(input: ProfileCommandInput<R>) {
   const { host, json, stateDir, profileLayer } = input;
   const common = { host: host.pipe(Flag.withDefault("lg-c3")), json, stateDir };
-  const profile = Flag.String("profile").pipe(Flag.withDescription("TV Profile JSON file"));
+  const profile = Flag.String("profile").pipe(
+    Flag.withDescription("TV Profile JSON file (or set HOMESCREEN_TV_PROFILE)"),
+    Flag.withFallbackConfig(Config.String("HOMESCREEN_TV_PROFILE")),
+  );
   const tvDnsEvidence = Flag.Literals("tv-dns-evidence", DnsEvidence.literals).pipe(
     Flag.withDescription(
       "Passive DNS evidence for queries from this TV, e.g. from its resolver log",
