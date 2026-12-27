@@ -1,4 +1,4 @@
-import { destination, type Target } from "./direction";
+import { destination, type Direction, type Target } from "./direction";
 import { ownScrollMotion } from "./scroll-motion";
 
 interface Control extends Target {
@@ -108,6 +108,20 @@ function currentControl(root: HTMLElement) {
 const nearest: ScrollIntoViewOptions = { block: "nearest", inline: "nearest", behavior: "instant" };
 const carousel = "ol[data-nav-carousel]";
 const railEnd = "[data-nav-rail-end]";
+
+function directionalTarget(targets: readonly Control[], origin: Control, key: Direction) {
+  const rail = key === "ArrowLeft" && origin.node.closest(carousel);
+  if (rail) {
+    const items = targets.filter(
+      (target) =>
+        target.row === origin.row &&
+        target.node.closest(carousel) === rail &&
+        !target.node.matches(railEnd),
+    );
+    if (items[0] === origin && items.length > 1) return items.at(-1);
+  }
+  return destination(targets, origin, key);
+}
 
 interface DirectionalReveal {
   node: HTMLElement;
@@ -430,7 +444,7 @@ export function ownFocus(root: HTMLElement) {
     const origin = activeControl({ targets, active });
     if (!origin) return claimDirectionalFocus({ event, active, targets });
     event.preventDefault();
-    const next = destination(targets, origin, key);
+    const next = directionalTarget(targets, origin, key);
     if (!next) return;
     const saved = path === undefined ? undefined : memory.get(path);
     const target = rememberedTarget({ targets, origin, next, memory: saved });

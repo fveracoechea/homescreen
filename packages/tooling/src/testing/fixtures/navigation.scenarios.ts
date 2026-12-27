@@ -738,8 +738,12 @@ export async function assertCarouselReturn(view: Bun.WebView, artifacts: string)
   await focused(view, "trending-movie-693134");
   await focusVisible(view);
   await Bun.write(`${artifacts}/carousel-wrap.png`, await view.screenshot());
+  const last = await view.evaluate(`document.activeElement.closest('ol')
+    .querySelector('[data-nav-rail-end]').closest('li').previousElementSibling
+    .querySelector('[data-nav-id]').dataset.navId`);
   await view.press("ArrowLeft");
-  expect(await view.evaluate(active)).toBe("trending-movie-693134");
+  expect(await view.evaluate(active)).toBe(last);
+  await focusVisible(view);
 }
 
 async function click(view: Bun.WebView, selector: string) {

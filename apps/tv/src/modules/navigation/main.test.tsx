@@ -53,7 +53,7 @@ test("the public scope moves actual focus across semantic rows without wrapping"
   }
 });
 
-test("focusing the end of a carousel returns focus to its first eligible item", async () => {
+test("carousel navigation wraps between the first and last eligible items", async () => {
   const browser = new Window();
   Object.assign(globalThis, { window: browser, document: browser.document });
   const root = document.createElement("div");
@@ -64,30 +64,37 @@ test("focusing the end of a carousel returns focus to its first eligible item", 
       rootView.render(
         <Navigation.UI.Scope path="/">
           <Carousel aria-label="Titles" navigationRow="titles">
-            {["disabled", "first", "last"].map((id) => (
+            {["disabled-first", "first", "last", "disabled-last"].map((id) => (
               <CarouselItem key={id}>
                 <button
                   data-nav-id={id}
                   data-nav-row="titles"
                   data-nav-action="details"
-                  disabled={id === "disabled"}
+                  disabled={id.startsWith("disabled")}
                 >
                   {id}
                 </button>
               </CarouselItem>
             ))}
           </Carousel>
+          <button data-nav-id="outside" data-nav-row="titles">
+            Outside
+          </button>
         </Navigation.UI.Scope>,
       ),
     );
-    root.querySelector<HTMLButtonElement>('[data-nav-id="last"]')?.focus();
-    const event = new window.KeyboardEvent("keydown", {
-      key: "ArrowRight",
-      bubbles: true,
-      cancelable: true,
-    });
-    document.activeElement?.dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(true);
+    function press(key: string) {
+      const event = new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      document.activeElement?.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+
+    const rail = root.querySelector("ol");
+    root.querySelector<HTMLButtonElement>('[data-nav-id="first"]')?.focus();
+    press("ArrowLeft");
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("last");
+    expect(rail?.style.getPropertyValue("--rail-index")).toBe("2");
+    press("ArrowRight");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("first");
     const end = root.querySelector<HTMLButtonElement>("[data-nav-rail-end]");
     expect(end?.tabIndex).toBe(-1);
