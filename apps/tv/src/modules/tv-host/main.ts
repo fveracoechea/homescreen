@@ -15,6 +15,8 @@ export type { HomeInfo, LaunchTarget } from "./native";
 
 export type { InstalledApp } from "./apps";
 
+export type AllSettingsDestination = "allSettings" | "remoteInstructions";
+
 interface BrowserHost {
   location?: { search: string };
   PalmSystem?: unknown;
@@ -37,6 +39,8 @@ export interface TvHostShape {
   readonly launch: (target: LaunchTarget) => Effect.Effect<void, TvHostError>;
   readonly homeInfo: Effect.Effect<HomeInfo, TvHostError>;
   readonly apps: Stream.Stream<readonly InstalledApp[], TvHostError>;
+  readonly allSettingsDestination: Effect.Effect<AllSettingsDestination>;
+  readonly openAllSettings: Effect.Effect<void, TvHostError>;
 }
 
 export class TvHost extends Context.Service<TvHost, TvHostShape>()(
@@ -55,6 +59,8 @@ export class TvHost extends Context.Service<TvHost, TvHostShape>()(
     launch: () => Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
     homeInfo: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
     apps: Stream.fail(new TvHostError({ reason: "UnsupportedHost" })),
+    allSettingsDestination: Effect.succeed<AllSettingsDestination>("remoteInstructions"),
+    openAllSettings: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
   });
 
   static select(input: SelectInput) {

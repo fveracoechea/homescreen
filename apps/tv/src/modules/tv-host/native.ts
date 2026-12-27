@@ -1,6 +1,6 @@
 import { Deferred, Effect, Queue, Schema, Stream, type Duration } from "effect";
 import { homeChooserFailure, TvHostError } from "./errors";
-import type { TvHostShape } from "./main";
+import type { AllSettingsDestination, TvHostShape } from "./main";
 import { installedApps } from "./apps";
 
 interface ServiceBridge {
@@ -34,6 +34,7 @@ const decodeHomeInfo = Schema.decodeUnknownEffect(homeInfoSchema);
 export type HomeInfo = typeof homeInfoSchema.Type;
 
 const applicationManager = "luna://com.webos.applicationManager";
+const allSettingsAppId = "com.palm.app.settings";
 
 function serviceFailure(code: unknown): TvHostError {
   switch (code) {
@@ -179,5 +180,20 @@ export function nativeOperations(Bridge: BridgeConstructor) {
     request: requestHomeChooser,
     subscribe: (input) => nativeSubscription(Bridge, input),
   });
-  return { check, launch, homeInfo, apps } satisfies TvHostShape;
+  const allSettingsDestination = check(allSettingsAppId).pipe(
+    Effect.map((status): AllSettingsDestination =>
+      status === "installed" ? "allSettings" : "remoteInstructions",
+    ),
+    Effect.orElseSucceed((): AllSettingsDestination => "remoteInstructions"),
+    Effect.withSpan("TvHost.allSettingsDestination"),
+  );
+  const openAllSettings = launch({ appId: allSettingsAppId });
+  return {
+    check,
+    launch,
+    homeInfo,
+    apps,
+    allSettingsDestination,
+    openAllSettings,
+  } satisfies TvHostShape;
 }

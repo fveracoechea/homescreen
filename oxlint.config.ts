@@ -13,10 +13,11 @@ export default {
   settings: {
     ...projectConfig.settings,
     operator: {
-      applicationRoots: ["apps/server/src", "apps/tv/src"],
-      moduleRoots: ["apps/server/src/modules", "apps/tv/src/modules"],
+      applicationRoots: ["apps/cli/src", "apps/server/src", "apps/tv/src"],
+      moduleRoots: ["apps/cli/src/modules", "apps/server/src/modules", "apps/tv/src/modules"],
       routesRoot: "apps/tv/src/routes",
       libraryRoots: [
+        "apps/cli/src/lib",
         "apps/server/src/lib",
         "apps/tv/src/lib",
         "apps/tv/src/components",
@@ -29,6 +30,9 @@ export default {
         "apps/tv/src/development",
       ],
       allowedFiles: [
+        "apps/cli/src/command.ts",
+        "apps/cli/src/inspection.ts",
+        "apps/cli/src/main.ts",
         "apps/server/src/main.ts",
         "apps/server/src/media-http.test-helper.ts",
         "apps/tv/src/App.tsx",
@@ -46,8 +50,10 @@ export default {
         "navigation",
         "open-meteo",
         "provider",
+        "ssh",
         "tmdb",
         "tv-host",
+        "web-os",
       ],
       aliases: {},
     },

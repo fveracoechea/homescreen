@@ -23,6 +23,12 @@ export function demoOperations(mixed: boolean) {
     permitted: true,
     isSelectedHome: false,
   });
-  const apps = Stream.empty;
-  return { check, launch, homeInfo, apps } satisfies TvHostShape;
+  return {
+    check,
+    launch,
+    homeInfo,
+    apps: Stream.empty,
+    allSettingsDestination: Effect.succeed("remoteInstructions"),
+    openAllSettings: Effect.fail(new TvHostError({ reason: "UnsupportedHost" })),
+  } satisfies TvHostShape;
 }
