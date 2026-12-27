@@ -1059,6 +1059,15 @@ export async function assertHistory(view: Bun.WebView, artifacts: string) {
   await view.press("ArrowRight");
   await waitFor(view, "document.querySelector('h1')?.textContent==='Settings'");
   await focused(view, "settings");
+  await view.press("ArrowRight");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Inputs'");
+  await focused(view, "inputs");
+  await waitFor(view, "document.querySelector('[data-nav-id=input-HDMI_1]') !== null");
+  expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe("/inputs");
+  await view.press("ArrowDown");
+  await focused(view, "input-HDMI_1");
+  await view.evaluate("history.back()");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Settings'");
   await view.evaluate(
     "(()=>{history.pushState(null,'','?route=%2Fmissing');window.dispatchEvent(new PopStateEvent('popstate'))})()",
   );

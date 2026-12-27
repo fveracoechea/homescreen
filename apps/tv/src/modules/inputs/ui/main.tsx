@@ -1,0 +1,215 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Cable } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { Button } from "../../../components/button/button";
+import { Inline, Stack } from "../../../components/layout/layout";
+import { Text } from "../../../components/typography/typography";
+import { tvHost } from "../../../runtime";
+import { TvHostError, type HdmiInput } from "../../tv-host/main";
+import { discoveredInputs, selectInput, type Selection } from "../query-options/main";
+
+const pickerId = "inputs-native-picker";
+
+function useSelectInput() {
+  const request = useRef<AbortController | null>(null);
+  const mutation = useMutation(selectInput);
+  useEffect(function cancelPendingSelection() {
+    return () => request.current?.abort();
+  }, []);
+
+  function select(selection: Selection) {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    mutation
+      .mutateAsync({ selection, signal: controller.signal })
+      .catch(() => {})
+      .finally(() => {
+        request.current = null;
+      });
+  }
+
+  return { mutation, select };
+}
+
+function label(input: HdmiInput) {
+  return input.label || input.inputId;
+}
+
+function discoveryError(error: Error) {
+  const reason = error instanceof TvHostError ? error.reason : undefined;
+  if (reason === "HomeChooserApiUnsupported") return "Update Home Chooser to list HDMI inputs.";
+  if (reason === "HomeChooserMissing") return "Install and open Home Chooser to list HDMI inputs.";
+  if (reason === "TimedOut") return "The TV did not respond.";
+  return "Try refreshing or use the TV input picker.";
+}
+
+function signalLabel(signal: HdmiInput["signal"]) {
+  if (signal === undefined) return "Signal unknown";
+  return signal ? "Signal detected" : "No signal";
+}
+
+function connectionLabel(connected: HdmiInput["connected"]) {
+  if (connected === undefined) return "Connection unknown";
+  return connected ? "Connected" : "Disconnected";
+}
+
+interface InputListProps {
+  inputs: readonly HdmiInput[];
+  onSelect: (input: HdmiInput) => void;
+  onFocus: (button: HTMLButtonElement | undefined) => void;
+}
+
+function InputList(props: InputListProps) {
+  const { inputs, onSelect, onFocus } = props;
+  return (
+    <ul className="flex max-w-4xl list-none flex-col gap-3">
+      {inputs.map((input, index) => {
+        const id = `input-${input.inputId}`;
+        return (
+          <li key={id}>
+            <Button
+              variant="secondary"
+              className="w-full justify-start py-5 text-left"
+              data-nav-id={id}
+              data-nav-row={id}
+              data-nav-item={id}
+              data-nav-fallback={index === 0 ? "content" : undefined}
+              aria-current={input.activate === true ? "true" : undefined}
+              onFocus={(event) => onFocus(event.currentTarget)}
+              onBlur={(event) => {
+                if (event.relatedTarget) onFocus(undefined);
+              }}
+              onClick={() => onSelect(input)}
+            >
+              <Cable aria-hidden="true" className="size-7 shrink-0" />
+              <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+                <span className="wrap-anywhere">{label(input)}</span>
+                <span className="flex flex-wrap gap-x-4 gap-y-2 text-[var(--color-muted)]">
+                  <span>{connectionLabel(input.connected)}</span>
+                  <span>{signalLabel(input.signal)}</span>
+                  {input.activate === true && <span>In use</span>}
+                  {input.activate === false && <span>Not in use</span>}
+                </span>
+              </span>
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function useInputDiscovery() {
+  // oxlint-disable-next-line operator/suspending-query -- Home Chooser keeps the subscription open and the native picker must work while it is pending.
+  const query = useQuery(discoveredInputs);
+  const client = useQueryClient();
+  const { refetch } = query;
+  useEffect(
+    function refreshInputsOnVisibleReturn() {
+      if (tvHost.kind !== "native") return;
+      let wasHidden = document.hidden;
+      function onVisibility() {
+        const hidden = document.hidden;
+        if (hidden) client.cancelQueries({ queryKey: discoveredInputs.queryKey }).catch(() => {});
+        else if (wasHidden) refetch().catch(() => {});
+        wasHidden = hidden;
+      }
+
+      document.addEventListener("visibilitychange", onVisibility);
+      return () => document.removeEventListener("visibilitychange", onVisibility);
+    },
+    [client, refetch],
+  );
+  return query;
+}
+
+interface DiscoveryStatusProps {
+  error: Error | null;
+  inputs: readonly HdmiInput[] | undefined;
+}
+
+function DiscoveryStatus(props: DiscoveryStatusProps) {
+  const { error, inputs } = props;
+  if (tvHost.kind === "unsupported")
+    return <Text as="p">HDMI discovery is available on a supported webOS TV.</Text>;
+  if (error)
+    return (
+      <output>
+        {inputs ? "Could not refresh HDMI inputs. " : "Could not list HDMI inputs. "}
+        {discoveryError(error)}
+      </output>
+    );
+  if (!inputs) return <Text as="p">Checking HDMI inputs…</Text>;
+  if (inputs.length === 0) return <Text as="p">The TV reported no HDMI inputs.</Text>;
+  return null;
+}
+
+export function View() {
+  const { data: inputs, error, refetch } = useInputDiscovery();
+  const { mutation, select } = useSelectInput();
+  const picker = useRef<HTMLButtonElement | null>(null);
+  const lastFocused = useRef<HTMLButtonElement | undefined>(undefined);
+  const selection = mutation.variables?.selection;
+  useLayoutEffect(
+    function restoreInputFocus() {
+      const button = lastFocused.current;
+      if (button && document.activeElement === document.body) {
+        if (button.isConnected) button.focus({ preventScroll: true });
+        else {
+          picker.current?.focus({ preventScroll: true });
+          lastFocused.current = undefined;
+        }
+      }
+    },
+    [inputs],
+  );
+
+  return (
+    <Stack>
+      {tvHost.kind === "demo" && <Text as="p">Simulated HDMI inputs</Text>}
+      <DiscoveryStatus error={error} inputs={inputs} />
+      {inputs && (
+        <InputList
+          inputs={inputs}
+          onFocus={(button) => {
+            lastFocused.current = button;
+          }}
+          onSelect={(input) => select({ kind: "input", input })}
+        />
+      )}
+      {tvHost.kind === "native" && (
+        <Inline>
+          <Button
+            ref={picker}
+            variant="secondary"
+            data-nav-id={pickerId}
+            data-nav-row="inputs-actions"
+            data-nav-fallback="content"
+            onClick={() => select({ kind: "picker" })}
+          >
+            Open TV input picker
+          </Button>
+          <Button
+            variant="ghost"
+            data-nav-id="inputs-refresh"
+            data-nav-row="inputs-actions"
+            onClick={() => {
+              refetch().catch(() => {});
+            }}
+          >
+            Refresh inputs
+          </Button>
+        </Inline>
+      )}
+      <output>
+        {mutation.isPending &&
+          (selection?.kind === "picker" ? "Opening TV input picker…" : "Switching input…")}
+        {mutation.isError &&
+          (selection?.kind === "input"
+            ? `Could not switch to ${label(selection.input)}. Try again or open the TV input picker.`
+            : "Could not open the TV input picker. Press Input on your remote.")}
+      </output>
+    </Stack>
+  );
+}

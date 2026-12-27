@@ -1,0 +1,132 @@
+import "../../testing/dom";
+import { expect, test } from "bun:test";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Window } from "happy-dom";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+
+test("Inputs updates from webOS, keeps focus usable, and refreshes on return", async () => {
+  const browser = new Window({ url: "file:///apps/index.html" });
+  const subscriptions: ((message: string) => void)[] = [];
+  const launches: unknown[] = [];
+  const cancelled: string[] = [];
+  Object.assign(browser, {
+    PalmSystem: {},
+    PalmServiceBridge: class {
+      onservicecallback = (_reply: string) => {};
+      uri = "";
+      call(uri: string, parameters: string) {
+        this.uri = uri;
+        if (uri.endsWith("/getInfo"))
+          this.onservicecallback(
+            '{"returnValue":true,"apiVersion":2,"root":true,"permitted":true}',
+          );
+        else if (uri.endsWith("/listInputs")) subscriptions.push(this.onservicecallback);
+        else if (uri.endsWith("/launch")) {
+          launches.push(JSON.parse(parameters));
+          this.onservicecallback('{"returnValue":false}');
+        } else this.onservicecallback('{"returnValue":false}');
+      }
+      cancel() {
+        cancelled.push(this.uri);
+      }
+    },
+  });
+  Object.assign(globalThis, { document: browser.document, window: browser });
+  const { Inputs } = await import("./main");
+  const client = new QueryClient();
+  const root = document.createElement("div");
+  const view = createRoot(root);
+  document.body.append(root);
+  const deck = {
+    id: "com.webos.app.hdmi4",
+    inputId: "HDMI_4",
+    label: "Deck",
+    params: { id: "uniqueId", value: "74001" },
+    connected: true,
+  };
+  const receiver = {
+    id: "com.webos.app.hdmi3",
+    inputId: "HDMI_3",
+    label: "Receiver",
+    params: {},
+    connected: true,
+    signal: false,
+    activate: false,
+  };
+
+  function snapshot(index: number, inputs: object[]) {
+    return act(async () => {
+      const respond = subscriptions[index];
+      if (!respond) throw new Error("No native subscription");
+      respond(JSON.stringify({ returnValue: true, subscribed: true, inputs }));
+      await Bun.sleep(10);
+    });
+  }
+
+  function button(name: string) {
+    const target = [...root.querySelectorAll<HTMLButtonElement>("button")].find((node) =>
+      node.textContent?.startsWith(name),
+    );
+    if (!target) throw new Error(`Missing ${name} button`);
+    return target;
+  }
+
+  async function visibility(hidden: boolean) {
+    Object.defineProperty(browser.document, "hidden", { configurable: true, value: hidden });
+    await act(async () => {
+      browser.document.dispatchEvent(new browser.Event("visibilitychange"));
+    });
+  }
+
+  try {
+    await act(async () =>
+      view.render(
+        <QueryClientProvider client={client}>
+          <Inputs.UI.View />
+        </QueryClientProvider>,
+      ),
+    );
+    await snapshot(0, [deck, receiver]);
+    const deckButton = button("Deck");
+    expect(deckButton.textContent).toContain("Connected");
+    expect(deckButton.textContent).toContain("Signal unknown");
+    expect(button("Receiver").textContent).toContain("No signal");
+    await act(async () => {
+      deckButton.focus();
+      deckButton.click();
+      await Bun.sleep(10);
+    });
+    expect(launches).toEqual([
+      { id: "com.webos.app.hdmi4", params: { id: "uniqueId", value: "74001" } },
+    ]);
+    expect(root.textContent).toContain("Could not switch to Deck");
+    await snapshot(0, [receiver, { ...deck, connected: false, signal: false }]);
+    expect(button("Deck")).toBe(deckButton);
+    expect(document.activeElement).toBe(deckButton);
+    expect(deckButton.textContent).toContain("Disconnected");
+    await snapshot(0, [receiver]);
+    expect(document.activeElement).toBe(button("Open TV input picker"));
+    await visibility(true);
+    await visibility(false);
+    expect(subscriptions).toHaveLength(2);
+    await snapshot(1, [{ ...deck, signal: true, activate: true }]);
+    expect(button("Deck").textContent).toContain("In use");
+    await act(async () => {
+      subscriptions[1]?.('{"returnValue":false,"errorCode":"noPermission"}');
+      await Bun.sleep(10);
+    });
+    expect(root.textContent).toContain("Could not refresh HDMI inputs");
+    expect(button("Deck")).toBeDefined();
+    await act(async () => {
+      button("Open TV input picker").click();
+      await Bun.sleep(10);
+    });
+    expect(root.textContent).toContain("Press Input on your remote");
+    expect(cancelled.filter((uri) => uri.endsWith("/listInputs"))).toHaveLength(2);
+  } finally {
+    await act(async () => view.unmount());
+    client.clear();
+    await browser.happyDOM.close();
+  }
+});
