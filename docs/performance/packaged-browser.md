@@ -159,3 +159,59 @@ P=usr/palm/applications/com.homescreen.launcher/index.html
 BUN_CHROME_PATH=/path/to/chromium-94/chrome \
   bun "$E/../146/workload.ts" compare fail reduce 1 "$E/chrome94-file.json" "$E/default-integrated/$P"
 ```
+
+## Refreshed webOS 0.2.4 candidate
+
+The comparisons above stay frozen at `0829175`, `552e361` and `9f94056`. The launch candidate is `45e1b5d`, which integrated [#150](https://github.com/fveracoechea/homescreen/pull/150) including Explore layout and release filtering, media detail changes and the 0.2.4 version. Its IPK and app server were built from ticket merge `8572dc0`; the ticket and integration revision have identical product sources.
+
+The extra `bun run verify` gate caught five parameter-style findings in the existing paginated Results helpers. `3f28f6c` gives those three components named props types or parameters and leaves the calls and runtime behavior intact. The paired timings use `8572dc0`, with the final lint-clean package rechecked separately.
+
+| Default production bytes | Frozen integrated | Refreshed at `8572dc0` | Lint-clean `3f28f6c` |
+| ------------------------ | ----------------: | ---------------------: | -------------------: |
+| IPK                      |           276,554 |                277,398 |              277,400 |
+| Unpacked TV app          |           842,158 |                844,979 |              844,986 |
+| Entry script, raw        |           787,494 |                789,117 |              789,124 |
+| Entry script, gzip 9     |           247,372 |                248,015 |              248,017 |
+
+Among the unpacked TV app files, only `main.js` differs from the timed 0.2.4 build, by seven raw bytes and two gzip bytes. The final entry has 14,127 gzip bytes of headroom. The refreshed Vite output showed compiler activity, including a successful transform for Explore `Controls`, and the unpacked package contains 99 numeric compiler-cache calls.
+
+Both arms of the paired comparison use production IPKs at 1920 × 1080. The default-origin runs use fresh profiles, normal motion and the same browser-side media fixtures as the original interaction protocol. There are 12 fresh launches per arm, with the previous and refreshed integration alternating order.
+
+| Navigation origin to event, ms, median / p95 | Frozen integrated `9f94056` | Refreshed integration `8572dc0` |
+| -------------------------------------------- | --------------------------: | ------------------------------: |
+| First contentful paint                       |               258.0 / 272.0 |                   250.0 / 268.0 |
+| Favorite DOM focus                           |               191.4 / 203.8 |                   187.4 / 198.6 |
+| Usable Launcher, focusable Favorite in rAF   |               212.4 / 226.5 |                   206.8 / 221.2 |
+| First usable Discovery rail in rAF           |               262.6 / 272.5 |                   260.1 / 271.4 |
+
+The repeated interaction workload covers the changed title-card geometry and search controls. Each arm passed all 72 ring checks; later pages still populated in about 119 ms. The category click median increased by 5.9 ms, within the overlapping results. These small samples do not establish a meaningful launch or Explore slowdown.
+
+| Interaction, ms, median / p95           | Frozen integrated | Refreshed integration | n per arm |
+| --------------------------------------- | ----------------: | --------------------: | --------: |
+| Category click → updated rail           |       75.4 / 86.6 |           81.3 / 92.6 |         6 |
+| Keydown → typed field sampled in rAF    |       11.0 / 19.5 |           11.1 / 16.5 |        18 |
+| First search press → latest results     |     449.1 / 465.1 |         448.8 / 449.1 |         6 |
+| Page 2 trigger → populated grid         |     119.0 / 119.2 |         118.9 / 119.2 |         6 |
+| Page 3 trigger → populated grid         |     119.0 / 119.2 |         119.0 / 119.5 |         6 |
+| 24 titles: keydown → first sampled ring |        1.5 / 14.1 |             1.6 / 5.5 |        24 |
+| 48 titles: keydown → first sampled ring |         1.6 / 5.9 |             1.6 / 5.2 |        24 |
+| 72 titles: keydown → first sampled ring |        2.0 / 14.9 |             1.6 / 4.2 |        24 |
+| 72 titles: keydown → last scroll event  |        1.5 / 16.5 |             1.3 / 1.6 |        12 |
+
+The paired presentation traces matched every sampled input (12 per size and arm), with zero `DroppedFrame` events. At 24, 48 and 72 titles the previous-to-refreshed median / p95 ms were `10.3 / 12.6 → 10.8 / 24.3`, `10.7 / 13.1 → 10.9 / 22.6`, and `11.3 / 14.2 → 11.7 / 22.0`. The refreshed p95s are maxima from one browser batch. Most slow presses in that batch reached their first focus rAF late, while the 22.0 ms presentation sample at 72 titles showed its ring in 1.8 ms. At 72 titles the median renderer `FunctionCall` duration remained close (2.9 → 2.8 ms). These tails warrant caution about presentation; neither the browser trace nor the uninstrumented interaction samples isolate repeatable slower D-pad handling after the layout change.
+
+Both integrated packages still launched the Favorite before delayed media became ready (2/2 per arm) and with media returning 503 (2/2 per arm). The 0.2.4 HTTPS package passed the wallpaper warm-cache, offline, delayed, corrupt, missing, rotation and route-exit scenarios. Rebuilding at `3f28f6c` passed the actual HTTPS local-entry launch and confirmed the same completed wallpaper payloads: 254,094 selected bytes and 546,758 preload bytes.
+
+On `3f28f6c`, `bun run quality` passed **534 tests and 45 browser cases**, and `bun run verify` passed. The package scenarios rechecked content-height Explore tiles, page retry, pointer and remote navigation, Movie and TV show Back restoration, cancellation of stale searches and updated Favorites. #150's Clear search removed only the query, preserved Rating sort and returned focus to the input. The quality gate covers the server's released-only catalog cases. Chromium 94.0.4595.0 repeated rapid screen reversal, Favorite launch with media unavailable and Explore deep-link reload against the final IPK's fixed file entry; only `main.js` was requested.
+
+From the refreshed ticket worktree, use the same current browser as above and the disposable HTTPS fixture certificate directory. At `8572dc0`, `verify.sh` rebuilds and unpacks the 0.2.4 IPK with default, HTTPS and HTTP fixture origins and rebuilds the app-server executable. It runs the paired check of the two integrated packages, both with #148. Run `verify-final.sh` from `3f28f6c` to rebuild after the lint fix, compare the package contents and repeat the final artifact checks. Both write their evidence under `$E/landing`.
+
+```sh
+E=/tmp/opencode/homescreen-spec142/evidence/147
+nix develop --no-update-lock-file --command env BUN_CHROME_PATH="$BUN_CHROME_PATH" \
+  HOMESCREEN_TEST_TLS=/path/to/disposable-fixture-tls-directory \
+  bash "$E/landing/verify.sh"
+nix develop --no-update-lock-file --command env BUN_CHROME_PATH="$BUN_CHROME_PATH" \
+  HOMESCREEN_TEST_TLS=/path/to/disposable-fixture-tls-directory \
+  bash "$E/landing/verify-final.sh"
+```
