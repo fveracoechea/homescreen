@@ -2,6 +2,7 @@ import { Context, Layer, type Effect, type Redacted, type Scope } from "effect";
 import type { JournalFailed } from "./errors";
 import type { JournalState, JournalWriter, RecoverySettings } from "./state";
 import { make } from "./storage";
+import { recoverySettingNames } from "./state";
 
 export { JournalFailed } from "./errors";
 
@@ -29,6 +30,8 @@ interface RecoveryJournalShape {
 export class RecoveryJournal extends Context.Service<RecoveryJournal, RecoveryJournalShape>()(
   "homescreen/modules/recovery-journal/RecoveryJournal",
 ) {
+  static readonly settingNames = recoverySettingNames;
+
   static layer(directory: string) {
     return Layer.succeed(this, make(directory));
   }

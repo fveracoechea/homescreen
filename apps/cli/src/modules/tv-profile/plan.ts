@@ -1,13 +1,30 @@
 import type { RecoverySettings, ReviewedOperation } from "../recovery-journal/main";
-import { SettingName, type WebOsDevice } from "../web-os/main";
+import { Option, Schema } from "effect";
+import { PromotionalMembership, SettingName, type WebOsDevice } from "../web-os/main";
 import type { Profile } from "./schemas";
 
-export type Setting = typeof SettingName.Type;
+export type Setting = ReviewedOperation["setting"];
+
+export const ReportedSetting = Schema.Union([
+  Schema.TemplateLiteral(["privacy.", SettingName]),
+  Schema.toEncoded(PromotionalMembership),
+]);
+
+export function reportedSetting(setting: Setting): typeof ReportedSetting.Type {
+  return Schema.is(SettingName)(setting) ? `privacy.${setting}` : setting;
+}
+
+function regionOf(setting: string) {
+  const membership = Schema.decodeUnknownOption(PromotionalMembership)(setting);
+  if (Option.isNone(membership)) return undefined;
+  const [, , , , , region] = membership.value;
+  return region === "-" ? undefined : region;
+}
 
 export type Preference = Pick<ReviewedOperation, "setting" | "desired" | "required">;
 
 export interface PlanOperation {
-  readonly setting: `privacy.${Setting}`;
+  readonly setting: typeof ReportedSetting.Type;
   readonly current: boolean | null;
   readonly desired: boolean;
   readonly required: boolean;
@@ -55,7 +72,7 @@ export function preferences(profile: Profile): Preference[] {
 
 function describe(operation: ReviewedOperation, history: RecoverySettings): PlanOperation {
   const { setting, desired, required, observation } = operation;
-  const name = `privacy.${setting}` as const;
+  const name = reportedSetting(setting);
   if (observation.status !== "available") {
     return {
       setting: name,
@@ -93,6 +110,17 @@ export function planReport(
   settings: ReadonlyArray<ReviewedOperation>,
   history: RecoverySettings,
 ): PlanReport {
-  const operations = settings.map((operation) => describe(operation, history));
+  const managedRegions = new Set(Object.keys(history).map(regionOf));
+  managedRegions.delete(undefined);
+  const operations = settings.map((operation) => {
+    const region = regionOf(operation.setting);
+    const changed = region && managedRegions.size > 0 && !managedRegions.has(region);
+    return describe(
+      changed
+        ? { ...operation, observation: { status: "conflict", reason: "regional-list-changed" } }
+        : operation,
+      history,
+    );
+  });
   return { profileVersion: 1, blocked: operations.some(({ blocked }) => blocked), operations };
 }

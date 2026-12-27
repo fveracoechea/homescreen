@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { JournalFailed } from "../recovery-journal/main";
-import { InspectionFailed, SettingName, SettingWriteFailed } from "../web-os/main";
+import { InspectionFailed, SettingWriteFailed } from "../web-os/main";
+import { ReportedSetting } from "./plan";
 
 export class ProfileInputFailed extends Schema.TaggedError<
   ProfileInputFailed,
@@ -25,7 +26,7 @@ export class ChangeFailed extends Schema.TaggedError<
 }) {}
 
 const Progress = Schema.Struct({
-  setting: Schema.TemplateLiteral(["privacy.", SettingName]),
+  setting: ReportedSetting,
   status: Schema.Literals(["verified", "uncertain", "untouched"]),
 });
 

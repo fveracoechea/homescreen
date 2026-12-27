@@ -2,11 +2,19 @@ import { Context, Layer, type Effect, type Redacted } from "effect";
 import { Ssh } from "../ssh/main";
 import type { InspectionFailed, SettingWriteFailed } from "./errors";
 import { make } from "./make";
+import type { PromotionalSetting } from "./promotional-schemas";
 import type { PerformanceObservation, SettingName, SettingObservation } from "./schemas";
 
 export { InspectionFailed, SettingWriteFailed } from "./errors";
 
-export { PerformanceObservation, SettingName, SettingObservation } from "./schemas";
+export {
+  PerformanceObservation,
+  PromotionalMembership,
+  SettingName,
+  SettingObservation,
+} from "./schemas";
+
+export type { PromotionalSetting } from "./promotional-schemas";
 
 interface Unavailable {
   readonly status: "unavailable";
@@ -60,6 +68,20 @@ export interface WebOsShape {
   ) => Effect.Effect<WebOsSettingObservation, InspectionFailed>;
   readonly setSetting?: (
     setting: typeof SettingName.Type,
+    change: SettingChange,
+  ) => Effect.Effect<void, SettingWriteFailed>;
+  readonly observePromotionalApps?: Effect.Effect<
+    {
+      readonly device: WebOsDevice;
+      readonly observations: ReadonlyArray<{
+        readonly setting: PromotionalSetting;
+        readonly observation: typeof SettingObservation.Type;
+      }>;
+    },
+    InspectionFailed
+  >;
+  readonly setPromotionalMembership?: (
+    setting: PromotionalSetting,
     change: SettingChange,
   ) => Effect.Effect<void, SettingWriteFailed>;
 }

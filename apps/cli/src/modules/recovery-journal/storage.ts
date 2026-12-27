@@ -3,12 +3,12 @@ import { constants } from "node:fs";
 import { link, mkdir, open, rename, unlink, type FileHandle } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { Effect, Option, Redacted, Schema } from "effect";
-import { SettingName } from "../web-os/main";
 import { JournalFailed } from "./errors";
 import {
   JournalFile,
   LegacyFile,
   RecoveryBackup,
+  recoverySettingNames,
   type JournalState,
   type JournalWriter,
 } from "./state";
@@ -135,7 +135,7 @@ export function make(directoryPath: string) {
     if (previous && !current) throw new JournalFailed({ reason: "invalid-journal" });
     if ([previous, current].some((file) => file && file.decoded.identity !== identity))
       throw new JournalFailed({ reason: "wrong-device" });
-    for (const setting of SettingName.literals) {
+    for (const setting of recoverySettingNames(previous?.decoded.settings ?? {})) {
       const original = previous?.decoded.settings[setting]?.original;
       if (original !== undefined && current?.decoded.settings[setting]?.original !== original)
         throw new JournalFailed({ reason: "invalid-journal" });

@@ -1,17 +1,26 @@
 import { Schema } from "effect";
+export { PromotionalMembership } from "./promotional-schemas";
 
 export const SettingName = Schema.Literals(["promotions", "adCookie", "livePlus"]);
 
 export const SettingObservation = Schema.Union([
   Schema.Struct({ status: Schema.Literal("available"), value: Schema.Boolean }),
-  Schema.Struct({ status: Schema.Literal("unsupported"), reason: Schema.Literal("not-supported") }),
+  Schema.Struct({
+    status: Schema.Literal("unsupported"),
+    reason: Schema.Literals(["not-supported", "missing-block-list", "app-not-installed"]),
+  }),
   Schema.Struct({
     status: Schema.Literal("unknown"),
     reason: Schema.Literals(["denied", "invalid-response", "read-failed"]),
   }),
   Schema.Struct({
     status: Schema.Literal("conflict"),
-    reason: Schema.Literal("conflicting-values"),
+    reason: Schema.Literals([
+      "conflicting-values",
+      "invalid-block-lists",
+      "ambiguous-block-lists",
+      "regional-list-changed",
+    ]),
   }),
 ]);
 
@@ -20,7 +29,7 @@ const Model = Schema.String.check(
   Schema.isPattern(/^(?:OLED)?\d{2}[A-Z][A-Z\d]{2,17}(?:\.[A-Z\d]{1,8})?$/),
 );
 
-const LunaFailure = Schema.Struct({
+export const LunaFailure = Schema.Struct({
   returnValue: Schema.Literal(false),
   errorCode: Schema.optionalKey(Schema.Union([Schema.String, Schema.Finite])),
   errorText: Schema.optionalKey(Schema.String),

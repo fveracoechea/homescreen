@@ -9,6 +9,11 @@ const Preference = Schema.Union([
 
 const TvProfileSchema = Schema.Struct({
   version: Schema.Literal(1),
+  applications: Schema.optionalKey(
+    Schema.Struct({
+      hidePromotionalApps: Schema.optionalKey(Preference),
+    }),
+  ),
   privacy: Schema.optionalKey(
     Schema.Struct({
       promotions: Schema.optionalKey(
