@@ -8,11 +8,11 @@ The project targets the LG C3. You can try the interface in a desktop browser wi
 
 | Home                                                                                                                                   | Explore                                                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| [![Home with a forest wallpaper, clock, weather, and app tiles](docs/screenshots/home.webp)](docs/screenshots/home.webp)               | [![Explore with search, genre filters, and a grid of movie posters](docs/screenshots/explore.webp)](docs/screenshots/explore.webp) |
+| [![Home with a pink-leaved tree wallpaper, clock, weather, and app tiles](docs/screenshots/home.webp)](docs/screenshots/home.webp)     | [![Explore with search, genre filters, and a grid of movie posters](docs/screenshots/explore.webp)](docs/screenshots/explore.webp) |
 | **Movie details**                                                                                                                      | **TV show details**                                                                                                                |
 | [![Dune: Part Two with movie facts and trailers against full-width artwork](docs/screenshots/movie.webp)](docs/screenshots/movie.webp) | [![The Simpsons with show details, a trailer, and where to watch](docs/screenshots/tv-show.webp)](docs/screenshots/tv-show.webp)   |
 
-The screenshots show the browser preview with fixture data. Movie and TV data and artwork come from [TMDB](https://www.themoviedb.org/). Home wallpaper credits are available in the app.
+The screenshots show the browser preview. Movie and TV data and artwork come from [TMDB](https://www.themoviedb.org/). Home wallpaper credits are available in the app.
 
 ## Development
 
