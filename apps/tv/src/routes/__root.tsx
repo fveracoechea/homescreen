@@ -4,10 +4,11 @@ import { createRootRouteWithContext } from "@tanstack/react-router";
 import { App } from "../App";
 import { Page } from "../components/layout/layout";
 import { Text } from "../components/typography/typography";
+import type { Discovery } from "../modules/discovery/main";
 
 interface RouterContext {
   queryClient: QueryClient;
-  getExploreTabHref(this: void): string;
+  exploreTab: ReturnType<typeof Discovery.exploreSearch.rememberTab>;
   isHistoryTraversal(this: void, state: ParsedHistoryState): boolean;
 }
 

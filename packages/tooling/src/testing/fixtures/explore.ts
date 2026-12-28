@@ -463,7 +463,7 @@ export const scenarios = [
           await view.evaluate(`(() => {
             const link = document.createElement('a');
             const url = new URL(location.href);
-            url.searchParams.set('route', '/explore?query=other');
+             url.searchParams.set('route', '/explore?query=other&sort=bogus&extra=1');
             link.href = url.href;
             document.body.append(link);
             link.click();
@@ -472,6 +472,15 @@ export const scenarios = [
           const input = "document.querySelector('[data-nav-id=title-search]')";
           await waitFor(view, `${tiles}[0]?.textContent.includes('other 0')`);
           expect(await view.evaluate(`${input}.value`)).toBe("other");
+          await view.click("[data-nav-id=settings]");
+          await waitFor(view, "document.querySelector('[data-nav-id=settings][aria-current]')");
+          expect(
+            await view.evaluate(
+              `new URL(document.querySelector('[data-nav-id=explore]').href).searchParams.get('route')`,
+            ),
+          ).toBe("/explore?query=other");
+          await view.evaluate("history.back()");
+          await waitFor(view, `${input}?.value==='other'`);
           await view.evaluate("history.back()");
           await waitFor(
             view,
