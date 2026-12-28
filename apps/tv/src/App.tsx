@@ -7,7 +7,13 @@ import {
   type RouterState,
 } from "@tanstack/react-router";
 import type { ParsedHistoryState } from "@tanstack/history";
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Cable, Compass } from "lucide-react";
 import { Page } from "./components/layout/layout";
 import { ButtonLink } from "./components/button/button";
@@ -151,6 +157,8 @@ function ScreenTab(props: ScreenTabProps) {
 function ScreenTabs(props: ScreenTabsProps) {
   const { path } = props;
   const activeHref = useRouterState({ select: selectActiveTabHref });
+  const { history, options } = useRouter();
+  const exploreTabHref = useSyncExternalStore(history.subscribe, options.context.getExploreTabHref);
   const home = path === "/";
   const settings = Navigation.settings.destination(path) !== undefined;
   const explore = path === "/explore";
@@ -178,7 +186,7 @@ function ScreenTabs(props: ScreenTabsProps) {
           <Icon name="home" />
         </ScreenTab>
         <ScreenTab
-          href={(explore && activeHref) || "/explore"}
+          href={(explore && activeHref) || exploreTabHref}
           id="explore"
           label="Explore"
           selected={explore}

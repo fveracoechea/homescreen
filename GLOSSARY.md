@@ -44,6 +44,9 @@ A program whose episodes may be organized into seasons.
 **Discovery**:
 Recommendations grouped by what is trending, what has trailers, or what is popular by availability.
 
+**Explore**:
+The screen for browsing and searching the **Media catalog** by **Movie** or **TV show**.
+
 **Media catalog**:
 The collection of movies and TV shows from which Homescreen draws title details and recommendations.
 
@@ -77,5 +80,5 @@ A country's age or content classification for a movie or TV show, such as PG-13 
 _Avoid_: Audience score, user rating
 
 **Audience score**:
-An aggregate of viewers' ratings of a movie or TV show, distinct from its certification.
+An aggregate of at least one viewer rating for a **Movie** or **TV show**, distinct from its **Certification**. A score of zero is distinct from having no ratings.
 _Avoid_: Certification

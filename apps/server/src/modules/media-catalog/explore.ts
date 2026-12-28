@@ -6,11 +6,19 @@ import {
 } from "@homescreen/contracts/media/main";
 import type { Tmdb } from "../tmdb/main";
 import { DiscoveryError, toDiscoveryError } from "./errors";
-import { cardFields } from "./normalize";
+import { cardFields, type CardInput } from "./normalize";
 
 type Input = typeof ExploreInput.Type;
 type Page = Parameters<Tmdb["Service"]["explore"]>[0];
 const decode = Schema.decodeUnknownEffect(ExploreOutput);
+
+function exploreCardFields(input: CardInput, votes: number | undefined) {
+  const { vote_average, ...item } = input;
+  const card = cardFields(item);
+  const rating = (votes ?? 0) > 0 ? vote_average : undefined;
+  if (rating !== undefined) return { ...card, rating };
+  if (card.poster !== null) return card;
+}
 
 export const exploreRead = Effect.fnUntraced(function* (tmdb: Tmdb["Service"]) {
   const pages = yield* Cache.makeWith(
@@ -38,9 +46,11 @@ export const exploreRead = Effect.fnUntraced(function* (tmdb: Tmdb["Service"]) {
           !Option.contains(Option.map(DateTime.make(date), DateTime.formatIsoDateUtc), date)
         )
           return [];
+        const card = exploreCardFields({ ...item, title, release_date: date }, item.vote_count);
+        if (!card) return [];
         return [
           {
-            ...cardFields({ ...item, title, release_date: date }),
+            ...card,
             kind: input.kind,
             trailer: null,
             date,

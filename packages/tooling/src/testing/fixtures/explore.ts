@@ -471,3 +471,35 @@ export const scenarios = [
     },
   },
 ] satisfies BrowserScenario[];
+          await view.scrollTo("[data-nav-id=settings]");
+          await view.click("[data-nav-id=settings]");
+          await waitFor(view, "document.querySelector('[data-nav-id=settings][aria-current]')");
+          await view.press("ArrowLeft");
+          await waitFor(view, "document.querySelector('[data-nav-id=explore][aria-current]')");
+          expect(await view.evaluate(`${input}.value`)).toBe("older");
+          expect(await view.evaluate("scrollY")).toBe(0);
+          expect(
+            await view.evaluate(
+              `Object.fromEntries(new URL(new URL(location.href).searchParams.get('route'), location.href).searchParams)`,
+            ),
+          ).toEqual({ kind: "tv", genre: "18", sort: "rating", query: "older" });
+          await waitFor(
+            view,
+            `${tiles}.length===24 && ${tiles}[0].textContent.includes('older 0')`,
+          );
+          await view.click("[data-nav-id=clear-search]");
+          await view.click("[data-nav-id=overview]");
+          await waitFor(view, "document.querySelector('[data-nav-id=overview][aria-current]')");
+          await view.click("[data-nav-id=explore]");
+          await waitFor(view, `${input}?.value===''`);
+          expect(await view.evaluate("document.querySelector('#kind-tab-tv').ariaSelected")).toBe(
+            "true",
+          );
+          await view.click("[data-nav-id=overview]");
+          await waitFor(view, "document.querySelector('[data-nav-id=overview][aria-current]')");
+          await view.reload();
+          await view.click("[data-nav-id=explore]");
+          await waitFor(view, "document.querySelector('#kind-tab-movie[aria-selected=true]')");
+          expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe(
+            "/explore",
+          );

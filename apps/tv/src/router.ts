@@ -1,4 +1,4 @@
-import type { ParsedHistoryState, RouterHistory } from "@tanstack/history";
+import type { HistoryLocation, ParsedHistoryState, RouterHistory } from "@tanstack/history";
 import type { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
@@ -6,7 +6,19 @@ import { routeTree } from "./routeTree.gen";
 export function createTvRouter(queryClient: QueryClient, history: RouterHistory) {
   let traversalKey: string | undefined;
   history.subscribe(({ action, location }) => {
+  let exploreTabHref = "/explore";
+
+  function rememberExplore(location: HistoryLocation) {
+    if (location.pathname !== "/explore") return;
+    const search = new URLSearchParams(location.search);
+    search.delete("page");
+    const query = search.toString();
+    exploreTabHref = query ? `/explore?${query}` : "/explore";
+  }
+
+  rememberExplore(history.location);
     traversalKey =
+    rememberExplore(location);
       action.type === "BACK" || action.type === "FORWARD" || action.type === "GO"
         ? location.state.__TSR_key
         : undefined;
@@ -33,6 +45,9 @@ export function createTvRouter(queryClient: QueryClient, history: RouterHistory)
       return query ? `?${query}` : "";
     },
   });
+      getExploreTabHref() {
+        return exploreTabHref;
+      },
 }
 
 declare module "@tanstack/react-router" {

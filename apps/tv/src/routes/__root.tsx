@@ -7,6 +7,7 @@ import { Text } from "../components/typography/typography";
 
 interface RouterContext {
   queryClient: QueryClient;
+  getExploreTabHref(this: void): string;
   isHistoryTraversal(this: void, state: ParsedHistoryState): boolean;
 }
 

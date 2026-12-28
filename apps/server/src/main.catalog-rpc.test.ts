@@ -56,6 +56,7 @@ test("Explore filters and orders all TV search matches before taking 24 titles",
             first_air_date: `2020-01-${String(id).padStart(2, "0")}`,
             genre_ids: [id === 28 ? 35 : 18],
             vote_average: 8.25,
+            vote_count: 1,
             adult: id === 27,
           };
         }),
@@ -93,6 +94,7 @@ test("Explore carries a movie genre and release ordering across upstream page bo
           id: 20 * (page - 1) + i + 1,
           title: "Action",
           release_date: "2020-01-01",
+          poster_path: "/cover.jpg",
         })),
       });
     }),
@@ -119,6 +121,7 @@ test("Explore fills the first page when TMDB repeats a movie across pages", asyn
           id: (first ? 1 : 20) + i,
           title: "Movie",
           release_date: "2020-01-01",
+          poster_path: "/cover.jpg",
         })),
       });
     }),
@@ -155,6 +158,7 @@ test.each([
             id: index + 1,
             [titleField]: `Title ${index + 1}`,
             [dateField]: date,
+            poster_path: "/cover.jpg",
           })),
         });
       }),
@@ -179,6 +183,47 @@ test.each([
     } finally {
       await dispose();
     }
+  },
+);
+
+test.each(["", "Title"])(
+  "Explore requires a poster or an audience score for query '%s'",
+  async (query) => {
+    const items = [
+      { id: 1, poster_path: "/cover.jpg", vote_average: 0, vote_count: 0 },
+      { id: 2, vote_average: 0, vote_count: 1 },
+      { id: 3, vote_average: 8, vote_count: 1 },
+      { id: 4, backdrop_path: "/backdrop.jpg", vote_average: 0, vote_count: 0 },
+      { id: 5, poster_path: "", vote_average: 8, vote_count: 0 },
+      { id: 6, poster_path: "/cover.jpg" },
+      { id: 7, vote_count: 1 },
+    ];
+    const mode = query ? "search" : "discover";
+    upstream.push(
+      http.get(`https://api.themoviedb.org/3/${mode}/movie`, () =>
+        HttpResponse.json({
+          total_pages: 1,
+          total_results: items.length,
+          results: items.map((item) => ({
+            title: `Title ${item.id}`,
+            release_date: "2020-01-01",
+            ...item,
+          })),
+        }),
+      ),
+    );
+    const result = await readRpcSuccess(
+      await catalog({ kind: "movie", query, genre: 0, sort: "popularity", page: 1 }, "Explore"),
+    );
+    expect(result).toHaveProperty("total", 4);
+    expect(result).toHaveProperty("items.length", 4);
+    expect(result).toHaveProperty("items.0.id", 1);
+    expect(result).not.toHaveProperty("items.0.rating");
+    expect(result).toHaveProperty("items.1.id", 2);
+    expect(result).toHaveProperty("items.1.rating", 0);
+    expect(result).toHaveProperty("items.2.id", 3);
+    expect(result).toHaveProperty("items.2.rating", 8);
+    expect(result).toHaveProperty("items.3.id", 6);
   },
 );
 
