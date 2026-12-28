@@ -7,7 +7,6 @@ Pick the guidance for your task and check the owning workspace manifest and root
 - React rendering, effects, or loading: Load `react-best-practices`.
 - React component APIs, compound components, or shared component state: Load `react-composition`.
 - Module boundaries, public interfaces, or Effect services and Layers: Load `deep-modules`.
-- TanStack routing, queries, mutations, forms, or charts: Load `tanstack-tools` and check for a matching [Intent skill](#upstream-references).
 - Sorting, filtering, lookups, or iteration: Load `collections-and-iteration`.
 - Deciding whether a unit test earns its place or whether an assertion catches a regression: Load `unit-testing`.
 - TV routes: Read the [packaged routing decision](docs/adr/0009-use-react-and-eager-tanstack-router-on-the-tv.md) before changing navigation or URL handling.
@@ -23,8 +22,9 @@ Pick the guidance for your task and check the owning workspace manifest and root
 
 ## Upstream references
 
-- Use the root `intent` script for `list` and `load`. If Intent or a matching skill is unavailable, report it and continue with the installed guidance.
-- Use TanStack CLI `bunx @tanstack/cli search-docs` to look up APIs, and check examples against the installed version.
+- For TanStack changes, start with the closest example in the app.
+  For Router API guidance, load the relevant topic through the root `intent` script. Use `list` to find the topic if needed.
+  If a package has no matching Intent topic, use its installed types and the upstream docs for the pinned version.
 - [Bun APIs](https://bun.com/llms.txt), [check](https://bun.com/docs/runtime/check.md), [test](https://bun.com/docs/test.md),
   [lint](https://bun.com/docs/lint.md), and [format](https://bun.com/docs/format.md).
 - [React](https://react.dev/reference/react) and [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview).
