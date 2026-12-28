@@ -28,7 +28,7 @@ import type { DetailSearch } from "./routes/-detail";
 
 const shell = tv({
   slots: {
-    header: "relative z-10 flex min-h-[var(--header-height)] pb-[var(--screen-content-gap)]",
+    header: "relative z-10 flex min-h-[var(--header-height)]",
     footer: "flex justify-center pb-12 pt-8",
   },
 });
@@ -274,7 +274,11 @@ export function App() {
     >
       <header
         data-slot="screen-header"
-        className={classes.header({ class: mediaDetails ? "items-center" : "justify-center" })}
+        className={classes.header({
+          class: mediaDetails
+            ? "items-end pb-[var(--space-tight)]"
+            : "justify-center pb-[var(--screen-content-gap)]",
+        })}
       >
         {mediaDetails ? (
           <Page>
