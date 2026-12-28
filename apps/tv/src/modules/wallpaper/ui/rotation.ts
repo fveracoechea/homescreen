@@ -36,12 +36,24 @@ interface RotationInput {
   show: (url: string) => void;
 }
 
+function shuffledOrder(start: number) {
+  const remaining = Array.from(nordWallpapers.keys()).filter((index) => index !== start);
+  const order = [start];
+  while (remaining.length > 0) {
+    const [index] = remaining.splice(Math.floor(Math.random() * remaining.length), 1);
+    if (index !== undefined) order.push(index);
+  }
+  return order;
+}
+
 export function startWallpaperRotation(input: RotationInput) {
   if (!Env.apiUrl && location.protocol === "file:") return;
 
   const { start, show } = input;
   let showingPhoto = false;
-  let candidate = (start + 1) % nordWallpapers.length;
+  let current = start;
+  let order = shuffledOrder(current);
+  let candidate = 1 % order.length;
   let first: ReturnType<typeof preparePhoto> | undefined;
   let next: ReturnType<typeof preparePhoto> | undefined;
 
@@ -51,7 +63,7 @@ export function startWallpaperRotation(input: RotationInput) {
   }
 
   function prepareNext() {
-    if (navigator.onLine) next ??= preparePhoto({ index: candidate });
+    if (navigator.onLine) next ??= preparePhoto({ index: order[candidate] ?? start });
   }
 
   function loadSelected() {
@@ -75,12 +87,13 @@ export function startWallpaperRotation(input: RotationInput) {
     if (next.ready) {
       first?.cancel();
       first = undefined;
+      current = order[candidate] ?? start;
       display(next.url);
     } else {
       next.cancel();
     }
     next = undefined;
-    candidate = (candidate + 1) % nordWallpapers.length;
+    candidate = (candidate + 1) % order.length;
     prepareNext();
   }
 
@@ -89,12 +102,24 @@ export function startWallpaperRotation(input: RotationInput) {
     prepareNext();
   }
 
+  function restart() {
+    clearInterval(timer);
+    next?.cancel();
+    next = undefined;
+    order = shuffledOrder(current);
+    candidate = 1 % order.length;
+    resume();
+    timer = setInterval(rotate, wallpaperInterval);
+  }
+
   resume();
-  const timer = setInterval(rotate, wallpaperInterval);
+  let timer = setInterval(rotate, wallpaperInterval);
   window.addEventListener("online", resume);
+  document.addEventListener("webOSRelaunch", restart);
   return () => {
     clearInterval(timer);
     window.removeEventListener("online", resume);
+    document.removeEventListener("webOSRelaunch", restart);
     first?.cancel();
     first = undefined;
     next?.cancel();
