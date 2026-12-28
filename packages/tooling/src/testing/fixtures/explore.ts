@@ -463,7 +463,7 @@ export const scenarios = [
           await view.evaluate(`(() => {
             const link = document.createElement('a');
             const url = new URL(location.href);
-             url.searchParams.set('route', '/explore?query=other&sort=bogus&extra=1');
+            url.searchParams.set('route', '/explore?query=other');
             link.href = url.href;
             document.body.append(link);
             link.click();
@@ -472,15 +472,6 @@ export const scenarios = [
           const input = "document.querySelector('[data-nav-id=title-search]')";
           await waitFor(view, `${tiles}[0]?.textContent.includes('other 0')`);
           expect(await view.evaluate(`${input}.value`)).toBe("other");
-          await view.click("[data-nav-id=settings]");
-          await waitFor(view, "document.querySelector('[data-nav-id=settings][aria-current]')");
-          expect(
-            await view.evaluate(
-              `new URL(document.querySelector('[data-nav-id=explore]').href).searchParams.get('route')`,
-            ),
-          ).toBe("/explore?query=other");
-          await view.evaluate("history.back()");
-          await waitFor(view, `${input}?.value==='other'`);
           await view.evaluate("history.back()");
           await waitFor(
             view,
@@ -498,38 +489,59 @@ export const scenarios = [
               ${input}.value==='older' &&
               ${tiles}[71].textContent.includes('older 71')`,
           );
-          await view.scrollTo("[data-nav-id=settings]");
+        },
+      };
+    },
+  },
+  {
+    name: "explore-navbar",
+    source: "apps/tv/src/testing/navigation.browser.tsx",
+    async setup({ fileUrl }) {
+      const server = serveMediaFixture({ fileUrl });
+      const url = new URL(server.url);
+      url.searchParams.set(
+        "route",
+        "/explore?kind=tv&genre=18&sort=bogus&query=old&page=3&extra=1",
+      );
+      return {
+        ...server,
+        url: url.href,
+        async run(view) {
+          const input = "document.querySelector('[data-nav-id=title-search]')";
+          const route = "new URL(location.href).searchParams.get('route')";
+          await waitFor(view, `${input}?.value==='old'`);
           await view.click("[data-nav-id=settings]");
           await waitFor(view, "document.querySelector('[data-nav-id=settings][aria-current]')");
+          const link = "document.querySelector('[data-nav-id=explore]')";
+          expect(await view.evaluate(`new URL(${link}.href).searchParams.get('route')`)).toBe(
+            "/explore?kind=tv&genre=18&query=old",
+          );
           await view.press("ArrowLeft");
-          await waitFor(view, "document.querySelector('[data-nav-id=explore][aria-current]')");
-          expect(await view.evaluate(`${input}.value`)).toBe("older");
+          await waitFor(view, `${input}?.value==='old'`);
           expect(await view.evaluate("scrollY")).toBe(0);
-          expect(
-            await view.evaluate(
-              `Object.fromEntries(new URL(new URL(location.href).searchParams.get('route'), location.href).searchParams)`,
-            ),
-          ).toEqual({ kind: "tv", genre: "18", sort: "rating", query: "older" });
-          await waitFor(
-            view,
-            `${tiles}.length===24 && ${tiles}[0].textContent.includes('older 0')`,
+          await view.click("#sort-tab-rating");
+          await view.click("[data-nav-id=title-search]");
+          await view.press("End");
+          await view.type("er");
+          await view.click("[data-nav-id=overview]");
+          await waitFor(view, "document.querySelector('[data-nav-id=overview][aria-current]')");
+          await view.click("[data-nav-id=explore]");
+          await waitFor(view, `${input}?.value==='older'`);
+          expect(await view.evaluate(route)).toBe(
+            "/explore?kind=tv&genre=18&sort=rating&query=older",
           );
           await view.click("[data-nav-id=clear-search]");
           await view.click("[data-nav-id=overview]");
           await waitFor(view, "document.querySelector('[data-nav-id=overview][aria-current]')");
           await view.click("[data-nav-id=explore]");
           await waitFor(view, `${input}?.value===''`);
-          expect(await view.evaluate("document.querySelector('#kind-tab-tv').ariaSelected")).toBe(
-            "true",
-          );
+          expect(await view.evaluate(route)).toBe("/explore?kind=tv&genre=18&sort=rating");
           await view.click("[data-nav-id=overview]");
           await waitFor(view, "document.querySelector('[data-nav-id=overview][aria-current]')");
           await view.reload();
           await view.click("[data-nav-id=explore]");
           await waitFor(view, "document.querySelector('#kind-tab-movie[aria-selected=true]')");
-          expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe(
-            "/explore",
-          );
+          expect(await view.evaluate(route)).toBe("/explore");
         },
       };
     },
