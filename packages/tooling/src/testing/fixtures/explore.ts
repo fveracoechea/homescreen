@@ -5,13 +5,12 @@ import { mediaResponse } from "@homescreen/tv/testing/media-fixtures";
 import { serveMediaFixture } from "../media-server";
 import type { BrowserScenario } from "../scenario";
 
-const message = Schema.decodeUnknownOption(
-  Schema.Struct({
-    tag: Schema.Literal("Explore"),
-    id: Schema.Unknown,
-    payload: ExploreInput,
-  }),
-);
+const requestSchema = Schema.Struct({
+  tag: Schema.Literal("Explore"),
+  id: Schema.Unknown,
+  payload: ExploreInput,
+});
+const message = Schema.decodeUnknownOption(requestSchema);
 
 async function waitFor(view: Bun.WebView, condition: string) {
   await view.evaluate(`new Promise((resolve,reject)=>{
@@ -28,6 +27,35 @@ async function waitFor(view: Bun.WebView, condition: string) {
 const point = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Number, y: Schema.Number }));
 const tiles = `document.querySelectorAll('#explore-results a')`;
 const longTitle = "An unusually long title that wraps onto multiple lines";
+
+function respondWithTitles(rpc: typeof requestSchema.Type) {
+  const {
+    id,
+    payload: { page, kind, query },
+  } = rpc;
+  const total = query === "none" ? 0 : 100;
+  const items = Array.from({ length: total ? 24 : 0 }, (_, i) => {
+    const index = (page - 1) * 24 + i;
+    return {
+      id: (kind === "movie" ? 693134 : 84773) + index - 71,
+      kind,
+      title: !query && index === 1 ? longTitle : `${query || "Title"} ${index}`,
+      poster: null,
+      artwork: null,
+      overview: "",
+      trailer: null,
+      rating: 8.1,
+      year: "2026",
+    };
+  });
+  return Response.json([
+    {
+      _tag: "Exit",
+      requestId: id,
+      exit: { _tag: "Success", value: { source: "live", total, items } },
+    },
+  ]);
+}
 
 interface CheckAppendInput {
   view: Bun.WebView;
@@ -308,10 +336,7 @@ export const scenarios = [
         async respond(request) {
           const rpc = message(await request.clone().json());
           if (rpc._tag === "None") return mediaResponse(request);
-          const {
-            id,
-            payload: { page, kind, query },
-          } = rpc.value;
+          const { page, kind, query } = rpc.value.payload;
           if (!query && kind === "movie") pages.push(page);
           await initial.promise;
           const gate = page === 2 ? second : page === 3 ? third : undefined;
@@ -327,35 +352,7 @@ export const scenarios = [
             await delayed.promise;
           }
           if (query === "fail") return new Response(null, { status: 503 });
-          const total = query === "none" ? 0 : 100;
-          const items = Array.from({ length: total ? 24 : 0 }, (_, i) => {
-            const index = (page - 1) * 24 + i;
-            return {
-              id: (kind === "movie" ? 693134 : 84773) + index - 71,
-              kind,
-              title: !query && index === 1 ? longTitle : `${query || "Title"} ${index}`,
-              poster: null,
-              artwork: null,
-              overview: "",
-              trailer: null,
-              rating: 8.1,
-              year: "2026",
-            };
-          });
-          return Response.json([
-            {
-              _tag: "Exit",
-              requestId: id,
-              exit: {
-                _tag: "Success",
-                value: {
-                  source: "live",
-                  total,
-                  items,
-                },
-              },
-            },
-          ]);
+          return respondWithTitles(rpc.value);
         },
       });
       return {
@@ -497,7 +494,13 @@ export const scenarios = [
     name: "explore-navbar",
     source: "apps/tv/src/testing/navigation.browser.tsx",
     async setup({ fileUrl }) {
-      const server = serveMediaFixture({ fileUrl });
+      const server = serveMediaFixture({
+        fileUrl,
+        async respond(request) {
+          const rpc = message(await request.clone().json());
+          return rpc._tag === "Some" ? respondWithTitles(rpc.value) : mediaResponse(request);
+        },
+      });
       const url = new URL(server.url);
       url.searchParams.set(
         "route",
@@ -510,6 +513,10 @@ export const scenarios = [
           const input = "document.querySelector('[data-nav-id=title-search]')";
           const route = "new URL(location.href).searchParams.get('route')";
           await waitFor(view, `${input}?.value==='old'`);
+          await waitFor(
+            view,
+            `${tiles}.length===72 && ${tiles}[71].textContent.includes('old 71')`,
+          );
           await view.click("[data-nav-id=settings]");
           await waitFor(view, "document.querySelector('[data-nav-id=settings][aria-current]')");
           const link = "document.querySelector('[data-nav-id=explore]')";
@@ -518,6 +525,10 @@ export const scenarios = [
           );
           await view.press("ArrowLeft");
           await waitFor(view, `${input}?.value==='old'`);
+          await waitFor(
+            view,
+            `${tiles}.length===24 && ${tiles}[23].textContent.includes('old 23')`,
+          );
           expect(await view.evaluate("scrollY")).toBe(0);
           await view.click("#sort-tab-rating");
           await view.click("[data-nav-id=title-search]");
@@ -527,6 +538,10 @@ export const scenarios = [
           await waitFor(view, "document.querySelector('[data-nav-id=overview][aria-current]')");
           await view.click("[data-nav-id=explore]");
           await waitFor(view, `${input}?.value==='older'`);
+          await waitFor(
+            view,
+            `${tiles}.length===24 && ${tiles}[23].textContent.includes('older 23')`,
+          );
           expect(await view.evaluate(route)).toBe(
             "/explore?kind=tv&genre=18&sort=rating&query=older",
           );
