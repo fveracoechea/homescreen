@@ -13,10 +13,14 @@ interface InputShortcutProps {
   canPin: boolean;
 }
 
+function defaultShortcutName(input: HdmiInput) {
+  return input.label?.trim() || input.inputId;
+}
+
 export function InputShortcut(props: InputShortcutProps) {
   const { input, name: pinnedName, canPin } = props;
   const { inputId } = input;
-  const candidate = { inputId, name: input.label?.trim() || inputId };
+  const candidate = { inputId, name: defaultShortcutName(input) };
   const name = pinnedName ?? candidate.name;
   const id = Launcher.homeOrder.shortcutId(candidate);
   const store = Launcher.homeOrder.forWindow(window, false);
@@ -40,9 +44,9 @@ export function InputShortcut(props: InputShortcutProps) {
       setRenaming(!renaming);
       return;
     }
-    const current = HdmiDiscovery.findFreshInput(inputId);
+    const current = HdmiDiscovery.findFreshInput(input);
     if (!current) return;
-    const currentName = current.label?.trim() || inputId;
+    const currentName = defaultShortcutName(current);
     const result = store.add({ inputId, name: currentName });
     if (Result.isFailure(result)) {
       setFeedback({ kind: "error", text: Launcher.editFeedback.message(result.failure) });

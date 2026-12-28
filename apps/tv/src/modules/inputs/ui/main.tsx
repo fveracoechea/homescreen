@@ -146,10 +146,7 @@ function DiscoveryStatus(props: DiscoveryStatusProps) {
 }
 
 export function View() {
-  const snapshot = HdmiDiscovery.useSnapshot();
-  const inputs = "inputs" in snapshot ? snapshot.inputs : undefined;
-  const error = snapshot._tag === "Failed" ? snapshot.error : undefined;
-  const fresh = snapshot._tag === "Ready";
+  const { inputs, error, fresh } = HdmiDiscovery.useSnapshot();
   const { mutation, select } = useSelectInput();
   const picker = useRef<HTMLButtonElement | null>(null);
   const lastFocused = useRef<HTMLElement | undefined>(undefined);
@@ -188,8 +185,8 @@ export function View() {
         <InputList
           inputs={inputs}
           fresh={fresh}
-          onSelect={({ inputId }) => {
-            const input = HdmiDiscovery.findFreshInput(inputId);
+          onSelect={(row) => {
+            const input = HdmiDiscovery.findFreshInput(row);
             if (input) select({ kind: "input", input });
           }}
         />

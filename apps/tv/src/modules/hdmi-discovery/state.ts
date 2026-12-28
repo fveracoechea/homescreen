@@ -28,9 +28,20 @@ export function freshInputs(state: DiscoveryState) {
   return state._tag === "Ready" ? state.inputs : undefined;
 }
 
-export function transition(state: DiscoveryState, event: DiscoveryEvent): DiscoveryState {
-  const inputs = "inputs" in state ? state.inputs : undefined;
-  const watchId = "watchId" in state ? state.watchId : undefined;
+interface TransitionInput {
+  state: DiscoveryState;
+  event: DiscoveryEvent;
+}
+
+export function transition(input: TransitionInput): DiscoveryState {
+  const { state, event } = input;
+  const { inputs, watchId } = Match.valueTags(state, {
+    Paused: ({ inputs }) => ({ inputs, watchId: undefined }),
+    Loading: ({ watchId }) => ({ inputs: undefined, watchId }),
+    Refreshing: ({ inputs, watchId }) => ({ inputs, watchId }),
+    Ready: ({ inputs, watchId }) => ({ inputs, watchId }),
+    Failed: ({ inputs }) => ({ inputs, watchId: undefined }),
+  });
   return Match.valueTags(event, {
     Paused: () => (state._tag === "Paused" ? state : State.Paused({ inputs })),
     WatchStarted: ({ watchId }) =>

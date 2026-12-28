@@ -5,6 +5,12 @@ import { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 
+interface RenderOptions {
+  editor?: boolean;
+  inputs?: boolean;
+  apps?: boolean;
+}
+
 test("Inputs pins a console into Home order and Home opens it using current discovery", async () => {
   const browser = new Window({ url: "file:///apps/index.html" });
   const key = "homescreen.launcher.favorites";
@@ -22,7 +28,8 @@ test("Inputs pins a console into Home order and Home opens it using current disc
   let cancelled = 0;
   const launches: unknown[] = [];
 
-  function publish(inputs: object[], reply = watches.at(-1)) {
+  function publish(inputs: object[]) {
+    const reply = watches.at(-1);
     if (!reply) throw new Error("No native subscription");
     reply(JSON.stringify({ returnValue: true, subscribed: true, inputs }));
   }
@@ -62,13 +69,14 @@ test("Inputs pins a console into Home order and Home opens it using current disc
   document.body.append(root);
   let view = createRoot(root);
 
-  async function render(editor = true, showInputs = false, showApps = !editor) {
+  async function render(options?: RenderOptions) {
+    const { editor = true, inputs = false, apps = !editor } = options ?? {};
     await act(async () =>
       view.render(
         <QueryClientProvider client={queryClient}>
           {editor && <Launcher.UI.Favorites />}
-          {showInputs && <Inputs.UI.View />}
-          {showApps && <Launcher.UI.Apps />}
+          {inputs && <Inputs.UI.View />}
+          {apps && <Launcher.UI.Apps />}
         </QueryClientProvider>,
       ),
     );
@@ -93,7 +101,7 @@ test("Inputs pins a console into Home order and Home opens it using current disc
     expect(browser.localStorage.getItem(key)).toBe(legacy);
     await click("#add-apps");
     expect(root.querySelector('[aria-label="Pin Console"]')).toBeNull();
-    await render(false, true, false);
+    await render({ editor: false, inputs: true, apps: false });
     await act(async () => Bun.sleep(10));
     await click('[aria-label="Pin Console"]');
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Rename Console");
@@ -122,17 +130,17 @@ test("Inputs pins a console into Home order and Home opens it using current disc
     view = createRoot(root);
     await render();
     expect(names()).toEqual(["Game console", "My Moonlight"]);
-    await render(false);
+    await render({ editor: false });
     await act(async () => Bun.sleep(10));
     const watchCount = watches.length;
     const priorCancellations = cancelled;
-    await render(false, true);
+    await render({ editor: false, inputs: true });
     expect(watches).toHaveLength(watchCount);
-    await render(false, true, false);
+    await render({ editor: false, inputs: true, apps: false });
     expect(cancelled).toBe(priorCancellations);
-    await render(false, true);
+    await render({ editor: false, inputs: true });
     expect(watches).toHaveLength(watchCount);
-    await render(false);
+    await render({ editor: false });
     expect(cancelled).toBe(priorCancellations);
     const currentTile = root.querySelector<HTMLButtonElement>('[aria-label="Open Game console"]');
     if (!currentTile) throw new Error("Missing HDMI tile");
@@ -167,6 +175,7 @@ test("Inputs pins a console into Home order and Home opens it using current disc
           label: "New device",
           params: { id: "uniqueId", value: "52" },
         },
+        consoleInput,
       ]);
       await Bun.sleep(10);
     });

@@ -7,6 +7,7 @@ import {
   transition,
   type DiscoveryState,
 } from "./state";
+import type { HdmiInput } from "../tv-host/main";
 
 const inactive = {
   get: (): DiscoveryState => initialState,
@@ -21,7 +22,7 @@ function makeDiscovery(browser: Window) {
   let request: AbortController | undefined;
 
   function dispatch(event: DiscoveryEvent) {
-    store.setState((state) => transition(state, event));
+    store.setState((state) => transition({ state, event }));
   }
 
   function pause() {
@@ -95,7 +96,12 @@ function discoveryFor(browser: Window) {
 }
 
 function useSnapshot() {
-  return useSelector(tvHost.kind === "unsupported" ? inactive : discoveryFor(window));
+  const state = useSelector(tvHost.kind === "unsupported" ? inactive : discoveryFor(window));
+  return {
+    inputs: "inputs" in state ? state.inputs : undefined,
+    error: state._tag === "Failed" ? state.error : undefined,
+    fresh: freshInputs(state) !== undefined,
+  };
 }
 
 function useFreshInputs(enabled: boolean) {
@@ -105,8 +111,8 @@ function useFreshInputs(enabled: boolean) {
   );
 }
 
-function findFreshInput(inputId: string) {
-  return freshInputs(discoveryFor(window).get())?.find((input) => input.inputId === inputId);
+function findFreshInput(input: HdmiInput) {
+  return freshInputs(discoveryFor(window).get())?.find((row) => row.inputId === input.inputId);
 }
 
 function refresh() {

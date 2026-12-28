@@ -168,7 +168,11 @@ function useFavoriteInputs(adapter: TvAdapter, favorites: readonly Shortcut[]) {
   const inputs = HdmiDiscovery.useFreshInputs(
     adapter === tvHost && favorites.some((item) => "inputId" in item),
   );
-  return new Map(inputs?.map((input) => [input.inputId, input]));
+  const byInputId = new Map<string, HdmiInput>();
+  for (const input of inputs ?? []) {
+    if (!byInputId.has(input.inputId)) byInputId.set(input.inputId, input);
+  }
+  return byInputId;
 }
 
 interface TileTarget {
@@ -223,10 +227,7 @@ function AppTile(props: AppTileProps) {
           target.unavailable
             ? undefined
             : () => {
-                if (
-                  target.input &&
-                  HdmiDiscovery.findFreshInput(target.input.inputId) !== target.input
-                )
+                if (target.input && HdmiDiscovery.findFreshInput(target.input) !== target.input)
                   return;
                 start(target.params);
               }
