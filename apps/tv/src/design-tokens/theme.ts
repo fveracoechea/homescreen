@@ -4,7 +4,7 @@ interface Wallpaper {
   id: number;
   file: string;
   preview: string;
-  legacyFile: string;
+  legacyFile: string | undefined;
   title: string;
   author: string;
   source: string;
@@ -54,6 +54,46 @@ export const nordWallpapers = [
     title: "Pines in winter sunlight",
     author: "Elina Volkova",
     source: "https://www.pexels.com/photo/snow-covered-pine-forest-in-winter-sunlight-30814735/",
+  },
+  {
+    id: 30611608,
+    ...wallpaperAssets[30611608],
+    legacyFile: undefined,
+    title: "Majestic snow-covered pine forest landscape",
+    author: "Leon Aschemann",
+    source: "https://www.pexels.com/photo/majestic-snow-covered-pine-forest-landscape-30611608/",
+  },
+  {
+    id: 247569,
+    ...wallpaperAssets[247569],
+    legacyFile: undefined,
+    title: "Trees against clear sky during winter",
+    author: "Pixabay",
+    source: "https://www.pexels.com/photo/trees-against-clear-sky-during-winter-247569/",
+  },
+  {
+    id: 19381043,
+    ...wallpaperAssets[19381043],
+    legacyFile: undefined,
+    title: "White trees in park in winter",
+    author: "Gosia K",
+    source: "https://www.pexels.com/photo/white-trees-in-park-in-winter-19381043/",
+  },
+  {
+    id: 35920403,
+    ...wallpaperAssets[35920403],
+    legacyFile: undefined,
+    title: "Serene winter landscape in Saku, Estonia",
+    author: "Margo Evardson",
+    source: "https://www.pexels.com/photo/serene-winter-landscape-in-saku-estonia-35920403/",
+  },
+  {
+    id: 101529,
+    ...wallpaperAssets[101529],
+    legacyFile: undefined,
+    title: "Pink-leaved tree during daytime",
+    author: "Pixabay",
+    source: "https://www.pexels.com/photo/pink-leaved-tree-during-daytime-101529/",
   },
 ] as const satisfies Theme["wallpapers"];
 
