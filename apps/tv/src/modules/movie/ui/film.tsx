@@ -1,8 +1,14 @@
 import { tv } from "tailwind-variants";
 import { Match } from "effect";
 import { useQuery } from "@tanstack/react-query";
+import { useDeferredValue } from "react";
 import { NetworkFailure } from "../../../components/network-failure/network-failure";
-import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
+import {
+  DetailContent,
+  DetailIntro,
+  DetailIntroLoading,
+} from "../../../components/detail-intro/detail-intro";
+import type { DetailPreview } from "../../../lib/detail-preview";
 import { DetailFacts } from "../../../components/detail-intro/detail-facts";
 import { Skeleton } from "../../../components/skeleton/skeleton";
 import { CarouselSkeleton } from "../../../components/carousel/carousel";
@@ -24,12 +30,14 @@ const styles = tv({
 const classes = styles();
 interface FilmProps {
   id?: string | undefined;
+  preview?: DetailPreview | undefined;
 }
 
 export function Film(props: FilmProps) {
-  const { id } = props;
+  const { id, preview } = props;
   const result = useQuery(queryOptions.detail({ id }));
-  if (result.isPending) return <FilmSkeleton />;
+  const deferred = useDeferredValue(preview ? result.data : undefined);
+  const details = preview ? deferred : result.data;
   if (result.isError)
     return (
       <Page>
@@ -50,17 +58,16 @@ export function Film(props: FilmProps) {
         />
       </Page>
     );
-  return (
-    <div key={id} className="motion-safe:animate-[content-reveal_160ms_ease-out]">
-      <FilmContent details={result.data} />
-    </div>
-  );
+  if (!details) return <FilmSkeleton preview={preview} />;
+  return <FilmContent details={details} preview={preview} />;
 }
 
-function FilmSkeleton() {
+function FilmSkeleton(props: Pick<FilmProps, "preview">) {
+  const { preview } = props;
   return (
-    <output className="block" aria-label="Loading movie details" aria-busy="true">
-      <DetailIntroLoading />
+    <div aria-busy="true">
+      <output className="sr-only" aria-label="Loading movie details" />
+      <DetailIntroLoading label="Movie" preview={preview} />
       <Page className={classes.body()}>
         <Stack space="section">
           <Stack>
@@ -75,12 +82,13 @@ function FilmSkeleton() {
           <CarouselSkeleton label="cast" size="compact" />
         </Stack>
       </Page>
-    </output>
+    </div>
   );
 }
 
 interface FilmContentProps {
   details: LiveFilmDetails;
+  preview?: DetailPreview | undefined;
 }
 
 function score(film: Pick<LiveFilmDetails["film"], "rating" | "votes">) {
@@ -90,7 +98,7 @@ function score(film: Pick<LiveFilmDetails["film"], "rating" | "votes">) {
 }
 
 function FilmContent(props: FilmContentProps) {
-  const { details } = props;
+  const { details, preview } = props;
   const { film, availability } = details;
   return (
     <>
@@ -146,16 +154,22 @@ function FilmContent(props: FilmContentProps) {
           </div>
         </dl>
       </DetailIntro>
-      <Page className={classes.body()}>
-        <Stack space="section">
-          <Inline className="items-start gap-[var(--space-section)]">
-            <Trailers.UI.Videos title={film.title} artwork={film.artwork} videos={film.trailers} />
-            <WatchGuide.UI.Options availability={availability} />
-          </Inline>
-          <Cast.UI.Rail members={film.cast} />
-          <FilmAbout film={film} />
-        </Stack>
-      </Page>
+      <DetailContent preview={preview}>
+        <Page className={classes.body()}>
+          <Stack space="section">
+            <Inline className="items-start gap-[var(--space-section)]">
+              <Trailers.UI.Videos
+                title={film.title}
+                artwork={film.artwork}
+                videos={film.trailers}
+              />
+              <WatchGuide.UI.Options availability={availability} />
+            </Inline>
+            <Cast.UI.Rail members={film.cast} />
+            <FilmAbout film={film} />
+          </Stack>
+        </Page>
+      </DetailContent>
     </>
   );
 }

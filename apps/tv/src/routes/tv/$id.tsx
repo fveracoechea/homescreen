@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { TvShow } from "../../modules/tv-show/main";
 import { MediaApi } from "../../modules/media-api/main";
+import { selectDetailPreview } from "../../lib/detail-preview";
 import { detailSearch, isMediaId } from "../-detail";
 
 export const Route = createFileRoute("/tv/$id")({
@@ -16,5 +17,6 @@ export const Route = createFileRoute("/tv/$id")({
 
 function ShowRoute() {
   const { id } = Route.useParams();
-  return <TvShow.UI.Show id={isMediaId(id) ? id : undefined} />;
+  const preview = useLocation({ select: selectDetailPreview });
+  return <TvShow.UI.Show key={id} id={isMediaId(id) ? id : undefined} preview={preview} />;
 }

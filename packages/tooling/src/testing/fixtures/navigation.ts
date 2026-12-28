@@ -1,3 +1,4 @@
+import { discoveryRpcResponse, mediaResponse } from "@homescreen/tv/testing/media-fixtures";
 import {
   assertNavigation,
   assertLongList,
@@ -54,7 +55,47 @@ export const scenarios = [
     name: "detail-prefetch",
     source: "apps/tv/src/testing/navigation.browser.tsx",
     async setup({ fileUrl }) {
-      return { ...serveMediaFixture({ fileUrl }), run: assertDetailPrefetch };
+      return {
+        ...serveMediaFixture({
+          fileUrl,
+          async respond(request) {
+            const message: unknown = await request.clone().json();
+            if (
+              !message ||
+              typeof message !== "object" ||
+              !("tag" in message) ||
+              message.tag !== "TrendingToday"
+            )
+              return mediaResponse(request);
+            return discoveryRpcResponse(request, {
+              source: "live",
+              items: [
+                {
+                  kind: "movie",
+                  id: 693134,
+                  title: "Dune: Part Two",
+                  overview: "",
+                  year: "2024",
+                  artwork: null,
+                  poster: "https://image.tmdb.org/t/p/w500/eff810efaa143f27.jpg",
+                  trailer: null,
+                },
+                {
+                  kind: "tv",
+                  id: 291507,
+                  title: "The Body",
+                  overview: "",
+                  year: "2026",
+                  artwork: null,
+                  poster: "https://image.tmdb.org/t/p/w500/96fd9f8cc570df1a.jpg",
+                  trailer: null,
+                },
+              ],
+            });
+          },
+        }),
+        run: assertDetailPrefetch,
+      };
     },
   },
   {

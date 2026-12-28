@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { ViewTransition, type ReactNode } from "react";
 import { tv } from "tailwind-variants";
 import { Backdrop } from "../backdrop/backdrop";
 import { Page, Stack } from "../layout/layout";
 import { Text } from "../typography/typography";
 import { MediaImage } from "../media-image/media-image";
+import type { DetailPreview } from "../../lib/detail-preview";
 
 const styles = tv({
   slots: {
@@ -19,15 +20,13 @@ const styles = tv({
   },
 });
 const classes = styles();
-interface DetailIntroProps {
-  title: string;
+interface DetailIntroProps extends DetailPreview {
   titleId: string;
   label: string;
   subtitle?: ReactNode;
   image: string | null;
-  poster: string | null;
   actions?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function DetailIntro(props: DetailIntroProps) {
@@ -67,7 +66,7 @@ export function DetailIntro(props: DetailIntroProps) {
                 >
                   {label}
                 </Text>
-                <Text as="h1" size="title" id={titleId} data-slot="detail-title">
+                <Text as="h1" size="title" id={titleId} data-slot="detail-title" className="w-fit">
                   {title}
                 </Text>
                 {subtitle}
@@ -81,18 +80,46 @@ export function DetailIntro(props: DetailIntroProps) {
   );
 }
 
-export function DetailIntroLoading() {
+interface DetailLoadingProps {
+  preview?: DetailPreview | undefined;
+  label: string;
+}
+
+export function DetailIntroLoading(props: DetailLoadingProps) {
+  const { preview, label } = props;
+  if (preview)
+    return <DetailIntro {...preview} titleId="detail-loading" label={label} image={null} />;
+
   return (
     <Backdrop image={null} labelledBy="detail-loading">
       <Page data-slot="detail-loading" className={classes.page()}>
         <div data-slot="detail-layout" className={classes.layout()}>
           <div className={classes.copy({ class: classes.loading() })}>
             <span id="detail-loading" className="sr-only">
-              Loading movie details
+              Loading {label.toLowerCase()} details
             </span>
           </div>
         </div>
       </Page>
     </Backdrop>
+  );
+}
+
+interface DetailContentProps {
+  preview?: DetailPreview | undefined;
+  children: ReactNode;
+}
+
+export function DetailContent(props: DetailContentProps) {
+  const { preview, children } = props;
+  const reveal =
+    preview &&
+    "activeViewTransition" in document &&
+    !document.activeViewTransition &&
+    !window.navigation?.transition;
+  return (
+    <ViewTransition default="none" enter={reveal ? "detail-reveal" : "none"}>
+      <div className={preview ? undefined : "detail-content-reveal"}>{children}</div>
+    </ViewTransition>
   );
 }

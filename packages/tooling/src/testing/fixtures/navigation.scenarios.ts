@@ -282,9 +282,32 @@ export async function assertNativeSettings(view: Bun.WebView) {
 export async function assertDetailPrefetch(view: Bun.WebView) {
   const film = "[data-nav-id=trending-movie-693134]";
   const show = "[data-nav-id=trending-tv-291507]";
-  await waitFor(view, `document.querySelector(${JSON.stringify(show)})`);
+  await view.resize(1920, 1600);
+  await waitFor(view, `document.querySelector('${film} img[data-media-state=ready]')`);
+  await waitFor(view, `document.querySelector('${show} img[data-media-state=ready]')`);
   const home = await view.evaluate("location.href");
   await view.evaluate(`(() => {
+    const startViewTransition = document.startViewTransition.bind(document);
+    window.detailTransitionStarts = 0;
+    window.detailTransitions = [];
+    document.startViewTransition = (update) => {
+      if (typeof update === 'function') window.detailTransitionStarts++;
+      const transition = startViewTransition(update);
+      transition.ready.then(() => {
+        const parts = document.getAnimations().map(animation => animation.effect?.pseudoElement ?? '');
+        if (typeof update === 'function') {
+          window.detailTransitions.push([...new Set(parts.filter(part =>
+            /^::view-transition-(old|new)\\(detail-(poster|title)\\)$/.test(part)
+          ))].sort());
+        } else {
+          window.revealedDetailContent = document.getAnimations().some(animation =>
+            animation.animationName === 'content-reveal'
+          );
+        }
+      });
+      window.detailTransitionFinished = transition.finished;
+      return transition;
+    };
     const fetchMedia = window.fetch;
     const retry = new Promise(resolve => { window.releaseFilm = resolve; });
     window.detailRequests = { films: 0, shows: 0 };
@@ -314,10 +337,16 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
   expect(await view.evaluate("!!document.querySelector('#home-heading')")).toBe(true);
   await view.evaluate(`document.querySelector(${JSON.stringify(film)}).click()`);
   await waitFor(view, "document.querySelector('[aria-label=\"Loading movie details\"]')");
+  expect(await view.evaluate("document.querySelector('#detail-loading').textContent")).toBe(
+    "Dune: Part Two",
+  );
+  await waitFor(view, "window.detailTransitions.length === 1");
   await focused(view, "detail-back");
   await waitFor(view, "window.detailRequests.films === 2");
+  await view.evaluate("window.detailTransitionFinished");
   await view.evaluate("window.releaseFilm()");
   await waitFor(view, "document.querySelector('#film-title')");
+  await waitFor(view, "window.revealedDetailContent");
   await view.evaluate("document.querySelector('[data-nav-id=detail-back]').click()");
   await focused(view, "trending-movie-693134");
   expect(await view.evaluate("location.href")).toBe(home);
@@ -328,7 +357,24 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
   expect(await view.evaluate("location.href")).toBe(home);
   await view.evaluate(`document.querySelector(${JSON.stringify(show)}).click()`);
   await waitFor(view, "document.querySelector('h1')?.textContent === 'The Body'");
+  await waitFor(view, "window.detailTransitions.length === 2");
+  const sharedParts = [
+    "::view-transition-new(detail-poster)",
+    "::view-transition-new(detail-title)",
+    "::view-transition-old(detail-poster)",
+    "::view-transition-old(detail-title)",
+  ];
+  expect(await view.evaluate("window.detailTransitions")).toEqual([sharedParts, sharedParts]);
   expect(await view.evaluate("window.detailRequests")).toEqual({ films: 2, shows: 1 });
+  await view.evaluate("window.detailTransitionFinished");
+  await view.evaluate("history.back()");
+  await focused(view, "trending-tv-291507");
+  await view.cdp("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  await view.press("Enter");
+  await waitFor(view, "document.querySelector('#show-title')");
+  expect(await view.evaluate("window.detailTransitionStarts")).toBe(2);
 }
 
 interface WallpaperScenarioInput {

@@ -33,6 +33,40 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .detail-content-reveal {
+    animation: content-reveal 160ms ease-out;
+  }
+
+  [data-opening-detail] [data-slot="card-poster"]:has(img),
+  [data-slot="detail-poster"] {
+    view-transition-name: detail-poster;
+  }
+
+  [data-opening-detail] [data-slot="card-title"],
+  [data-slot="detail-title"] {
+    view-transition-name: detail-title;
+  }
+
+  ::view-transition-group(detail-poster),
+  ::view-transition-group(detail-title) {
+    animation-duration: 320ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  ::view-transition-new(.detail-reveal) {
+    animation: content-reveal 160ms ease-out both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+  }
+}
+
 @layer base {
   img[data-media-state="pending"] {
     opacity: 0;

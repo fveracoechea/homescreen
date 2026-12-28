@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, type MouseEvent } from "react";
 import type { ExploreFilters } from "@homescreen/contracts/media/main";
 import { Button } from "../../../components/button/button";
 import { TileSkeleton } from "../../../components/carousel/carousel";
-import { browserOwnsClick, routeHref } from "../../../lib/file-history";
+import { browserOwnsClick } from "../../../lib/file-history";
 import { useExploreTitles } from "./explore-pagination";
 import type { DiscoveryItem } from "../query-options/main";
 import { PosterCard } from "./live-rail";
@@ -43,7 +43,7 @@ function ResultPage(props: PageProps) {
       <li key={id} className="card-reveal min-w-0">
         <PosterCard
           item={item}
-          href={routeHref(destination.href)}
+          destination={destination.href}
           data-nav-id={id}
           data-nav-row={`posters-${Math.floor(index / columns)}`}
           data-nav-action={String(index % columns)}

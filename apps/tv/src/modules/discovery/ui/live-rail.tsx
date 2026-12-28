@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { HistoryState } from "@tanstack/history";
 import { linkOptions, useLocation, useRouter, type ParsedLocation } from "@tanstack/react-router";
 import { tv } from "tailwind-variants";
 import { CalendarIcon, ClapperboardIcon, StarIcon, TvIcon } from "lucide-react";
@@ -12,7 +13,8 @@ import {
   carouselImageSizes,
 } from "../../../components/carousel/carousel";
 import { Text } from "../../../components/typography/typography";
-import { routeHref } from "../../../lib/file-history";
+import { browserOwnsClick, routeHref } from "../../../lib/file-history";
+import type { DetailPreview } from "../../../lib/detail-preview";
 import { queryOptions, type DiscoveryItem, type DiscoveryQuery } from "../query-options/main";
 import { Navigation } from "../../navigation/main";
 import { Trailers } from "../../trailers/main";
@@ -134,7 +136,7 @@ function Rail(props: LiveRailProps & RailQueryResult) {
             ) : (
               <PosterCard
                 item={item}
-                href={routeHref(router.buildLocation(destination).href)}
+                destination={router.buildLocation(destination).href}
                 onFocus={() => {
                   void router.preloadRoute(destination).catch(() => {});
                 }}
@@ -149,15 +151,48 @@ function Rail(props: LiveRailProps & RailQueryResult) {
   );
 }
 
-interface PosterCardProps extends ComponentProps<typeof CardLink> {
+interface PosterCardProps extends Omit<ComponentProps<typeof CardLink>, "href"> {
+  destination: string;
   item: Pick<DiscoveryItem, "title" | "year" | "poster" | "kind" | "rating">;
 }
 
 export function PosterCard(props: PosterCardProps) {
-  const { item, ...link } = props;
+  const { item, destination, onClick, ...link } = props;
+  const router = useRouter();
   return (
     <CardLink
       {...link}
+      href={routeHref(destination)}
+      onClick={(event) => {
+        onClick?.(event);
+        const card = event.currentTarget;
+        if (
+          browserOwnsClick(event.nativeEvent) ||
+          card.hasAttribute("download") ||
+          (card.target && card.target.toLowerCase() !== "_self") ||
+          typeof document.startViewTransition !== "function" ||
+          !window.matchMedia("(prefers-reduced-motion: no-preference)").matches
+        )
+          return;
+
+        event.preventDefault();
+        const image = card.querySelector("img");
+        const detailPreview: DetailPreview = {
+          title: item.title,
+          poster: image?.naturalWidth ? image.currentSrc : (item.poster ?? null),
+        };
+        const state: HistoryState = { detailPreview };
+        document.querySelector("[data-opening-detail]")?.removeAttribute("data-opening-detail");
+        card.setAttribute("data-opening-detail", "");
+        void router
+          .navigate({
+            href: destination,
+            viewTransition: true,
+            state,
+          })
+          .finally(() => card.removeAttribute("data-opening-detail"))
+          .catch(() => {});
+      }}
       aria-label={`Explore ${item.title}`}
       aria-description={[
         item.kind === "movie" ? "Movie" : "TV show",
@@ -168,7 +203,7 @@ export function PosterCard(props: PosterCardProps) {
         .join(", ")}
       className="group bg-transparent hover:bg-transparent hover:outline-0 focus-visible:shadow-none focus-visible:outline-0"
     >
-      <span className={classes.poster()} data-focus-ring="">
+      <span className={classes.poster()} data-focus-ring="" data-slot="card-poster">
         {item.poster ? (
           <>
             <MediaImage
@@ -190,7 +225,7 @@ export function PosterCard(props: PosterCardProps) {
         <CardCorner>{item.kind === "movie" ? <ClapperboardIcon /> : <TvIcon />}</CardCorner>
       </span>
       <div className={classes.copy()}>
-        <div className={classes.title()}>
+        <div className={classes.title({ class: "w-fit max-w-full" })} data-slot="card-title">
           <Text as="h3" size="cardTitle">
             {item.title}
           </Text>

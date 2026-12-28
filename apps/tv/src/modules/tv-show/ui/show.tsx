@@ -1,8 +1,14 @@
 import { tv } from "tailwind-variants";
 import { Match } from "effect";
 import { useQuery } from "@tanstack/react-query";
+import { useDeferredValue } from "react";
 import { NetworkFailure } from "../../../components/network-failure/network-failure";
-import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
+import {
+  DetailContent,
+  DetailIntro,
+  DetailIntroLoading,
+} from "../../../components/detail-intro/detail-intro";
+import type { DetailPreview } from "../../../lib/detail-preview";
 import { DetailFacts } from "../../../components/detail-intro/detail-facts";
 import { CarouselSkeleton } from "../../../components/carousel/carousel";
 import { Skeleton } from "../../../components/skeleton/skeleton";
@@ -25,12 +31,14 @@ const styles = tv({
 const classes = styles();
 interface ShowProps {
   id?: string | undefined;
+  preview?: DetailPreview | undefined;
 }
 
 export function Show(props: ShowProps) {
-  const { id } = props;
+  const { id, preview } = props;
   const result = useQuery(queryOptions.detail({ id }));
-  if (result.isPending) return <ShowSkeleton />;
+  const deferred = useDeferredValue(preview ? result.data : undefined);
+  const details = preview ? deferred : result.data;
   if (result.isError)
     return (
       <Page>
@@ -51,17 +59,16 @@ export function Show(props: ShowProps) {
         />
       </Page>
     );
-  return (
-    <div key={id} className="motion-safe:animate-[content-reveal_160ms_ease-out]">
-      <ShowContent details={result.data} />
-    </div>
-  );
+  if (!details) return <ShowSkeleton preview={preview} />;
+  return <ShowContent details={details} preview={preview} />;
 }
 
-function ShowSkeleton() {
+function ShowSkeleton(props: Pick<ShowProps, "preview">) {
+  const { preview } = props;
   return (
-    <output className="block" aria-label="Loading TV details" aria-busy="true">
-      <DetailIntroLoading />
+    <div aria-busy="true">
+      <output className="sr-only" aria-label="Loading TV details" />
+      <DetailIntroLoading label="TV series" preview={preview} />
       <Page className={classes.body()}>
         <Stack space="section">
           <Stack>
@@ -77,12 +84,13 @@ function ShowSkeleton() {
           <CarouselSkeleton label="cast" size="compact" />
         </Stack>
       </Page>
-    </output>
+    </div>
   );
 }
 
 interface ShowContentProps {
   details: LiveShowDetails;
+  preview?: DetailPreview | undefined;
 }
 
 function seriesLength(show: Pick<LiveShowDetails["show"], "seasons" | "episodes">) {
@@ -95,7 +103,7 @@ function seriesLength(show: Pick<LiveShowDetails["show"], "seasons" | "episodes"
 }
 
 function ShowContent(props: ShowContentProps) {
-  const { details } = props;
+  const { details, preview } = props;
   const { show, availability } = details;
   return (
     <>
@@ -152,17 +160,23 @@ function ShowContent(props: ShowContentProps) {
           </div>
         </dl>
       </DetailIntro>
-      <Page className={classes.body()}>
-        <Stack space="section">
-          <Inline className="items-start gap-[var(--space-section)]">
-            <Trailers.UI.Videos title={show.title} artwork={show.artwork} videos={show.trailers} />
-            <WatchGuide.UI.Options availability={availability} />
-          </Inline>
-          <Seasons seasons={show.seasonSummaries} />
-          <Cast.UI.Rail members={show.cast} title="Series cast" />
-          <ShowAbout show={show} />
-        </Stack>
-      </Page>
+      <DetailContent preview={preview}>
+        <Page className={classes.body()}>
+          <Stack space="section">
+            <Inline className="items-start gap-[var(--space-section)]">
+              <Trailers.UI.Videos
+                title={show.title}
+                artwork={show.artwork}
+                videos={show.trailers}
+              />
+              <WatchGuide.UI.Options availability={availability} />
+            </Inline>
+            <Seasons seasons={show.seasonSummaries} />
+            <Cast.UI.Rail members={show.cast} title="Series cast" />
+            <ShowAbout show={show} />
+          </Stack>
+        </Page>
+      </DetailContent>
     </>
   );
 }

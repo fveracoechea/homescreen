@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { Movie } from "../../modules/movie/main";
 import { MediaApi } from "../../modules/media-api/main";
+import { selectDetailPreview } from "../../lib/detail-preview";
 import { detailSearch, isMediaId } from "../-detail";
 
 export const Route = createFileRoute("/movies/$id")({
@@ -16,5 +17,6 @@ export const Route = createFileRoute("/movies/$id")({
 
 function FilmRoute() {
   const { id } = Route.useParams();
-  return <Movie.UI.Film id={isMediaId(id) ? id : undefined} />;
+  const preview = useLocation({ select: selectDetailPreview });
+  return <Movie.UI.Film key={id} id={isMediaId(id) ? id : undefined} preview={preview} />;
 }
