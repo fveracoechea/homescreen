@@ -466,11 +466,6 @@ export const scenarios = [
               ${input}.value==='older' &&
               ${tiles}[71].textContent.includes('older 71')`,
           );
-        },
-      };
-    },
-  },
-] satisfies BrowserScenario[];
           await view.scrollTo("[data-nav-id=settings]");
           await view.click("[data-nav-id=settings]");
           await waitFor(view, "document.querySelector('[data-nav-id=settings][aria-current]')");
@@ -503,3 +498,8 @@ export const scenarios = [
           expect(await view.evaluate("new URL(location.href).searchParams.get('route')")).toBe(
             "/explore",
           );
+        },
+      };
+    },
+  },
+] satisfies BrowserScenario[];

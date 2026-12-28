@@ -156,9 +156,9 @@ function ScreenTab(props: ScreenTabProps) {
 
 function ScreenTabs(props: ScreenTabsProps) {
   const { path } = props;
-  const activeHref = useRouterState({ select: selectActiveTabHref });
   const { history, options } = useRouter();
   const exploreTabHref = useSyncExternalStore(history.subscribe, options.context.getExploreTabHref);
+  const activeHref = useRouterState({ select: selectActiveTabHref });
   const home = path === "/";
   const settings = Navigation.settings.destination(path) !== undefined;
   const explore = path === "/explore";
