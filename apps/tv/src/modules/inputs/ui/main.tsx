@@ -61,12 +61,11 @@ function connectionLabel(connected: HdmiInput["connected"]) {
 interface InputListProps {
   inputs: readonly HdmiInput[];
   fresh: boolean;
-  isFresh(this: void): boolean;
   onSelect: (input: HdmiInput) => void;
 }
 
 function InputList(props: InputListProps) {
-  const { inputs, fresh, isFresh, onSelect } = props;
+  const { inputs, fresh, onSelect } = props;
   const native = tvHost.kind === "native";
   const store = Launcher.homeOrder.forWindow(window, !native);
   const { favorites, warning } = useSyncExternalStore(store.subscribe, store.getSnapshot);
@@ -103,12 +102,7 @@ function InputList(props: InputListProps) {
                 </span>
               </Button>
               {native && (
-                <InputShortcut
-                  input={input}
-                  name={names.get(input.inputId)}
-                  canPin={fresh}
-                  isFresh={isFresh}
-                />
+                <InputShortcut input={input} name={names.get(input.inputId)} canPin={fresh} />
               )}
             </li>
           );
@@ -152,7 +146,10 @@ function DiscoveryStatus(props: DiscoveryStatusProps) {
 }
 
 export function View() {
-  const { inputs, error, fresh, refresh, getSnapshot } = HdmiDiscovery.useDiscovery();
+  const snapshot = HdmiDiscovery.useSnapshot();
+  const inputs = "inputs" in snapshot ? snapshot.inputs : undefined;
+  const error = snapshot._tag === "Failed" ? snapshot.error : undefined;
+  const fresh = snapshot._tag === "Ready";
   const { mutation, select } = useSelectInput();
   const picker = useRef<HTMLButtonElement | null>(null);
   const lastFocused = useRef<HTMLElement | undefined>(undefined);
@@ -191,10 +188,8 @@ export function View() {
         <InputList
           inputs={inputs}
           fresh={fresh}
-          isFresh={() => getSnapshot().fresh}
           onSelect={({ inputId }) => {
-            const current = getSnapshot();
-            const input = current.fresh && current.inputs?.find((row) => row.inputId === inputId);
+            const input = HdmiDiscovery.findFreshInput(inputId);
             if (input) select({ kind: "input", input });
           }}
         />
@@ -215,7 +210,7 @@ export function View() {
             variant="ghost"
             data-nav-id="inputs-refresh"
             data-nav-row="inputs-actions"
-            onClick={refresh}
+            onClick={HdmiDiscovery.refresh}
           >
             Refresh inputs
           </Button>

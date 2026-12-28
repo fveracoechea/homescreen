@@ -3,6 +3,7 @@ import { Result } from "effect";
 import { Button } from "../../../components/button/button";
 import { Form, Input } from "../../../components/form/form";
 import { webosBack } from "../../../lib/remote-keys";
+import { HdmiDiscovery } from "../../hdmi-discovery/main";
 import { Launcher } from "../../launcher/main";
 import type { HdmiInput } from "../../tv-host/main";
 
@@ -10,11 +11,10 @@ interface InputShortcutProps {
   input: HdmiInput;
   name?: string | undefined;
   canPin: boolean;
-  isFresh(this: void): boolean;
 }
 
 export function InputShortcut(props: InputShortcutProps) {
-  const { input, name: pinnedName, canPin, isFresh } = props;
+  const { input, name: pinnedName, canPin } = props;
   const { inputId } = input;
   const candidate = { inputId, name: input.label?.trim() || inputId };
   const name = pinnedName ?? candidate.name;
@@ -40,13 +40,15 @@ export function InputShortcut(props: InputShortcutProps) {
       setRenaming(!renaming);
       return;
     }
-    if (!isFresh()) return;
-    const result = store.add(candidate);
+    const current = HdmiDiscovery.findFreshInput(inputId);
+    if (!current) return;
+    const currentName = current.label?.trim() || inputId;
+    const result = store.add({ inputId, name: currentName });
     if (Result.isFailure(result)) {
       setFeedback({ kind: "error", text: Launcher.editFeedback.message(result.failure) });
       return;
     }
-    setFeedback({ kind: "notice", text: `${name} pinned to Home.` });
+    setFeedback({ kind: "notice", text: `${currentName} pinned to Home.` });
   }
 
   function complete(nextName?: string) {

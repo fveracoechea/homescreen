@@ -165,16 +165,17 @@ function AppTiles(props: AppTilesProps) {
 }
 
 function useFavoriteInputs(adapter: TvAdapter, favorites: readonly Shortcut[]) {
-  const { inputs, fresh } = HdmiDiscovery.useDiscovery(
+  const inputs = HdmiDiscovery.useFreshInputs(
     adapter === tvHost && favorites.some((item) => "inputId" in item),
   );
-  return new Map(fresh ? inputs?.map((input) => [input.inputId, input]) : []);
+  return new Map(inputs?.map((input) => [input.inputId, input]));
 }
 
 interface TileTarget {
   appId: string;
   params?: HdmiInput["params"];
   unavailable?: string;
+  input?: HdmiInput;
 }
 
 function launchTarget(app: Shortcut, inputs: ReadonlyMap<string, HdmiInput>): TileTarget {
@@ -182,7 +183,7 @@ function launchTarget(app: Shortcut, inputs: ReadonlyMap<string, HdmiInput>): Ti
   const input = inputs.get(app.inputId);
   if (!input) return { appId: "", unavailable: "HDMI input unavailable" };
   if (input.connected === false) return { appId: input.id, unavailable: "HDMI input disconnected" };
-  return { appId: input.id, params: input.params };
+  return { appId: input.id, params: input.params, input };
 }
 
 interface AppTileProps {
@@ -218,7 +219,18 @@ function AppTile(props: AppTileProps) {
         data-nav-item={id}
         data-nav-action="preview"
         data-nav-fallback="content"
-        onClick={target.unavailable ? undefined : () => start(target.params)}
+        onClick={
+          target.unavailable
+            ? undefined
+            : () => {
+                if (
+                  target.input &&
+                  HdmiDiscovery.findFreshInput(target.input.inputId) !== target.input
+                )
+                  return;
+                start(target.params);
+              }
+        }
       >
         <AppLogo
           appId={id}

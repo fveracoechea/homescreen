@@ -1,70 +1,83 @@
-import { useSyncExternalStore } from "react";
+import { createStore, useSelector } from "@tanstack/react-store";
 import { tvHost, watchHdmiInputs } from "../../runtime";
-import type { HdmiInput } from "../tv-host/main";
+import {
+  DiscoveryEvent,
+  freshInputs,
+  initialState,
+  transition,
+  type DiscoveryState,
+} from "./state";
 
-interface Snapshot {
-  readonly inputs?: readonly HdmiInput[];
-  readonly fresh: boolean;
-  readonly error?: Error;
-}
-
-const idle: Snapshot = { fresh: false };
-const inactive = { getSnapshot: () => idle, subscribe: () => () => {} };
+const inactive = {
+  get: (): DiscoveryState => initialState,
+  subscribe: () => ({ unsubscribe() {} }),
+};
 
 function makeDiscovery(browser: Window) {
   const { document } = browser;
-  const listeners = new Set<() => void>();
-  let snapshot = idle;
+  const store = createStore<DiscoveryState>(initialState);
+  let subscribers = 0;
+  let nextWatchId = 0;
   let request: AbortController | undefined;
 
-  function publish(next: Snapshot) {
-    snapshot = next;
-    for (const listener of listeners) listener();
+  function dispatch(event: DiscoveryEvent) {
+    store.setState((state) => transition(state, event));
   }
 
-  function stop() {
-    request?.abort();
+  function pause() {
+    const previous = request;
     request = undefined;
-    publish(snapshot.inputs ? { inputs: snapshot.inputs, fresh: false } : idle);
+    dispatch(DiscoveryEvent.Paused());
+    previous?.abort();
   }
 
   function refresh() {
-    stop();
-    if (document.hidden) return;
+    if (subscribers === 0) return;
+    if (document.hidden) {
+      pause();
+      return;
+    }
+    const previous = request;
     const controller = new AbortController();
-    const { signal } = controller;
+    const watchId = ++nextWatchId;
     request = controller;
+    dispatch(DiscoveryEvent.WatchStarted({ watchId }));
+    previous?.abort();
     watchHdmiInputs({
-      signal,
-      onSnapshot(inputs) {
-        if (!signal.aborted) publish({ inputs, fresh: true });
-      },
+      signal: controller.signal,
+      onSnapshot: (inputs) => dispatch(DiscoveryEvent.SnapshotReceived({ watchId, inputs })),
     }).catch((error: unknown) => {
-      if (!signal.aborted)
-        publish({ ...snapshot, fresh: false, error: error instanceof Error ? error : new Error() });
+      dispatch(
+        DiscoveryEvent.WatchFailed({
+          watchId,
+          error: error instanceof Error ? error : new Error(),
+        }),
+      );
     });
   }
 
   return {
-    getSnapshot: () => snapshot,
+    get: () => store.get(),
     refresh,
-    subscribe(this: void, listener: () => void) {
-      listeners.add(listener);
-      if (listeners.size === 1) {
+    subscribe(this: void, listener: (state: DiscoveryState) => void) {
+      const subscription = store.subscribe(listener);
+      if (++subscribers === 1) {
         document.addEventListener("visibilitychange", refresh);
         document.addEventListener("webOSRelaunch", refresh);
-        browser.addEventListener("pagehide", stop);
+        browser.addEventListener("pagehide", pause);
         browser.addEventListener("pageshow", refresh);
         refresh();
       }
-      return () => {
-        listeners.delete(listener);
-        if (listeners.size !== 0) return;
-        document.removeEventListener("visibilitychange", refresh);
-        document.removeEventListener("webOSRelaunch", refresh);
-        browser.removeEventListener("pagehide", stop);
-        browser.removeEventListener("pageshow", refresh);
-        stop();
+      return {
+        unsubscribe() {
+          subscription.unsubscribe();
+          if (--subscribers !== 0) return;
+          document.removeEventListener("visibilitychange", refresh);
+          document.removeEventListener("webOSRelaunch", refresh);
+          browser.removeEventListener("pagehide", pause);
+          browser.removeEventListener("pageshow", refresh);
+          pause();
+        },
       };
     },
   };
@@ -81,14 +94,23 @@ function discoveryFor(browser: Window) {
   return discovery;
 }
 
-function useDiscovery(enabled = true) {
-  const discovery = discoveryFor(window);
-  const store = enabled && tvHost.kind !== "unsupported" ? discovery : inactive;
-  return {
-    ...useSyncExternalStore(store.subscribe, store.getSnapshot),
-    refresh: discovery.refresh,
-    getSnapshot: store.getSnapshot,
-  };
+function useSnapshot() {
+  return useSelector(tvHost.kind === "unsupported" ? inactive : discoveryFor(window));
 }
 
-export const HdmiDiscovery = { useDiscovery };
+function useFreshInputs(enabled: boolean) {
+  return useSelector(
+    enabled && tvHost.kind !== "unsupported" ? discoveryFor(window) : inactive,
+    freshInputs,
+  );
+}
+
+function findFreshInput(inputId: string) {
+  return freshInputs(discoveryFor(window).get())?.find((input) => input.inputId === inputId);
+}
+
+function refresh() {
+  discoveryFor(window).refresh();
+}
+
+export const HdmiDiscovery = { useSnapshot, useFreshInputs, findFreshInput, refresh };

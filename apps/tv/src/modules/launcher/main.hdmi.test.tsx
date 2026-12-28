@@ -18,21 +18,25 @@ test("Inputs pins a console into Home order and Home opens it using current disc
     connected: true,
     params: { id: "uniqueId", value: "17" },
   };
-  let replyToInputs = (_message: string) => {};
+  const watches: ((message: string) => void)[] = [];
+  let cancelled = 0;
   const launches: unknown[] = [];
 
-  function publish(inputs: object[]) {
-    replyToInputs(JSON.stringify({ returnValue: true, subscribed: true, inputs }));
+  function publish(inputs: object[], reply = watches.at(-1)) {
+    if (!reply) throw new Error("No native subscription");
+    reply(JSON.stringify({ returnValue: true, subscribed: true, inputs }));
   }
 
   Object.assign(browser, {
     PalmSystem: {},
     WebOSServiceBridge: class {
       onservicecallback = (_message: string) => {};
+      method = "";
       call(uri: string, parameters: string) {
         const method = uri.slice(uri.lastIndexOf("/") + 1);
+        this.method = method;
         if (method === "listInputs") {
-          replyToInputs = this.onservicecallback;
+          watches.push(this.onservicecallback);
           publish([consoleInput]);
           return;
         }
@@ -45,7 +49,9 @@ test("Inputs pins a console into Home order and Home opens it using current disc
         };
         this.onservicecallback(JSON.stringify({ returnValue: true, ...replies[method] }));
       }
-      cancel() {}
+      cancel() {
+        if (this.method === "listInputs") cancelled++;
+      }
     },
   });
   Object.assign(globalThis, { document: browser.document, window: browser });
@@ -56,8 +62,16 @@ test("Inputs pins a console into Home order and Home opens it using current disc
   document.body.append(root);
   let view = createRoot(root);
 
-  async function render(editor = true) {
-    await act(async () => view.render(editor ? <Launcher.UI.Favorites /> : <Launcher.UI.Apps />));
+  async function render(editor = true, showInputs = false, showApps = !editor) {
+    await act(async () =>
+      view.render(
+        <QueryClientProvider client={queryClient}>
+          {editor && <Launcher.UI.Favorites />}
+          {showInputs && <Inputs.UI.View />}
+          {showApps && <Launcher.UI.Apps />}
+        </QueryClientProvider>,
+      ),
+    );
   }
 
   async function click(selector: string) {
@@ -79,13 +93,7 @@ test("Inputs pins a console into Home order and Home opens it using current disc
     expect(browser.localStorage.getItem(key)).toBe(legacy);
     await click("#add-apps");
     expect(root.querySelector('[aria-label="Pin Console"]')).toBeNull();
-    await act(async () =>
-      view.render(
-        <QueryClientProvider client={queryClient}>
-          <Inputs.UI.View />
-        </QueryClientProvider>,
-      ),
-    );
+    await render(false, true, false);
     await act(async () => Bun.sleep(10));
     await click('[aria-label="Pin Console"]');
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Rename Console");
@@ -116,9 +124,28 @@ test("Inputs pins a console into Home order and Home opens it using current disc
     expect(names()).toEqual(["Game console", "My Moonlight"]);
     await render(false);
     await act(async () => Bun.sleep(10));
-    const tile = root.querySelector<HTMLButtonElement>('[aria-label="Open Game console"]');
-    expect(tile).not.toBeNull();
-    tile?.focus();
+    const watchCount = watches.length;
+    const priorCancellations = cancelled;
+    await render(false, true);
+    expect(watches).toHaveLength(watchCount);
+    await render(false, true, false);
+    expect(cancelled).toBe(priorCancellations);
+    await render(false, true);
+    expect(watches).toHaveLength(watchCount);
+    await render(false);
+    expect(cancelled).toBe(priorCancellations);
+    const currentTile = root.querySelector<HTMLButtonElement>('[aria-label="Open Game console"]');
+    if (!currentTile) throw new Error("Missing HDMI tile");
+    currentTile.focus();
+    await act(async () => {
+      browser.dispatchEvent(new browser.Event("pagehide"));
+      currentTile.click();
+    });
+    expect(launches).toEqual([]);
+    expect(cancelled).toBe(priorCancellations + 1);
+    expect(root.textContent).toContain("HDMI input unavailable");
+    await act(async () => browser.dispatchEvent(new browser.Event("pageshow")));
+    expect(watches).toHaveLength(watchCount + 1);
     await act(async () => {
       publish([{ ...consoleInput, connected: false }]);
       await Bun.sleep(10);
@@ -126,7 +153,7 @@ test("Inputs pins a console into Home order and Home opens it using current disc
     expect(root.textContent).toContain("HDMI input disconnected");
     await click('[aria-label="Open Game console"]');
     expect(launches).toEqual([]);
-    expect(document.activeElement).toBe(tile);
+    expect(document.activeElement).toBe(currentTile);
     await act(async () => {
       publish([]);
       await Bun.sleep(10);
@@ -149,14 +176,20 @@ test("Inputs pins a console into Home order and Home opens it using current disc
     ]);
     const saved = browser.localStorage.getItem(key);
     await act(async () => {
-      replyToInputs('{"returnValue":false,"errorCode":"noPermission"}');
+      watches.at(-1)?.('{"returnValue":false,"errorCode":"noPermission"}');
       await Bun.sleep(10);
     });
     expect(root.textContent).toContain("HDMI input unavailable");
     await click('[aria-label="Open Game console"]');
     expect(launches).toHaveLength(1);
     expect(browser.localStorage.getItem(key)).toBe(saved);
+    await act(async () => browser.document.dispatchEvent(new browser.Event("webOSRelaunch")));
+    const beforeLeavingHome = cancelled;
     await render();
+    expect(cancelled).toBe(beforeLeavingHome + 1);
+    const afterLeavingHome = watches.length;
+    await act(async () => browser.dispatchEvent(new browser.Event("pageshow")));
+    expect(watches).toHaveLength(afterLeavingHome);
     await click('[aria-label="Unpin Game console"]');
     expect(names()).toEqual(["My Moonlight"]);
   } finally {

@@ -123,9 +123,30 @@ test("Inputs updates from webOS, keeps focus usable, and refreshes on return", a
     await snapshot(1, [{ ...deck, signal: true, activate: true }]);
     await waitForRender(() => expect(button("Deck").textContent).toContain("In use"));
     const pin = button("Pin to Home");
-    pin.focus();
+    await act(async () => {
+      button("Refresh inputs").click();
+      button("Deck").click();
+      pin.click();
+    });
+    expect(launches).toHaveLength(1);
+    expect(button("Pin to Home")).toBe(pin);
+    expect(pin.disabled).toBe(true);
+    expect(button("Deck").disabled).toBe(true);
+    expect(root.textContent).toContain("Refreshing HDMI inputs");
+
+    await snapshot(1, [receiver]);
     await act(async () => {
       subscriptions[1]?.('{"returnValue":false,"errorCode":"noPermission"}');
+    });
+    expect(root.textContent).toContain("Refreshing HDMI inputs");
+    expect(root.textContent).not.toContain("Receiver");
+    expect(pin.disabled).toBe(true);
+    await snapshot(2, [deck]);
+    await waitForRender(() => expect(pin.disabled).toBe(false));
+
+    pin.focus();
+    await act(async () => {
+      subscriptions[2]?.('{"returnValue":false,"errorCode":"noPermission"}');
     });
     await waitForRender(() => expect(root.textContent).toContain("Could not refresh HDMI inputs"));
     expect(document.activeElement).toBe(button("Open TV input picker"));
@@ -137,7 +158,15 @@ test("Inputs updates from webOS, keeps focus usable, and refreshes on return", a
       button("Open TV input picker").click();
     });
     await waitForRender(() => expect(root.textContent).toContain("Press Input on your remote"));
-    expect(cancelled.filter((uri) => uri.endsWith("/listInputs"))).toHaveLength(2);
+    await act(async () => button("Refresh inputs").click());
+    await snapshot(3, []);
+    await waitForRender(() =>
+      expect(root.textContent).toContain("The TV reported no HDMI inputs."),
+    );
+    await act(async () => button("Refresh inputs").click());
+    expect(root.textContent).toContain("Refreshing HDMI inputs");
+    expect(root.textContent).not.toContain("Checking HDMI inputs");
+    expect(cancelled.filter((uri) => uri.endsWith("/listInputs"))).toHaveLength(4);
   } finally {
     await act(async () => view.unmount());
     client.clear();
