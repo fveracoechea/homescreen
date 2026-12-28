@@ -31,7 +31,7 @@ function Explore() {
   }
 
   return (
-    <Page className="min-h-[85vh] pb-12 pt-[var(--space-section)]">
+    <Page className="min-h-[85vh] pt-[var(--space-section)] pb-12">
       <Discovery.UI.ExploreControls filters={filters} change={change} />
       <Discovery.UI.ExploreResults filters={filters} page={page} onRequestPage={append} />
     </Page>

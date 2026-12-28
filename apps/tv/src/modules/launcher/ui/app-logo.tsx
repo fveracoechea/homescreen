@@ -26,7 +26,7 @@ export function AppLogo(props: AppLogoProps) {
   ) : (
     <span
       aria-hidden="true"
-      className="line-clamp-2 w-full min-w-0 break-words text-center text-[length:var(--type-card-title)] font-semibold leading-tight"
+      className="line-clamp-2 w-full min-w-0 text-center text-[length:var(--type-card-title)] leading-tight font-semibold break-words"
     >
       {fallback}
     </span>

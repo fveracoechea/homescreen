@@ -73,7 +73,7 @@ export function Controls(props: ControlsProps) {
           </Text>
           <div
             data-focus-ring=""
-            className="flex min-w-0 items-center gap-3 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-control-track)] pl-4 pr-1.5 text-[var(--color-muted)] [--focus-offset:0px] focus-within:[outline-color:var(--color-focus)] hover:[outline-color:var(--color-focus)]"
+            className="flex min-w-0 items-center gap-3 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-control-track)] pr-1.5 pl-4 text-[var(--color-muted)] [--focus-offset:0px] focus-within:[outline-color:var(--color-focus)] hover:[outline-color:var(--color-focus)]"
           >
             <Search aria-hidden="true" className="shrink-0" />
             <input
@@ -139,13 +139,13 @@ export function Controls(props: ControlsProps) {
           />
         </div>
       </div>
-      <div className="mb-10 mt-6 grid min-w-0 gap-2">
+      <div className="mt-6 mb-10 grid min-w-0 gap-2">
         <Text as="span" id="genre-label" size="label" tone="muted">
           Genres
         </Text>
         <fieldset
           aria-labelledby="genre-label"
-          className="-m-3 flex min-w-0 scroll-px-3 gap-1 overflow-x-auto p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="-m-3 flex min-w-0 scroll-px-3 [scrollbar-width:none] gap-1 overflow-x-auto p-3 [&::-webkit-scrollbar]:hidden"
         >
           {options.map(([label, id], index) => (
             <Button
