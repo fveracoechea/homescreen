@@ -347,6 +347,7 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
   await view.evaluate("window.releaseFilm()");
   await waitFor(view, "document.querySelector('#film-title')");
   await waitFor(view, "window.revealedDetailContent");
+  await view.evaluate("window.detailTransitionFinished");
   await view.evaluate("document.querySelector('[data-nav-id=detail-back]').click()");
   await focused(view, "trending-movie-693134");
   expect(await view.evaluate("location.href")).toBe(home);

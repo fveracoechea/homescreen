@@ -1,4 +1,4 @@
-import { ViewTransition, type ReactNode } from "react";
+import { ViewTransition, useState, type ReactNode } from "react";
 import { tv } from "tailwind-variants";
 import { Backdrop } from "../backdrop/backdrop";
 import { Page, Stack } from "../layout/layout";
@@ -112,14 +112,18 @@ interface DetailContentProps {
 
 export function DetailContent(props: DetailContentProps) {
   const { preview, children } = props;
-  const reveal =
-    preview &&
-    "activeViewTransition" in document &&
-    !document.activeViewTransition &&
-    !window.navigation?.transition;
+  const [reveal] = useState(
+    () =>
+      Boolean(preview) &&
+      "activeViewTransition" in document &&
+      !document.activeViewTransition &&
+      !window.navigation?.transition,
+  );
+  if (!reveal)
+    return <div className={preview ? undefined : "detail-content-reveal"}>{children}</div>;
   return (
-    <ViewTransition default="none" enter={reveal ? "detail-reveal" : "none"}>
-      <div className={preview ? undefined : "detail-content-reveal"}>{children}</div>
+    <ViewTransition default="none" enter="detail-reveal">
+      <div>{children}</div>
     </ViewTransition>
   );
 }
