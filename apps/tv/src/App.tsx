@@ -22,6 +22,7 @@ import { tv } from "tailwind-variants";
 import { Launcher } from "./modules/launcher/main";
 import { Navigation } from "./modules/navigation/main";
 import { browserOwnsClick, routeHref } from "./lib/file-history";
+import { isDetailPath } from "./lib/detail-preview";
 import { webosBack } from "./lib/remote-keys";
 import type { DetailSearch } from "./routes/-detail";
 
@@ -257,7 +258,7 @@ export function App() {
     select: selectShellRoute,
     structuralSharing: true,
   });
-  const mediaDetails = path.startsWith("/movies/") || path.startsWith("/tv/");
+  const mediaDetails = isDetailPath(path);
   const home = path === "/";
   const settings = Navigation.settings.destination(path);
   const entryFocus = home ? homeEntryFocus : mediaDetails ? detailBack : settings;

@@ -1,6 +1,7 @@
 import type { HistoryLocation, ParsedHistoryState, RouterHistory } from "@tanstack/history";
 import type { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
+import { isDetailPath } from "./lib/detail-preview";
 import { routeTree } from "./routeTree.gen";
 
 export function createTvRouter(queryClient: QueryClient, history: RouterHistory) {
@@ -27,6 +28,21 @@ export function createTvRouter(queryClient: QueryClient, history: RouterHistory)
     routeTree,
     history,
     defaultPreloadStaleTime: 0,
+    defaultViewTransition: globalThis.CSS?.supports(
+      "selector(:active-view-transition-type(detail-return))",
+    )
+      ? {
+          types(change) {
+            const { fromLocation, toLocation } = change;
+            const destination = toLocation.pathname;
+            if (!fromLocation || !isDetailPath(fromLocation.pathname)) return false;
+            if (destination !== "/" && destination !== "/explore") return false;
+            return window.matchMedia("(prefers-reduced-motion: no-preference)").matches
+              ? ["detail-return"]
+              : false;
+          },
+        }
+      : false,
     context: {
       queryClient,
       getExploreTabHref() {

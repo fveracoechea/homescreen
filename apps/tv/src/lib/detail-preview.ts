@@ -14,3 +14,7 @@ declare module "@tanstack/history" {
 export function selectDetailPreview(location: ParsedLocation) {
   return location.state.detailPreview;
 }
+
+export function isDetailPath(pathname: string) {
+  return pathname.startsWith("/movies/") || pathname.startsWith("/tv/");
+}

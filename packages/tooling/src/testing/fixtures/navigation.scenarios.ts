@@ -290,15 +290,24 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
     const startViewTransition = document.startViewTransition.bind(document);
     window.detailTransitionStarts = 0;
     window.detailTransitions = [];
+    window.detailReturns = [];
+    window.detailBodyReveals = 0;
+    document.addEventListener('animationstart', (event) => {
+      if (event.animationName === 'content-reveal' && event.target.querySelector?.('#about-heading'))
+        window.detailBodyReveals++;
+    });
     document.startViewTransition = (update) => {
       if (typeof update === 'function') window.detailTransitionStarts++;
       const transition = startViewTransition(update);
       transition.ready.then(() => {
         const parts = document.getAnimations().map(animation => animation.effect?.pseudoElement ?? '');
-        if (typeof update === 'function') {
-          window.detailTransitions.push([...new Set(parts.filter(part =>
-            /^::view-transition-(old|new)\\(detail-(poster|title)\\)$/.test(part)
-          ))].sort());
+        const shared = [...new Set(parts.filter(part =>
+          /^::view-transition-(old|new)\\(detail-(poster|title)\\)$/.test(part)
+        ))].sort();
+        if (update.types?.includes('detail-return')) {
+          window.detailReturns.push(shared);
+        } else if (typeof update === 'function') {
+          window.detailTransitions.push(shared);
         } else {
           window.revealedDetailContent = document.getAnimations().some(animation =>
             animation.animationName === 'content-reveal'
@@ -350,6 +359,8 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
   await view.evaluate("window.detailTransitionFinished");
   await view.evaluate("document.querySelector('[data-nav-id=detail-back]').click()");
   await focused(view, "trending-movie-693134");
+  await waitFor(view, "window.detailReturns.length === 1");
+  await view.evaluate("window.detailTransitionFinished");
   expect(await view.evaluate("location.href")).toBe(home);
   await waitFor(view, `scrollY === ${String(filmScroll)}`);
 
@@ -359,6 +370,7 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
   await view.evaluate(`document.querySelector(${JSON.stringify(show)}).click()`);
   await waitFor(view, "document.querySelector('h1')?.textContent === 'The Body'");
   await waitFor(view, "window.detailTransitions.length === 2");
+  await waitFor(view, "window.detailBodyReveals === 1");
   const sharedParts = [
     "::view-transition-new(detail-poster)",
     "::view-transition-new(detail-title)",
@@ -370,12 +382,18 @@ export async function assertDetailPrefetch(view: Bun.WebView) {
   await view.evaluate("window.detailTransitionFinished");
   await view.evaluate("history.back()");
   await focused(view, "trending-tv-291507");
+  await waitFor(view, "window.detailReturns.length === 2");
+  expect(await view.evaluate("window.detailReturns")).toEqual([sharedParts, sharedParts]);
+  await view.evaluate("window.detailTransitionFinished");
   await view.cdp("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: "reduce" }],
   });
   await view.press("Enter");
   await waitFor(view, "document.querySelector('#show-title')");
   expect(await view.evaluate("window.detailTransitionStarts")).toBe(2);
+  await view.evaluate("history.back()");
+  await focused(view, "trending-tv-291507");
+  expect(await view.evaluate("window.detailReturns.length")).toBe(2);
 }
 
 interface WallpaperScenarioInput {

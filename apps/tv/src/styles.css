@@ -39,11 +39,13 @@
   }
 
   [data-opening-detail] [data-slot="card-poster"]:has(img),
+  :is(:active-view-transition-type(detail-return)) a:focus > [data-slot="card-poster"]:has(img),
   [data-slot="detail-poster"] {
     view-transition-name: detail-poster;
   }
 
   [data-opening-detail] [data-slot="card-title"],
+  :is(:active-view-transition-type(detail-return)) a:focus [data-slot="card-title"],
   [data-slot="detail-title"] {
     view-transition-name: detail-title;
   }

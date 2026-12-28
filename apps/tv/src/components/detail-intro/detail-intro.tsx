@@ -69,10 +69,10 @@ export function DetailIntro(props: DetailIntroProps) {
                 <Text as="h1" size="title" id={titleId} data-slot="detail-title" className="w-fit">
                   {title}
                 </Text>
-                {subtitle}
+                {subtitle && <div className="detail-content-reveal">{subtitle}</div>}
               </Stack>
             </header>
-            {children}
+            {children && <Stack className="detail-content-reveal">{children}</Stack>}
           </Stack>
         </div>
       </Page>
@@ -119,8 +119,7 @@ export function DetailContent(props: DetailContentProps) {
       !document.activeViewTransition &&
       !window.navigation?.transition,
   );
-  if (!reveal)
-    return <div className={preview ? undefined : "detail-content-reveal"}>{children}</div>;
+  if (!reveal) return <div className="detail-content-reveal">{children}</div>;
   return (
     <ViewTransition default="none" enter="detail-reveal">
       <div>{children}</div>
