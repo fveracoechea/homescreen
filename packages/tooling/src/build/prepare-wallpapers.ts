@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const sourceIds = [28350221, 417222, 36638154, 30626339, 30814735];
+const sourceIds = [28350221, 417222, 30814735];
 const nordIds = [30611608, 247569, 19381043, 35920403, 101529];
 const server = new URL("../../../../apps/server/src/modules/wallpapers/", import.meta.url);
 const tv = new URL("../../../../apps/tv/src/design-tokens/", import.meta.url);

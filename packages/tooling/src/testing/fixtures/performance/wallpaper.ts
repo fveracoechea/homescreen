@@ -71,13 +71,16 @@ const upstreamPort = 31482;
 const upstream = `http://127.0.0.1:${upstreamPort}`;
 const selected = "/wallpapers/84eae58f2896cce9.webp";
 const next = "/wallpapers/6760c5a578ef62d5.webp";
-const third = "/wallpapers/5f0bdbfd13f0d502.webp";
+const third = "/wallpapers/ec963af4357bb192.webp";
 const paths = [
   selected,
   next,
   third,
-  "/wallpapers/ee5fde14199ec468.webp",
-  "/wallpapers/ec963af4357bb192.webp",
+  "/wallpapers/3b5b7a47ed449ce6.webp",
+  "/wallpapers/8445929619fbbcdb.webp",
+  "/wallpapers/f49890b4b3be698b.webp",
+  "/wallpapers/28775ca559de4f94.webp",
+  "/wallpapers/4aad6fadb290311c.webp",
 ];
 const full = (file: string) =>
   `document.querySelector('[data-photo][data-slot="home-wallpaper"]')?.style.backgroundImage.includes(${JSON.stringify(file)})`;

@@ -32,22 +32,6 @@ export const nordWallpapers = [
     source: "https://www.pexels.com/photo/landscape-photography-of-mountain-417222/",
   },
   {
-    id: 36638154,
-    ...wallpaperAssets[36638154],
-    legacyFile: "9bac4245295c67a8.webp",
-    title: "Snow-covered pine forest",
-    author: "Mikhail Peace",
-    source: "https://www.pexels.com/photo/idyllic-snow-covered-pine-forest-in-winter-36638154/",
-  },
-  {
-    id: 30626339,
-    ...wallpaperAssets[30626339],
-    legacyFile: "57d71ae9c5e0905d.webp",
-    title: "Snowy forest trail",
-    author: "Mikhail Peace",
-    source: "https://www.pexels.com/photo/serene-snowy-path-through-winter-forest-30626339/",
-  },
-  {
     id: 30814735,
     ...wallpaperAssets[30814735],
     legacyFile: "f2420c334a3d679b.webp",
