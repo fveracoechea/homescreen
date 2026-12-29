@@ -98,25 +98,48 @@ function discoveryFor(browser: Window) {
 function useSnapshot() {
   const state = useSelector(tvHost.kind === "unsupported" ? inactive : discoveryFor(window));
   return {
-    inputs: "inputs" in state ? state.inputs : undefined,
+    inputs: "inputs" in state ? state.inputs?.rows : undefined,
     error: state._tag === "Failed" ? state.error : undefined,
     fresh: freshInputs(state) !== undefined,
   };
 }
 
-function useFreshInputs(enabled: boolean) {
-  return useSelector(
-    enabled && tvHost.kind !== "unsupported" ? discoveryFor(window) : inactive,
-    freshInputs,
-  );
+export type HomeInputTarget =
+  | { status: "unavailable" }
+  | { status: "disconnected"; input: HdmiInput }
+  | { status: "ready"; input: HdmiInput };
+
+function homeTarget(input: HdmiInput | undefined): HomeInputTarget {
+  if (!input) return { status: "unavailable" };
+  if (input.connected === false) return { status: "disconnected", input };
+  return { status: "ready", input };
 }
 
-function findFreshInput(input: HdmiInput) {
-  return freshInputs(discoveryFor(window).get())?.find((row) => row.inputId === input.inputId);
+function useHomeTargets(enabled: boolean) {
+  const inputs = useSelector(
+    enabled && tvHost.kind !== "unsupported" ? discoveryFor(window) : inactive,
+    (state) => freshInputs(state)?.byId,
+  );
+  return (inputId: HdmiInput["inputId"]) => homeTarget(inputs?.get(inputId));
+}
+
+function resolveInput(inputId: HdmiInput["inputId"]) {
+  return freshInputs(discoveryFor(window).get())?.byId.get(inputId);
+}
+
+function canOpenHomeTarget(rendered: HdmiInput) {
+  const current = homeTarget(resolveInput(rendered.inputId));
+  return current.status === "ready" && current.input === rendered;
 }
 
 function refresh() {
   discoveryFor(window).refresh();
 }
 
-export const HdmiDiscovery = { useSnapshot, useFreshInputs, findFreshInput, refresh };
+export const HdmiDiscovery = {
+  useSnapshot,
+  useHomeTargets,
+  canOpenHomeTarget,
+  resolveInput,
+  refresh,
+};

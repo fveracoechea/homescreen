@@ -9,7 +9,7 @@ import { Checks, useAppChecks } from "./checks";
 import { scopeFor, type TvAdapter } from "../query-options/main";
 import { useLaunch } from "./use-launch";
 import { shortcutId, type Shortcut } from "../schemas";
-import { HdmiDiscovery } from "../../hdmi-discovery/main";
+import { HdmiDiscovery, type HomeInputTarget } from "../../hdmi-discovery/main";
 import type { HdmiInput } from "../../tv-host/main";
 import { AppLogo } from "./app-logo";
 import { preferenceWarnings } from "./edit-feedback";
@@ -112,7 +112,7 @@ function AppTiles(props: AppTilesProps) {
   const native = adapter === tvHost && adapter.kind === "native";
   const catalog = native && "apps" in inventory ? inventory.apps : [];
   const showCatalog = adapter.kind === "native" && preview;
-  const byInputId = useFavoriteInputs(adapter, favorites);
+  const launchTargetFor = useLaunchTargets({ adapter, favorites });
   const isHidden = PinnedApps.visibility.hiddenBy(visibility);
   const source = showCatalog ? catalog.filter(PinnedApps.visibility.inCatalog) : favorites;
   const apps = source.filter((app) => "inputId" in app || !isHidden(app.appId, !showCatalog));
@@ -142,7 +142,7 @@ function AppTiles(props: AppTilesProps) {
                 id={id}
                 name={app.name}
                 metadata={"appId" in app ? byId.get(id) : undefined}
-                target={launchTarget(app, byInputId)}
+                target={launchTargetFor(app)}
                 adapter={adapter}
                 check={checks.get(id)}
               />
@@ -164,17 +164,6 @@ function AppTiles(props: AppTilesProps) {
   );
 }
 
-function useFavoriteInputs(adapter: TvAdapter, favorites: readonly Shortcut[]) {
-  const inputs = HdmiDiscovery.useFreshInputs(
-    adapter === tvHost && favorites.some((item) => "inputId" in item),
-  );
-  const byInputId = new Map<string, HdmiInput>();
-  for (const input of inputs ?? []) {
-    if (!byInputId.has(input.inputId)) byInputId.set(input.inputId, input);
-  }
-  return byInputId;
-}
-
 interface TileTarget {
   appId: string;
   params?: HdmiInput["params"];
@@ -182,12 +171,26 @@ interface TileTarget {
   input?: HdmiInput;
 }
 
-function launchTarget(app: Shortcut, inputs: ReadonlyMap<string, HdmiInput>): TileTarget {
-  if ("appId" in app) return app;
-  const input = inputs.get(app.inputId);
-  if (!input) return { appId: "", unavailable: "HDMI input unavailable" };
-  if (input.connected === false) return { appId: input.id, unavailable: "HDMI input disconnected" };
-  return { appId: input.id, params: input.params, input };
+interface LaunchTargetsInput {
+  adapter: TvAdapter;
+  favorites: readonly Shortcut[];
+}
+
+function useLaunchTargets(input: LaunchTargetsInput) {
+  const { adapter, favorites } = input;
+  const homeTargetFor = HdmiDiscovery.useHomeTargets(
+    adapter === tvHost && favorites.some((item) => "inputId" in item),
+  );
+  return (shortcut: Shortcut) =>
+    "appId" in shortcut ? shortcut : inputLaunchTarget(homeTargetFor(shortcut.inputId));
+}
+
+function inputLaunchTarget(target: HomeInputTarget): TileTarget {
+  if (target.status === "unavailable") return { appId: "", unavailable: "HDMI input unavailable" };
+  const { input: hdmi } = target;
+  if (target.status === "disconnected")
+    return { appId: hdmi.id, unavailable: "HDMI input disconnected" };
+  return { appId: hdmi.id, params: hdmi.params, input: hdmi };
 }
 
 interface AppTileProps {
@@ -227,8 +230,7 @@ function AppTile(props: AppTileProps) {
           target.unavailable
             ? undefined
             : () => {
-                if (target.input && HdmiDiscovery.findFreshInput(target.input) !== target.input)
-                  return;
+                if (target.input && !HdmiDiscovery.canOpenHomeTarget(target.input)) return;
                 start(target.params);
               }
         }

@@ -1,5 +1,5 @@
 import "../../testing/dom";
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
 import { act } from "react";
@@ -9,6 +9,11 @@ interface RenderOptions {
   editor?: boolean;
   inputs?: boolean;
   apps?: boolean;
+}
+
+interface SnapshotActivation {
+  inputs: object[];
+  button: HTMLButtonElement;
 }
 
 test("Inputs pins a console into Home order and Home opens it using current discovery", async () => {
@@ -32,6 +37,31 @@ test("Inputs pins a console into Home order and Home opens it using current disc
     const reply = watches.at(-1);
     if (!reply) throw new Error("No native subscription");
     reply(JSON.stringify({ returnValue: true, subscribed: true, inputs }));
+  }
+
+  async function publishBeforeClick(activation: SnapshotActivation) {
+    const { inputs, button } = activation;
+    await act(async () => {
+      const schedule = globalThis.setImmediate;
+      const clicked = Promise.withResolvers<void>();
+      const timer = spyOn(globalThis, "setImmediate").mockImplementationOnce(
+        new Proxy(schedule, {
+          apply(target, _receiver, args: [() => void]) {
+            return target(() => {
+              args[0]();
+              button.click();
+              clicked.resolve();
+            });
+          },
+        }),
+      );
+      try {
+        publish(inputs);
+      } finally {
+        timer.mockRestore();
+      }
+      await clicked.promise;
+    });
   }
 
   Object.assign(browser, {
@@ -102,9 +132,33 @@ test("Inputs pins a console into Home order and Home opens it using current disc
     await click("#add-apps");
     expect(root.querySelector('[aria-label="Pin Console"]')).toBeNull();
     await render({ editor: false, inputs: true, apps: false });
-    await act(async () => Bun.sleep(10));
-    await click('[aria-label="Pin Console"]');
+    const previous = { ...consoleInput, label: "Previous console" };
+    await act(async () => publish([previous]));
+    const pin = root.querySelector<HTMLButtonElement>('[aria-label="Pin Previous console"]');
+    if (!pin) throw new Error("Missing pin button for the previous snapshot");
+    pin.focus();
+    await publishBeforeClick({ inputs: [consoleInput, previous], button: pin });
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Rename Console");
+    expect(JSON.parse(browser.localStorage.getItem(key) ?? "null")).toMatchObject({
+      favorites: [
+        { name: "My Moonlight", appId: "com.limelight.webos" },
+        { name: "Console", inputId: "HDMI_1" },
+      ],
+    });
+    const input = [...root.querySelectorAll<HTMLButtonElement>("button")].find((button) =>
+      button.textContent?.startsWith("Console"),
+    );
+    if (!input) throw new Error("Missing Console input button");
+    await publishBeforeClick({
+      inputs: [
+        { ...consoleInput, id: "com.webos.app.hdmi.update", params: { value: "44" } },
+        consoleInput,
+      ],
+      button: input,
+    });
+    expect(launches.splice(0)).toEqual([
+      { id: "com.webos.app.hdmi.update", params: { value: "44" } },
+    ]);
     await click('[aria-label="Rename Console"]');
     const draft = root.querySelector<HTMLInputElement>('[aria-label="Display name"]');
     if (!draft) throw new Error("Missing HDMI rename field");
@@ -167,18 +221,22 @@ test("Inputs pins a console into Home order and Home opens it using current disc
       await Bun.sleep(10);
     });
     expect(root.textContent).toContain("HDMI input unavailable");
-    await act(async () => {
-      publish([
-        {
-          ...consoleInput,
-          id: "com.webos.app.hdmi.new",
-          label: "New device",
-          params: { id: "uniqueId", value: "52" },
-        },
-        consoleInput,
-      ]);
-      await Bun.sleep(10);
-    });
+    await act(async () => publish([consoleInput]));
+    expect(currentTile.getAttribute("aria-disabled")).toBe("false");
+    await act(async () => publish([{ ...consoleInput, connected: false }, consoleInput]));
+    expect(root.textContent).toContain("HDMI input disconnected");
+    await click('[aria-label="Open Game console"]');
+    expect(launches).toEqual([]);
+
+    const replacement = {
+      inputId: consoleInput.inputId,
+      id: "com.webos.app.hdmi.new",
+      label: "New device",
+      params: { id: "uniqueId", value: "52" },
+    };
+    await act(async () => publish([consoleInput]));
+    await publishBeforeClick({ inputs: [replacement, consoleInput], button: currentTile });
+    expect(launches).toEqual([]);
     await click('[aria-label="Open Game console"]');
     expect(launches).toEqual([
       { id: "com.webos.app.hdmi.new", params: { id: "uniqueId", value: "52" } },
