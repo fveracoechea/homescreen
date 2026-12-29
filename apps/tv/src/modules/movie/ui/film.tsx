@@ -1,8 +1,7 @@
 import { tv } from "tailwind-variants";
-import { Match } from "effect";
 import { useQuery } from "@tanstack/react-query";
-import { useDeferredValue, useTransition } from "react";
-import { NetworkFailure } from "../../../components/network-failure/network-failure";
+import { useDeferredValue } from "react";
+import { DetailRecovery } from "../../../components/detail-recovery/detail-recovery";
 import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
 import type { DetailPreview } from "../../../lib/detail-preview";
 import { DetailFacts } from "../../../components/detail-intro/detail-facts";
@@ -32,39 +31,17 @@ interface FilmProps {
 export function Film(props: FilmProps) {
   const { id, preview } = props;
   const result = useQuery(queryOptions.detail({ id }));
-  const [retrying, startRetry] = useTransition();
   const deferred = useDeferredValue(preview ? result.data : undefined);
   const details = preview && !result.errorUpdatedAt ? deferred : result.data;
-  const failureTitle = "Unable to load movie details";
-  if (result.isError || (result.isPending && retrying))
-    return (
-      <Page>
-        <NetworkFailure
-          title={
-            result.isError
-              ? Match.value(result.error).pipe(
-                  Match.tag(
-                    "MediaApi.InvalidMediaId",
-                    "MediaNotFound",
-                    "MediaUnavailable",
-                    () => failureTitle,
-                  ),
-                  Match.exhaustive,
-                )
-              : failureTitle
-          }
-          navId="retry-movie-details"
-          pending={retrying}
-          onRetry={() => {
-            startRetry(async () => {
-              await result.refetch({ cancelRefetch: false });
-            });
-          }}
-        />
-      </Page>
-    );
-  if (!details) return <FilmSkeleton preview={preview} />;
-  return <FilmContent details={details} />;
+  return (
+    <DetailRecovery
+      result={result}
+      failureTitle="Unable to load movie details"
+      navId="retry-movie-details"
+    >
+      {details ? <FilmContent details={details} /> : <FilmSkeleton preview={preview} />}
+    </DetailRecovery>
+  );
 }
 
 function FilmSkeleton(props: Pick<FilmProps, "preview">) {

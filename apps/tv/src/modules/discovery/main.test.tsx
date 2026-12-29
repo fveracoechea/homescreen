@@ -469,7 +469,7 @@ test("a failed rail refresh leaves recommendations visible and retries only that
   }
 });
 
-test("live detail pending and error recovery remains remote reachable and retries the movie", async () => {
+test("Movie Retry stays focused through another failure and hands focus to Back on success", async () => {
   const pending = Promise.withResolvers<Response>();
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(() => pending.promise, { preconnect: globalThis.fetch.preconnect }),
@@ -482,44 +482,41 @@ test("live detail pending and error recovery remains remote reachable and retrie
     pending.resolve(new Response("Unavailable", { status: 503 }));
     await flush();
     expect(fixture.root.textContent).toContain("Unable to load movie details");
-    expect(
-      fixture.root.querySelector('[data-nav-id="retry-movie-details"]')?.textContent,
-    ).toContain("Try again");
+    const button = fixture.root.querySelector<HTMLButtonElement>(
+      '[data-nav-id="retry-movie-details"]',
+    );
+    expect(button?.textContent).toContain("Try again");
     fixture.root.querySelector<HTMLElement>(":focus")?.blur();
     fixture.browser.document.dispatchEvent(
       new fixture.browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
     );
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-movie-details");
+    expect(document.activeElement).toBe(button);
     fixture.browser.document.dispatchEvent(
       new fixture.browser.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
     );
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-movie-details");
+    expect(document.activeElement).toBe(button);
     expect(fixture.root.querySelector('[data-nav-id="back-to-films"]') === null).toBe(true);
-    const retry = Promise.withResolvers<void>();
-    const respond = stubFilm();
-    let attempts = 0;
-    wire.mockImplementation(
-      Object.assign(
-        async (input: RequestInfo | URL, init?: RequestInit) => {
-          attempts++;
-          await retry.promise;
-          return respond(input, init);
-        },
-        { preconnect: respond.preconnect },
-      ),
-    );
-    await act(async () =>
-      fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-movie-details"]')?.click(),
-    );
+    expect(wire).toHaveBeenCalledTimes(1);
+    const retry = Promise.withResolvers<Response>();
+    wire.mockReturnValue(retry.promise);
+    await act(async () => button?.click());
     await flush();
-    expect(document.activeElement?.textContent).toContain("Retrying");
-    expect(document.activeElement?.getAttribute("aria-disabled")).toBe("true");
-    await act(async () =>
-      fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-movie-details"]')?.click(),
-    );
-    expect(attempts).toBe(1);
-    retry.resolve();
+    expect(document.activeElement).toBe(button);
+    expect(button?.textContent).toContain("Retrying");
+    expect(button?.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => button?.click());
+    expect(wire).toHaveBeenCalledTimes(2);
+    retry.resolve(new Response("Unavailable", { status: 503 }));
     await flush();
+    expect(fixture.root.textContent).toContain("Unable to load movie details");
+    expect(document.activeElement).toBe(button);
+    expect(button?.textContent).toContain("Try again");
+    expect(button?.getAttribute("aria-disabled")).toBe("false");
+
+    wire.mockImplementation(stubFilm());
+    await act(async () => button?.click());
+    await flush();
+    expect(wire).toHaveBeenCalledTimes(3);
     expect(fixture.root.querySelector("#film-title")?.textContent).toBe(movie.title);
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("detail-back");
     expect(fixture.root.textContent).not.toContain("Unable to load movie details");

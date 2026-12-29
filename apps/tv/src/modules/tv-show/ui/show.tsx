@@ -1,8 +1,7 @@
 import { tv } from "tailwind-variants";
-import { Match } from "effect";
 import { useQuery } from "@tanstack/react-query";
-import { useDeferredValue, useTransition } from "react";
-import { NetworkFailure } from "../../../components/network-failure/network-failure";
+import { useDeferredValue } from "react";
+import { DetailRecovery } from "../../../components/detail-recovery/detail-recovery";
 import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
 import type { DetailPreview } from "../../../lib/detail-preview";
 import { DetailFacts } from "../../../components/detail-intro/detail-facts";
@@ -33,39 +32,17 @@ interface ShowProps {
 export function Show(props: ShowProps) {
   const { id, preview } = props;
   const result = useQuery(queryOptions.detail({ id }));
-  const [retrying, startRetry] = useTransition();
   const deferred = useDeferredValue(preview ? result.data : undefined);
   const details = preview && !result.errorUpdatedAt ? deferred : result.data;
-  const failureTitle = "Unable to load TV details";
-  if (result.isError || (result.isPending && retrying))
-    return (
-      <Page>
-        <NetworkFailure
-          title={
-            result.isError
-              ? Match.value(result.error).pipe(
-                  Match.tag(
-                    "MediaApi.InvalidMediaId",
-                    "MediaNotFound",
-                    "MediaUnavailable",
-                    () => failureTitle,
-                  ),
-                  Match.exhaustive,
-                )
-              : failureTitle
-          }
-          navId="retry-tv-details"
-          pending={retrying}
-          onRetry={() => {
-            startRetry(async () => {
-              await result.refetch({ cancelRefetch: false });
-            });
-          }}
-        />
-      </Page>
-    );
-  if (!details) return <ShowSkeleton preview={preview} />;
-  return <ShowContent details={details} />;
+  return (
+    <DetailRecovery
+      result={result}
+      failureTitle="Unable to load TV details"
+      navId="retry-tv-details"
+    >
+      {details ? <ShowContent details={details} /> : <ShowSkeleton preview={preview} />}
+    </DetailRecovery>
+  );
 }
 
 function ShowSkeleton(props: Pick<ShowProps, "preview">) {
