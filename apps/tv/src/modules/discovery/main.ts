@@ -7,6 +7,4 @@ export type { DiscoveryItem, DiscoveryQuery } from "./query-options/main";
 
 export type { CategorySearch, HomeCategories } from "./categories/main";
 
-export type { ExploreIntent } from "./explore-search";
-
 export const Discovery = { UI, categories, exploreSearch, queryOptions };

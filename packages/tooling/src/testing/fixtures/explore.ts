@@ -125,7 +125,10 @@ async function checkDetailBack(input: CheckDetailBackInput) {
     features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
   });
   const last = `${tiles}[71]`;
-  await view.evaluate(`${last}.focus()`);
+  await view.evaluate(`(() => {
+    ${last}.focus();
+    scrollBy({ top: -48, behavior: 'instant' });
+  })()`);
   const top = await view.evaluate("scrollY");
   expect(top).toBeGreaterThan(0);
   const route = await view.evaluate("location.search");
@@ -136,6 +139,14 @@ async function checkDetailBack(input: CheckDetailBackInput) {
   await waitFor(view, `${last}===document.activeElement && ${tiles}.length===72`);
   expect(await view.evaluate("scrollY")).toBe(top);
   expect(await view.evaluate("location.search")).toBe(route);
+  if (detail === "#show-title") {
+    await view.evaluate("history.forward()");
+    await waitFor(view, `document.querySelector('${detail}')`);
+    await view.evaluate("history.back()");
+    await waitFor(view, `${last}===document.activeElement && ${tiles}.length===72`);
+    expect(await view.evaluate("scrollY")).toBe(top);
+    expect(await view.evaluate("location.search")).toBe(route);
+  }
 }
 
 async function expireExploreResults(view: Bun.WebView) {
@@ -378,14 +389,15 @@ async function checkFilters(view: Bun.WebView) {
 const exploreRoute = "new URL(location.href).searchParams.get('route')";
 const titleSearch = "document.querySelector('[data-nav-id=title-search]')";
 
-interface ExploreEntry {
+interface CheckExploreEntryInput {
+  view: Bun.WebView;
   route: string;
   count: number;
   sort: "popularity" | "newest";
 }
 
-async function checkExploreEntry(view: Bun.WebView, entry: ExploreEntry) {
-  const { route, count, sort } = entry;
+async function checkExploreEntry(input: CheckExploreEntryInput) {
+  const { view, route, count, sort } = input;
   await waitFor(
     view,
     `${exploreRoute}===${JSON.stringify(route)} && ${tiles}.length===${count} &&
@@ -603,7 +615,7 @@ export const scenarios = [
         async run(view) {
           await waitFor(view, `${tiles}.length===72`);
           const first = Schema.decodeUnknownSync(Schema.String)(await view.evaluate(exploreRoute));
-          await checkExploreEntry(view, { route: first, count: 72, sort: "popularity" });
+          await checkExploreEntry({ view, route: first, count: 72, sort: "popularity" });
           const second = "/explore?kind=tv&genre=18&sort=newest&query=old&page=2";
           await view.evaluate(`(() => {
             const link = document.createElement('a');
@@ -614,16 +626,16 @@ export const scenarios = [
             link.click();
             link.remove();
           })()`);
-          await checkExploreEntry(view, { route: second, count: 48, sort: "newest" });
+          await checkExploreEntry({ view, route: second, count: 48, sort: "newest" });
           await view.click("[data-nav-id=title-search]");
           await view.press("End");
           await view.type("er");
           await view.evaluate("history.back()");
-          await checkExploreEntry(view, { route: first, count: 72, sort: "popularity" });
+          await checkExploreEntry({ view, route: first, count: 72, sort: "popularity" });
           await view.evaluate("history.forward()");
-          await checkExploreEntry(view, { route: second, count: 48, sort: "newest" });
+          await checkExploreEntry({ view, route: second, count: 48, sort: "newest" });
           await view.evaluate("history.back()");
-          await checkExploreEntry(view, { route: first, count: 72, sort: "popularity" });
+          await checkExploreEntry({ view, route: first, count: 72, sort: "popularity" });
           await view.click("[data-nav-id=settings]");
           await waitFor(view, "document.querySelector('[data-nav-id=settings][aria-current]')");
           const link = "document.querySelector('[data-nav-id=explore]')";
@@ -632,14 +644,25 @@ export const scenarios = [
             revisit,
           );
           await view.press("ArrowLeft");
-          await checkExploreEntry(view, { route: revisit, count: 24, sort: "popularity" });
+          await checkExploreEntry({ view, route: revisit, count: 24, sort: "popularity" });
           expect(await view.evaluate("scrollY")).toBe(0);
           await view.click("#sort-tab-rating");
           await view.click("[data-nav-id=title-search]");
-          await view.press("End");
-          await view.type("er");
-          await view.click("[data-nav-id=overview]");
-          await waitFor(view, "document.querySelector('[data-nav-id=overview][aria-current]')");
+          expect(
+            await view.evaluate(`(() => {
+              const field = ${titleSearch};
+              field.setSelectionRange(field.value.length, field.value.length);
+              document.execCommand('insertText', false, 'er');
+              document.querySelector('[data-nav-id=genre-18]').focus();
+              const draft = field.value;
+              const committed = new URL(${exploreRoute}, location.origin).searchParams.get('query');
+              const settings = document.querySelector('[data-nav-id=settings]');
+              settings.focus();
+              settings.click();
+              return { draft, committed };
+            })()`),
+          ).toEqual({ draft: "older", committed: "old" });
+          await waitFor(view, "document.querySelector('[data-nav-id=settings][aria-current]')");
           await view.click("[data-nav-id=explore]");
           await waitFor(view, `${titleSearch}?.value==='older'`);
           await waitFor(

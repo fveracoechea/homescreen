@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { Favorites, Picker } from "./favorites";
 import { PinnedApps, type InventoryState } from "../pinned-apps/main";
-import type { Favorite } from "../schemas";
+import type { Favorite, ShortcutInput } from "../schemas";
 
 const key = "homescreen.launcher.favorites";
 
@@ -192,15 +192,15 @@ test("a full picker preserves existing shortcuts and can pin after space is free
       expect(root.querySelector('[role="alert"]')?.textContent).toBe(
         "You can pin at most 32 apps.",
       );
-      expect(PinnedApps.preferences.read(browser.localStorage)?.favorites).toEqual(favorites);
+      expect(PinnedApps.preferences.read(browser.localStorage)?.favorites).toEqual<
+        readonly ShortcutInput[]
+      >(favorites);
       await click(root, "Unpin Saved 0");
       await click(root, "Pin Netflix");
       expect(root.querySelector('[role="alert"]')).toBeNull();
-      expect(PinnedApps.preferences.read(browser.localStorage)?.favorites).toEqual([
-        legacy,
-        ...favorites.slice(2),
-        { name: "Netflix", appId: "netflix" },
-      ]);
+      expect(PinnedApps.preferences.read(browser.localStorage)?.favorites).toEqual<
+        readonly ShortcutInput[]
+      >([legacy, ...favorites.slice(2), { name: "Netflix", appId: "netflix" }]);
     },
   });
 });
@@ -223,9 +223,9 @@ test("reordering does not wrap, disables edges, preserves identity and focuses e
       await click(root, "Move Beta later");
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Move Beta earlier");
       expect(names(root, "Pinned apps")).toEqual(["Alpha", "Gamma", "Beta"]);
-      expect(PinnedApps.preferences.read(browser.localStorage)?.favorites).toEqual(
-        ["Alpha", "Gamma", "Beta"].map((name) => ({ name, appId: name })),
-      );
+      expect(PinnedApps.preferences.read(browser.localStorage)?.favorites).toEqual<
+        readonly ShortcutInput[]
+      >(["Alpha", "Gamma", "Beta"].map((name) => ({ name, appId: name })));
       await remount();
       expect(names(root, "Pinned apps")).toEqual(["Alpha", "Gamma", "Beta"]);
     },
@@ -344,9 +344,9 @@ test("legacy pins preserve configured names/IDs/order and render text safely", a
         ),
       );
       await click(root, "Pin YouTube");
-      expect(PinnedApps.preferences.read(browser.localStorage)?.favorites.slice(0, 2)).toEqual(
-        favorites,
-      );
+      expect(PinnedApps.preferences.read(browser.localStorage)?.favorites.slice(0, 2)).toEqual<
+        readonly ShortcutInput[]
+      >(favorites);
     },
   });
 });

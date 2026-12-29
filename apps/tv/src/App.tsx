@@ -1,12 +1,10 @@
 import {
   Outlet,
-  useRouteContext,
   useRouter,
   useRouterState,
   useSearch,
   type RouterState,
 } from "@tanstack/react-router";
-import type { ParsedHistoryState } from "@tanstack/history";
 import {
   useEffect,
   useLayoutEffect,
@@ -39,16 +37,12 @@ const screenTabs = "screen-tabs";
 const detailBack = "detail-back";
 const homeEntryFocus = { row: Launcher.appTileRow };
 
-interface TraversalContext {
-  readonly isHistoryTraversal: (state: ParsedHistoryState) => boolean;
-}
-
-function selectTraversal(context: TraversalContext) {
-  return context.isHistoryTraversal;
-}
-
 function selectCommittedLocation(state: RouterState) {
   return state.resolvedLocation ?? state.location;
+}
+
+function selectCommittedPath(state: RouterState) {
+  return selectCommittedLocation(state).pathname;
 }
 
 function selectActiveTabHref(state: RouterState) {
@@ -244,24 +238,7 @@ export function App() {
     },
     [router],
   );
-  const isHistoryTraversal = useRouteContext({
-    from: "__root__",
-    select: selectTraversal,
-  });
-
-  function selectShellRoute(state: RouterState) {
-    const committed = selectCommittedLocation(state);
-    return {
-      path: committed.pathname,
-      entryKey: committed.state.__TSR_key,
-      historyTraversal: isHistoryTraversal(committed.state),
-    };
-  }
-
-  const { path, entryKey, historyTraversal } = useRouterState({
-    select: selectShellRoute,
-    structuralSharing: true,
-  });
+  const path = useRouterState({ select: selectCommittedPath });
   const mediaDetails = isDetailPath(path);
   const home = path === "/";
   const settings = Navigation.settings.destination(path);
@@ -283,12 +260,8 @@ export function App() {
   );
 
   return (
-    <Navigation.UI.Scope
-      path={path}
-      entryKey={entryKey}
-      history={router.history}
+    <Navigation.UI.RoutedScope
       entryFocus={entryFocus}
-      historyTraversal={historyTraversal}
       focusReset={home ? homeRelaunches : undefined}
       className={gradient ? "screen-gradient" : ""}
     >
@@ -316,6 +289,6 @@ export function App() {
           <Navigation.UI.BackToTop />
         </footer>
       </Page>
-    </Navigation.UI.Scope>
+    </Navigation.UI.RoutedScope>
   );
 }

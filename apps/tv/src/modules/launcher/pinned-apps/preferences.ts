@@ -55,7 +55,7 @@ const Version3 = Schema.Struct({
 const Version4 = Schema.Struct({ version: Schema.Literal(4), ...StoredFields });
 const StoredPreferences = Schema.fromJsonString(
   Schema.Union([Version1, Version2, Version3, Version4]).pipe(
-    Schema.decodeTo(Current, {
+    Schema.decodeTo(Schema.toType(Current), {
       decode: SchemaGetter.transform((value) => ({
         favorites: value.favorites,
         customApps:

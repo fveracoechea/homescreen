@@ -1,8 +1,9 @@
-import { useLocation, useRouter, type ParsedLocation } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useLayoutEffect, useRef } from "react";
 import type { ExploreFilters } from "@homescreen/contracts/media/main";
 import { RetryButton } from "../../../components/network-failure/retry-button";
 import { TileSkeleton } from "../../../components/carousel/carousel";
+import { Navigation } from "../../navigation/main";
 import { useExploreTitles } from "./explore-pagination";
 import type { DiscoveryItem } from "../query-options/main";
 import { PosterCard } from "./live-rail";
@@ -90,10 +91,6 @@ function PlaceholderTiles(props: PlaceholderTilesProps) {
   ));
 }
 
-function selectHistoryKey(location: ParsedLocation) {
-  return location.state.__TSR_key;
-}
-
 interface GridNavigation {
   shown: ReturnType<typeof useExploreTitles>["shown"];
   append: (() => void) | undefined;
@@ -169,7 +166,6 @@ export function Results(props: ResultsProps) {
   const { pages, itemCount } = shown;
   const append = titles.status === "ready" && titles.hasMore ? onRequestPage : undefined;
   const grid = useGridNavigation({ shown, append });
-  const entryKey = useLocation({ select: selectHistoryKey });
 
   function focusAfterRetry() {
     return (
@@ -190,9 +186,9 @@ export function Results(props: ResultsProps) {
       aria-labelledby={`kind-tab-${filters.kind} sort-tab-${filters.sort}`}
       className="relative"
     >
-      <ol
+      <Navigation.UI.ReturnList
         ref={grid}
-        data-nav-return-entry={stale ? undefined : entryKey}
+        ready={!stale}
         aria-busy={loadingTiles > 0 && itemCount === 0}
         className={`tile-collection grid grid-cols-6 items-start gap-x-6 gap-y-10${stale ? " opacity-70" : ""}`}
       >
@@ -213,7 +209,7 @@ export function Results(props: ResultsProps) {
             <PlaceholderTiles count={titles.reserved - 1} className="invisible" />
           </>
         ) : null}
-      </ol>
+      </Navigation.UI.ReturnList>
       {!retryInGrid && recovery}
       <ResultsStatus stale={stale} status={titles.status} itemCount={itemCount} />
     </div>

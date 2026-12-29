@@ -21,7 +21,8 @@ interface EntryFocusRow {
 export type EntryFocus = string | EntryFocusRow;
 
 const controlSelector = "[data-nav-id][data-nav-row]";
-const returnRegion = "[data-nav-return-entry]";
+export const returnEntryAttribute = "data-nav-return-entry";
+const returnRegion = `[${returnEntryAttribute}]`;
 const restoreInterruptions = [
   "keydown",
   "pointerdown",
@@ -330,6 +331,7 @@ export function ownFocus(root: HTMLElement) {
   const view = doc.defaultView;
   if (!view) throw new Error("Navigation requires a document window");
   const memory = new Map<string, Memory>();
+  const routeReturns = new Map<string, RouteReturn>();
   let path: string | undefined;
   let entryKey: string | undefined;
   let lastContent: HTMLElement | undefined;
@@ -337,14 +339,13 @@ export function ownFocus(root: HTMLElement) {
   let pointer = false;
   let focusedControl: HTMLElement | undefined;
   let slideTarget: HTMLElement | undefined;
-  let routeReturn: RouteReturn | undefined;
   let pendingRestore: RouteReturn | { id: string } | undefined;
   let exactTarget: HTMLElement | undefined;
   const contentObserver = new view.MutationObserver(restorePending);
   contentObserver.observe(root, {
     childList: true,
     subtree: true,
-    attributeFilter: ["data-nav-return-entry"],
+    attributeFilter: [returnEntryAttribute],
   });
   let observedSection: HTMLElement | null = null;
   const observer =
@@ -368,9 +369,9 @@ export function ownFocus(root: HTMLElement) {
     if (!view || !entryKey || browserOwnsClick(event) || !(event.target instanceof view.Element))
       return;
     const link = event.target.closest<HTMLAnchorElement>(`a[href]${controlSelector}`);
-    if (link?.closest<HTMLElement>(returnRegion)?.dataset.navReturnEntry !== entryKey) return;
+    if (link?.closest(returnRegion)?.getAttribute(returnEntryAttribute) !== entryKey) return;
     const id = link?.dataset.navId;
-    if (id) routeReturn = { entryKey, id, top: view.scrollY };
+    if (id) routeReturns.set(entryKey, { entryKey, id, top: view.scrollY });
   }
 
   function restorePending() {
@@ -382,7 +383,7 @@ export function ownFocus(root: HTMLElement) {
       (node) =>
         node.dataset.navId === saved.id &&
         (!exact ||
-          node.closest<HTMLElement>(returnRegion)?.dataset.navReturnEntry === saved.entryKey) &&
+          node.closest(returnRegion)?.getAttribute(returnEntryAttribute) === saved.entryKey) &&
         eligible({ node, root }),
     );
     if (!target) return false;
@@ -515,9 +516,9 @@ export function ownFocus(root: HTMLElement) {
   }
 
   function restoreReturn(targets: readonly Control[]) {
-    if (!routeReturn || routeReturn.entryKey !== entryKey) return false;
-    pendingRestore = routeReturn;
-    routeReturn = undefined;
+    const saved = entryKey === undefined ? undefined : routeReturns.get(entryKey);
+    if (!saved) return false;
+    pendingRestore = saved;
     if (!restorePending())
       fallback({ targets, memory: undefined })?.node.focus({ preventScroll: true });
     return true;
@@ -550,7 +551,7 @@ export function ownFocus(root: HTMLElement) {
     entryKey = input.entryKey;
     historyReturn = false;
     cancelRestore();
-    routeReturn = undefined;
+    routeReturns.clear();
     exactTarget = undefined;
     pointer = false;
     memory.clear();

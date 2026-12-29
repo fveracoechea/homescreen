@@ -5,7 +5,7 @@ type Inputs = readonly HdmiInput[];
 
 interface InputSnapshot {
   rows: Inputs;
-  byId: ReadonlyMap<string, HdmiInput>;
+  byId: ReadonlyMap<HdmiInput["inputId"], HdmiInput>;
 }
 
 export type DiscoveryState = Data.TaggedEnum<{
@@ -34,7 +34,7 @@ export function freshInputs(state: DiscoveryState) {
 }
 
 function canonicalInputs(inputs: Inputs): InputSnapshot {
-  const byId = new Map<string, HdmiInput>();
+  const byId = new Map<HdmiInput["inputId"], HdmiInput>();
   for (const input of inputs) {
     if (!byId.has(input.inputId)) byId.set(input.inputId, input);
   }

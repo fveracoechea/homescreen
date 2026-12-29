@@ -8,7 +8,7 @@ import { tvHost } from "../../../runtime";
 import { Checks, useAppChecks } from "./checks";
 import { scopeFor, type TvAdapter } from "../query-options/main";
 import { useLaunch } from "./use-launch";
-import { shortcutId, type Shortcut } from "../schemas";
+import { shortcutId, type Favorite, type HdmiFavorite, type Shortcut } from "../schemas";
 import { HdmiDiscovery, type HomeInputTarget } from "../../hdmi-discovery/main";
 import type { HdmiInput } from "../../tv-host/main";
 import { AppLogo } from "./app-logo";
@@ -84,9 +84,11 @@ function EmptyApps(props: EmptyAppsProps) {
   return <p>{emptyRow(hasHiddenApps, noLaunchableApps)}</p>;
 }
 
+type LauncherTile = Favorite | HdmiFavorite;
+
 function useAppAvailability(
   adapter: TvAdapter,
-  apps: readonly Shortcut[],
+  apps: readonly LauncherTile[],
   installedIds: ReadonlySet<string> | undefined,
 ) {
   const checks = useAppChecks(
@@ -181,7 +183,7 @@ function useLaunchTargets(input: LaunchTargetsInput) {
   const homeTargetFor = HdmiDiscovery.useHomeTargets(
     adapter === tvHost && favorites.some((item) => "inputId" in item),
   );
-  return (shortcut: Shortcut) =>
+  return (shortcut: LauncherTile) =>
     "appId" in shortcut ? shortcut : inputLaunchTarget(homeTargetFor(shortcut.inputId));
 }
 

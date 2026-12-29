@@ -1,6 +1,6 @@
-import { Effect, Stream } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import { TvHostError } from "./errors";
-import type { HdmiInput } from "./inputs";
+import { inputSchema } from "./inputs";
 import type { TvHostShape } from "./main";
 import type { LaunchTarget } from "./native";
 
@@ -24,7 +24,7 @@ export function demoOperations(mixed: boolean) {
     permitted: true,
     isSelectedHome: false,
   });
-  const demoInputs: readonly HdmiInput[] = [
+  const demoInputs = Schema.decodeSync(Schema.Array(inputSchema))([
     {
       inputId: "HDMI_1",
       id: "com.webos.app.hdmi1",
@@ -41,7 +41,7 @@ export function demoOperations(mixed: boolean) {
       connected: true,
       params: {},
     },
-  ];
+  ]);
   const inputs = Stream.make(demoInputs);
   const openInputPicker = Effect.void;
   return {

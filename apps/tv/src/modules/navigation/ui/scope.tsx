@@ -1,5 +1,12 @@
-import type { RouterHistory } from "@tanstack/history";
+import type { ParsedHistoryState, RouterHistory } from "@tanstack/history";
+import {
+  useRouteContext,
+  useRouter,
+  useRouterState,
+  type RouterState,
+} from "@tanstack/react-router";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { entryKey } from "../history";
 import { ownFocus, type EntryFocus } from "./focus";
 
 interface ScopeProps {
@@ -47,4 +54,30 @@ export function Scope(props: ScopeProps) {
       {children}
     </div>
   );
+}
+
+type RoutedScopeProps = Omit<ScopeProps, "path" | "entryKey" | "history" | "historyTraversal">;
+
+interface TraversalContext {
+  isHistoryTraversal(this: void, state: ParsedHistoryState): boolean;
+}
+
+function selectTraversal(context: TraversalContext) {
+  return context.isHistoryTraversal;
+}
+
+export function RoutedScope(props: RoutedScopeProps) {
+  const { history } = useRouter();
+  const isHistoryTraversal = useRouteContext({ from: "__root__", select: selectTraversal });
+  function selectCommittedEntry(state: RouterState) {
+    const location = state.resolvedLocation ?? state.location;
+    return {
+      path: location.pathname,
+      entryKey: entryKey(location.state),
+      historyTraversal: isHistoryTraversal(location.state),
+    };
+  }
+
+  const entry = useRouterState({ select: selectCommittedEntry, structuralSharing: true });
+  return <Scope {...props} {...entry} history={history} />;
 }
