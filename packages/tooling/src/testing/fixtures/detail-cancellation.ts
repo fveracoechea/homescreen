@@ -136,7 +136,13 @@ async function waitFor(input: WaitForInput) {
   throw new Error(`Timed out waiting for ${expression}`);
 }
 
-async function passRecoveryInterval(view: Bun.WebView) {
+interface PassRecoveryIntervalInput {
+  view: Bun.WebView;
+  clock?: "resume" | "pause";
+}
+
+async function passRecoveryInterval(input: PassRecoveryIntervalInput) {
+  const { view, clock = "resume" } = input;
   const expired = Promise.withResolvers<void>();
   const onExpiry = () => expired.resolve();
   view.addEventListener("Emulation.virtualTimeBudgetExpired", onExpiry);
@@ -148,7 +154,7 @@ async function passRecoveryInterval(view: Bun.WebView) {
     await expired.promise;
   } finally {
     view.removeEventListener("Emulation.virtualTimeBudgetExpired", onExpiry);
-    await view.cdp("Emulation.setVirtualTimePolicy", { policy: "advance" });
+    if (clock === "resume") await view.cdp("Emulation.setVirtualTimePolicy", { policy: "advance" });
   }
 }
 
@@ -211,7 +217,7 @@ async function assertLeaving(input: DetailCheckInput<"leave" | "shared">) {
 
   const disconnected = await Promise.race([upstream.disconnected, Bun.sleep(1500)]);
   if (disconnected === undefined) throw new Error("Navigation did not close the upstream body");
-  await passRecoveryInterval(view);
+  await passRecoveryInterval({ view });
   expect(upstream.events).toEqual({ starts: 1, disconnects: 1 });
   expect(await view.evaluate("window.detailErrorProbe.seen")).toBe(false);
   await view.evaluate("history.back()");
@@ -220,24 +226,43 @@ async function assertLeaving(input: DetailCheckInput<"leave" | "shared">) {
   return { disconnectMs: disconnected - leaving };
 }
 
+async function returnToDetailViaHome(view: Bun.WebView) {
+  await view.evaluate("document.querySelector('[data-nav-id=detail-back]').click()");
+  await waitFor({ view, expression: "document.querySelector('#home-heading')" });
+  await view.evaluate("history.back()");
+}
+
 async function assertFailure(input: DetailCheckInput<Failure>) {
   const { view, title, outcome, upstream } = input;
+  if (title.kind === "movie" && outcome === "not-found") return assertMissingMovie(input);
   const retry = `document.querySelector('[data-nav-id=${title.retry}]')`;
   await waitFor({ view, expression: retry });
   expect(upstream.events.starts).toBe(1);
-  await passRecoveryInterval(view);
+  await passRecoveryInterval({ view });
   if (outcome !== "outage") {
     expect(upstream.events.starts).toBe(1);
-    await view.evaluate("document.querySelector('[data-nav-id=detail-back]').click()");
-    await waitFor({ view, expression: "document.querySelector('#home-heading')" });
-    await view.evaluate("history.back()");
+    await returnToDetailViaHome(view);
     await waitFor({ view, expression: retry });
-    await passRecoveryInterval(view);
+    await passRecoveryInterval({ view });
     expect(upstream.events.starts).toBe(1);
     await view.evaluate(`${retry}.click()`);
   }
   await waitFor({ view, expression: fitsRoute({ title }) });
   expect(upstream.events.starts).toBe(2);
+}
+
+async function assertMissingMovie(input: Omit<DetailCheckInput<Failure>, "outcome">) {
+  const { view, title, upstream } = input;
+  const missing = "document.querySelector('main h1')?.textContent === 'Movie not found'";
+  await waitFor({ view, expression: missing });
+  await passRecoveryInterval({ view, clock: "pause" });
+  expect(upstream.events.starts).toBe(1);
+  await returnToDetailViaHome(view);
+  await waitFor({ view, expression: missing });
+  expect(
+    await view.evaluate(`document.querySelector('[data-nav-id=${title.retry}]') === null`),
+  ).toBe(true);
+  expect(upstream.events.starts).toBe(1);
 }
 
 export const scenarios = titles.flatMap((title) =>

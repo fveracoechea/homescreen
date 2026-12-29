@@ -109,15 +109,31 @@ export async function runCase(input: CaseInput) {
   }
 }
 
-export async function runBrowserSuite(signal?: AbortSignal) {
-  const declarations = await loadScenarios(
+interface RunBrowserSuiteInput {
+  signal?: AbortSignal;
+  scenarioName?: string | undefined;
+}
+
+export async function runBrowserSuite(input: RunBrowserSuiteInput) {
+  const { signal, scenarioName } = input;
+  const registered = await loadScenarios(
     Array.from(new Bun.Glob("packages/tooling/src/testing/fixtures/*.ts").scanSync()).filter(
       (path) => !/\.[^.]+\.ts$/.test(path),
     ),
   );
+  const declarations =
+    scenarioName === undefined
+      ? registered
+      : registered.filter(({ scenario }) => scenario.name === scenarioName);
+  if (scenarioName !== undefined && declarations.length === 0)
+    throw new Error(`Unknown browser scenario: ${JSON.stringify(scenarioName)}`);
+
+  const sources = declarations.map(({ scenario }) => scenario.source);
   const fixtures = selectFixtures(
-    Array.from(new Bun.Glob("apps/tv/src/**/*.browser.tsx").scanSync()),
-    declarations.map(({ scenario }) => scenario.source),
+    scenarioName === undefined
+      ? Array.from(new Bun.Glob("apps/tv/src/**/*.browser.tsx").scanSync())
+      : sources,
+    sources,
   );
   await mkdir("/tmp/opencode", { recursive: true });
   const directory = await mkdtemp("/tmp/opencode/homescreen-browser-");
@@ -125,11 +141,15 @@ export async function runBrowserSuite(signal?: AbortSignal) {
   const desktop = `${directory}/desktop`;
   await buildDesktop(desktop);
   const file = Bun.pathToFileURL(`${desktop}/index.html`).href;
-  const cases: CaseInput[] = [
-    ["overview", ""],
-    ["settings", "?route=%2Fsettings"],
-    ["unknown", "?route=%2Fmissing"],
-  ].map(([name, suffix]) => ({
+  const productRoutes =
+    scenarioName === undefined
+      ? [
+          ["overview", ""],
+          ["settings", "?route=%2Fsettings"],
+          ["unknown", "?route=%2Fmissing"],
+        ]
+      : [];
+  const cases: CaseInput[] = productRoutes.map(([name, suffix]) => ({
     kind: "product",
     url: `${file}${suffix}`,
     directory: `${directory}/${name}`,
@@ -155,11 +175,11 @@ export async function runBrowserSuite(signal?: AbortSignal) {
     await Bun.write(`${output}/index.html`, Bun.file("apps/tv/index.html"));
     await Bun.write(`${output}/styles.css`, Bun.file(`${desktop}/styles.css`));
     await StaticMedia.copy(output);
-    const registered =
+    const entries =
       fixture.kind === "scenario"
         ? declarations.filter(({ scenario }) => scenario.source === fixture.source)
         : [{ module: "", scenario: { name: fixture.kind } }];
-    for (const entry of registered) {
+    for (const entry of entries) {
       cases.push({
         kind: fixture.kind,
         url: Bun.pathToFileURL(`${output}/index.html`).href,
@@ -195,6 +215,11 @@ export async function runBrowserSuite(signal?: AbortSignal) {
 }
 
 if (import.meta.main) {
+  const args = Bun.argv.slice(Bun.argv[2] === "--" ? 3 : 2);
+  const [option, scenarioName] = args;
+  if (args.length !== 0 && (args.length !== 2 || option !== "--scenario" || !scenarioName))
+    throw new Error("Usage: bun run test:browser [-- --scenario <name>]");
+
   const controller = new AbortController();
   const interrupt = () => {
     process.exitCode = 130;
@@ -207,7 +232,7 @@ if (import.meta.main) {
   process.on("SIGINT", interrupt);
   process.on("SIGTERM", terminate);
   try {
-    await runBrowserSuite(controller.signal);
+    await runBrowserSuite({ signal: controller.signal, scenarioName });
   } catch (error) {
     if (!controller.signal.aborted || error !== controller.signal.reason) throw error;
   } finally {

@@ -13,24 +13,24 @@ export const tvHost = TvHost.select({
   allowDemo: Env.mode === "development",
 });
 
-export const runtime = ManagedRuntime.make(
+const managedRuntime = ManagedRuntime.make(
   Layer.mergeAll(MediaApiService.layer, TvHost.layerFor(tvHost)),
 );
 
-type QueryServices = ManagedRuntime.ManagedRuntime.Services<typeof runtime>;
+type QueryServices = ManagedRuntime.ManagedRuntime.Services<typeof managedRuntime>;
 
-export function runQueryEffect<A, Yielded extends Effect.Effect<unknown, unknown, QueryServices>>(
-  signal: AbortSignal,
-  read: () => Generator<Yielded, A, never>,
-  prepare?: (
-    effect: ReturnType<typeof Effect.gen<Yielded, A>>,
-  ) => Effect.Effect<A, unknown, QueryServices>,
-): Promise<A> {
-  const effect = prepare
-    ? prepare(Effect.gen(read))
-    : Effect.gen<Effect.Effect<unknown, unknown, QueryServices>, A>(read);
-  return runtime.runPromise(effect, { signal });
+interface QueryRunOptions {
+  signal: AbortSignal;
 }
+
+export const runtime = {
+  context: managedRuntime.context,
+  dispose: managedRuntime.dispose,
+  runPromise: managedRuntime.runPromise,
+  runQuery<A, E>(effect: Effect.Effect<A, E, QueryServices>, options: QueryRunOptions) {
+    return managedRuntime.runPromise(effect, options);
+  },
+};
 
 interface WatchTvAppsInput {
   signal: AbortSignal;

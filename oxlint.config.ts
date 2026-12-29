@@ -15,6 +15,7 @@ export default {
     operator: {
       applicationRoots: ["apps/cli/src", "apps/server/src", "apps/tv/src"],
       moduleRoots: ["apps/cli/src/modules", "apps/server/src/modules", "apps/tv/src/modules"],
+      callerRoots: ["apps/cli/src/commands"],
       routesRoot: "apps/tv/src/routes",
       libraryRoots: [
         "apps/cli/src/lib",
@@ -45,6 +46,7 @@ export default {
         "apps/tv/src/runtime.ts",
       ],
       capabilities: [
+        "hdmi-discovery",
         "media-api",
         "media-rpc",
         "navigation",

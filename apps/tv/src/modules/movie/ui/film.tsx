@@ -13,7 +13,7 @@ import { Text } from "../../../components/typography/typography";
 import { WatchGuide } from "../../watch-guide/main";
 import { Trailers } from "../../trailers/main";
 import { Cast } from "../../cast/main";
-import { queryOptions, type LiveFilmDetails } from "../query-options/main";
+import { MovieRead, queryOptions, type LiveFilmDetails } from "../query-options/main";
 import { formatLanguage, formatReleaseDate, formatUsd } from "../../../lib/format";
 
 const styles = tv({
@@ -32,15 +32,38 @@ export function Film(props: FilmProps) {
   const { id, preview } = props;
   const result = useQuery(queryOptions.detail({ id }));
   const deferred = useDeferredValue(preview ? result.data : undefined);
-  const details = preview && !result.errorUpdatedAt ? deferred : result.data;
+  const data = preview && !result.errorUpdatedAt ? deferred : result.data;
   return (
     <DetailRecovery
       result={result}
       failureTitle="Unable to load movie details"
       navId="retry-movie-details"
     >
-      {details ? <FilmContent details={details} /> : <FilmSkeleton preview={preview} />}
+      {data ? (
+        MovieRead.match(data, {
+          Found: ({ details }) => <FilmContent details={details} />,
+          NotFound: () => <MovieLinkNotice title="Movie not found" />,
+          InvalidLink: () => <MovieLinkNotice title="Invalid movie link" />,
+        })
+      ) : (
+        <FilmSkeleton preview={preview} />
+      )}
     </DetailRecovery>
+  );
+}
+
+interface MovieLinkNoticeProps {
+  title: string;
+}
+
+function MovieLinkNotice(props: MovieLinkNoticeProps) {
+  const { title } = props;
+  return (
+    <Page className="py-24">
+      <Text as="h1" size="title">
+        {title}
+      </Text>
+    </Page>
   );
 }
 
