@@ -109,7 +109,13 @@ export async function runCase(input: CaseInput) {
   }
 }
 
-export async function runBrowserSuite(signal?: AbortSignal, scenarioName?: string) {
+interface RunBrowserSuiteInput {
+  signal?: AbortSignal;
+  scenarioName?: string | undefined;
+}
+
+export async function runBrowserSuite(input: RunBrowserSuiteInput) {
+  const { signal, scenarioName } = input;
   const registered = await loadScenarios(
     Array.from(new Bun.Glob("packages/tooling/src/testing/fixtures/*.ts").scanSync()).filter(
       (path) => !/\.[^.]+\.ts$/.test(path),
@@ -226,7 +232,7 @@ if (import.meta.main) {
   process.on("SIGINT", interrupt);
   process.on("SIGTERM", terminate);
   try {
-    await runBrowserSuite(controller.signal, scenarioName);
+    await runBrowserSuite({ signal: controller.signal, scenarioName });
   } catch (error) {
     if (!controller.signal.aborted || error !== controller.signal.reason) throw error;
   } finally {

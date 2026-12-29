@@ -4,6 +4,18 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { filmRpcResponse, mediaResponse } from "../../../testing/media-fixtures";
 import { queryOptions } from "./main";
 
+function mockLocation() {
+  const originalLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    value: new URL("http://127.0.0.1:3012/"),
+  });
+  return () => {
+    if (originalLocation) Object.defineProperty(globalThis, "location", originalLocation);
+    else Reflect.deleteProperty(globalThis, "location");
+  };
+}
+
 test.each([undefined, "", "01", "1000000000"])(
   "movie details cache invalid links (%s) without a request",
   async (id) => {
@@ -23,7 +35,7 @@ test.each([undefined, "", "01", "1000000000"])(
 
 test("a missing Movie does not start automatic recovery and can be fetched later", async () => {
   const queryClient = new QueryClient();
-  Object.assign(globalThis, { location: new URL("http://127.0.0.1:3012/") });
+  const restoreLocation = mockLocation();
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
       async (input: RequestInfo | URL, init?: RequestInit) =>
@@ -81,11 +93,13 @@ test("a missing Movie does not start automatic recovery and can be fetched later
     queryClient.clear();
     vi.useRealTimers();
     wire.mockRestore();
+    restoreLocation();
   }
 }, 2000);
 
 test("a transport failure stays on the Movie error path and polls for recovery", async () => {
   const client = new QueryClient();
+  const restoreLocation = mockLocation();
   const wire = spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
   vi.useFakeTimers();
   const observer = new QueryObserver(client, queryOptions.detail({ id: "693134" }));
@@ -120,5 +134,6 @@ test("a transport failure stays on the Movie error path and polls for recovery",
     client.clear();
     vi.useRealTimers();
     wire.mockRestore();
+    restoreLocation();
   }
 }, 2000);

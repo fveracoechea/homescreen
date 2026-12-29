@@ -220,6 +220,12 @@ async function assertLeaving(input: DetailCheckInput<"leave" | "shared">) {
   return { disconnectMs: disconnected - leaving };
 }
 
+async function returnToDetailViaHome(view: Bun.WebView) {
+  await view.evaluate("document.querySelector('[data-nav-id=detail-back]').click()");
+  await waitFor({ view, expression: "document.querySelector('#home-heading')" });
+  await view.evaluate("history.back()");
+}
+
 async function assertFailure(input: DetailCheckInput<Failure>) {
   const { view, title, outcome, upstream } = input;
   if (title.kind === "movie" && outcome === "not-found") return assertMissingMovie(input);
@@ -229,9 +235,7 @@ async function assertFailure(input: DetailCheckInput<Failure>) {
   await passRecoveryInterval(view);
   if (outcome !== "outage") {
     expect(upstream.events.starts).toBe(1);
-    await view.evaluate("document.querySelector('[data-nav-id=detail-back]').click()");
-    await waitFor({ view, expression: "document.querySelector('#home-heading')" });
-    await view.evaluate("history.back()");
+    await returnToDetailViaHome(view);
     await waitFor({ view, expression: retry });
     await passRecoveryInterval(view);
     expect(upstream.events.starts).toBe(1);
@@ -247,9 +251,7 @@ async function assertMissingMovie(input: Omit<DetailCheckInput<Failure>, "outcom
   await waitFor({ view, expression: missing });
   await passRecoveryInterval(view);
   expect(upstream.events.starts).toBe(1);
-  await view.evaluate("document.querySelector('[data-nav-id=detail-back]').click()");
-  await waitFor({ view, expression: "document.querySelector('#home-heading')" });
-  await view.evaluate("history.back()");
+  await returnToDetailViaHome(view);
   await waitFor({ view, expression: missing });
   expect(
     await view.evaluate(`document.querySelector('[data-nav-id=${title.retry}]') === null`),
