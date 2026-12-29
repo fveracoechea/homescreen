@@ -28,12 +28,12 @@ test("posters offer larger sources for TV screens and preserve native image attr
   );
 });
 
-test("backdrops use originals above 1280px without discarding smaller screen sources", () => {
+test("backdrops offer responsive sources capped at 1280px", () => {
   const markup = render(
     <MediaImage src="https://image.tmdb.org/t/p/w780/backdrop.jpg" kind="backdrop" alt="" />,
   );
-  expect(markup).toContain('src="https://image.tmdb.org/t/p/original/backdrop.jpg"');
-  expect(markup).toContain('media="(max-width: 1280px)"');
+  expect(markup).toContain('src="https://image.tmdb.org/t/p/w1280/backdrop.jpg"');
+  expect(markup).not.toContain("/original/");
   expect(markup).toContain('sizes="100vw"');
   expect(markup).toContain('loading="lazy"');
   expect(markup).toContain(
@@ -63,7 +63,7 @@ test("trailer thumbnails stay resized instead of downloading original backdrops"
   expect(markup).not.toContain("/original/");
 });
 
-test("cast portraits are not limited to tiny profile thumbnails", () => {
+test("cast portraits keep the supplied sized URL", () => {
   expect(
     render(
       <MediaImage
@@ -73,7 +73,7 @@ test("cast portraits are not limited to tiny profile thumbnails", () => {
         loading="lazy"
       />,
     ),
-  ).toContain('src="https://image.tmdb.org/t/p/original/portrait.png"');
+  ).toContain('src="https://image.tmdb.org/t/p/w185/portrait.png"');
 });
 
 test("local and non-TMDB images are never rewritten into CDN URLs", () => {

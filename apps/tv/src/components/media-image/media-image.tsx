@@ -46,6 +46,7 @@ function Image(props: ImageProps) {
 
 export function MediaImage(props: MediaImageProps) {
   const { src, kind, sizes, alt, ...rest } = props;
+  if (kind === "portrait") return <Image key={src} {...rest} src={src} alt={alt} />;
   const path = src.match(
     /^https:\/\/image\.tmdb\.org\/t\/p\/(?:w[1-9]\d*|original)(\/[A-Za-z0-9]+\.(?:jpg|png|webp))$/,
   )?.[1];
@@ -53,17 +54,15 @@ export function MediaImage(props: MediaImageProps) {
   const base = "https://image.tmdb.org/t/p";
   if (kind === "backdrop")
     return (
-      <picture>
-        <source
-          media="(max-width: 1280px)"
-          srcSet={`${base}/w780${path} 780w, ${base}/w1280${path} 1280w`}
-          sizes="100vw"
-        />
-        <Image key={src} {...rest} src={`${base}/original${path}`} alt={alt} />
-      </picture>
+      <Image
+        key={src}
+        {...rest}
+        src={`${base}/w1280${path}`}
+        alt={alt}
+        srcSet={`${base}/w780${path} 780w, ${base}/w1280${path} 1280w`}
+        sizes="100vw"
+      />
     );
-  if (kind === "portrait")
-    return <Image key={src} {...rest} src={`${base}/original${path}`} alt={alt} />;
   return (
     <Image
       key={src}

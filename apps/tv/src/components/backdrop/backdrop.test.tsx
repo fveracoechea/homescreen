@@ -2,14 +2,13 @@ import { expect, test } from "bun:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { Backdrop } from "./backdrop";
 
-test("full-width TMDB backdrops use originals with smaller screen alternatives", () => {
+test("full-width TMDB backdrops use sized artwork at high priority", () => {
   const markup = render(
     <Backdrop image="https://image.tmdb.org/t/p/w780/backdrop.jpg" labelledBy="title">
       <h1 id="title">A film</h1>
     </Backdrop>,
   );
-  expect(markup).toContain('src="https://image.tmdb.org/t/p/original/backdrop.jpg"');
-  expect(markup).toContain('media="(max-width: 1280px)"');
+  expect(markup).toContain('src="https://image.tmdb.org/t/p/w1280/backdrop.jpg"');
   expect(markup).toContain(
     'srcSet="https://image.tmdb.org/t/p/w780/backdrop.jpg 780w, https://image.tmdb.org/t/p/w1280/backdrop.jpg 1280w"',
   );
@@ -25,7 +24,7 @@ test("bundled artwork stays local and missing artwork keeps its content", () => 
     </Backdrop>,
   );
   expect(local).toContain('src="./media/backdrop.jpg"');
-  expect(local).not.toContain("<source");
+  expect(local).not.toMatch(/srcset=/i);
   expect(local).not.toContain("image.tmdb.org");
   const missing = render(
     <Backdrop image={null} labelledBy="title">
