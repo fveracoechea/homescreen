@@ -6,7 +6,7 @@ import {
   type RouterState,
 } from "@tanstack/react-router";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { entryKey } from "../history";
+import { History } from "../history/main";
 import { ownFocus, type EntryFocus } from "./focus";
 
 interface ScopeProps {
@@ -73,7 +73,7 @@ export function RoutedScope(props: RoutedScopeProps) {
     const location = state.resolvedLocation ?? state.location;
     return {
       path: location.pathname,
-      entryKey: entryKey(location.state),
+      entryKey: History.entryKey(location.state),
       historyTraversal: isHistoryTraversal(location.state),
     };
   }

@@ -1,14 +1,14 @@
 import { useLocation, type ParsedLocation } from "@tanstack/react-router";
 import type { ComponentPropsWithRef } from "react";
-import { entryKey, entryPosition } from "../history";
+import { History } from "../history/main";
 import { returnEntryAttribute } from "./focus";
 
 function selectEntryKey(location: ParsedLocation) {
-  return entryKey(location.state);
+  return History.entryKey(location.state);
 }
 
 function selectEntryPosition(location: ParsedLocation) {
-  return entryPosition(location.state);
+  return History.entryPosition(location.state);
 }
 
 export function useEntryPosition() {

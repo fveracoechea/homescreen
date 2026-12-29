@@ -22,6 +22,7 @@ export type EntryFocus = string | EntryFocusRow;
 
 const controlSelector = "[data-nav-id][data-nav-row]";
 export const returnEntryAttribute = "data-nav-return-entry";
+
 const returnRegion = `[${returnEntryAttribute}]`;
 const restoreInterruptions = [
   "keydown",

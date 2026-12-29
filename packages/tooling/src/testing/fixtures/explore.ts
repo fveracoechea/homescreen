@@ -2,6 +2,7 @@ import { expect } from "bun:test";
 import { Schema } from "effect";
 import { ExploreInput } from "@homescreen/contracts/media/main";
 import { mediaResponse } from "@homescreen/tv/testing/media-fixtures";
+import { advanceClock, waitFor as waitForCondition } from "../browser-conditions";
 import { serveMediaFixture } from "../media-server";
 import type { BrowserScenario } from "../scenario";
 
@@ -12,13 +13,8 @@ const requestSchema = Schema.Struct({
 });
 const message = Schema.decodeUnknownOption(requestSchema);
 
-async function waitFor(view: Bun.WebView, condition: string) {
-  const deadline = performance.now() + 3000;
-  while (performance.now() < deadline) {
-    if (await view.evaluate(`Boolean(${condition})`)) return;
-    await Bun.sleep(10);
-  }
-  throw new Error(`Timed out waiting for ${condition}`);
+function waitFor(view: Bun.WebView, expression: string) {
+  return waitForCondition({ view, expression });
 }
 
 const point = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Number, y: Schema.Number }));
@@ -134,8 +130,7 @@ async function checkDetailBack(input: CheckDetailBackInput) {
   const route = await view.evaluate("location.search");
   await view.press("Enter");
   await waitFor(view, `document.querySelector('${detail}')`);
-  if (detail === "#film-title") await view.evaluate("history.back()");
-  else await view.click("[data-nav-id=detail-back]");
+  await view.evaluate("history.back()");
   await waitFor(view, `${last}===document.activeElement && ${tiles}.length===72`);
   expect(await view.evaluate("scrollY")).toBe(top);
   expect(await view.evaluate("location.search")).toBe(route);
@@ -146,22 +141,6 @@ async function checkDetailBack(input: CheckDetailBackInput) {
     await waitFor(view, `${last}===document.activeElement && ${tiles}.length===72`);
     expect(await view.evaluate("scrollY")).toBe(top);
     expect(await view.evaluate("location.search")).toBe(route);
-  }
-}
-
-async function expireExploreResults(view: Bun.WebView) {
-  const expired = Promise.withResolvers<void>();
-  const onExpiry = () => expired.resolve();
-  view.addEventListener("Emulation.virtualTimeBudgetExpired", onExpiry);
-  try {
-    await view.cdp("Emulation.setVirtualTimePolicy", {
-      policy: "pauseIfNetworkFetchesPending",
-      budget: 301_000,
-    });
-    await expired.promise;
-  } finally {
-    view.removeEventListener("Emulation.virtualTimeBudgetExpired", onExpiry);
-    await view.cdp("Emulation.setVirtualTimePolicy", { policy: "advance" });
   }
 }
 
@@ -183,7 +162,7 @@ async function checkDelayedReturn(input: CheckDelayedReturnInput) {
   const route = await view.evaluate("location.search");
   await view.press("Enter");
   await waitFor(view, "document.querySelector('#show-title')");
-  await expireExploreResults(view);
+  await advanceClock({ view, milliseconds: 301_000 });
   if (inputAfterBack === "none") {
     await waitFor(view, "document.activeElement.dataset.navId==='detail-back'");
     await view.press("Enter");

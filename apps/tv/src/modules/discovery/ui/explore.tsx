@@ -1,13 +1,13 @@
 import { useTransition } from "react";
 import type { ExploreFilters } from "@homescreen/contracts/media/main";
-import { exploreSearch, type ExploreIntent } from "../explore-search";
+import { ExploreSearch, type ExploreIntent } from "../explore-search/main";
 import { Controls } from "./explore-controls";
 import { Results } from "./explore-results";
 
 interface ExploreProps {
   filters: ExploreFilters;
   page: number;
-  navigate(this: void, options: ReturnType<typeof exploreSearch.navigation>): Promise<void>;
+  navigate(this: void, options: ReturnType<typeof ExploreSearch.navigation>): Promise<void>;
 }
 
 export function Explore(props: ExploreProps) {
@@ -15,7 +15,7 @@ export function Explore(props: ExploreProps) {
   const [, startTransition] = useTransition();
 
   function update(intent: ExploreIntent) {
-    startTransition(() => navigate(exploreSearch.navigation(intent)).catch(() => {}));
+    startTransition(() => navigate(ExploreSearch.navigation(intent)).catch(() => {}));
   }
 
   return (

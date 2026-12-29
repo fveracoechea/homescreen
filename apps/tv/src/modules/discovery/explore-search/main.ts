@@ -97,7 +97,7 @@ function rememberTab(history: RouterHistory) {
   };
 }
 
-export const exploreSearch = {
+export const ExploreSearch = {
   schema: Schema.toStandardSchemaV1(searchSchema),
   resolve,
   page,

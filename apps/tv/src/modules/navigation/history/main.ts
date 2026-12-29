@@ -1,14 +1,14 @@
 import type { ParsedHistoryState, RouterHistory } from "@tanstack/history";
 
-export function entryKey(state: ParsedHistoryState) {
+function entryKey(state: ParsedHistoryState) {
   return state.__TSR_key;
 }
 
-export function entryPosition(state: ParsedHistoryState) {
+function entryPosition(state: ParsedHistoryState) {
   return state.__TSR_index;
 }
 
-export function trackTraversal(history: RouterHistory) {
+function trackTraversal(history: RouterHistory) {
   let traversalKey: string | undefined;
   history.subscribe(({ action, location }) => {
     traversalKey =
@@ -19,3 +19,5 @@ export function trackTraversal(history: RouterHistory) {
   return (state: ParsedHistoryState) =>
     traversalKey !== undefined && entryKey(state) === traversalKey;
 }
+
+export const History = { entryKey, entryPosition, trackTraversal };

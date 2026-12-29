@@ -12,6 +12,7 @@ export const inputSchema = Schema.Struct({
   signal: Schema.optionalKey(Schema.Boolean),
   params: Schema.Record(Schema.String, Schema.Json),
 });
+
 export type HdmiInput = typeof inputSchema.Type;
 
 const decodeInputs = Schema.decodeUnknownEffect(Schema.Array(inputSchema));
