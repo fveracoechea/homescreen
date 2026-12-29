@@ -17,7 +17,7 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    img[data-media-state="ready"] {
+    img[data-media-state="ready"]:not(.carousel-track img) {
       animation: image-reveal 140ms ease-out;
     }
   }
@@ -85,8 +85,9 @@
     color-scheme: dark;
     --color-ink-rgb: 9, 17, 29;
     --color-ink: rgb(var(--color-ink-rgb));
-    --color-panel: #3b4252;
-    --color-skeleton: #404040;
+    --color-panel-rgb: 59, 66, 82;
+    --color-panel: rgb(var(--color-panel-rgb));
+    --color-skeleton: rgba(var(--color-panel-rgb), 0.4);
     --color-panel-hover: #434c5e;
     --color-control-track: #252a34;
     --color-screen-glow: #27374d;

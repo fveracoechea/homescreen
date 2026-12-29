@@ -55,7 +55,7 @@ export const scenarios = [1920, 2560].map((width): BrowserScenario => ({
               overview: film.overview,
               year: film.year,
               artwork: null,
-              poster: null,
+              poster: film.poster,
               kind: "movie",
               trailer: null,
             })),
@@ -100,7 +100,7 @@ export const scenarios = [1920, 2560].map((width): BrowserScenario => ({
           const poster = panel.querySelector('li > :first-child');
           return [getComputedStyle(poster).backgroundColor, panel.getAnimations({subtree:true}).length];
         })()`),
-        ).toEqual(["rgb(64, 64, 64)", 0]);
+        ).toEqual(["rgba(59, 66, 82, 0.4)", 0]);
         await Bun.write(`${artifacts}/home-loading.png`, await view.screenshot());
         home.resolve();
         await waitFor(view, "document.querySelector('#trending-panel [data-nav-id]')");
@@ -158,6 +158,18 @@ export const scenarios = [1920, 2560].map((width): BrowserScenario => ({
           view,
           `document.activeElement.dataset.navId === ${JSON.stringify(previousCard)}`,
         );
+        await view.cdp("Emulation.setEmulatedMedia", {
+          features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+        });
+        await waitFor(
+          view,
+          "document.querySelector('#trending-panel img[data-media-state=ready]')",
+        );
+        expect(
+          await view.evaluate(
+            "getComputedStyle(document.querySelector('#trending-panel img[data-media-state=ready]')).animationName",
+          ),
+        ).toBe("none");
       },
     };
   },
