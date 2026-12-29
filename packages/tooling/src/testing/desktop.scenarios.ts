@@ -32,7 +32,7 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
 
   async function offlineHome() {
     await waitFor(
-      "document.querySelector('#home-heading') && document.querySelector('[data-nav-id=retry-home]')",
+      "document.querySelector('#home-heading') && document.querySelector('[data-nav-id=retry-trending]')",
     );
   }
 

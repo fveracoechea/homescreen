@@ -1,6 +1,6 @@
-import { RefreshCwIcon, WifiOffIcon } from "lucide-react";
+import { WifiOffIcon } from "lucide-react";
 import { tv } from "tailwind-variants";
-import { Button } from "../button/button";
+import { RetryButton } from "./retry-button";
 import { Stack } from "../layout/layout";
 import { Text } from "../typography/typography";
 
@@ -17,10 +17,12 @@ interface NetworkFailureProps {
   title: string;
   onRetry: () => void;
   navId: string;
+  pending: boolean;
+  headingId: string;
 }
 
 export function NetworkFailure(props: NetworkFailureProps) {
-  const { title, onRetry, navId } = props;
+  const { title, onRetry, navId, pending, headingId } = props;
   return (
     <section className={classes.panel()} aria-labelledby={`${navId}-title`}>
       <Stack>
@@ -34,16 +36,16 @@ export function NetworkFailure(props: NetworkFailureProps) {
           </Text>
         </div>
         <div>
-          <Button
+          <RetryButton
             size="small"
             variant="secondary"
             onClick={onRetry}
+            pending={pending}
+            focusAfter={() => document.getElementById(headingId)}
             data-nav-id={navId}
             data-nav-row="detail-recovery"
             data-nav-fallback="content"
-          >
-            <RefreshCwIcon aria-hidden="true" className="size-5" /> Try again
-          </Button>
+          />
         </div>
       </Stack>
     </section>

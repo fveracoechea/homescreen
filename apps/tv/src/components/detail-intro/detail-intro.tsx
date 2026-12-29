@@ -66,7 +66,14 @@ export function DetailIntro(props: DetailIntroProps) {
                 >
                   {label}
                 </Text>
-                <Text as="h1" size="title" id={titleId} data-slot="detail-title" className="w-fit">
+                <Text
+                  as="h1"
+                  size="title"
+                  id={titleId}
+                  tabIndex={-1}
+                  data-slot="detail-title"
+                  className="w-fit"
+                >
                   {title}
                 </Text>
                 {subtitle && <div>{subtitle}</div>}

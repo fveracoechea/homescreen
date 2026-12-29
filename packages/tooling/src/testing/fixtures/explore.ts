@@ -65,7 +65,7 @@ interface CheckAppendInput {
 
 async function checkAppend(input: CheckAppendInput) {
   const { view, loaded, gate } = input;
-  const selected = `${tiles}[23]`;
+  const selected = `${tiles}[${loaded === 24 ? 23 : 24}]`;
   const busy = `document.querySelector('[aria-label="Loading titles"]')`;
   const layout = `Array.from(document.querySelectorAll('#explore-results li'), tile=>[tile.offsetTop,tile.offsetHeight])`;
   const boundary = `${layout}.slice(0,${loaded + 1}).map(([top,height],index)=>index===${loaded}?[top]:[top,height])`;
@@ -96,13 +96,15 @@ async function checkAppend(input: CheckAppendInput) {
   expect(await view.evaluate(`${selected}===document.activeElement`)).toBe(true);
   await view.scrollTo("[data-nav-id=explore-recovery]");
   await view.click("[data-nav-id=explore-recovery]");
-  await waitFor(view, busy);
-  expect(await view.evaluate(`${selected}===document.activeElement`)).toBe(true);
+  await waitFor(
+    view,
+    "document.activeElement.matches('[data-nav-id=explore-recovery][aria-disabled=true]')",
+  );
   expect(await view.evaluate(layout)).toEqual(reserved);
   gate.retry.resolve();
   await waitFor(view, `${tiles}.length===${loaded + 24}`);
   expect(await view.evaluate(boundary)).toEqual(beforeAppend);
-  expect(await view.evaluate(`${selected}===document.activeElement`)).toBe(true);
+  await waitFor(view, `${tiles}[${loaded}]===document.activeElement`);
 
   expect(
     await view.evaluate(`Array.from(${tiles}, tile=>tile.querySelector('h3').textContent)`),
@@ -411,6 +413,11 @@ export const scenarios = [
           await view.click("[data-nav-id=title-search]");
           await view.type("old");
           await started.promise;
+          await waitFor(
+            view,
+            "document.querySelector('#explore-results output')?.textContent.includes('Updating results')",
+          );
+          expect(await view.evaluate(`${tiles}[0]?.textContent`)).toContain("Title 0");
           await view.type("er");
           await waitFor(view, `${tiles}[0]?.textContent.includes('older 0')`);
           delayed.resolve();

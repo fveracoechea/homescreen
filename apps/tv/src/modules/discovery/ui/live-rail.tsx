@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import type { HistoryState } from "@tanstack/history";
 import { linkOptions, useLocation, useRouter, type ParsedLocation } from "@tanstack/react-router";
 import { tv } from "tailwind-variants";
@@ -13,6 +13,7 @@ import {
   carouselImageSizes,
 } from "../../../components/carousel/carousel";
 import { Text } from "../../../components/typography/typography";
+import { RetryButton } from "../../../components/network-failure/retry-button";
 import { browserOwnsClick, routeHref } from "../../../lib/file-history";
 import type { DetailPreview } from "../../../lib/detail-preview";
 import { queryOptions, type DiscoveryItem, type DiscoveryQuery } from "../query-options/main";
@@ -50,13 +51,8 @@ function RailSkeleton(props: Pick<LiveRailProps, "section"> & RailLabel) {
 }
 
 export function DeferredRail(props: LiveRailProps) {
-  const { label: _label, ...query } = props;
   const root = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  const result = useQuery({
-    ...queryOptions.rail(query),
-    enabled: (read) => visible && MediaApi.shouldRead(read),
-  });
   useLayoutEffect(
     function observeCollectionVisibility() {
       if (visible || !root.current) return;
@@ -77,29 +73,87 @@ export function DeferredRail(props: LiveRailProps) {
   );
   return (
     <div ref={root} onFocusCapture={() => setVisible(true)}>
-      <Rail {...props} result={result} />
+      <LiveRail {...props} enabled={visible} />
     </div>
   );
 }
 
-export function LiveRail(props: LiveRailProps) {
-  const { label: _label, ...query } = props;
-  const result = useRail(query);
-  return <Rail {...props} result={result} />;
+interface RailReadProps {
+  enabled?: boolean;
 }
 
-function useRail(input: DiscoveryQuery) {
-  return useQuery(queryOptions.rail(input));
+interface RailReadInput {
+  query: DiscoveryQuery;
+  enabled: boolean | undefined;
 }
 
-interface RailQueryResult {
-  result: ReturnType<typeof useRail>;
+function useRail(input: RailReadInput) {
+  const { query, enabled } = input;
+  const result = useQuery({
+    ...queryOptions.rail(query),
+    enabled: (read) => enabled !== false && MediaApi.shouldRead(read),
+  });
+  const [shown, setShown] = useState<DiscoveryQuery>();
+  if (result.data && (shown?.category !== query.category || shown.region !== query.region))
+    setShown(query);
+
+  const queries = !result.data && shown ? [{ ...queryOptions.rail(shown), enabled: false }] : [];
+  const previous = useQueries({ queries })[0]?.data;
+  const failed = result.isError || result.errorUpdatedAt > result.dataUpdatedAt;
+  return {
+    result,
+    failed,
+    items: (result.data ?? previous)?.items,
+    shownCategory: (result.data ? query : shown)?.category ?? query.category,
+    stale: previous !== undefined,
+  };
 }
 
-function Rail(props: LiveRailProps & RailQueryResult) {
-  const { section, category, label, result } = props;
-  const hasDetailLinks =
-    result.isSuccess && (section !== "trailers" || result.data.items.some((item) => !item.trailer));
+export function LiveRail(props: LiveRailProps & RailReadProps) {
+  const { label, enabled, ...query } = props;
+  const { section, category } = query;
+  const { result, failed, items, shownCategory, stale } = useRail({ query, enabled });
+  if (!failed && !items) return <RailSkeleton section={section} label={label} />;
+  if (items?.length === 0 && !failed && !stale) return <span data-empty-rail hidden />;
+
+  return (
+    <>
+      {stale && !failed && <output>Updating {label.toLowerCase()}…</output>}
+      {!!items?.length && (
+        <div className={stale || failed ? "opacity-70" : undefined}>
+          <RailCards section={section} category={shownCategory} label={label} items={items} />
+        </div>
+      )}
+      {failed && (
+        <div className="flex items-center gap-4 py-3">
+          <output>Unable to load {label.toLowerCase()}</output>
+          <RetryButton
+            size="small"
+            variant="secondary"
+            data-nav-id={`retry-${section}`}
+            data-nav-row={section}
+            pending={result.isFetching}
+            onClick={() => {
+              result.refetch().catch(() => {});
+            }}
+            focusAfter={() => document.getElementById(`${section}-tab-${category}`)}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+interface RailCardsProps {
+  section: LiveRailProps["section"];
+  category: LiveRailProps["category"];
+  label: string;
+  items: readonly DiscoveryItem[];
+}
+
+function RailCards(props: RailCardsProps) {
+  const { section, category, label, items } = props;
+  const hasDetailLinks = section !== "trailers" || items.some((item) => !item.trailer);
 
   function selectHomeReturnTo(location: ParsedLocation) {
     return hasDetailLinks ? Navigation.links.home({ returnTo: location.href }) : "/";
@@ -107,9 +161,6 @@ function Rail(props: LiveRailProps & RailQueryResult) {
 
   const returnTo = useLocation({ select: selectHomeReturnTo });
   const router = useRouter();
-  if (result.isPending) return <RailSkeleton section={section} label={label} />;
-  if (result.isError) return null;
-  if (result.data.items.length === 0) return <span data-empty-rail hidden />;
   return (
     <Carousel
       key={category}
@@ -117,7 +168,7 @@ function Rail(props: LiveRailProps & RailQueryResult) {
       aria-label={label}
       navigationRow={section}
     >
-      {result.data.items.map((item) => {
+      {items.map((item) => {
         const destination = linkOptions({
           to: item.kind === "tv" ? "/tv/$id" : "/movies/$id",
           params: { id: String(item.id) },

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useTransition } from "react";
 import { Page, Stack } from "../components/layout/layout";
 import { Discovery, type HomeCategories } from "../modules/discovery/main";
 import { Launcher } from "../modules/launcher/main";
@@ -13,9 +14,14 @@ export const Route = createFileRoute("/")({
 function HomeRecommendations() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const [, startTransition] = useTransition();
 
   function selectCategory(change: Partial<HomeCategories>) {
-    navigate({ replace: true, search: (previous) => ({ ...previous, ...change }) }).catch(() => {});
+    startTransition(() =>
+      navigate({ replace: true, search: (previous) => ({ ...previous, ...change }) }).catch(
+        () => {},
+      ),
+    );
   }
 
   return (

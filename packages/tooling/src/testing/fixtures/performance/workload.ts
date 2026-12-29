@@ -331,7 +331,7 @@ async function measure(file: string, mode: string, motion: string, directory: st
     await sample("evidence.launches.length === 1");
     const discoveryReady =
       mode === "fail"
-        ? "document.querySelector('[data-nav-id=retry-home]')"
+        ? "document.querySelector('[data-nav-id=retry-trending]')"
         : "evidence.discovery !== null";
     if (mode === "slow") {
       const early = await view.evaluate(

@@ -148,7 +148,8 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     await flush();
     expect(requests).toHaveLength(4);
     await act(async () => root.querySelector<HTMLButtonElement>("#popular-tab-tv")?.click());
-    expect(root.querySelector("#popular-panel")?.textContent).toContain("Loading popular titles");
+    expect(root.querySelector("#popular-panel")?.textContent).toContain("Updating popular titles");
+    expect(root.querySelector("#popular-panel a")?.textContent).toContain("streaming");
     await act(async () => root.querySelector<HTMLButtonElement>("#popular-tab-rent")?.click());
     await flush();
     expect(cancelled).toBe(true);

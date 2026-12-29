@@ -5,6 +5,7 @@ import {
   type ExploreOutput,
 } from "@homescreen/contracts/media/main";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
+import { useState } from "react";
 import { queryOptions } from "../query-options/main";
 
 function combineTitles(results: readonly UseQueryResult<typeof ExploreOutput.Type>[]) {
@@ -22,13 +23,14 @@ function combineTitles(results: readonly UseQueryResult<typeof ExploreOutput.Typ
   const end = results.length * explorePageSize;
   const reserved = Math.max(0, Math.min(total ?? end, end) - pages.length * explorePageSize);
   const titles = { pages, itemCount };
-  if (next?.isError && !next.isFetching) {
+  if (next && reserved > 0 && (next.isError || (next.isFetching && next.errorUpdatedAt > 0))) {
     const { refetch } = next;
     return {
       ...titles,
       status: "failed" as const,
       reserved,
-      retry() {
+      retrying: next.isFetching,
+      retry: () => {
         refetch().catch(() => {});
       },
     };
@@ -46,10 +48,27 @@ interface TitlesInput {
 
 export function useExploreTitles(input: TitlesInput) {
   const { filters, page } = input;
-  return useQueries({
+  const titles = useQueries({
     queries: explorePages
       .slice(0, page)
       .map((number) => queryOptions.explore({ ...filters, page: number })),
     combine: combineTitles,
   });
+  const [shown, setShown] = useState<TitlesInput>();
+  const loaded = titles.pages.length;
+  if (loaded && (shown?.filters !== filters || shown.page !== loaded))
+    setShown({ filters, page: loaded });
+
+  const previous = useQueries({
+    queries:
+      !loaded && shown && shown.filters !== filters
+        ? explorePages.slice(0, shown.page).map((page) => ({
+            ...queryOptions.explore({ ...shown.filters, page }),
+            enabled: false,
+          }))
+        : [],
+    combine: combineTitles,
+  });
+  const stale = previous.pages.length > 0;
+  return { titles, shown: stale ? previous : titles, stale };
 }

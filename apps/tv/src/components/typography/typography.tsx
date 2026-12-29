@@ -31,6 +31,7 @@ const text = tv({
 interface TextProps extends VariantProps<typeof text> {
   as: "h1" | "h2" | "h3" | "p" | "span" | "dt" | "dd";
   id?: string;
+  tabIndex?: number;
   className?: string;
   "data-slot"?: string;
   children: ReactNode;
@@ -38,9 +39,23 @@ interface TextProps extends VariantProps<typeof text> {
 
 /** Semantic element and visual scale are explicit, independent choices. */
 export function Text(props: TextProps) {
-  const { as: Element, size, tone, id, className, children, "data-slot": slot = "text" } = props;
+  const {
+    as: Element,
+    size,
+    tone,
+    id,
+    tabIndex,
+    className,
+    children,
+    "data-slot": slot = "text",
+  } = props;
   return (
-    <Element data-slot={slot} id={id} className={text({ size, tone, class: className })}>
+    <Element
+      data-slot={slot}
+      id={id}
+      tabIndex={tabIndex}
+      className={text({ size, tone, class: className })}
+    >
       {children}
     </Element>
   );

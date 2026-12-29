@@ -1,5 +1,4 @@
-import { queryOptions as tanstackQueryOptions, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useSyncExternalStore } from "react";
+import { queryOptions as tanstackQueryOptions } from "@tanstack/react-query";
 import { Effect } from "effect";
 import type {
   DiscoveryInput,
@@ -55,7 +54,6 @@ function explore(input: typeof ExploreInput.Type) {
       runtime.runPromise(
         MediaApi.readForQuery(
           Effect.gen(function* () {
-            if (input.query && input.page === 1) yield* Effect.sleep("250 millis");
             const api = yield* MediaApiService;
             return yield* api.Explore(input);
           }),
@@ -70,28 +68,3 @@ function explore(input: typeof ExploreInput.Type) {
 }
 
 export const queryOptions = { rail, explore };
-
-export function useDiscoveryRecovery() {
-  const queryClient = useQueryClient();
-  const cache = queryClient.getQueryCache();
-  const subscribe = useCallback((notify: () => void) => cache.subscribe(notify), [cache]);
-  const getSnapshot = useCallback(
-    () =>
-      cache
-        .findAll({ queryKey: discoveryKey })
-        .some((query) => query.getObserversCount() > 0 && query.state.status === "error"),
-    [cache],
-  );
-  const unavailable = useSyncExternalStore(subscribe, getSnapshot);
-  return {
-    unavailable,
-    retry: () => {
-      queryClient
-        .resetQueries({
-          queryKey: discoveryKey,
-          predicate: (query) => query.state.status === "error",
-        })
-        .catch(() => {});
-    },
-  };
-}

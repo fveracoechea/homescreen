@@ -1,7 +1,6 @@
 import { tv } from "tailwind-variants";
-import { Match } from "effect";
 import { useQuery } from "@tanstack/react-query";
-import { useDeferredValue } from "react";
+import { useDeferredValue, useTransition } from "react";
 import { NetworkFailure } from "../../../components/network-failure/network-failure";
 import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
 import type { DetailPreview } from "../../../lib/detail-preview";
@@ -33,24 +32,21 @@ interface ShowProps {
 export function Show(props: ShowProps) {
   const { id, preview } = props;
   const result = useQuery(queryOptions.detail({ id }));
+  const [retrying, startRetry] = useTransition();
   const deferred = useDeferredValue(preview ? result.data : undefined);
-  const details = preview ? deferred : result.data;
-  if (result.isError)
+  const details = preview && !result.errorUpdatedAt ? deferred : result.data;
+  if (result.isError || (result.isPending && retrying))
     return (
       <Page>
         <NetworkFailure
-          title={Match.value(result.error).pipe(
-            Match.tag(
-              "MediaApi.InvalidMediaId",
-              "MediaNotFound",
-              "MediaUnavailable",
-              () => "Unable to load TV details",
-            ),
-            Match.exhaustive,
-          )}
+          title="Unable to load TV details"
           navId="retry-tv-details"
+          headingId="show-title"
+          pending={retrying}
           onRetry={() => {
-            result.refetch().catch(() => {});
+            startRetry(async () => {
+              await result.refetch();
+            });
           }}
         />
       </Page>

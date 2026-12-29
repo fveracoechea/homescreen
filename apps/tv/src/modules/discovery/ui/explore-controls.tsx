@@ -19,49 +19,71 @@ interface ControlsProps {
   change: (patch: Partial<ExploreFilters>) => void;
 }
 
-function searchKey(event: KeyboardEvent<HTMLInputElement>) {
-  if (
-    event.nativeEvent.isComposing ||
-    event.shiftKey ||
-    event.altKey ||
-    event.metaKey ||
-    event.ctrlKey
-  )
-    return;
-  const field = event.currentTarget;
-  if (event.key === "ArrowRight" && field.selectionStart === field.value.length) {
-    event.preventDefault();
-    const next =
-      field.parentElement?.querySelector<HTMLButtonElement>('[data-nav-id="clear-search"]') ??
-      document.querySelector<HTMLElement>("#explore-controls [aria-selected=true]");
-    next?.focus();
-  } else if (event.key === "Enter") {
-    event.preventDefault();
-    document.querySelector<HTMLElement>("#explore-results [data-nav-id]")?.focus();
-  }
-}
-
 export function Controls(props: ControlsProps) {
   const { filters, change } = props;
   const { kind, query, genre, sort } = filters;
   const input = useRef<HTMLInputElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const submitted = useRef<string | undefined>(undefined);
   useLayoutEffect(
     function syncSearchInput() {
+      const ownChange = submitted.current === query;
+      submitted.current = undefined;
+      if (ownChange) return;
+      clearTimeout(timer.current);
+      timer.current = undefined;
       const field = input.current;
       if (field && field.value !== query) field.value = query;
     },
     [query],
   );
+  useLayoutEffect(function stopPendingSearchOnExit() {
+    return () => clearTimeout(timer.current);
+  }, []);
   const options = Object.entries({ All: 0, ...genres[kind] }).sort(([a], [b]) =>
     a === "All" ? -1 : b === "All" ? 1 : a.localeCompare(b),
   );
+
+  function apply(patch: Partial<ExploreFilters>) {
+    submit({ ...patch, query: input.current?.value ?? query });
+  }
+
+  function submit(patch: Partial<ExploreFilters>) {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    submitted.current = patch.query;
+    change(patch);
+  }
+
+  function searchKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (
+      event.nativeEvent.isComposing ||
+      event.shiftKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey
+    )
+      return;
+    const field = event.currentTarget;
+    if (event.key === "ArrowRight" && field.selectionStart === field.value.length) {
+      event.preventDefault();
+      const next =
+        field.parentElement?.querySelector<HTMLButtonElement>('[data-nav-id="clear-search"]') ??
+        document.querySelector<HTMLElement>("#explore-controls [aria-selected=true]");
+      next?.focus();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (field.value !== query) apply({});
+      else document.querySelector<HTMLElement>("#explore-results [data-nav-id]")?.focus();
+    }
+  }
 
   function clearSearch() {
     const field = input.current;
     if (!field) return;
     field.value = "";
     field.focus();
-    change({ query: "" });
+    apply({});
   }
 
   return (
@@ -73,7 +95,7 @@ export function Controls(props: ControlsProps) {
           </Text>
           <div
             data-focus-ring=""
-            className="flex min-w-0 items-center gap-3 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-control-track)] pr-1.5 pl-4 text-[var(--color-muted)] [--focus-offset:0px] focus-within:[outline-color:var(--color-focus)] hover:[outline-color:var(--color-focus)]"
+            className="flex min-w-0 items-center gap-3 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-control-track)] pl-4 pr-1.5 text-[var(--color-muted)] [--focus-offset:0px] focus-within:[outline-color:var(--color-focus)] hover:[outline-color:var(--color-focus)]"
           >
             <Search aria-hidden="true" className="shrink-0" />
             <input
@@ -89,7 +111,19 @@ export function Controls(props: ControlsProps) {
               maxLength={160}
               defaultValue={query}
               onKeyDown={searchKey}
-              onChange={(event) => change({ query: event.currentTarget.value })}
+              onBlur={(event) => {
+                if (
+                  timer.current !== undefined &&
+                  event.relatedTarget instanceof Element &&
+                  !event.relatedTarget.closest("#explore-controls")
+                )
+                  apply({});
+              }}
+              onChange={(event) => {
+                clearTimeout(timer.current);
+                const value = event.currentTarget.value;
+                timer.current = setTimeout(() => submit({ query: value }), 250);
+              }}
               className="min-w-0 flex-1 self-stretch bg-transparent text-[length:var(--type-caption)] text-[var(--color-text)] outline-none placeholder:text-[var(--color-muted)] [&::-webkit-search-cancel-button]:hidden"
             />
             {query ? (
@@ -118,7 +152,7 @@ export function Controls(props: ControlsProps) {
             options={kinds}
             value={kind}
             onSelect={(value) => {
-              if (value !== kind) change({ kind: value });
+              if (value !== kind) apply({ kind: value });
             }}
           />
         </div>
@@ -134,18 +168,18 @@ export function Controls(props: ControlsProps) {
             options={sorts}
             value={sort}
             onSelect={(value) => {
-              if (value !== sort) change({ sort: value });
+              if (value !== sort) apply({ sort: value });
             }}
           />
         </div>
       </div>
-      <div className="mt-6 mb-10 grid min-w-0 gap-2">
+      <div className="mb-10 mt-6 grid min-w-0 gap-2">
         <Text as="span" id="genre-label" size="label" tone="muted">
           Genres
         </Text>
         <fieldset
           aria-labelledby="genre-label"
-          className="-m-3 flex min-w-0 scroll-px-3 [scrollbar-width:none] gap-1 overflow-x-auto p-3 [&::-webkit-scrollbar]:hidden"
+          className="-m-3 flex min-w-0 scroll-px-3 gap-1 overflow-x-auto p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {options.map(([label, id], index) => (
             <Button
@@ -164,7 +198,7 @@ export function Controls(props: ControlsProps) {
                     : "sort"
               }
               aria-pressed={genre === id}
-              onClick={() => change({ genre: genre === id ? 0 : id })}
+              onClick={() => apply({ genre: genre === id ? 0 : id })}
             >
               {label}
             </Button>

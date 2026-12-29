@@ -244,7 +244,7 @@ test.each([
       expect(apps).not.toBeNull();
       expect(apps?.textContent).not.toContain("Your Apps");
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview YouTube");
-      expect(page.root.textContent).toContain("Unable to load recommendations");
+      expect(page.root.textContent).toContain("Unable to load trending titles");
       expect(page.root.textContent).not.toContain("private upstream value");
       expect(page.root.querySelector('[data-slot="weather-current"]')).toBeNull();
       expect(page.root.querySelector('[data-slot="weather-hourly"]')).toBeNull();

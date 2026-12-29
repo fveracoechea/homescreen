@@ -1,5 +1,6 @@
 import type { ExploreFilters } from "@homescreen/contracts/media/main";
 import { createFileRoute } from "@tanstack/react-router";
+import { useTransition } from "react";
 import { Page } from "../components/layout/layout";
 import { Discovery } from "../modules/discovery/main";
 
@@ -13,25 +14,30 @@ function Explore() {
   const filters = Route.useSearch({ select: resolve, structuralSharing: true });
   const page = Route.useSearch({ select: selectPage });
   const navigate = Route.useNavigate();
+  const [, startTransition] = useTransition();
 
   function change(patch: Partial<ExploreFilters>) {
-    navigate({
-      replace: true,
-      resetScroll: false,
-      search: (previous) => serialize({ ...resolve(previous), ...patch }),
-    }).catch(() => {});
+    startTransition(() =>
+      navigate({
+        replace: true,
+        resetScroll: false,
+        search: (previous) => serialize({ ...resolve(previous), ...patch }),
+      }).catch(() => {}),
+    );
   }
 
   function append() {
-    navigate({
-      replace: true,
-      resetScroll: false,
-      search: (previous) => ({ ...previous, page: String(page + 1) }),
-    }).catch(() => {});
+    startTransition(() =>
+      navigate({
+        replace: true,
+        resetScroll: false,
+        search: (previous) => ({ ...previous, page: String(page + 1) }),
+      }).catch(() => {}),
+    );
   }
 
   return (
-    <Page className="min-h-[85vh] pt-[var(--space-section)] pb-12">
+    <Page className="min-h-[85vh] pb-12 pt-[var(--space-section)]">
       <Discovery.UI.ExploreControls filters={filters} change={change} />
       <Discovery.UI.ExploreResults filters={filters} page={page} onRequestPage={append} />
     </Page>

@@ -402,7 +402,7 @@ test.each([
   }
 });
 
-test("failed live refresh hides retained recommendations and remote navigation reaches retry", async () => {
+test("a failed rail refresh leaves recommendations visible and retries only that rail", async () => {
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
       async (input: RequestInfo | URL, init?: RequestInit) =>
@@ -429,18 +429,16 @@ test("failed live refresh hides retained recommendations and remote navigation r
         Discovery.queryOptions.rail({ section: "trending", category: "today" }).queryKey,
       )?.items,
     ).toEqual([discoveryMovie]);
-    expect(fixture.root.querySelector("#trending-panel")?.closest("[hidden]") !== null).toBe(true);
+    expect(fixture.root.querySelector("#trending-panel")?.closest("[hidden]")).toBeNull();
+    expect(fixture.root.querySelector("#trending-panel")?.textContent).toContain(movie.title);
     expect(fixture.root.querySelector("#home-heading")?.closest("[hidden]")).toBeNull();
-    expect(fixture.root.textContent).toContain("Unable to load recommendations");
-    fixture.root.querySelector<HTMLElement>(":focus")?.blur();
-    fixture.browser.document.dispatchEvent(
-      new fixture.browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+    expect(fixture.root.querySelector("#trending-panel")?.textContent).toContain(
+      "Unable to load trending titles",
     );
-    expect(document.activeElement?.getAttribute("data-nav-row")).toBe("app-tiles");
-    fixture.browser.document.activeElement?.dispatchEvent(
-      new fixture.browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
-    );
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-home");
+    expect(fixture.root.querySelectorAll('[data-nav-id^="retry-"]')).toHaveLength(1);
+    const retry = fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-trending"]');
+    expect(retry).not.toBeNull();
+    retry?.focus();
     wire.mockImplementation(
       Object.assign(
         async (input: RequestInfo | URL, init?: RequestInit) =>
@@ -450,13 +448,11 @@ test("failed live refresh hides retained recommendations and remote navigation r
         },
       ),
     );
-    await act(async () =>
-      fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-home"]')?.click(),
-    );
+    await act(async () => retry?.click());
     await flush();
     expect(fixture.root.querySelector("#trending-panel")?.closest("[hidden]")).toBeNull();
     expect(fixture.root.querySelector("#trending-panel")?.textContent).toContain(movie.title);
-    expect(fixture.root.querySelector('[data-nav-id="retry-home"]') === null).toBe(true);
+    expect(fixture.root.querySelector('[data-nav-id="retry-trending"]')).toBeNull();
   } finally {
     await fixture.dispose();
     wire.mockRestore();
@@ -489,12 +485,27 @@ test("live detail pending and error recovery remains remote reachable and retrie
     );
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-movie-details");
     expect(fixture.root.querySelector('[data-nav-id="back-to-films"]') === null).toBe(true);
-    wire.mockImplementation(stubFilm());
+    const retry = Promise.withResolvers<void>();
+    const respond = stubFilm();
+    wire.mockImplementation(
+      Object.assign(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          await retry.promise;
+          return respond(input, init);
+        },
+        { preconnect: respond.preconnect },
+      ),
+    );
     await act(async () =>
       fixture.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-movie-details"]')?.click(),
     );
     await flush();
+    expect(document.activeElement?.textContent).toContain("Retrying");
+    expect(document.activeElement?.getAttribute("aria-disabled")).toBe("true");
+    retry.resolve();
+    await flush();
     expect(fixture.root.querySelector("#film-title")?.textContent).toBe(movie.title);
+    expect(document.activeElement?.id).toBe("film-title");
     expect(fixture.root.textContent).not.toContain("Unable to load movie details");
   } finally {
     await fixture.dispose();
