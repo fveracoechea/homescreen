@@ -302,6 +302,7 @@ test("TV header places its kind above the title and certification and genres bel
 });
 
 test("live TV cards open internal details and Back restores the selected category and card focus", async () => {
+  const detailRead = Promise.withResolvers<void>();
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -309,7 +310,10 @@ test("live TV cards open internal details and Back restores the selected categor
         const path = new URL(request.url).pathname;
         if (path !== "/media/rpc") return mediaResponse(request);
         const show = await showRpcResponse(request, () => liveDetails);
-        if (show) return show;
+        if (show) {
+          await detailRead.promise;
+          return show;
+        }
         const { id, title, overview, year, artwork, poster } = liveDetails.show;
         return discoveryRpcResponse(request, {
           source: "live",
@@ -328,6 +332,10 @@ test("live TV cards open internal details and Back restores the selected categor
     await act(async () => link?.focus());
     await flush();
     await act(async () => link?.click());
+    await flush();
+    expect(page.root.querySelector('[aria-label="Loading TV details"]')).not.toBeNull();
+    expect(page.root.querySelector("main h1")?.textContent).toBe("Live series");
+    detailRead.resolve();
     await flush();
     expect(page.root.querySelector("#show-title")?.textContent).toBe("Live series");
     expect(document.activeElement?.getAttribute("data-nav-id")).toBe("detail-back");
@@ -412,8 +420,9 @@ test("TV details always use US availability and retain the Home return location"
   }
 });
 
-test("TV loading and failure retain shell navigation and expose a working retry", async () => {
+test("TV details recover without moving focus away from another control", async () => {
   const pending = Promise.withResolvers<Response>();
+  const retry = Promise.withResolvers<void>();
   const wire = spyOn(globalThis, "fetch").mockImplementation(
     Object.assign(() => pending.promise, { preconnect: globalThis.fetch.preconnect }),
   );
@@ -430,29 +439,43 @@ test("TV loading and failure retain shell navigation and expose a working retry"
     expect(page.root.querySelector('[role="alert"]')?.textContent).toContain(
       "Unable to load TV details",
     );
-    expect(page.root.querySelector('[data-nav-id="retry-tv-details"]')?.textContent).toContain(
-      "Try again",
-    );
+    const button = page.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-tv-details"]');
+    expect(button?.textContent).toContain("Try again");
     page.root.querySelector<HTMLElement>(":focus")?.blur();
     page.browser.document.dispatchEvent(
       new page.browser.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
     );
-    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("retry-tv-details");
+    expect(document.activeElement).toBe(button);
+    expect(wire).toHaveBeenCalledTimes(1);
     wire.mockImplementation(
       Object.assign(
-        async (input: RequestInfo | URL, init?: RequestInit) =>
-          (await showRpcResponse(new Request(input, init), () => liveDetails)) ?? Response.error(),
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          await retry.promise;
+          return (
+            (await showRpcResponse(new Request(input, init), () => liveDetails)) ?? Response.error()
+          );
+        },
         {
           preconnect: globalThis.fetch.preconnect,
         },
       ),
     );
-    await act(async () =>
-      page.root.querySelector<HTMLButtonElement>('[data-nav-id="retry-tv-details"]')?.click(),
-    );
+    await act(async () => button?.click());
+    await flush();
+    expect(document.activeElement).toBe(button);
+    expect(button?.textContent).toContain("Retrying");
+    expect(button?.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => button?.click());
+    expect(wire).toHaveBeenCalledTimes(2);
+
+    const backToTop = page.root.querySelector<HTMLButtonElement>('[data-nav-id="back-to-top"]');
+    backToTop?.focus();
+    expect(document.activeElement).toBe(backToTop);
+    retry.resolve();
     await flush();
     expect(page.root.querySelector("#show-title")?.textContent).toBe("Live series");
     expect(page.root.querySelector('[role="alert"]')).toBeNull();
+    expect(document.activeElement).toBe(backToTop);
   } finally {
     await page.dispose();
     wire.mockRestore();
