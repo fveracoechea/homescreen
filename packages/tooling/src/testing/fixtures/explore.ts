@@ -375,6 +375,28 @@ async function checkFilters(view: Bun.WebView) {
   );
 }
 
+const exploreRoute = "new URL(location.href).searchParams.get('route')";
+const titleSearch = "document.querySelector('[data-nav-id=title-search]')";
+
+interface ExploreEntry {
+  route: string;
+  count: number;
+  sort: "popularity" | "newest";
+}
+
+async function checkExploreEntry(view: Bun.WebView, entry: ExploreEntry) {
+  const { route, count, sort } = entry;
+  await waitFor(
+    view,
+    `${exploreRoute}===${JSON.stringify(route)} && ${tiles}.length===${count} &&
+      ${tiles}[${count - 1}].textContent.includes('old ${count - 1}') &&
+      document.querySelector('#kind-tab-tv[aria-selected=true]') &&
+      document.querySelector('[data-nav-id=genre-18][aria-pressed=true]') &&
+      document.querySelector('#sort-tab-${sort}[aria-selected=true]')`,
+  );
+  expect(await view.evaluate(`${titleSearch}.value`)).toBe("old");
+}
+
 export const scenarios = [
   {
     name: "explore",
@@ -579,25 +601,38 @@ export const scenarios = [
         ...server,
         url: url.href,
         async run(view) {
-          const input = "document.querySelector('[data-nav-id=title-search]')";
-          const route = "new URL(location.href).searchParams.get('route')";
-          await waitFor(view, `${input}?.value==='old'`);
-          await waitFor(
-            view,
-            `${tiles}.length===72 && ${tiles}[71].textContent.includes('old 71')`,
-          );
+          await waitFor(view, `${tiles}.length===72`);
+          const first = Schema.decodeUnknownSync(Schema.String)(await view.evaluate(exploreRoute));
+          await checkExploreEntry(view, { route: first, count: 72, sort: "popularity" });
+          const second = "/explore?kind=tv&genre=18&sort=newest&query=old&page=2";
+          await view.evaluate(`(() => {
+            const link = document.createElement('a');
+            const url = new URL(location.href);
+            url.searchParams.set('route', ${JSON.stringify(second)});
+            link.href = url.href;
+            document.body.append(link);
+            link.click();
+            link.remove();
+          })()`);
+          await checkExploreEntry(view, { route: second, count: 48, sort: "newest" });
+          await view.click("[data-nav-id=title-search]");
+          await view.press("End");
+          await view.type("er");
+          await view.evaluate("history.back()");
+          await checkExploreEntry(view, { route: first, count: 72, sort: "popularity" });
+          await view.evaluate("history.forward()");
+          await checkExploreEntry(view, { route: second, count: 48, sort: "newest" });
+          await view.evaluate("history.back()");
+          await checkExploreEntry(view, { route: first, count: 72, sort: "popularity" });
           await view.click("[data-nav-id=settings]");
           await waitFor(view, "document.querySelector('[data-nav-id=settings][aria-current]')");
           const link = "document.querySelector('[data-nav-id=explore]')";
+          const revisit = "/explore?kind=tv&genre=18&query=old";
           expect(await view.evaluate(`new URL(${link}.href).searchParams.get('route')`)).toBe(
-            "/explore?kind=tv&genre=18&query=old",
+            revisit,
           );
           await view.press("ArrowLeft");
-          await waitFor(view, `${input}?.value==='old'`);
-          await waitFor(
-            view,
-            `${tiles}.length===24 && ${tiles}[23].textContent.includes('old 23')`,
-          );
+          await checkExploreEntry(view, { route: revisit, count: 24, sort: "popularity" });
           expect(await view.evaluate("scrollY")).toBe(0);
           await view.click("#sort-tab-rating");
           await view.click("[data-nav-id=title-search]");
@@ -606,26 +641,26 @@ export const scenarios = [
           await view.click("[data-nav-id=overview]");
           await waitFor(view, "document.querySelector('[data-nav-id=overview][aria-current]')");
           await view.click("[data-nav-id=explore]");
-          await waitFor(view, `${input}?.value==='older'`);
+          await waitFor(view, `${titleSearch}?.value==='older'`);
           await waitFor(
             view,
             `${tiles}.length===24 && ${tiles}[23].textContent.includes('older 23')`,
           );
-          expect(await view.evaluate(route)).toBe(
+          expect(await view.evaluate(exploreRoute)).toBe(
             "/explore?kind=tv&genre=18&sort=rating&query=older",
           );
           await view.click("[data-nav-id=clear-search]");
           await view.click("[data-nav-id=overview]");
           await waitFor(view, "document.querySelector('[data-nav-id=overview][aria-current]')");
           await view.click("[data-nav-id=explore]");
-          await waitFor(view, `${input}?.value===''`);
-          expect(await view.evaluate(route)).toBe("/explore?kind=tv&genre=18&sort=rating");
+          await waitFor(view, `${titleSearch}?.value===''`);
+          expect(await view.evaluate(exploreRoute)).toBe("/explore?kind=tv&genre=18&sort=rating");
           await view.click("[data-nav-id=overview]");
           await waitFor(view, "document.querySelector('[data-nav-id=overview][aria-current]')");
           await view.reload();
           await view.click("[data-nav-id=explore]");
           await waitFor(view, "document.querySelector('#kind-tab-movie[aria-selected=true]')");
-          expect(await view.evaluate(route)).toBe("/explore");
+          expect(await view.evaluate(exploreRoute)).toBe("/explore");
         },
       };
     },
