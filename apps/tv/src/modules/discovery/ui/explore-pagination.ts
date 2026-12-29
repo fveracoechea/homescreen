@@ -4,7 +4,7 @@ import {
   type ExploreFilters,
   type ExploreOutput,
 } from "@homescreen/contracts/media/main";
-import { useQueries, type UseQueryResult } from "@tanstack/react-query";
+import { hashKey, useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { queryOptions } from "../query-options/main";
 
@@ -31,7 +31,7 @@ function combineTitles(results: readonly UseQueryResult<typeof ExploreOutput.Typ
       reserved,
       retrying: next.isFetching,
       retry: () => {
-        refetch().catch(() => {});
+        refetch({ cancelRefetch: false }).catch(() => {});
       },
     };
   }
@@ -46,26 +46,27 @@ interface TitlesInput {
   page: number;
 }
 
+interface ShownQueries {
+  key: string;
+  queries: ReturnType<typeof queryOptions.explore>[];
+}
+
 export function useExploreTitles(input: TitlesInput) {
   const { filters, page } = input;
-  const titles = useQueries({
-    queries: explorePages
-      .slice(0, page)
-      .map((number) => queryOptions.explore({ ...filters, page: number })),
-    combine: combineTitles,
-  });
-  const [shown, setShown] = useState<TitlesInput>();
+  const queries = explorePages
+    .slice(0, page)
+    .map((number) => queryOptions.explore({ ...filters, page: number }));
+  const titles = useQueries({ queries, combine: combineTitles });
+  const key = hashKey(queries[0]?.queryKey ?? []);
+  const [shown, setShown] = useState<ShownQueries>();
   const loaded = titles.pages.length;
-  if (loaded && (shown?.filters !== filters || shown.page !== loaded))
-    setShown({ filters, page: loaded });
+  if (loaded && (shown?.key !== key || shown.queries.length !== loaded))
+    setShown({ key, queries: queries.slice(0, loaded) });
 
   const previous = useQueries({
     queries:
-      !loaded && shown && shown.filters !== filters
-        ? explorePages.slice(0, shown.page).map((page) => ({
-            ...queryOptions.explore({ ...shown.filters, page }),
-            enabled: false,
-          }))
+      !loaded && shown && shown.key !== key
+        ? shown.queries.map((query) => ({ ...query, enabled: false }))
         : [],
     combine: combineTitles,
   });

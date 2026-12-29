@@ -24,7 +24,7 @@ const discoveryKey = ["live-media", "discovery"] as const;
 function rail(input: DiscoveryQuery) {
   const query = { ...input, region: input.region ?? "US" };
   return tanstackQueryOptions({
-    queryKey: [...discoveryKey, query],
+    queryKey: [...discoveryKey, query] as const,
     queryFn: ({ signal }) =>
       runtime.runPromise(
         MediaApi.readForQuery(

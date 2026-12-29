@@ -23,7 +23,7 @@ export function RetryButton(props: RetryButtonProps) {
           queueMicrotask(() => {
             const active = ownerDocument.activeElement;
             if (!node.isConnected && (active === ownerDocument.body || active === node))
-              focusAfter()?.focus({ preventScroll: true });
+              focusAfter()?.focus();
           });
         };
       }}

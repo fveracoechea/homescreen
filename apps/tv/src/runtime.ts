@@ -1,7 +1,6 @@
 import { Effect, Layer, ManagedRuntime, Stream } from "effect";
-import type { RpcClientError } from "effect/rpc/RpcClientError";
 import { Env } from "./env";
-import { MediaApi, MediaApiService, type DetailQueryError } from "./modules/media-api/main";
+import { MediaApiService } from "./modules/media-api/main";
 import {
   TvHost,
   type HdmiInput,
@@ -18,15 +17,17 @@ export const runtime = ManagedRuntime.make(
   Layer.mergeAll(MediaApiService.layer, TvHost.layerFor(tvHost)),
 );
 
-export function runMediaQuery<A>(
+type QueryServices = ManagedRuntime.ManagedRuntime.Services<typeof runtime>;
+
+export function runQueryEffect<A, Yielded extends Effect.Effect<unknown, unknown, QueryServices>>(
   signal: AbortSignal,
-  read: () => Generator<
-    Effect.Effect<unknown, DetailQueryError | RpcClientError, MediaApiService>,
-    A,
-    never
-  >,
+  read: () => Generator<Yielded, A, never>,
+  prepare?: (
+    effect: ReturnType<typeof Effect.gen<Yielded, A>>,
+  ) => Effect.Effect<A, unknown, QueryServices>,
 ): Promise<A> {
-  return runtime.runPromise(MediaApi.readForQuery(Effect.gen(read)), { signal });
+  const effect = Effect.gen(read);
+  return runtime.runPromise(prepare ? prepare(effect) : effect, { signal });
 }
 
 interface WatchTvAppsInput {

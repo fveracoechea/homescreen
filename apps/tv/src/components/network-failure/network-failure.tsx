@@ -18,11 +18,10 @@ interface NetworkFailureProps {
   onRetry: () => void;
   navId: string;
   pending: boolean;
-  headingId: string;
 }
 
 export function NetworkFailure(props: NetworkFailureProps) {
-  const { title, onRetry, navId, pending, headingId } = props;
+  const { title, onRetry, navId, pending } = props;
   return (
     <section className={classes.panel()} aria-labelledby={`${navId}-title`}>
       <Stack>
@@ -41,7 +40,7 @@ export function NetworkFailure(props: NetworkFailureProps) {
             variant="secondary"
             onClick={onRetry}
             pending={pending}
-            focusAfter={() => document.getElementById(headingId)}
+            focusAfter={() => document.querySelector<HTMLElement>('[data-nav-id="detail-back"]')}
             data-nav-id={navId}
             data-nav-row="detail-recovery"
             data-nav-fallback="content"

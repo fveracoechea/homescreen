@@ -89,22 +89,25 @@ interface RailReadInput {
 
 function useRail(input: RailReadInput) {
   const { query, enabled } = input;
+  const options = queryOptions.rail(query);
+  const current = options.queryKey[2];
   const result = useQuery({
-    ...queryOptions.rail(query),
+    ...options,
     enabled: (read) => enabled !== false && MediaApi.shouldRead(read),
   });
-  const [shown, setShown] = useState<DiscoveryQuery>();
-  if (result.data && (shown?.category !== query.category || shown.region !== query.region))
-    setShown(query);
+  const [shown, setShown] = useState<typeof options>();
+  const last = shown?.queryKey[2];
+  if (result.data && (last?.category !== current.category || last.region !== current.region))
+    setShown(options);
 
-  const queries = !result.data && shown ? [{ ...queryOptions.rail(shown), enabled: false }] : [];
+  const queries = !result.data && shown ? [{ ...shown, enabled: false }] : [];
   const previous = useQueries({ queries })[0]?.data;
   const failed = result.isError || result.errorUpdatedAt > result.dataUpdatedAt;
   return {
     result,
     failed,
     items: (result.data ?? previous)?.items,
-    shownCategory: (result.data ? query : shown)?.category ?? query.category,
+    shownCategory: previous && last ? last.category : current.category,
     stale: previous !== undefined,
   };
 }
@@ -116,9 +119,19 @@ export function LiveRail(props: LiveRailProps & RailReadProps) {
   if (!failed && !items) return <RailSkeleton section={section} label={label} />;
   if (items?.length === 0 && !failed && !stale) return <span data-empty-rail hidden />;
 
+  function focusAfterRetry() {
+    const tab = document.getElementById(`${section}-tab-${category}`);
+    if (!tab?.closest("section")?.querySelector("[data-empty-rail]")) return tab;
+    return document.querySelector<HTMLElement>('[data-nav-row="app-tiles"]');
+  }
+
   return (
-    <>
-      {stale && !failed && <output>Updating {label.toLowerCase()}…</output>}
+    <div className="relative">
+      {stale && !failed && (
+        <output className="pointer-events-none absolute bottom-2 right-2 z-10 rounded-[var(--radius-control)] bg-[var(--color-panel)] px-3 py-2">
+          Updating {label.toLowerCase()}…
+        </output>
+      )}
       {!!items?.length && (
         <div className={stale || failed ? "opacity-70" : undefined}>
           <RailCards section={section} category={shownCategory} label={label} items={items} />
@@ -131,16 +144,16 @@ export function LiveRail(props: LiveRailProps & RailReadProps) {
             size="small"
             variant="secondary"
             data-nav-id={`retry-${section}`}
-            data-nav-row={section}
+            data-nav-row={`retry-${section}`}
             pending={result.isFetching}
             onClick={() => {
-              result.refetch().catch(() => {});
+              result.refetch({ cancelRefetch: false }).catch(() => {});
             }}
-            focusAfter={() => document.getElementById(`${section}-tab-${category}`)}
+            focusAfter={focusAfterRetry}
           />
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -203,7 +216,7 @@ function RailCards(props: RailCardsProps) {
 }
 
 interface PosterCardProps extends Omit<ComponentProps<typeof CardLink>, "href"> {
-  destination: string;
+  destination: string | undefined;
   item: Pick<DiscoveryItem, "title" | "year" | "poster" | "kind" | "rating">;
 }
 
@@ -213,8 +226,9 @@ export function PosterCard(props: PosterCardProps) {
   return (
     <CardLink
       {...link}
-      href={routeHref(destination)}
+      href={destination ? routeHref(destination) : undefined}
       onClick={(event) => {
+        if (!destination) return;
         onClick?.(event);
         const card = event.currentTarget;
         if (

@@ -1,4 +1,5 @@
 import { tv } from "tailwind-variants";
+import { Match } from "effect";
 import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useTransition } from "react";
 import { NetworkFailure } from "../../../components/network-failure/network-failure";
@@ -34,17 +35,29 @@ export function Film(props: FilmProps) {
   const [retrying, startRetry] = useTransition();
   const deferred = useDeferredValue(preview ? result.data : undefined);
   const details = preview && !result.errorUpdatedAt ? deferred : result.data;
+  const failureTitle = "Unable to load movie details";
   if (result.isError || (result.isPending && retrying))
     return (
       <Page>
         <NetworkFailure
-          title="Unable to load movie details"
+          title={
+            result.isError
+              ? Match.value(result.error).pipe(
+                  Match.tag(
+                    "MediaApi.InvalidMediaId",
+                    "MediaNotFound",
+                    "MediaUnavailable",
+                    () => failureTitle,
+                  ),
+                  Match.exhaustive,
+                )
+              : failureTitle
+          }
           navId="retry-movie-details"
-          headingId="film-title"
           pending={retrying}
           onRetry={() => {
             startRetry(async () => {
-              await result.refetch();
+              await result.refetch({ cancelRefetch: false });
             });
           }}
         />

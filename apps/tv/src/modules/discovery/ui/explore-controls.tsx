@@ -44,7 +44,7 @@ export function Controls(props: ControlsProps) {
     a === "All" ? -1 : b === "All" ? 1 : a.localeCompare(b),
   );
 
-  function apply(patch: Partial<ExploreFilters>) {
+  function commitSearchDraft(patch?: Partial<ExploreFilters>) {
     submit({ ...patch, query: input.current?.value ?? query });
   }
 
@@ -71,10 +71,6 @@ export function Controls(props: ControlsProps) {
         field.parentElement?.querySelector<HTMLButtonElement>('[data-nav-id="clear-search"]') ??
         document.querySelector<HTMLElement>("#explore-controls [aria-selected=true]");
       next?.focus();
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      if (field.value !== query) apply({});
-      else document.querySelector<HTMLElement>("#explore-results [data-nav-id]")?.focus();
     }
   }
 
@@ -83,13 +79,21 @@ export function Controls(props: ControlsProps) {
     if (!field) return;
     field.value = "";
     field.focus();
-    apply({});
+    commitSearchDraft();
   }
 
   return (
-    <>
+    <div id="explore-filters" className="contents">
       <div id="explore-controls" className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-6">
-        <div className="grid min-w-0 grid-rows-[auto_1fr] gap-2">
+        <form
+          className="grid min-w-0 grid-rows-[auto_1fr] gap-2"
+          aria-label="Search titles"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (input.current?.value !== query) commitSearchDraft();
+            else document.querySelector<HTMLElement>("#explore-results a[href]")?.focus();
+          }}
+        >
           <Text as="span" id="search-label" size="label" tone="muted">
             Search
           </Text>
@@ -115,9 +119,9 @@ export function Controls(props: ControlsProps) {
                 if (
                   timer.current !== undefined &&
                   event.relatedTarget instanceof Element &&
-                  !event.relatedTarget.closest("#explore-controls")
+                  !event.relatedTarget.closest("#explore-filters")
                 )
-                  apply({});
+                  commitSearchDraft();
               }}
               onChange={(event) => {
                 clearTimeout(timer.current);
@@ -139,7 +143,7 @@ export function Controls(props: ControlsProps) {
               </Button>
             ) : null}
           </div>
-        </div>
+        </form>
         <div className="grid grid-rows-[auto_1fr] gap-2">
           <Text as="span" size="label" tone="muted">
             Title type
@@ -152,7 +156,7 @@ export function Controls(props: ControlsProps) {
             options={kinds}
             value={kind}
             onSelect={(value) => {
-              if (value !== kind) apply({ kind: value });
+              if (value !== kind) commitSearchDraft({ kind: value });
             }}
           />
         </div>
@@ -168,7 +172,7 @@ export function Controls(props: ControlsProps) {
             options={sorts}
             value={sort}
             onSelect={(value) => {
-              if (value !== sort) apply({ sort: value });
+              if (value !== sort) commitSearchDraft({ sort: value });
             }}
           />
         </div>
@@ -198,13 +202,13 @@ export function Controls(props: ControlsProps) {
                     : "sort"
               }
               aria-pressed={genre === id}
-              onClick={() => apply({ genre: genre === id ? 0 : id })}
+              onClick={() => commitSearchDraft({ genre: genre === id ? 0 : id })}
             >
               {label}
             </Button>
           ))}
         </fieldset>
       </div>
-    </>
+    </div>
   );
 }

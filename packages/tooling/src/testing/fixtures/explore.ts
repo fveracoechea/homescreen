@@ -418,6 +418,7 @@ export const scenarios = [
             "document.querySelector('#explore-results output')?.textContent.includes('Updating results')",
           );
           expect(await view.evaluate(`${tiles}[0]?.textContent`)).toContain("Title 0");
+          expect(await view.evaluate(`${tiles}[0]?.hasAttribute('href')`)).toBe(false);
           await view.type("er");
           await waitFor(view, `${tiles}[0]?.textContent.includes('older 0')`);
           delayed.resolve();

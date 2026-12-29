@@ -25,7 +25,7 @@ interface CardButtonProps extends Omit<ComponentProps<"button">, "className"> {
 }
 interface CardLinkProps extends Omit<ComponentProps<"a">, "className" | "href" | "role"> {
   className?: string;
-  href: string;
+  href: string | undefined;
 }
 
 export function Card(props: CardProps) {

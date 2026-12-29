@@ -3,7 +3,7 @@ import {
   mutationOptions as tanstackMutationOptions,
 } from "@tanstack/react-query";
 import { Effect } from "effect";
-import { runtime } from "../../../runtime";
+import { runQueryEffect, runtime } from "../../../runtime";
 import { TvHost, type LaunchTarget } from "../../tv-host/main";
 import type { TvAdapter } from "./host";
 
@@ -37,13 +37,10 @@ function check(input: CheckInput) {
     queryKey: [...scopeKey(adapter), appId],
     queryFn: async ({ signal }) => {
       if (adapter.check) return adapter.check({ appId, signal });
-      return runtime.runPromise(
-        Effect.gen(function* () {
-          const host = yield* TvHost;
-          return yield* host.check(appId);
-        }),
-        { signal },
-      );
+      return runQueryEffect(signal, function* () {
+        const host = yield* TvHost;
+        return yield* host.check(appId);
+      });
     },
     enabled: input.enabled !== false && adapter.kind !== "unsupported",
     networkMode: "always",

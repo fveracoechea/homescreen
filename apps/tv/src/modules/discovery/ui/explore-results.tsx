@@ -11,6 +11,7 @@ import { PosterCard } from "./live-rail";
 interface PageProps {
   items: readonly DiscoveryItem[];
   offset: number;
+  stale: boolean;
 }
 
 interface ResultsProps {
@@ -23,7 +24,7 @@ let visit: { key: string | undefined; top: number; id: string } | undefined;
 const columns = 6;
 
 function ResultPage(props: PageProps) {
-  const { items, offset } = props;
+  const { items, offset, stale } = props;
   const router = useRouter();
 
   function rememberVisit(event: MouseEvent<HTMLAnchorElement>) {
@@ -35,15 +36,18 @@ function ResultPage(props: PageProps) {
   return items.map((item, columnOffset) => {
     const index = offset + columnOffset;
     const id = `explore-${item.kind}-${item.id}`;
-    const destination = router.buildLocation({
-      to: item.kind === "movie" ? "/movies/$id" : "/tv/$id",
-      params: { id: String(item.id) },
-    });
+    const destination = stale
+      ? undefined
+      : router.buildLocation({
+          to: item.kind === "movie" ? "/movies/$id" : "/tv/$id",
+          params: { id: String(item.id) },
+        });
     return (
       <li key={id} className="min-w-0">
         <PosterCard
           item={item}
-          destination={destination.href}
+          destination={destination?.href}
+          aria-disabled={stale}
           data-nav-id={id}
           data-nav-row={`posters-${Math.floor(index / columns)}`}
           data-nav-action={String(index % columns)}
@@ -169,22 +173,21 @@ function useGridNavigation(input: GridNavigation) {
 
 interface ResultsStatusProps {
   stale: boolean;
-  loading: boolean;
-  empty: boolean;
+  status: ReturnType<typeof useExploreTitles>["titles"]["status"];
   itemCount: number;
 }
 
 function ResultsStatus(props: ResultsStatusProps) {
-  const { stale, loading, empty, itemCount } = props;
-  if (loading && stale)
+  const { stale, status, itemCount } = props;
+  if (status === "pending" && stale)
     return <output className="absolute bottom-full mb-2">Updating results…</output>;
-  if (loading)
+  if (status === "pending")
     return (
       <output aria-label="Loading titles" className="sr-only">
         {itemCount ? "Loading more titles…" : "Loading titles…"}
       </output>
     );
-  return empty && <h2 className="py-12 text-center">No matches</h2>;
+  return status === "ready" && !itemCount && <h2 className="py-12 text-center">No matches</h2>;
 }
 
 export function Results(props: ResultsProps) {
@@ -219,12 +222,12 @@ export function Results(props: ResultsProps) {
         className={`tile-collection grid grid-cols-6 items-start gap-x-6 gap-y-10${stale ? " opacity-70" : ""}`}
       >
         {pages.map((page) => (
-          <ResultPage key={page.number} items={page.items} offset={page.offset} />
+          <ResultPage key={page.number} items={page.items} offset={page.offset} stale={stale} />
         ))}
         <PlaceholderTiles count={loadingTiles} />
         {retryInGrid ? (
           <>
-            <li className={placeholderClass}>
+            <li key={titles.itemCount} className={placeholderClass}>
               <div aria-hidden="true" className="invisible">
                 <TileSkeleton size="compact" />
               </div>
@@ -237,12 +240,7 @@ export function Results(props: ResultsProps) {
         ) : null}
       </ol>
       {!retryInGrid && recovery}
-      <ResultsStatus
-        stale={stale}
-        loading={titles.status === "pending"}
-        empty={titles.status === "ready" && !itemCount}
-        itemCount={itemCount}
-      />
+      <ResultsStatus stale={stale} status={titles.status} itemCount={itemCount} />
     </div>
   );
 }
