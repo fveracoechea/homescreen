@@ -24,6 +24,8 @@ Read [ADR-0009](docs/adr/0009-use-react-and-eager-tanstack-router-on-the-tv.md) 
 
 Development simulates TV actions when the native bridge is absent. Production reports the integration as unavailable. Keep Launcher usable when media or weather fails. Use `bun run dev:preview` for isolated feature previews backed by fixtures.
 
+Before changing loading, retry, or remote focus, read the existing browser scenarios, such as [Explore](packages/tooling/src/testing/fixtures/explore.ts) and [Home loading](packages/tooling/src/testing/fixtures/loading.ts). Use the browser verification instructions below to run them.
+
 For remote navigation and packaged routing, run `bun run test:browser`. Chromium, D-Bus session tools, and `ps` are available in the Nix development shell. `BUN_CHROME_PATH` selects a different Chromium binary. Use the printed `/tmp/opencode/homescreen-browser-*` path for evidence. Check native permissions, physical Home and Back, app launch and return, and HTTPS on the TV itself.
 
 ## Media contracts and assets
