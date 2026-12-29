@@ -45,6 +45,7 @@ export default {
         "apps/tv/src/runtime.ts",
       ],
       capabilities: [
+        "hdmi-discovery",
         "media-api",
         "media-rpc",
         "navigation",

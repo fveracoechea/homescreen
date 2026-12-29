@@ -60,6 +60,12 @@ _Avoid_: Favorite
 **HDMI input**:
 A selectable source on the TV corresponding to an HDMI port.
 
+**Inputs**:
+The Homescreen screen for checking and switching HDMI sources and pinning them to **Home**.
+
+**TV settings**:
+The LG TV controls for picture, sound, network, and connected devices. Homescreen offers directions to these controls and a shortcut to LG All Settings when available.
+
 **Cast**:
 The credited performers and characters for a **Movie** or **TV show**.
 
