@@ -26,8 +26,10 @@ export function runQueryEffect<A, Yielded extends Effect.Effect<unknown, unknown
     effect: ReturnType<typeof Effect.gen<Yielded, A>>,
   ) => Effect.Effect<A, unknown, QueryServices>,
 ): Promise<A> {
-  const effect = Effect.gen(read);
-  return runtime.runPromise(prepare ? prepare(effect) : effect, { signal });
+  const effect = prepare
+    ? prepare(Effect.gen(read))
+    : Effect.gen<Effect.Effect<unknown, unknown, QueryServices>, A>(read);
+  return runtime.runPromise(effect, { signal });
 }
 
 interface WatchTvAppsInput {
