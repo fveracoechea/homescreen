@@ -94,6 +94,13 @@ export const scenarios = [1920, 2560].map((width): BrowserScenario => ({
         })()`;
         const initialTop = await view.evaluate(shelves);
         const initialPosterSize = await view.evaluate(posterSize);
+        expect(
+          await view.evaluate(`(() => {
+          const panel = document.querySelector('#trending-panel');
+          const poster = panel.querySelector('li > :first-child');
+          return [getComputedStyle(poster).backgroundColor, panel.getAnimations({subtree:true}).length];
+        })()`),
+        ).toEqual(["rgb(64, 64, 64)", 0]);
         await Bun.write(`${artifacts}/home-loading.png`, await view.screenshot());
         home.resolve();
         await waitFor(view, "document.querySelector('#trending-panel [data-nav-id]')");
@@ -111,11 +118,6 @@ export const scenarios = [1920, 2560].map((width): BrowserScenario => ({
           return card.dataset.navId;
         })()`);
         await waitFor(view, "document.querySelector('[aria-label=\"Loading movie details\"]')");
-        expect(
-          await view.evaluate(
-            "document.querySelector('[aria-labelledby=detail-loading]').querySelector('[class*=animate-pulse]')===null",
-          ),
-        ).toBe(true);
         expect(await view.evaluate("scrollY")).toBe(0);
         const footer = "document.querySelector('footer').getBoundingClientRect().top+scrollY";
         const pendingFooter = await view.evaluate(footer);

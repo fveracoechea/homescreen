@@ -1,11 +1,10 @@
-import { ViewTransition, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { tv } from "tailwind-variants";
 import { Backdrop } from "../backdrop/backdrop";
 import { Page, Stack } from "../layout/layout";
 import { Text } from "../typography/typography";
 import { MediaImage } from "../media-image/media-image";
 import type { DetailPreview } from "../../lib/detail-preview";
-import { allowsNavigationMotion } from "../../lib/navigation-motion";
 
 const styles = tv({
   slots: {
@@ -70,10 +69,10 @@ export function DetailIntro(props: DetailIntroProps) {
                 <Text as="h1" size="title" id={titleId} data-slot="detail-title" className="w-fit">
                   {title}
                 </Text>
-                {subtitle && <div className="detail-content-reveal">{subtitle}</div>}
+                {subtitle && <div>{subtitle}</div>}
               </Stack>
             </header>
-            {children && <Stack className="detail-content-reveal">{children}</Stack>}
+            {children && <Stack>{children}</Stack>}
           </Stack>
         </div>
       </Page>
@@ -103,28 +102,5 @@ export function DetailIntroLoading(props: DetailLoadingProps) {
         </div>
       </Page>
     </Backdrop>
-  );
-}
-
-interface DetailContentProps {
-  preview?: DetailPreview | undefined;
-  children: ReactNode;
-}
-
-export function DetailContent(props: DetailContentProps) {
-  const { preview, children } = props;
-  const [reveal] = useState(
-    () =>
-      Boolean(preview) &&
-      "activeViewTransition" in document &&
-      allowsNavigationMotion(window) &&
-      !document.activeViewTransition &&
-      !window.navigation?.transition,
-  );
-  if (!reveal) return <div className="detail-content-reveal">{children}</div>;
-  return (
-    <ViewTransition default="none" enter="detail-reveal">
-      <div>{children}</div>
-    </ViewTransition>
   );
 }

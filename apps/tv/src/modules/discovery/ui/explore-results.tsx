@@ -40,7 +40,7 @@ function ResultPage(props: PageProps) {
       params: { id: String(item.id) },
     });
     return (
-      <li key={id} className="card-reveal min-w-0">
+      <li key={id} className="min-w-0">
         <PosterCard
           item={item}
           destination={destination.href}

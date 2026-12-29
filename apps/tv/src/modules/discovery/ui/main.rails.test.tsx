@@ -143,7 +143,7 @@ test("home loads rows on visibility, fetches only the changed category, and reus
     expectNaturalTitleHeight(root);
     expect(root.querySelector("#trending-panel")?.textContent).toContain("today");
     expect(root.querySelector("#trending-panel output")).toBeNull();
-    expect(root.querySelectorAll('#trending-panel li[class*="card-reveal"]')).toHaveLength(1);
+    expect(root.querySelectorAll("#trending-panel li a")).toHaveLength(1);
     await act(async () => root.querySelector<HTMLButtonElement>("#popular-tab-streaming")?.click());
     await flush();
     expect(requests).toHaveLength(4);

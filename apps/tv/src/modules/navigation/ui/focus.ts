@@ -1,5 +1,4 @@
-import { destination, type Direction, type Target } from "./direction";
-import { ownScrollMotion } from "./scroll-motion";
+import { destination, isDirection, type Direction, type Target } from "./direction";
 
 interface Control extends Target {
   node: HTMLElement;
@@ -123,12 +122,6 @@ function directionalTarget(targets: readonly Control[], origin: Control, key: Di
   return destination(targets, origin, key);
 }
 
-interface DirectionalReveal {
-  node: HTMLElement;
-  slideRail: boolean;
-  slidePage?: ((target: HTMLElement) => void) | undefined;
-}
-
 interface CarouselItemInput {
   rail: HTMLElement;
   node: HTMLElement;
@@ -167,7 +160,7 @@ function updateRailEnd(input: RailEndInput) {
 
 interface RevealInput {
   node: HTMLElement;
-  move?: DirectionalReveal | undefined;
+  slideRail?: boolean;
   keepRail?: boolean | undefined;
 }
 
@@ -176,7 +169,7 @@ interface RevealCarouselInput extends RevealInput {
 }
 
 function revealCarousel(input: RevealCarouselInput) {
-  const { node, section, move, keepRail } = input;
+  const { node, section, slideRail = false, keepRail } = input;
   const rail = node.closest<HTMLOListElement>(carousel);
   if (!rail) return false;
 
@@ -184,27 +177,16 @@ function revealCarousel(input: RevealCarouselInput) {
   const pageTarget =
     section && section.offsetHeight <= height ? section : rail.offsetHeight <= height ? rail : node;
 
-  if (move?.slidePage && pageTarget.offsetHeight > 0) move.slidePage(pageTarget);
-  else pageTarget.scrollIntoView(nearest);
-  if (!keepRail) selectCarouselItem({ rail, node, slide: move?.slideRail ?? false });
+  pageTarget.scrollIntoView(nearest);
+  if (!keepRail) selectCarouselItem({ rail, node, slide: slideRail });
   return true;
 }
 
 function reveal(input: RevealInput) {
-  const { node, move, keepRail } = input;
+  const { node } = input;
   const section = node.closest("section");
-  if (revealCarousel({ node, section, move, keepRail })) return;
+  if (revealCarousel({ ...input, section })) return;
   const tab = node.getAttribute("role") === "tab";
-  if (
-    move?.slidePage &&
-    section &&
-    section.offsetHeight > 0 &&
-    !node.closest('[data-slot="rail"]')
-  ) {
-    const height = node.ownerDocument.documentElement.clientHeight;
-    move.slidePage(section.offsetHeight <= height ? section : node);
-    return;
-  }
   if (!tab || !section) node.scrollIntoView(nearest);
   section?.scrollIntoView(nearest);
 }
@@ -309,12 +291,6 @@ interface ClaimFocusInput extends ActiveControlInput {
   event: KeyboardEvent;
 }
 
-interface MoveFocusInput {
-  origin: Control;
-  target: Control;
-  singleStep: boolean;
-}
-
 interface WrapRailInput {
   end: HTMLElement;
   targets: readonly Control[];
@@ -336,14 +312,13 @@ export function ownFocus(root: HTMLElement) {
   const doc = root.ownerDocument;
   const view = doc.defaultView;
   if (!view) throw new Error("Navigation requires a document window");
-  const motion = ownScrollMotion(view);
   const memory = new Map<string, Memory>();
   let path: string | undefined;
   let lastContent: HTMLElement | undefined;
   let historyReturn = false;
   let pointer = false;
   let focusedControl: HTMLElement | undefined;
-  let directionalReveal: DirectionalReveal | undefined;
+  let slideTarget: HTMLElement | undefined;
   let pendingRestore: { path: string; id: string } | undefined;
   const contentObserver = new view.MutationObserver(() => {
     if (!pendingRestore || pendingRestore.path !== path) return;
@@ -361,14 +336,12 @@ export function ownFocus(root: HTMLElement) {
           if (
             focusedControl &&
             doc.activeElement === focusedControl &&
-            !motion.isActive() &&
             !focusInView(focusedControl)
           )
             reveal({ node: focusedControl, keepRail: true });
         });
 
   function record() {
-    motion.cancel();
     const { active, railTargets } = currentControl(root);
     if (recordRail({ active, targets: railTargets })) return;
     focusedControl = active?.node;
@@ -381,7 +354,7 @@ export function ownFocus(root: HTMLElement) {
     if (focusedControl)
       reveal({
         node: focusedControl,
-        move: focusedControl === directionalReveal?.node ? directionalReveal : undefined,
+        slideRail: focusedControl === slideTarget,
         keepRail: pointer,
       });
     remember({ active, targets: railTargets });
@@ -437,8 +410,7 @@ export function ownFocus(root: HTMLElement) {
     historyReturn = false;
     if (nativeKey({ event, root })) return;
     const key = event.key;
-    if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "ArrowUp" && key !== "ArrowDown")
-      return;
+    if (!isDirection(key)) return;
     const visibility = active?.closest(carousel) ? undefined : new Map<HTMLElement, boolean>();
     const targets = controls({ root, visibility, origin: active?.closest(controlSelector) });
     const origin = activeControl({ targets, active });
@@ -448,30 +420,15 @@ export function ownFocus(root: HTMLElement) {
     if (!next) return;
     const saved = path === undefined ? undefined : memory.get(path);
     const target = rememberedTarget({ targets, origin, next, memory: saved });
-    moveDirectionalFocus({ origin, target, singleStep: !event.repeat });
-  }
-
-  function moveDirectionalFocus(input: MoveFocusInput) {
-    const { origin, target, singleStep } = input;
-    const slide = singleStep && motion.allowsAnimation();
-    const sectionChanged = origin.node.closest("section") !== target.node.closest("section");
-    directionalReveal = {
-      node: target.node,
-      slideRail: slide,
-      slidePage:
-        slide && (sectionChanged || target.node.closest(carousel)) && !motion.isActive()
-          ? motion.start
-          : undefined,
-    };
+    slideTarget = event.repeat ? undefined : target.node;
     try {
       target.node.focus({ preventScroll: true });
     } finally {
-      directionalReveal = undefined;
+      slideTarget = undefined;
     }
   }
 
   function pointerdown() {
-    motion.cancel();
     pendingRestore = undefined;
     pointer = true;
   }
@@ -502,7 +459,6 @@ export function ownFocus(root: HTMLElement) {
   }
 
   function popstate() {
-    motion.cancel();
     historyReturn = true;
     pointer = false;
   }
@@ -534,7 +490,6 @@ export function ownFocus(root: HTMLElement) {
     pendingRestore = undefined;
     pointer = false;
     memory.clear();
-    motion.cancel();
     scrollToTop();
     const targets = controls({ root });
     const target =
@@ -547,7 +502,6 @@ export function ownFocus(root: HTMLElement) {
   root.addEventListener("focusin", record);
   root.addEventListener("pointerdown", pointerdown);
   root.addEventListener("click", click);
-  doc.addEventListener("wheel", motion.cancel, { passive: true });
   view.addEventListener("popstate", popstate);
   return {
     resetFocus,
@@ -577,7 +531,6 @@ export function ownFocus(root: HTMLElement) {
       pointer = false;
     },
     dispose() {
-      motion.cancel();
       contentObserver.disconnect();
       observer?.disconnect();
       focusedControl = undefined;
@@ -585,7 +538,6 @@ export function ownFocus(root: HTMLElement) {
       root.removeEventListener("focusin", record);
       root.removeEventListener("pointerdown", pointerdown);
       root.removeEventListener("click", click);
-      doc.removeEventListener("wheel", motion.cancel);
       view.removeEventListener("popstate", popstate);
       memory.clear();
     },

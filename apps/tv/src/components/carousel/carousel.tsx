@@ -62,7 +62,7 @@ const skeletonCard = tv({
     size: {
       wide: { image: "aspect-video" },
       compact: {
-        image: "aspect-[2/3] bg-[var(--color-panel-hover)]",
+        image: "aspect-[2/3]",
         copy: "h-[var(--poster-copy-height,auto)]",
       },
     },

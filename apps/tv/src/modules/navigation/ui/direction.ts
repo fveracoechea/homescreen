@@ -1,5 +1,9 @@
 export type Direction = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown";
 
+export function isDirection(key: string): key is Direction {
+  return key === "ArrowLeft" || key === "ArrowRight" || key === "ArrowUp" || key === "ArrowDown";
+}
+
 export interface Target {
   id: string;
   row: string;

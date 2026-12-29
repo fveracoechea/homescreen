@@ -132,29 +132,9 @@ async function checkDetailBack(input: CheckDetailBackInput) {
   const route = await view.evaluate("location.search");
   await view.press("Enter");
   await waitFor(view, `document.querySelector('${detail}')`);
-  await view.evaluate(`(async () => {
-    await document.activeViewTransition?.finished;
-    const start = document.startViewTransition;
-    window.exploreDetailReturn = undefined;
-    document.startViewTransition = function(update) {
-      const transition = start.call(document, update);
-      if (update.types?.includes('detail-return')) {
-        document.startViewTransition = start;
-        window.exploreDetailReturn = transition.ready.then(() => {
-          const title = document.getAnimations().some(animation =>
-            animation.effect?.pseudoElement === '::view-transition-new(detail-title)'
-          );
-          return transition.finished.then(() => title);
-        });
-      }
-      return transition;
-    };
-  })()`);
   if (detail === "#film-title") await view.evaluate("history.back()");
   else await view.click("[data-nav-id=detail-back]");
   await waitFor(view, `${last}===document.activeElement && ${tiles}.length===72`);
-  await waitFor(view, "window.exploreDetailReturn");
-  expect(await view.evaluate("window.exploreDetailReturn")).toBe(true);
   expect(await view.evaluate("scrollY")).toBe(top);
   expect(await view.evaluate("location.search")).toBe(route);
 }
@@ -245,9 +225,10 @@ async function posterStates(view: Bun.WebView, selector: string) {
     expect(focus).toMatchObject({
       outline: "rgb(136, 192, 208)",
       cardOutlineWidth: "0px",
-      dim: "0.75",
+      dim: "0.65",
       inside: true,
-      scale: motion === "reduce" ? "none" : "matrix(1.04, 0, 0, 1.04, 0, 0)",
+      scale: "none",
+      timing: "0s",
     });
     await view.evaluate(`${target}.blur()`);
     const center = point(

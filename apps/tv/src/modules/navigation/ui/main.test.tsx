@@ -318,7 +318,7 @@ test("unmount releases the scope's DOM and history subscriptions", async () => {
   try {
     await act(async () => rootView.unmount());
     expect(scoped.mock.calls.map(([name]) => name)).toEqual(["focusin", "pointerdown", "click"]);
-    expect(documentEvents.mock.calls.map(([name]) => name)).toEqual(["keydown", "wheel"]);
+    expect(documentEvents.mock.calls.map(([name]) => name)).toEqual(["keydown"]);
     expect(history.mock.calls.map(([name]) => name)).toEqual(["popstate"]);
   } finally {
     scoped.mockRestore();

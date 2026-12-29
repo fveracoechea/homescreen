@@ -25,7 +25,6 @@ import { Launcher } from "./modules/launcher/main";
 import { Navigation } from "./modules/navigation/main";
 import { browserOwnsClick, routeHref } from "./lib/file-history";
 import { isDetailPath } from "./lib/detail-preview";
-import { allowsNavigationMotion } from "./lib/navigation-motion";
 import { webosBack } from "./lib/remote-keys";
 import type { DetailSearch } from "./routes/-detail";
 
@@ -219,7 +218,6 @@ function ScreenTabs(props: ScreenTabsProps) {
 export function App() {
   const router = useRouter();
   const main = useRef<HTMLElement>(null);
-  const wasShowingDetails = useRef(false);
   const [homeRelaunches, setHomeRelaunches] = useState(0);
   useEffect(
     function subscribeToRemoteNavigation() {
@@ -268,25 +266,19 @@ export function App() {
   const settings = Navigation.settings.destination(path);
   const entryFocus = home ? homeEntryFocus : mediaDetails ? detailBack : settings;
   const gradient = settings !== undefined || path === "/inputs" || path === "/explore";
-  const screen = settings ? "/settings" : home || gradient ? path : undefined;
 
   useLayoutEffect(
-    function revealScreen() {
-      const returningFromDetails = wasShowingDetails.current;
-      wasShowingDetails.current = mediaDetails;
-      if (!screen || (returningFromDetails && (screen === "/" || screen === "/explore"))) return;
-
+    function fadeInPage() {
       const content = main.current;
       if (typeof content?.animate !== "function") return;
-      if (!allowsNavigationMotion(window)) return;
-
-      const entrance = content.animate([{ opacity: 0.45 }, { opacity: 1 }], {
-        duration: 220,
-        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+      const fade = content.animate([{ opacity: 0.3 }, { opacity: 1 }], {
+        duration: 180,
+        easing: "ease-out",
       });
-      return () => entrance.finish();
+      return () => fade.finish();
     },
-    [screen, mediaDetails],
+    [path],
   );
 
   return (

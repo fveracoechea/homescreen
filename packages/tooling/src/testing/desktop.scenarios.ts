@@ -174,15 +174,13 @@ export function desktopAssertions(input: DesktopAssertionsInput) {
       await view.cdp("Emulation.setEmulatedMedia", {
         features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
       });
-      await view.evaluate(`(() => {
-        const indicator = document.querySelector('.screen-tab-indicator');
-        indicator.addEventListener('transitionrun', event => {
-          if (event.propertyName === 'transform') indicator.dataset.sliding = 'true';
-        });
-      })()`);
       await view.press("ArrowRight");
       await waitFor("document.querySelector('#explore-controls')");
-      await waitFor("document.querySelector('.screen-tab-indicator[data-sliding]')");
+      expect(
+        await view.evaluate(
+          "document.querySelector('.screen-tab-indicator').getAnimations().length",
+        ),
+      ).toBe(0);
       await view.cdp("Emulation.setEmulatedMedia", {
         features: [{ name: "prefers-reduced-motion", value: "reduce" }],
       });

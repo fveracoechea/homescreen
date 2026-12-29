@@ -3,11 +3,7 @@ import { Match } from "effect";
 import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue } from "react";
 import { NetworkFailure } from "../../../components/network-failure/network-failure";
-import {
-  DetailContent,
-  DetailIntro,
-  DetailIntroLoading,
-} from "../../../components/detail-intro/detail-intro";
+import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
 import type { DetailPreview } from "../../../lib/detail-preview";
 import { DetailFacts } from "../../../components/detail-intro/detail-facts";
 import { CarouselSkeleton } from "../../../components/carousel/carousel";
@@ -60,7 +56,7 @@ export function Show(props: ShowProps) {
       </Page>
     );
   if (!details) return <ShowSkeleton preview={preview} />;
-  return <ShowContent details={details} preview={preview} />;
+  return <ShowContent details={details} />;
 }
 
 function ShowSkeleton(props: Pick<ShowProps, "preview">) {
@@ -90,7 +86,6 @@ function ShowSkeleton(props: Pick<ShowProps, "preview">) {
 
 interface ShowContentProps {
   details: LiveShowDetails;
-  preview?: DetailPreview | undefined;
 }
 
 function seriesLength(show: Pick<LiveShowDetails["show"], "seasons" | "episodes">) {
@@ -103,7 +98,7 @@ function seriesLength(show: Pick<LiveShowDetails["show"], "seasons" | "episodes"
 }
 
 function ShowContent(props: ShowContentProps) {
-  const { details, preview } = props;
+  const { details } = props;
   const { show, availability } = details;
   return (
     <>
@@ -160,23 +155,17 @@ function ShowContent(props: ShowContentProps) {
           </div>
         </dl>
       </DetailIntro>
-      <DetailContent preview={preview}>
-        <Page className={classes.body()}>
-          <Stack space="section">
-            <Inline className="items-start gap-[var(--space-section)]">
-              <Trailers.UI.Videos
-                title={show.title}
-                artwork={show.artwork}
-                videos={show.trailers}
-              />
-              <WatchGuide.UI.Options availability={availability} />
-            </Inline>
-            <Seasons seasons={show.seasonSummaries} />
-            <Cast.UI.Rail members={show.cast} title="Series cast" />
-            <ShowAbout show={show} />
-          </Stack>
-        </Page>
-      </DetailContent>
+      <Page className={classes.body()}>
+        <Stack space="section">
+          <Inline className="items-start gap-[var(--space-section)]">
+            <Trailers.UI.Videos title={show.title} artwork={show.artwork} videos={show.trailers} />
+            <WatchGuide.UI.Options availability={availability} />
+          </Inline>
+          <Seasons seasons={show.seasonSummaries} />
+          <Cast.UI.Rail members={show.cast} title="Series cast" />
+          <ShowAbout show={show} />
+        </Stack>
+      </Page>
     </>
   );
 }

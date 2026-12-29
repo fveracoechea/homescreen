@@ -3,11 +3,7 @@ import { Match } from "effect";
 import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue } from "react";
 import { NetworkFailure } from "../../../components/network-failure/network-failure";
-import {
-  DetailContent,
-  DetailIntro,
-  DetailIntroLoading,
-} from "../../../components/detail-intro/detail-intro";
+import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
 import type { DetailPreview } from "../../../lib/detail-preview";
 import { DetailFacts } from "../../../components/detail-intro/detail-facts";
 import { Skeleton } from "../../../components/skeleton/skeleton";
@@ -59,7 +55,7 @@ export function Film(props: FilmProps) {
       </Page>
     );
   if (!details) return <FilmSkeleton preview={preview} />;
-  return <FilmContent details={details} preview={preview} />;
+  return <FilmContent details={details} />;
 }
 
 function FilmSkeleton(props: Pick<FilmProps, "preview">) {
@@ -88,7 +84,6 @@ function FilmSkeleton(props: Pick<FilmProps, "preview">) {
 
 interface FilmContentProps {
   details: LiveFilmDetails;
-  preview?: DetailPreview | undefined;
 }
 
 function score(film: Pick<LiveFilmDetails["film"], "rating" | "votes">) {
@@ -98,7 +93,7 @@ function score(film: Pick<LiveFilmDetails["film"], "rating" | "votes">) {
 }
 
 function FilmContent(props: FilmContentProps) {
-  const { details, preview } = props;
+  const { details } = props;
   const { film, availability } = details;
   return (
     <>
@@ -154,22 +149,16 @@ function FilmContent(props: FilmContentProps) {
           </div>
         </dl>
       </DetailIntro>
-      <DetailContent preview={preview}>
-        <Page className={classes.body()}>
-          <Stack space="section">
-            <Inline className="items-start gap-[var(--space-section)]">
-              <Trailers.UI.Videos
-                title={film.title}
-                artwork={film.artwork}
-                videos={film.trailers}
-              />
-              <WatchGuide.UI.Options availability={availability} />
-            </Inline>
-            <Cast.UI.Rail members={film.cast} />
-            <FilmAbout film={film} />
-          </Stack>
-        </Page>
-      </DetailContent>
+      <Page className={classes.body()}>
+        <Stack space="section">
+          <Inline className="items-start gap-[var(--space-section)]">
+            <Trailers.UI.Videos title={film.title} artwork={film.artwork} videos={film.trailers} />
+            <WatchGuide.UI.Options availability={availability} />
+          </Inline>
+          <Cast.UI.Rail members={film.cast} />
+          <FilmAbout film={film} />
+        </Stack>
+      </Page>
     </>
   );
 }

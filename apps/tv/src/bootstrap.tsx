@@ -8,7 +8,6 @@ export function prepareApp() {
   const root = document.getElementById("app");
   if (!root) throw new Error("Homescreen requires its app root");
   activateTheme(document.documentElement);
-  document.documentElement.toggleAttribute("data-webos", "PalmSystem" in window);
   const queryClient = new QueryClient();
   const router = createTvRouter(queryClient, createFileHistory());
   const app = (

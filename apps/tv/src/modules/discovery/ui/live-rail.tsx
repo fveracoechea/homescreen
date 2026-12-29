@@ -15,7 +15,6 @@ import {
 import { Text } from "../../../components/typography/typography";
 import { browserOwnsClick, routeHref } from "../../../lib/file-history";
 import type { DetailPreview } from "../../../lib/detail-preview";
-import { allowsNavigationMotion } from "../../../lib/navigation-motion";
 import { queryOptions, type DiscoveryItem, type DiscoveryQuery } from "../query-options/main";
 import { Navigation } from "../../navigation/main";
 import { Trailers } from "../../trailers/main";
@@ -26,7 +25,7 @@ const styles = tv({
   slots: {
     poster: [
       "relative flex aspect-[2/3] items-center justify-center overflow-hidden",
-      "rounded-[var(--radius-card)] bg-[var(--color-panel)]",
+      "rounded-[var(--radius-card)] bg-[var(--color-skeleton)]",
       "group-hover:outline group-hover:outline-[length:var(--focus-width)]",
       "group-hover:outline-offset-[var(--focus-offset)] group-hover:outline-[var(--color-focus)]",
       "group-focus-visible:outline group-focus-visible:outline-[length:var(--focus-width)]",
@@ -125,7 +124,7 @@ function Rail(props: LiveRailProps & RailQueryResult) {
           search: returnTo === "/" ? {} : { returnTo },
         });
         return (
-          <CarouselItem key={`${item.kind}-${item.id}`} className="card-reveal">
+          <CarouselItem key={`${item.kind}-${item.id}`}>
             {section === "trailers" && item.trailer ? (
               <Trailers.UI.VideoCard
                 title={item.title}
@@ -170,9 +169,7 @@ export function PosterCard(props: PosterCardProps) {
         if (
           browserOwnsClick(event.nativeEvent) ||
           card.hasAttribute("download") ||
-          (card.target && card.target.toLowerCase() !== "_self") ||
-          typeof document.startViewTransition !== "function" ||
-          !allowsNavigationMotion(window)
+          (card.target && card.target.toLowerCase() !== "_self")
         )
           return;
 
@@ -183,16 +180,7 @@ export function PosterCard(props: PosterCardProps) {
           poster: image?.naturalWidth ? image.currentSrc : (item.poster ?? null),
         };
         const state: HistoryState = { detailPreview };
-        document.querySelector("[data-opening-detail]")?.removeAttribute("data-opening-detail");
-        card.setAttribute("data-opening-detail", "");
-        void router
-          .navigate({
-            href: destination,
-            viewTransition: true,
-            state,
-          })
-          .finally(() => card.removeAttribute("data-opening-detail"))
-          .catch(() => {});
+        void router.navigate({ href: destination, state }).catch(() => {});
       }}
       aria-label={`Explore ${item.title}`}
       aria-description={[
@@ -206,20 +194,14 @@ export function PosterCard(props: PosterCardProps) {
     >
       <span className={classes.poster()} data-focus-ring="" data-slot="card-poster">
         {item.poster ? (
-          <>
-            <MediaImage
-              className={classes.image({ class: "peer" })}
-              src={item.poster}
-              kind="poster"
-              sizes={carouselImageSizes.compact}
-              alt=""
-              loading="lazy"
-            />
-            <span
-              aria-hidden="true"
-              className="absolute inset-0 hidden bg-[var(--color-panel-hover)] peer-data-[media-state=pending]:block motion-safe:animate-pulse"
-            />
-          </>
+          <MediaImage
+            className={classes.image()}
+            src={item.poster}
+            kind="poster"
+            sizes={carouselImageSizes.compact}
+            alt=""
+            loading="lazy"
+          />
         ) : (
           <span>No poster</span>
         )}
