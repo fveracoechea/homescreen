@@ -98,11 +98,16 @@ test("Inputs updates from webOS, keeps focus usable, and refreshes on return", a
         </QueryClientProvider>,
       ),
     );
-    await snapshot(0, [deck, receiver]);
+    await snapshot(0, [
+      deck,
+      { ...deck, id: "com.webos.app.hdmi.old", label: "Previous device", params: {} },
+      receiver,
+    ]);
     const deckButton = await waitForRender(() => button("Deck"));
     expect(deckButton.textContent).toContain("Connected");
     expect(deckButton.textContent).toContain("Signal unknown");
     expect(button("Receiver").textContent).toContain("No signal");
+    expect(root.textContent).not.toContain("Previous device");
     await act(async () => {
       deckButton.focus();
       deckButton.click();
@@ -123,12 +128,14 @@ test("Inputs updates from webOS, keeps focus usable, and refreshes on return", a
     await snapshot(1, [{ ...deck, signal: true, activate: true }]);
     await waitForRender(() => expect(button("Deck").textContent).toContain("In use"));
     const pin = button("Pin to Home");
+    const beforeRefresh = browser.localStorage.getItem("homescreen.launcher.favorites");
     await act(async () => {
       button("Refresh inputs").click();
       button("Deck").click();
       pin.click();
     });
     expect(launches).toHaveLength(1);
+    expect(browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(beforeRefresh);
     expect(button("Pin to Home")).toBe(pin);
     expect(pin.disabled).toBe(true);
     expect(button("Deck").disabled).toBe(true);
@@ -152,8 +159,12 @@ test("Inputs updates from webOS, keeps focus usable, and refreshes on return", a
     expect(document.activeElement).toBe(button("Open TV input picker"));
     expect(pin.disabled).toBe(true);
     expect(button("Deck").disabled).toBe(true);
-    await act(async () => button("Deck").click());
+    await act(async () => {
+      button("Deck").click();
+      pin.click();
+    });
     expect(launches).toHaveLength(1);
+    expect(browser.localStorage.getItem("homescreen.launcher.favorites")).toBe(beforeRefresh);
     await act(async () => {
       button("Open TV input picker").click();
     });
