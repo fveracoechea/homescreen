@@ -25,6 +25,7 @@ import { Launcher } from "./modules/launcher/main";
 import { Navigation } from "./modules/navigation/main";
 import { browserOwnsClick, routeHref } from "./lib/file-history";
 import { isDetailPath } from "./lib/detail-preview";
+import { allowsNavigationMotion } from "./lib/navigation-motion";
 import { webosBack } from "./lib/remote-keys";
 import type { DetailSearch } from "./routes/-detail";
 
@@ -277,7 +278,7 @@ export function App() {
 
       const content = main.current;
       if (typeof content?.animate !== "function") return;
-      if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+      if (!allowsNavigationMotion(window)) return;
 
       const entrance = content.animate([{ opacity: 0.45 }, { opacity: 1 }], {
         duration: 220,

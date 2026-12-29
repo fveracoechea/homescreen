@@ -1,3 +1,5 @@
+import { allowsNavigationMotion } from "../../../lib/navigation-motion";
+
 function pixels(value: string) {
   return Number.parseFloat(value) || 0;
 }
@@ -20,7 +22,6 @@ function nearestPageTop(view: Window, target: HTMLElement) {
 const duration = 150;
 
 export function ownScrollMotion(view: Window) {
-  const reduced = view.matchMedia("(prefers-reduced-motion: reduce)");
   let stop: (() => void) | undefined;
 
   function cancel() {
@@ -49,6 +50,6 @@ export function ownScrollMotion(view: Window) {
     start,
     cancel,
     isActive: () => stop !== undefined,
-    allowsAnimation: () => !reduced.matches,
+    allowsAnimation: () => allowsNavigationMotion(view),
   };
 }

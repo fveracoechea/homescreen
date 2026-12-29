@@ -75,6 +75,11 @@ export async function assertRemoteHome(view: Bun.WebView) {
   const homeUrl = await view.evaluate("location.href");
   const firstApp = JSON.stringify(["youtube.leanback.v4", "preview"]);
   await focused(view, firstApp);
+  await view.evaluate("document.querySelector('[data-nav-id=settings]').click()");
+  await focused(view, "settings-pinned-apps");
+  expect(await view.evaluate(`document.querySelector('main').getAnimations().length`)).toBe(0);
+  await view.evaluate("document.dispatchEvent(new Event('webOSRelaunch'))");
+  await focused(view, firstApp);
   await view.evaluate(`(() => {
     window.shell = document.querySelector('#app');
     window.homeKey = () => document.dispatchEvent(new Event('webOSRelaunch'));

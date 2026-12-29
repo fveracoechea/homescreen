@@ -2,6 +2,7 @@ import type { ParsedHistoryState, RouterHistory } from "@tanstack/history";
 import type { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { isDetailPath } from "./lib/detail-preview";
+import { allowsNavigationMotion } from "./lib/navigation-motion";
 import { Discovery } from "./modules/discovery/main";
 import { routeTree } from "./routeTree.gen";
 
@@ -26,9 +27,7 @@ export function createTvRouter(queryClient: QueryClient, history: RouterHistory)
             const destination = toLocation.pathname;
             if (!fromLocation || !isDetailPath(fromLocation.pathname)) return false;
             if (destination !== "/" && destination !== "/explore") return false;
-            return window.matchMedia("(prefers-reduced-motion: no-preference)").matches
-              ? ["detail-return"]
-              : false;
+            return allowsNavigationMotion(window) ? ["detail-return"] : false;
           },
         }
       : false,

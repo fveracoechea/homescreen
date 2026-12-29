@@ -15,6 +15,7 @@ import {
 import { Text } from "../../../components/typography/typography";
 import { browserOwnsClick, routeHref } from "../../../lib/file-history";
 import type { DetailPreview } from "../../../lib/detail-preview";
+import { allowsNavigationMotion } from "../../../lib/navigation-motion";
 import { queryOptions, type DiscoveryItem, type DiscoveryQuery } from "../query-options/main";
 import { Navigation } from "../../navigation/main";
 import { Trailers } from "../../trailers/main";
@@ -171,7 +172,7 @@ export function PosterCard(props: PosterCardProps) {
           card.hasAttribute("download") ||
           (card.target && card.target.toLowerCase() !== "_self") ||
           typeof document.startViewTransition !== "function" ||
-          !window.matchMedia("(prefers-reduced-motion: no-preference)").matches
+          !allowsNavigationMotion(window)
         )
           return;
 

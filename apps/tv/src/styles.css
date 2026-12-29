@@ -34,7 +34,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .detail-content-reveal {
+  :root:not([data-webos]) .detail-content-reveal {
     animation: content-reveal 160ms ease-out;
   }
 
@@ -305,7 +305,7 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .screen-tab-indicator {
+    :root:not([data-webos]) .screen-tab-indicator {
       transition:
         transform 200ms ease-out,
         opacity 150ms ease-out;
@@ -657,28 +657,28 @@
   }
 
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .tile-collection > li:hover {
+    :root:not([data-webos]) .tile-collection > li:hover {
       z-index: 1;
       transform: scale(1.04);
     }
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .card-reveal {
+    :root:not([data-webos]) .card-reveal {
       animation: card-reveal 140ms ease-out;
     }
 
-    .carousel-track[data-nav-slide] {
+    :root:not([data-webos]) .carousel-track[data-nav-slide] {
       transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .tile-collection > li {
+    :root:not([data-webos]) .tile-collection > li {
       transition:
         transform 100ms ease-out,
         opacity 100ms ease-out;
     }
 
-    .tile-collection > li:focus-within {
+    :root:not([data-webos]) .tile-collection > li:focus-within {
       z-index: 2;
       transform: scale(1.04);
     }

@@ -5,6 +5,7 @@ import { Page, Stack } from "../layout/layout";
 import { Text } from "../typography/typography";
 import { MediaImage } from "../media-image/media-image";
 import type { DetailPreview } from "../../lib/detail-preview";
+import { allowsNavigationMotion } from "../../lib/navigation-motion";
 
 const styles = tv({
   slots: {
@@ -116,6 +117,7 @@ export function DetailContent(props: DetailContentProps) {
     () =>
       Boolean(preview) &&
       "activeViewTransition" in document &&
+      allowsNavigationMotion(window) &&
       !document.activeViewTransition &&
       !window.navigation?.transition,
   );
