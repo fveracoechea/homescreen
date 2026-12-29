@@ -63,7 +63,7 @@ test("trailer thumbnails stay resized instead of downloading original backdrops"
   expect(markup).not.toContain("/original/");
 });
 
-test("cast portraits keep the supplied sized URL", () => {
+test("cast portraits use the larger TMDB profile size", () => {
   expect(
     render(
       <MediaImage
@@ -73,7 +73,7 @@ test("cast portraits keep the supplied sized URL", () => {
         loading="lazy"
       />,
     ),
-  ).toContain('src="https://image.tmdb.org/t/p/w185/portrait.png"');
+  ).toContain('src="https://image.tmdb.org/t/p/h632/portrait.png"');
 });
 
 test("local and non-TMDB images are never rewritten into CDN URLs", () => {
