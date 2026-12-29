@@ -1,4 +1,5 @@
 import { genres, type ExploreFilters } from "@homescreen/contracts/media/main";
+import { useLocation, type ParsedLocation } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { Search, X } from "lucide-react";
 import { Button } from "../../../components/button/button";
@@ -19,15 +20,23 @@ interface ControlsProps {
   change: (patch: Partial<ExploreFilters>) => void;
 }
 
+function selectHistoryIndex(location: ParsedLocation) {
+  return location.state.__TSR_index;
+}
+
 export function Controls(props: ControlsProps) {
   const { filters, change } = props;
   const { kind, query, genre, sort } = filters;
+  const historyIndex = useLocation({ select: selectHistoryIndex });
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const submitted = useRef<string | undefined>(undefined);
+  const submitted = useRef<{ query: string | undefined; historyIndex: number } | undefined>(
+    undefined,
+  );
   useLayoutEffect(
     function syncSearchInput() {
-      const ownChange = submitted.current === query;
+      const ownChange =
+        submitted.current?.query === query && submitted.current.historyIndex === historyIndex;
       submitted.current = undefined;
       if (ownChange) return;
       clearTimeout(timer.current);
@@ -35,7 +44,7 @@ export function Controls(props: ControlsProps) {
       const field = input.current;
       if (field && field.value !== query) field.value = query;
     },
-    [query],
+    [query, historyIndex],
   );
   useLayoutEffect(function stopPendingSearchOnExit() {
     return () => clearTimeout(timer.current);
@@ -51,7 +60,7 @@ export function Controls(props: ControlsProps) {
   function submit(patch: Partial<ExploreFilters>) {
     clearTimeout(timer.current);
     timer.current = undefined;
-    submitted.current = patch.query;
+    submitted.current = { query: patch.query, historyIndex };
     change(patch);
   }
 
