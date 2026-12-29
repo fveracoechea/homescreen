@@ -222,6 +222,7 @@ async function assertLeaving(input: DetailCheckInput<"leave" | "shared">) {
 
 async function assertFailure(input: DetailCheckInput<Failure>) {
   const { view, title, outcome, upstream } = input;
+  if (title.kind === "movie" && outcome === "not-found") return assertMissingMovie(input);
   const retry = `document.querySelector('[data-nav-id=${title.retry}]')`;
   await waitFor({ view, expression: retry });
   expect(upstream.events.starts).toBe(1);
@@ -238,6 +239,22 @@ async function assertFailure(input: DetailCheckInput<Failure>) {
   }
   await waitFor({ view, expression: fitsRoute({ title }) });
   expect(upstream.events.starts).toBe(2);
+}
+
+async function assertMissingMovie(input: Omit<DetailCheckInput<Failure>, "outcome">) {
+  const { view, title, upstream } = input;
+  const missing = "document.querySelector('main h1')?.textContent === 'Movie not found'";
+  await waitFor({ view, expression: missing });
+  await passRecoveryInterval(view);
+  expect(upstream.events.starts).toBe(1);
+  await view.evaluate("document.querySelector('[data-nav-id=detail-back]').click()");
+  await waitFor({ view, expression: "document.querySelector('#home-heading')" });
+  await view.evaluate("history.back()");
+  await waitFor({ view, expression: missing });
+  expect(
+    await view.evaluate(`document.querySelector('[data-nav-id=${title.retry}]') === null`),
+  ).toBe(true);
+  expect(upstream.events.starts).toBe(1);
 }
 
 export const scenarios = titles.flatMap((title) =>

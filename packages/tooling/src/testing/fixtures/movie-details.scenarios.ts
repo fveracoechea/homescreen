@@ -290,7 +290,10 @@ export async function assertCollections(view: Bun.WebView, artifacts: string) {
   await view.evaluate(
     "(()=>{history.pushState(null,'','?route=%2Fmovies%2Fbad');dispatchEvent(new PopStateEvent('popstate'))})()",
   );
-  await waitFor(view, "document.querySelector('h1')?.textContent==='Unable to load movie details'");
+  await waitFor(view, "document.querySelector('h1')?.textContent==='Invalid movie link'");
+  expect(
+    await view.evaluate("document.querySelector('[data-nav-id=retry-movie-details]')===null"),
+  ).toBe(true);
   await view.scrollTo('[data-nav-id="detail-back"]');
   await view.click('[data-nav-id="detail-back"]');
   await waitFor(view, "document.querySelector('#home-heading')!==null");

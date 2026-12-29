@@ -1,15 +1,16 @@
 import { queryOptions as tanstackQueryOptions } from "@tanstack/react-query";
-import { MediaIdText, type FilmInput, type FilmOutput } from "@homescreen/contracts/media/main";
-import { Schema } from "effect";
-import { runQueryEffect } from "../../../runtime";
-import {
-  InvalidMediaId,
-  MediaApi,
-  MediaApiService,
-  type DetailQueryError,
-} from "../../media-api/main";
+import { FilmOutput, MediaIdText, type FilmInput } from "@homescreen/contracts/media/main";
+import { Effect, Schema } from "effect";
+import { runtime } from "../../../runtime";
+import { MediaApi, MediaApiService } from "../../media-api/main";
 
 export type LiveFilmDetails = typeof FilmOutput.Type;
+
+export const MovieRead = Schema.TaggedUnion({
+  Found: { details: FilmOutput },
+  NotFound: {},
+  InvalidLink: {},
+});
 
 interface DetailInput {
   id?: string | undefined;
@@ -20,18 +21,23 @@ const isMediaId = Schema.is(MediaIdText);
 
 function detail(input: DetailInput) {
   const { id, region = "US" } = input;
-  return tanstackQueryOptions<LiveFilmDetails, DetailQueryError>({
+  return tanstackQueryOptions({
     queryKey: ["live-media", "film", id, region],
     queryFn: ({ signal }) =>
-      runQueryEffect(
-        signal,
-        function* () {
-          if (!isMediaId(id)) return yield* new InvalidMediaId();
+      runtime.runQuery(
+        Effect.gen(function* () {
+          if (!isMediaId(id)) return MovieRead.cases.InvalidLink.make({});
 
           const api = yield* MediaApiService;
-          return yield* api.Film({ id, region });
-        },
-        MediaApi.readForQuery,
+          return yield* api.Film({ id, region }).pipe(
+            MediaApi.readForQuery,
+            Effect.map((details) => MovieRead.cases.Found.make({ details })),
+            Effect.catchTag("MediaNotFound", () =>
+              Effect.succeed(MovieRead.cases.NotFound.make({})),
+            ),
+          );
+        }),
+        { signal },
       ),
     networkMode: "always",
     staleTime: 120000,

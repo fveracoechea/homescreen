@@ -147,18 +147,20 @@ test("movie deep links show US listings without a country selector or external o
   }
 });
 
-test("unknown and malformed film links offer a useful return", async () => {
-  for (const route of ["/movies/nope", "/movies/123", "/movies/-1"]) {
-    const fixture = await mount(route);
-    try {
-      await act(async () => {
-        await Bun.sleep(20);
-      });
-      expect(fixture.root.querySelector("h1")?.textContent).toBe("Unable to load movie details");
-      expect(fixture.root.querySelector('[data-nav-id="back-to-films"]') === null).toBe(true);
-      expect(document.activeElement?.getAttribute("data-nav-id")).toBe("detail-back");
-    } finally {
-      await fixture.dispose();
-    }
+test.each([
+  ["/movies/nope", "Invalid movie link"],
+  ["/movies/123", "Movie not found"],
+  ["/movies/-1", "Invalid movie link"],
+])("%s shows the Movie link outcome and offers a useful return", async (route, title) => {
+  const fixture = await mount(route);
+  try {
+    await act(async () => {
+      await Bun.sleep(20);
+    });
+    expect(fixture.root.querySelector("h1")?.textContent).toBe(title);
+    expect(fixture.root.querySelector('[data-nav-id="retry-movie-details"]')).toBeNull();
+    expect(document.activeElement?.getAttribute("data-nav-id")).toBe("detail-back");
+  } finally {
+    await fixture.dispose();
   }
 });

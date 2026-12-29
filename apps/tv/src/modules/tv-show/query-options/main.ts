@@ -1,7 +1,7 @@
 import { queryOptions as tanstackQueryOptions } from "@tanstack/react-query";
 import { MediaIdText, type ShowOutput } from "@homescreen/contracts/media/main";
-import { Schema } from "effect";
-import { runQueryEffect } from "../../../runtime";
+import { Effect, Schema } from "effect";
+import { runtime } from "../../../runtime";
 import {
   InvalidMediaId,
   MediaApi,
@@ -23,15 +23,14 @@ function detail(input: DetailInput) {
   return tanstackQueryOptions<LiveShowDetails, DetailQueryError>({
     queryKey: ["live-media", "show", id, region],
     queryFn: ({ signal }) =>
-      runQueryEffect(
-        signal,
-        function* () {
+      runtime.runQuery(
+        Effect.gen(function* () {
           if (!isMediaId(id)) return yield* new InvalidMediaId();
 
           const api = yield* MediaApiService;
-          return yield* api.Show({ id: Number(id), region });
-        },
-        MediaApi.readForQuery,
+          return yield* api.Show({ id: Number(id), region }).pipe(MediaApi.readForQuery);
+        }),
+        { signal },
       ),
     networkMode: "always",
     staleTime: 120000,

@@ -67,7 +67,9 @@ function queryRead<A, E extends Error, R>(input: QueryReadInput<A, E, R>) {
   });
 }
 
-export function readForQuery<A, R>(read: Effect.Effect<A, DetailQueryError | RpcClientError, R>) {
+export function readForQuery<A, R>(
+  read: Effect.Effect<A, MediaNotFound | MediaUnavailable | RpcClientError, R>,
+) {
   return queryRead({ read, unavailable: () => new MediaUnavailable() });
 }
 

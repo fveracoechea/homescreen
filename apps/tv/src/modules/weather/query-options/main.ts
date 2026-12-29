@@ -1,6 +1,7 @@
 import { queryOptions as tanstackQueryOptions } from "@tanstack/react-query";
 import type { WeatherOutput } from "@homescreen/contracts/media/main";
-import { runQueryEffect } from "../../../runtime";
+import { Effect } from "effect";
+import { runtime } from "../../../runtime";
 import { MediaApi, MediaApiService } from "../../media-api/main";
 
 const interval = 15 * 60 * 1000;
@@ -9,14 +10,13 @@ function forecast() {
   return tanstackQueryOptions({
     queryKey: ["weather"],
     queryFn: ({ signal }) =>
-      runQueryEffect(
-        signal,
-        function* () {
+      runtime.runQuery(
+        Effect.gen(function* () {
           const api = yield* MediaApiService;
-          const { weather } = yield* api.Weather({});
+          const { weather } = yield* api.Weather({}).pipe(MediaApi.readWeatherForQuery);
           return weather;
-        },
-        MediaApi.readWeatherForQuery,
+        }),
+        { signal },
       ),
     networkMode: "always",
     staleTime: interval,

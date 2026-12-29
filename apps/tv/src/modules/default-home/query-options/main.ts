@@ -1,15 +1,15 @@
 import { mutationOptions, queryOptions as tanstackQueryOptions } from "@tanstack/react-query";
 import { Effect } from "effect";
-import { runQueryEffect, runtime, tvHost } from "../../../runtime";
+import { runtime, tvHost } from "../../../runtime";
 import { TvHost } from "../../tv-host/main";
 
 export const homeStatus = tanstackQueryOptions({
   queryKey: ["default-home", tvHost.scope],
   queryFn: ({ signal }) =>
-    runQueryEffect(signal, function* () {
-      const host = yield* TvHost;
-      return yield* host.homeInfo;
-    }),
+    runtime.runQuery(
+      Effect.flatMap(TvHost, (host) => host.homeInfo),
+      { signal },
+    ),
   enabled: tvHost.kind !== "unsupported",
   staleTime: 5_000,
   networkMode: "always",
