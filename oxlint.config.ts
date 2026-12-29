@@ -51,7 +51,6 @@ export default {
         "media-rpc",
         "navigation",
         "open-meteo",
-        "performance",
         "provider",
         "ssh",
         "tmdb",

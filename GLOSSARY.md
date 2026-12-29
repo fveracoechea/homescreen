@@ -28,6 +28,9 @@ The difference between a managed setting's current value and the value last veri
 **Recovery Journal**:
 The history of managed changes for one TV, including original settings and changes that still need verification.
 
+**Performance**:
+The CLI feature for inspecting a TV's resource use, saving snapshots, and comparing observations against a baseline in shareable reports.
+
 **Welcome**:
 The greeting, local clock, date, and optional current weather at the top of Home.
 _Avoid_: Highlight, hero
