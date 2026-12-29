@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { Config, Console, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { CliError, Command, Flag } from "effect/cli";
-import { inspection } from "./inspection";
+import { inspection } from "../inspection";
 import {
   ProfileInputFailed,
   TvProfile,
@@ -14,13 +14,13 @@ import {
   type RebootReport,
   type RestoreReport,
   type UpdateStatus,
-} from "./modules/tv-profile/main";
+} from "../modules/tv-profile/main";
 import {
   PromotionalMembership,
   WebOs,
   type PromotionalSetting,
   type WebOsDevice,
-} from "./modules/web-os/main";
+} from "../modules/web-os/main";
 
 const inputDiagnostics = {
   "unreadable-profile": "Could not read the TV Profile.",

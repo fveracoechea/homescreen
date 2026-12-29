@@ -1,9 +1,9 @@
 import { isAbsolute } from "node:path";
 import { Config, Console, Effect, Layer, Option } from "effect";
 import { CliError, Command, Flag } from "effect/cli";
-import { inspection } from "./inspection";
-import { Performance, SnapshotName, Workload } from "./modules/performance/main";
-import type { WebOs } from "./modules/web-os/main";
+import { inspection } from "../inspection";
+import { Performance, SnapshotName, Workload } from "../modules/performance/main";
+import type { WebOs } from "../modules/web-os/main";
 
 const snapshotDiagnostics = {
   "missing-baseline": "The named baseline snapshot does not exist.",

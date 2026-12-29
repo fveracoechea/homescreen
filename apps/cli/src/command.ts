@@ -2,12 +2,12 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { Config, Console, Effect, Layer, Option } from "effect";
 import { CliError, Command, Flag } from "effect/cli";
+import { performanceCommand } from "./commands/performance";
+import { createProfileCommands, profileSchemaCommand } from "./commands/tv-profile";
 import { inspection } from "./inspection";
 import { RecoveryJournal } from "./modules/recovery-journal/main";
 import { TvProfile } from "./modules/tv-profile/main";
 import type { WebOs, WebOsDevice } from "./modules/web-os/main";
-import { performanceCommand } from "./performance-command";
-import { createProfileCommands, profileSchemaCommand } from "./plan-command";
 
 export function createCommand<R>(
   webOsLayer: (host: string, authorizedDevice?: WebOsDevice) => Layer.Layer<WebOs, never, R>,
