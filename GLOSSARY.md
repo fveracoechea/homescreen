@@ -28,6 +28,9 @@ The difference between a managed setting's current value and the value last veri
 **Recovery Journal**:
 The history of managed changes for one TV, including original settings and changes that still need verification.
 
+**Performance**:
+The CLI feature for inspecting a TV's resource use, saving snapshots, and comparing observations against a baseline in shareable reports.
+
 **Welcome**:
 The greeting, local clock, date, and optional current weather at the top of Home.
 _Avoid_: Highlight, hero
@@ -59,6 +62,12 @@ _Avoid_: Favorite
 
 **HDMI input**:
 A selectable source on the TV corresponding to an HDMI port.
+
+**Inputs**:
+The Homescreen screen for checking and switching HDMI sources and pinning them to **Home**.
+
+**TV settings**:
+The LG TV controls for picture, sound, network, and connected devices. Homescreen offers directions to these controls and a shortcut to LG All Settings when available.
 
 **Cast**:
 The credited performers and characters for a **Movie** or **TV show**.

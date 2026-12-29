@@ -23,10 +23,8 @@ test("movie details preserve a missing title", async () => {
     }),
   );
   try {
-    const id = "999999999";
-    await expect(queries.query(Movie.queryOptions.detail({ id }))).rejects.toMatchObject({
-      _tag: "MediaNotFound",
-      id,
+    await expect(queries.query(Movie.queryOptions.detail({ id: "999999999" }))).resolves.toEqual({
+      _tag: "NotFound",
     });
   } finally {
     wire.mockRestore();

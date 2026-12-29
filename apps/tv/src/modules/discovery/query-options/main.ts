@@ -26,15 +26,15 @@ function rail(input: DiscoveryQuery) {
   return tanstackQueryOptions({
     queryKey: [...discoveryKey, query] as const,
     queryFn: ({ signal }) =>
-      runtime.runPromise(
-        MediaApi.readForQuery(
-          Effect.gen(function* () {
-            const api = yield* MediaApiService;
-            return yield* query.section === "trending" && query.category === "today"
+      runtime.runQuery(
+        Effect.gen(function* () {
+          const api = yield* MediaApiService;
+          const read =
+            query.section === "trending" && query.category === "today"
               ? api.TrendingToday({ region: query.region })
               : api.Discovery(query);
-          }),
-        ),
+          return yield* read.pipe(MediaApi.readForQuery);
+        }),
         { signal },
       ),
     networkMode: "always",
@@ -51,13 +51,11 @@ function explore(input: typeof ExploreInput.Type) {
   return tanstackQueryOptions({
     queryKey: ["live-media", "explore", input],
     queryFn: ({ signal }) =>
-      runtime.runPromise(
-        MediaApi.readForQuery(
-          Effect.gen(function* () {
-            const api = yield* MediaApiService;
-            return yield* api.Explore(input);
-          }),
-        ),
+      runtime.runQuery(
+        Effect.gen(function* () {
+          const api = yield* MediaApiService;
+          return yield* api.Explore(input).pipe(MediaApi.readForQuery);
+        }),
         { signal },
       ),
     staleTime: 120000,
