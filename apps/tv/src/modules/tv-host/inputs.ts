@@ -1,16 +1,18 @@
 import { Effect, Schema, Stream } from "effect";
 import { homeChooserFailure, TvHostError } from "./errors";
 import type { HomeInfo } from "./native";
+import { HdmiInputId, LaunchAppId } from "./schemas";
 
-const inputSchema = Schema.Struct({
-  inputId: Schema.NonEmptyString,
-  id: Schema.NonEmptyString,
+export const inputSchema = Schema.Struct({
+  inputId: HdmiInputId,
+  id: LaunchAppId,
   label: Schema.optionalKey(Schema.String),
   connected: Schema.optionalKey(Schema.Boolean),
   activate: Schema.optionalKey(Schema.Boolean),
   signal: Schema.optionalKey(Schema.Boolean),
   params: Schema.Record(Schema.String, Schema.Json),
 });
+
 export type HdmiInput = typeof inputSchema.Type;
 
 const decodeInputs = Schema.decodeUnknownEffect(Schema.Array(inputSchema));

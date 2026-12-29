@@ -1,3 +1,5 @@
 export { BackToTop } from "./back-to-top";
 
-export { Scope } from "./scope";
+export { RoutedScope, Scope } from "./scope";
+
+export { ReturnList, useEntryPosition } from "./return-list";

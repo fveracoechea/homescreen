@@ -61,7 +61,7 @@ function connectionLabel(connected: HdmiInput["connected"]) {
 interface InputListProps {
   inputs: readonly HdmiInput[];
   fresh: boolean;
-  onSelect: (input: HdmiInput) => void;
+  onSelect: (inputId: HdmiInput["inputId"]) => void;
 }
 
 function InputList(props: InputListProps) {
@@ -88,7 +88,7 @@ function InputList(props: InputListProps) {
                 data-nav-fallback={index === 0 ? "content" : undefined}
                 aria-current={input.activate === true ? "true" : undefined}
                 disabled={!fresh}
-                onClick={() => onSelect(input)}
+                onClick={() => onSelect(input.inputId)}
               >
                 <Cable aria-hidden="true" className="size-7 shrink-0" />
                 <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
@@ -185,8 +185,8 @@ export function View() {
         <InputList
           inputs={inputs}
           fresh={fresh}
-          onSelect={(row) => {
-            const input = HdmiDiscovery.findFreshInput(row);
+          onSelect={(inputId) => {
+            const input = HdmiDiscovery.resolveInput(inputId);
             if (input) select({ kind: "input", input });
           }}
         />

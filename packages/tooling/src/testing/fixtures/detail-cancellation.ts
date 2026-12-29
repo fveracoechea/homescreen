@@ -2,6 +2,7 @@ import { expect } from "bun:test";
 import { ConfigProvider, Layer, Logger } from "effect";
 import { FetchHttpClient, HttpRouter } from "effect/http";
 import { MediaRpc } from "../../../../../apps/server/src/modules/media-rpc/main";
+import { advanceClock, waitFor } from "../browser-conditions";
 import { serveMediaFixture, setupMediaFixture } from "../media-server";
 import type { BrowserScenario } from "../scenario";
 
@@ -121,42 +122,7 @@ function titleUpstream(input: TitleUpstreamInput) {
   };
 }
 
-interface WaitForInput {
-  view: Bun.WebView;
-  expression: string;
-}
-
-async function waitFor(input: WaitForInput) {
-  const { view, expression } = input;
-  const deadline = performance.now() + 2500;
-  while (performance.now() < deadline) {
-    if (await view.evaluate(`Boolean(${expression})`)) return;
-    await Bun.sleep(10);
-  }
-  throw new Error(`Timed out waiting for ${expression}`);
-}
-
-interface PassRecoveryIntervalInput {
-  view: Bun.WebView;
-  clock?: "resume" | "pause";
-}
-
-async function passRecoveryInterval(input: PassRecoveryIntervalInput) {
-  const { view, clock = "resume" } = input;
-  const expired = Promise.withResolvers<void>();
-  const onExpiry = () => expired.resolve();
-  view.addEventListener("Emulation.virtualTimeBudgetExpired", onExpiry);
-  try {
-    await view.cdp("Emulation.setVirtualTimePolicy", {
-      policy: "pauseIfNetworkFetchesPending",
-      budget: 31_000,
-    });
-    await expired.promise;
-  } finally {
-    view.removeEventListener("Emulation.virtualTimeBudgetExpired", onExpiry);
-    if (clock === "resume") await view.cdp("Emulation.setVirtualTimePolicy", { policy: "advance" });
-  }
-}
+const recoveryInterval = 31_000;
 
 interface FitsRouteInput {
   title: Title;
@@ -217,7 +183,7 @@ async function assertLeaving(input: DetailCheckInput<"leave" | "shared">) {
 
   const disconnected = await Promise.race([upstream.disconnected, Bun.sleep(1500)]);
   if (disconnected === undefined) throw new Error("Navigation did not close the upstream body");
-  await passRecoveryInterval({ view });
+  await advanceClock({ view, milliseconds: recoveryInterval });
   expect(upstream.events).toEqual({ starts: 1, disconnects: 1 });
   expect(await view.evaluate("window.detailErrorProbe.seen")).toBe(false);
   await view.evaluate("history.back()");
@@ -238,12 +204,12 @@ async function assertFailure(input: DetailCheckInput<Failure>) {
   const retry = `document.querySelector('[data-nav-id=${title.retry}]')`;
   await waitFor({ view, expression: retry });
   expect(upstream.events.starts).toBe(1);
-  await passRecoveryInterval({ view });
+  await advanceClock({ view, milliseconds: recoveryInterval });
   if (outcome !== "outage") {
     expect(upstream.events.starts).toBe(1);
     await returnToDetailViaHome(view);
     await waitFor({ view, expression: retry });
-    await passRecoveryInterval({ view });
+    await advanceClock({ view, milliseconds: recoveryInterval });
     expect(upstream.events.starts).toBe(1);
     await view.evaluate(`${retry}.click()`);
   }
@@ -255,7 +221,7 @@ async function assertMissingMovie(input: Omit<DetailCheckInput<Failure>, "outcom
   const { view, title, upstream } = input;
   const missing = "document.querySelector('main h1')?.textContent === 'Movie not found'";
   await waitFor({ view, expression: missing });
-  await passRecoveryInterval({ view, clock: "pause" });
+  await advanceClock({ view, milliseconds: recoveryInterval, clock: "pause" });
   expect(upstream.events.starts).toBe(1);
   await returnToDetailViaHome(view);
   await waitFor({ view, expression: missing });

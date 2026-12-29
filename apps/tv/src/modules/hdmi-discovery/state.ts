@@ -3,12 +3,17 @@ import type { HdmiInput } from "../tv-host/main";
 
 type Inputs = readonly HdmiInput[];
 
+interface InputSnapshot {
+  rows: Inputs;
+  byId: ReadonlyMap<HdmiInput["inputId"], HdmiInput>;
+}
+
 export type DiscoveryState = Data.TaggedEnum<{
-  Paused: { inputs: Inputs | undefined };
+  Paused: { inputs: InputSnapshot | undefined };
   Loading: { watchId: number };
-  Refreshing: { watchId: number; inputs: Inputs };
-  Ready: { watchId: number; inputs: Inputs };
-  Failed: { inputs: Inputs | undefined; error: Error };
+  Refreshing: { watchId: number; inputs: InputSnapshot };
+  Ready: { watchId: number; inputs: InputSnapshot };
+  Failed: { inputs: InputSnapshot | undefined; error: Error };
 }>;
 
 const State = Data.taggedEnum<DiscoveryState>();
@@ -26,6 +31,14 @@ export const initialState = State.Paused({ inputs: undefined });
 
 export function freshInputs(state: DiscoveryState) {
   return state._tag === "Ready" ? state.inputs : undefined;
+}
+
+function canonicalInputs(inputs: Inputs): InputSnapshot {
+  const byId = new Map<HdmiInput["inputId"], HdmiInput>();
+  for (const input of inputs) {
+    if (!byId.has(input.inputId)) byId.set(input.inputId, input);
+  }
+  return { rows: [...byId.values()], byId };
 }
 
 interface TransitionInput {
@@ -47,7 +60,9 @@ export function transition(input: TransitionInput): DiscoveryState {
     WatchStarted: ({ watchId }) =>
       inputs === undefined ? State.Loading({ watchId }) : State.Refreshing({ watchId, inputs }),
     SnapshotReceived: (event) =>
-      event.watchId === watchId ? State.Ready({ watchId, inputs: event.inputs }) : state,
+      event.watchId === watchId
+        ? State.Ready({ watchId, inputs: canonicalInputs(event.inputs) })
+        : state,
     WatchFailed: (event) =>
       event.watchId === watchId ? State.Failed({ inputs, error: event.error }) : state,
   });

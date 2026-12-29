@@ -24,6 +24,10 @@ const searchSchema = Schema.Struct({
 
 const decode = Schema.decodeUnknownSync(searchSchema);
 
+export type ExploreIntent =
+  | { type: "change-controls"; patch: Partial<ExploreFilters> }
+  | { type: "append-page"; page: number };
+
 function compatibleGenre(input: Pick<ExploreFilters, "kind" | "genre">) {
   const { kind, genre } = input;
   return Object.values(genres[kind]).includes(genre) ? genre : 0;
@@ -53,6 +57,22 @@ function serialize(filters: ExploreFilters) {
   };
 }
 
+function navigation(intent: ExploreIntent) {
+  return {
+    replace: true,
+    resetScroll: false,
+    search(previous: typeof searchSchema.Type) {
+      if (intent.type === "change-controls") {
+        return serialize({ ...resolve(previous), ...intent.patch });
+      }
+      const next = explorePages[intent.page];
+      return next && page(previous) === intent.page
+        ? { ...previous, page: String(next) }
+        : previous;
+    },
+  };
+}
+
 function rememberTab(history: RouterHistory) {
   let href = "/explore";
 
@@ -77,10 +97,10 @@ function rememberTab(history: RouterHistory) {
   };
 }
 
-export const exploreSearch = {
+export const ExploreSearch = {
   schema: Schema.toStandardSchemaV1(searchSchema),
   resolve,
   page,
-  serialize,
+  navigation,
   rememberTab,
 };

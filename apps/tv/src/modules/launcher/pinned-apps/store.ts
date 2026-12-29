@@ -4,12 +4,14 @@ import {
   AppVisibilitySchema,
   HdmiFavoriteSchema,
   ShortcutSchema,
+  parseFavorite,
   pinLimit,
   shortcutId,
   type AppVisibility,
-  type Favorite,
-  type HdmiFavorite,
+  type HdmiFavoriteInput,
+  type SavedApp,
   type Shortcut,
+  type ShortcutInput,
 } from "../schemas";
 import { catalogApps, catalogByTarget } from "./catalog";
 import { EditFailure } from "../errors";
@@ -23,7 +25,7 @@ const decodeVisibility = Schema.decodeUnknownResult(AppVisibilitySchema, {
 
 interface Snapshot {
   favorites: readonly Shortcut[];
-  customApps: readonly Favorite[];
+  customApps: readonly SavedApp[];
   visibility: readonly AppVisibility[];
   warning: "ReadFailed" | "WriteFailed" | null;
   preview: boolean;
@@ -41,7 +43,9 @@ function createStore(browser: Window, demo: boolean) {
       const parsed = Preferences.read(browser.localStorage);
       if (parsed === null)
         return {
-          favorites: demo ? catalogApps.map(({ name, appId }) => ({ name, appId })) : [],
+          favorites: demo
+            ? catalogApps.map(({ name, appId }) => parseFavorite({ name, appId }))
+            : [],
           customApps: [],
           visibility: [],
           warning: null,
@@ -134,7 +138,7 @@ function createStore(browser: Window, demo: boolean) {
       return Result.void;
     },
     add(
-      input: Shortcut,
+      input: ShortcutInput,
     ): Result.Result<
       void,
       EditFailure<
@@ -160,7 +164,7 @@ function createStore(browser: Window, demo: boolean) {
       return Result.void;
     },
     renameInput(
-      input: HdmiFavorite,
+      input: HdmiFavoriteInput,
     ): Result.Result<void, EditFailure<"InvalidFavorite" | "NotPinned">> {
       const decoded = decodeInput(input);
       if (Result.isFailure(decoded)) return Result.fail(EditFailure.InvalidFavorite());

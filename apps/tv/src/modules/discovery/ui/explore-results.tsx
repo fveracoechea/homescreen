@@ -1,9 +1,9 @@
-import { useLocation, useRouter, type ParsedLocation } from "@tanstack/react-router";
-import { useLayoutEffect, useRef, type MouseEvent } from "react";
+import { useRouter } from "@tanstack/react-router";
+import { useLayoutEffect, useRef } from "react";
 import type { ExploreFilters } from "@homescreen/contracts/media/main";
 import { RetryButton } from "../../../components/network-failure/retry-button";
 import { TileSkeleton } from "../../../components/carousel/carousel";
-import { browserOwnsClick } from "../../../lib/file-history";
+import { Navigation } from "../../navigation/main";
 import { useExploreTitles } from "./explore-pagination";
 import type { DiscoveryItem } from "../query-options/main";
 import { PosterCard } from "./live-rail";
@@ -20,18 +20,11 @@ interface ResultsProps {
   onRequestPage: () => void;
 }
 
-let visit: { key: string | undefined; top: number; id: string } | undefined;
 const columns = 6;
 
 function ResultPage(props: PageProps) {
   const { items, offset, stale } = props;
   const router = useRouter();
-
-  function rememberVisit(event: MouseEvent<HTMLAnchorElement>) {
-    if (browserOwnsClick(event.nativeEvent)) return;
-    const id = event.currentTarget.dataset.navId;
-    if (id) visit = { key: router.history.location.state.__TSR_key, top: window.scrollY, id };
-  }
 
   return items.map((item, columnOffset) => {
     const index = offset + columnOffset;
@@ -51,7 +44,6 @@ function ResultPage(props: PageProps) {
           data-nav-id={id}
           data-nav-row={`posters-${Math.floor(index / columns)}`}
           data-nav-action={String(index % columns)}
-          onClick={rememberVisit}
         />
       </li>
     );
@@ -99,39 +91,17 @@ function PlaceholderTiles(props: PlaceholderTilesProps) {
   ));
 }
 
-function selectHistoryKey(location: ParsedLocation) {
-  return location.state.__TSR_key;
-}
-
 interface GridNavigation {
   shown: ReturnType<typeof useExploreTitles>["shown"];
-  stale: boolean;
   append: (() => void) | undefined;
 }
 
 function useGridNavigation(input: GridNavigation) {
-  const { shown, stale, append } = input;
+  const { shown, append } = input;
   const { pages, itemCount } = shown;
   const grid = useRef<HTMLOListElement>(null);
-  const key = useLocation({ select: selectHistoryKey });
   const lastRow = Math.floor((itemCount - 1) / columns);
   const lastRowStart = lastRow * columns;
-
-  useLayoutEffect(
-    function restoreGrid() {
-      const saved = visit;
-      if (!saved || saved.key !== key || !itemCount || stale) return;
-      const frame = requestAnimationFrame(() => {
-        const tile = grid.current?.querySelector<HTMLElement>(`[data-nav-id="${saved.id}"]`);
-        if (!tile) return;
-        tile.focus({ preventScroll: true });
-        window.scrollTo({ top: saved.top, behavior: "instant" });
-        visit = undefined;
-      });
-      return () => cancelAnimationFrame(frame);
-    },
-    [key, itemCount, stale],
-  );
 
   useLayoutEffect(
     function watchLastRow() {
@@ -195,7 +165,7 @@ export function Results(props: ResultsProps) {
   const { titles, shown, stale } = useExploreTitles({ filters, page });
   const { pages, itemCount } = shown;
   const append = titles.status === "ready" && titles.hasMore ? onRequestPage : undefined;
-  const grid = useGridNavigation({ shown, stale, append });
+  const grid = useGridNavigation({ shown, append });
 
   function focusAfterRetry() {
     return (
@@ -216,8 +186,9 @@ export function Results(props: ResultsProps) {
       aria-labelledby={`kind-tab-${filters.kind} sort-tab-${filters.sort}`}
       className="relative"
     >
-      <ol
+      <Navigation.UI.ReturnList
         ref={grid}
+        ready={!stale}
         aria-busy={loadingTiles > 0 && itemCount === 0}
         className={`tile-collection grid grid-cols-6 items-start gap-x-6 gap-y-10${stale ? " opacity-70" : ""}`}
       >
@@ -238,7 +209,7 @@ export function Results(props: ResultsProps) {
             <PlaceholderTiles count={titles.reserved - 1} className="invisible" />
           </>
         ) : null}
-      </ol>
+      </Navigation.UI.ReturnList>
       {!retryInGrid && recovery}
       <ResultsStatus stale={stale} status={titles.status} itemCount={itemCount} />
     </div>

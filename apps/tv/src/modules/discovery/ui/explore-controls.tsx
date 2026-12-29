@@ -4,6 +4,7 @@ import { Search, X } from "lucide-react";
 import { Button } from "../../../components/button/button";
 import { Tabs } from "../../../components/tabs/tabs";
 import { Text } from "../../../components/typography/typography";
+import { Navigation } from "../../navigation/main";
 
 const kinds = [
   { value: "movie", label: "Movies" },
@@ -22,12 +23,16 @@ interface ControlsProps {
 export function Controls(props: ControlsProps) {
   const { filters, change } = props;
   const { kind, query, genre, sort } = filters;
+  const entryPosition = Navigation.UI.useEntryPosition();
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const submitted = useRef<string | undefined>(undefined);
+  const submitted = useRef<{ query: string | undefined; entryPosition: number } | undefined>(
+    undefined,
+  );
   useLayoutEffect(
     function syncSearchInput() {
-      const ownChange = submitted.current === query;
+      const ownChange =
+        submitted.current?.query === query && submitted.current.entryPosition === entryPosition;
       submitted.current = undefined;
       if (ownChange) return;
       clearTimeout(timer.current);
@@ -35,7 +40,7 @@ export function Controls(props: ControlsProps) {
       const field = input.current;
       if (field && field.value !== query) field.value = query;
     },
-    [query],
+    [query, entryPosition],
   );
   useLayoutEffect(function stopPendingSearchOnExit() {
     return () => clearTimeout(timer.current);
@@ -51,7 +56,7 @@ export function Controls(props: ControlsProps) {
   function submit(patch: Partial<ExploreFilters>) {
     clearTimeout(timer.current);
     timer.current = undefined;
-    submitted.current = patch.query;
+    submitted.current = { query: patch.query, entryPosition };
     change(patch);
   }
 
@@ -83,7 +88,18 @@ export function Controls(props: ControlsProps) {
   }
 
   return (
-    <div id="explore-filters" className="contents">
+    <div
+      id="explore-filters"
+      className="contents"
+      onBlur={(event) => {
+        if (
+          timer.current !== undefined &&
+          event.relatedTarget instanceof Element &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          commitSearchDraft();
+      }}
+    >
       <div id="explore-controls" className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-6">
         <form
           className="grid min-w-0 grid-rows-[auto_1fr] gap-2"
@@ -115,14 +131,6 @@ export function Controls(props: ControlsProps) {
               maxLength={160}
               defaultValue={query}
               onKeyDown={searchKey}
-              onBlur={(event) => {
-                if (
-                  timer.current !== undefined &&
-                  event.relatedTarget instanceof Element &&
-                  !event.relatedTarget.closest("#explore-filters")
-                )
-                  commitSearchDraft();
-              }}
               onChange={(event) => {
                 clearTimeout(timer.current);
                 const value = event.currentTarget.value;

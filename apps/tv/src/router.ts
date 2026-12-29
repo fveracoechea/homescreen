@@ -1,17 +1,12 @@
-import type { ParsedHistoryState, RouterHistory } from "@tanstack/history";
+import type { RouterHistory } from "@tanstack/history";
 import type { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { Discovery } from "./modules/discovery/main";
+import { Navigation } from "./modules/navigation/main";
 import { routeTree } from "./routeTree.gen";
 
 export function createTvRouter(queryClient: QueryClient, history: RouterHistory) {
-  let traversalKey: string | undefined;
-  history.subscribe(({ action, location }) => {
-    traversalKey =
-      action.type === "BACK" || action.type === "FORWARD" || action.type === "GO"
-        ? location.state.__TSR_key
-        : undefined;
-  });
+  const isHistoryTraversal = Navigation.trackTraversal(history);
   return createRouter({
     routeTree,
     history,
@@ -19,9 +14,7 @@ export function createTvRouter(queryClient: QueryClient, history: RouterHistory)
     context: {
       queryClient,
       exploreTab: Discovery.exploreSearch.rememberTab(history),
-      isHistoryTraversal(state: ParsedHistoryState) {
-        return traversalKey !== undefined && state.__TSR_key === traversalKey;
-      },
+      isHistoryTraversal,
     },
     notFoundMode: "root",
     scrollRestoration: () => false,

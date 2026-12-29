@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { Effect, Stream } from "effect";
 import { EffectTest } from "../../testing/effect-test";
 import { TvHost } from "./main";
+import type { inputSchema } from "./inputs";
 
 const chooser = "luna://org.webosbrew.homechooser.service";
 const deck = {
@@ -52,7 +53,10 @@ test("Home Chooser snapshots keep input identity and launch parameters separate"
     effect: Effect.gen(function* () {
       const host = yield* TvHost;
       const snapshots = yield* host.inputs.pipe(Stream.take(2), Stream.runCollect);
-      expect(snapshots).toEqual([[deck, receiver], [{ ...deck, connected: false, signal: false }]]);
+      expect(snapshots).toEqual<readonly (readonly (typeof inputSchema.Encoded)[])[]>([
+        [deck, receiver],
+        [{ ...deck, connected: false, signal: false }],
+      ]);
       for (const input of snapshots[0] ?? []) {
         yield* host.launch({ appId: input.id, params: input.params });
       }

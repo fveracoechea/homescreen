@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
-import { parseFavorite } from "./schemas";
+import { parseFavorite, type Favorite } from "./schemas";
 
 test("configured names and app IDs are trimmed, bounded text, not an installed-app catalog", () => {
-  expect(parseFavorite({ name: " <b>App</b> ", appId: " arbitrary:id " })).toEqual({
+  expect(parseFavorite({ name: " <b>App</b> ", appId: " arbitrary:id " })).toEqual<Favorite>({
     name: "<b>App</b>",
     appId: "arbitrary:id",
   });
-  expect(parseFavorite({ name: "n".repeat(80), appId: "i".repeat(256) })).toEqual({
+  expect(parseFavorite({ name: "n".repeat(80), appId: "i".repeat(256) })).toEqual<Favorite>({
     name: "n".repeat(80),
     appId: "i".repeat(256),
   });

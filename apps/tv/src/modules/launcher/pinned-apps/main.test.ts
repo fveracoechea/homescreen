@@ -1,9 +1,16 @@
 import { expect, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import { PinnedApps } from "./main";
-import { shortcutId } from "../schemas";
+import { shortcutId, type ShortcutInput } from "../schemas";
 
 const { favoritesFor } = PinnedApps;
+
+interface Snapshot extends Omit<
+  ReturnType<ReturnType<typeof favoritesFor>["getSnapshot"]>,
+  "favorites"
+> {
+  favorites: readonly ShortcutInput[];
+}
 
 test("only absent storage offers the initial preview; explicit empty selections remain empty", async () => {
   const browser = new Window({ url: "https://desktop.invalid" });
@@ -14,7 +21,7 @@ test("only absent storage offers the initial preview; explicit empty selections 
     expect(browser.localStorage.length).toBe(0);
     for (const favorite of store.getSnapshot().favorites) store.remove(shortcutId(favorite));
     store.add({ name: "Netflix", appId: "demo.netflix" });
-    expect(store.getSnapshot()).toEqual({
+    expect(store.getSnapshot()).toEqual<Snapshot>({
       customApps: [],
       visibility: [],
       favorites: [{ name: "Netflix", appId: "demo.netflix" }],
@@ -81,7 +88,7 @@ test("explicit edits append, move and remove stable app IDs and reload their exa
     store.move("app.a", 1);
     expect(store.getSnapshot().favorites.map(shortcutId)).toEqual(["app.c", "app.a", "app.b"]);
     expect(store.remove("app.a")).toMatchObject({ _tag: "Success" });
-    expect(store.getSnapshot().favorites).toEqual([
+    expect(store.getSnapshot().favorites).toEqual<readonly ShortcutInput[]>([
       { name: "Gamma", appId: "app.c" },
       { name: "Beta", appId: "app.b" },
     ]);
@@ -113,7 +120,7 @@ test("serialized input accepts exactly 65536 code units and rejects otherwise-va
     browser.localStorage.setItem("homescreen.launcher.favorites", value);
     try {
       const store = favoritesFor(window);
-      expect(store.getSnapshot().favorites).toEqual(
+      expect(store.getSnapshot().favorites).toEqual<readonly ShortcutInput[]>(
         accepted ? [{ name: "Padded", appId: "padded" }] : [],
       );
       expect(store.getSnapshot().warning).toBe(accepted ? null : "ReadFailed");
@@ -142,7 +149,9 @@ test("subscription catches pre-subscribe changes and unsaved local edits take pr
       '{"version":1,"favorites":[{"name":"External","appId":"external"}]}',
     );
     const stop = store.subscribe(() => {});
-    expect(store.getSnapshot().favorites).toEqual([{ name: "External", appId: "external" }]);
+    expect(store.getSnapshot().favorites).toEqual<readonly ShortcutInput[]>([
+      { name: "External", appId: "external" },
+    ]);
     fail = true;
     browser.dispatchEvent(
       new browser.StorageEvent("storage", {
@@ -150,7 +159,9 @@ test("subscription catches pre-subscribe changes and unsaved local edits take pr
         storageArea: storage,
       }),
     );
-    expect(store.getSnapshot().favorites).toEqual([{ name: "External", appId: "external" }]);
+    expect(store.getSnapshot().favorites).toEqual<readonly ShortcutInput[]>([
+      { name: "External", appId: "external" },
+    ]);
     store.add({ name: "Local", appId: "local" });
     const unsaved = store.getSnapshot();
     expect(unsaved.warning).toBe("WriteFailed");
@@ -167,7 +178,7 @@ test("subscription catches pre-subscribe changes and unsaved local edits take pr
     const resume = store.subscribe(() => {});
     expect(store.getSnapshot()).toBe(unsaved);
     store.remove("external");
-    expect(store.getSnapshot()).toEqual({
+    expect(store.getSnapshot()).toEqual<Snapshot>({
       customApps: [],
       visibility: [],
       favorites: [{ name: "Local", appId: "local" }],
@@ -218,7 +229,9 @@ test("one owned-key listener reconciles stable snapshots, notifies edits and rel
     expect(store.getSnapshot()).toBe(before);
     expect(calls).toBe(2);
     event("homescreen.launcher.favorites");
-    expect(store.getSnapshot().favorites).toEqual([{ name: "External", appId: "external" }]);
+    expect(store.getSnapshot().favorites).toEqual<readonly ShortcutInput[]>([
+      { name: "External", appId: "external" },
+    ]);
     expect(calls).toBe(4);
     stop();
     expect(removed.mock.calls.filter(([type]) => type === "storage")).toHaveLength(0);
@@ -383,7 +396,9 @@ test("denied reads and quota writes keep accepted editing usable and warn until 
     const store = favoritesFor(window);
     expect(store.getSnapshot().warning).toBe("ReadFailed");
     expect(store.add({ name: "Alpha", appId: "a" })).toMatchObject({ _tag: "Success" });
-    expect(store.getSnapshot().favorites).toEqual([{ name: "Alpha", appId: "a" }]);
+    expect(store.getSnapshot().favorites).toEqual<readonly ShortcutInput[]>([
+      { name: "Alpha", appId: "a" },
+    ]);
     expect(store.getSnapshot().warning).toBe("WriteFailed");
     denyRead = false;
     const before = store.getSnapshot();
@@ -398,7 +413,7 @@ test("denied reads and quota writes keep accepted editing usable and warn until 
     expect(store.getSnapshot().warning).toBe("WriteFailed");
     denyWrite = false;
     store.remove("a");
-    expect(store.getSnapshot()).toEqual({
+    expect(store.getSnapshot()).toEqual<Snapshot>({
       customApps: [],
       visibility: [],
       favorites: [{ name: "Beta", appId: "b" }],

@@ -1,7 +1,7 @@
 import { tv } from "tailwind-variants";
 import { useQuery } from "@tanstack/react-query";
-import { useDeferredValue, useTransition } from "react";
-import { NetworkFailure } from "../../../components/network-failure/network-failure";
+import { useDeferredValue } from "react";
+import { DetailRecovery } from "../../../components/detail-recovery/detail-recovery";
 import { DetailIntro, DetailIntroLoading } from "../../../components/detail-intro/detail-intro";
 import type { DetailPreview } from "../../../lib/detail-preview";
 import { DetailFacts } from "../../../components/detail-intro/detail-facts";
@@ -31,30 +31,25 @@ interface FilmProps {
 export function Film(props: FilmProps) {
   const { id, preview } = props;
   const result = useQuery(queryOptions.detail({ id }));
-  const [retrying, startRetry] = useTransition();
   const deferred = useDeferredValue(preview ? result.data : undefined);
   const data = preview && !result.errorUpdatedAt ? deferred : result.data;
-  if (result.isError || (result.isPending && retrying))
-    return (
-      <Page>
-        <NetworkFailure
-          title="Unable to load movie details"
-          navId="retry-movie-details"
-          pending={retrying}
-          onRetry={() => {
-            startRetry(async () => {
-              await result.refetch({ cancelRefetch: false });
-            });
-          }}
-        />
-      </Page>
-    );
-  if (!data) return <FilmSkeleton preview={preview} />;
-  return MovieRead.match(data, {
-    Found: ({ details }) => <FilmContent details={details} />,
-    NotFound: () => <MovieLinkNotice title="Movie not found" />,
-    InvalidLink: () => <MovieLinkNotice title="Invalid movie link" />,
-  });
+  return (
+    <DetailRecovery
+      result={result}
+      failureTitle="Unable to load movie details"
+      navId="retry-movie-details"
+    >
+      {data ? (
+        MovieRead.match(data, {
+          Found: ({ details }) => <FilmContent details={details} />,
+          NotFound: () => <MovieLinkNotice title="Movie not found" />,
+          InvalidLink: () => <MovieLinkNotice title="Invalid movie link" />,
+        })
+      ) : (
+        <FilmSkeleton preview={preview} />
+      )}
+    </DetailRecovery>
+  );
 }
 
 interface MovieLinkNoticeProps {

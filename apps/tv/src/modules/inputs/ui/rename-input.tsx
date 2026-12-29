@@ -44,7 +44,7 @@ export function InputShortcut(props: InputShortcutProps) {
       setRenaming(!renaming);
       return;
     }
-    const current = HdmiDiscovery.findFreshInput(input);
+    const current = HdmiDiscovery.resolveInput(inputId);
     if (!current) return;
     const currentName = defaultShortcutName(current);
     const result = store.add({ inputId, name: currentName });

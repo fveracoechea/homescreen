@@ -13,6 +13,8 @@ import { demoOperations } from "./demo";
 
 export { TvHostError } from "./errors";
 
+export { HdmiInputId, LaunchAppId } from "./schemas";
+
 export type { HomeInfo, LaunchTarget } from "./native";
 
 export type { HdmiInput } from "./inputs";

@@ -2,6 +2,7 @@ import { expect } from "bun:test";
 import { Schema } from "effect";
 import { ExploreInput } from "@homescreen/contracts/media/main";
 import { mediaResponse } from "@homescreen/tv/testing/media-fixtures";
+import { advanceClock, waitFor as waitForCondition } from "../browser-conditions";
 import { serveMediaFixture } from "../media-server";
 import type { BrowserScenario } from "../scenario";
 
@@ -12,16 +13,8 @@ const requestSchema = Schema.Struct({
 });
 const message = Schema.decodeUnknownOption(requestSchema);
 
-async function waitFor(view: Bun.WebView, condition: string) {
-  await view.evaluate(`new Promise((resolve,reject)=>{
-    const end=Date.now()+3000;
-    function check(){
-      if(${condition}) resolve(true);
-      else if(Date.now()>end) reject(new Error(${JSON.stringify(condition)}));
-      else requestAnimationFrame(check);
-    }
-    check();
-  })`);
+function waitFor(view: Bun.WebView, expression: string) {
+  return waitForCondition({ view, expression });
 }
 
 const point = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Number, y: Schema.Number }));
@@ -128,17 +121,86 @@ async function checkDetailBack(input: CheckDetailBackInput) {
     features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
   });
   const last = `${tiles}[71]`;
-  await view.evaluate(`${last}.focus()`);
+  await view.evaluate(`(() => {
+    ${last}.focus();
+    scrollBy({ top: -48, behavior: 'instant' });
+  })()`);
   const top = await view.evaluate("scrollY");
   expect(top).toBeGreaterThan(0);
   const route = await view.evaluate("location.search");
   await view.press("Enter");
   await waitFor(view, `document.querySelector('${detail}')`);
-  if (detail === "#film-title") await view.evaluate("history.back()");
-  else await view.click("[data-nav-id=detail-back]");
+  await view.evaluate("history.back()");
   await waitFor(view, `${last}===document.activeElement && ${tiles}.length===72`);
   expect(await view.evaluate("scrollY")).toBe(top);
   expect(await view.evaluate("location.search")).toBe(route);
+  if (detail === "#show-title") {
+    await view.evaluate("history.forward()");
+    await waitFor(view, `document.querySelector('${detail}')`);
+    await view.evaluate("history.back()");
+    await waitFor(view, `${last}===document.activeElement && ${tiles}.length===72`);
+    expect(await view.evaluate("scrollY")).toBe(top);
+    expect(await view.evaluate("location.search")).toBe(route);
+  }
+}
+
+interface CheckDelayedReturnInput {
+  view: Bun.WebView;
+  result: ReturnType<typeof Promise.withResolvers<void>>;
+  inputAfterBack: "none" | "remote" | "pointer";
+}
+
+async function checkDelayedReturn(input: CheckDelayedReturnInput) {
+  const { view, result, inputAfterBack } = input;
+  const last = `${tiles}[71]`;
+  await view.evaluate(`(() => {
+    ${last}.focus();
+    scrollBy({ top: -48, behavior: 'instant' });
+  })()`);
+  const top = await view.evaluate("scrollY");
+  expect(top).toBeGreaterThan(0);
+  const route = await view.evaluate("location.search");
+  await view.press("Enter");
+  await waitFor(view, "document.querySelector('#show-title')");
+  await advanceClock({ view, milliseconds: 301_000 });
+  if (inputAfterBack === "none") {
+    await waitFor(view, "document.activeElement.dataset.navId==='detail-back'");
+    await view.press("Enter");
+  } else await view.evaluate("history.back()");
+  await waitFor(view, `${tiles}.length===48`);
+  await waitFor(view, "document.activeElement.dataset.navId==='title-search'");
+  if (inputAfterBack === "remote") {
+    await view.press("ArrowDown");
+    await waitFor(view, "document.activeElement.dataset.navRow==='genres'");
+  }
+  if (inputAfterBack === "pointer") {
+    const center = point(
+      await view.evaluate(`(() => {
+      const bounds = document.activeElement.getBoundingClientRect();
+      return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+    })()`),
+    );
+    for (const type of ["mousePressed", "mouseReleased"])
+      await view.cdp("Input.dispatchMouseEvent", {
+        type,
+        ...center,
+        button: "left",
+        clickCount: 1,
+      });
+  }
+  const before = await view.evaluate("[document.activeElement.dataset.navId, scrollY]");
+  result.resolve();
+  await waitFor(view, `${tiles}.length===72`);
+  await view.evaluate(
+    "new Promise(resolve => requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
+  );
+  expect(await view.evaluate("location.search")).toBe(route);
+  if (inputAfterBack !== "none") {
+    expect(await view.evaluate("[document.activeElement.dataset.navId, scrollY]")).toEqual(before);
+  } else {
+    expect(await view.evaluate(`${last}===document.activeElement`)).toBe(true);
+    expect(await view.evaluate("scrollY")).toBe(top);
+  }
 }
 
 async function checkDirectionalFocus(view: Bun.WebView) {
@@ -303,6 +365,29 @@ async function checkFilters(view: Bun.WebView) {
   );
 }
 
+const exploreRoute = "new URL(location.href).searchParams.get('route')";
+const titleSearch = "document.querySelector('[data-nav-id=title-search]')";
+
+interface CheckExploreEntryInput {
+  view: Bun.WebView;
+  route: string;
+  count: number;
+  sort: "popularity" | "newest";
+}
+
+async function checkExploreEntry(input: CheckExploreEntryInput) {
+  const { view, route, count, sort } = input;
+  await waitFor(
+    view,
+    `${exploreRoute}===${JSON.stringify(route)} && ${tiles}.length===${count} &&
+      ${tiles}[${count - 1}].textContent.includes('old ${count - 1}') &&
+      document.querySelector('#kind-tab-tv[aria-selected=true]') &&
+      document.querySelector('[data-nav-id=genre-18][aria-pressed=true]') &&
+      document.querySelector('#sort-tab-${sort}[aria-selected=true]')`,
+  );
+  expect(await view.evaluate(`${titleSearch}.value`)).toBe("old");
+}
+
 export const scenarios = [
   {
     name: "explore",
@@ -314,16 +399,18 @@ export const scenarios = [
       const third = pageGate();
       const delayed = Promise.withResolvers<void>();
       const started = Promise.withResolvers<void>();
+      let returning: ReturnType<typeof Promise.withResolvers<void>> | undefined;
       const server = serveMediaFixture({
         fileUrl,
         async respond(request) {
           const rpc = message(await request.clone().json());
           if (rpc._tag === "None") return mediaResponse(request);
           const { page, kind, query } = rpc.value.payload;
-          if (!query && kind === "movie") pages.push(page);
+          const defaultMovies = !query && kind === "movie";
+          if (defaultMovies) pages.push(page);
           await initial.promise;
           const gate = page === 2 ? second : page === 3 ? third : undefined;
-          if (gate && !query && kind === "movie") {
+          if (gate && defaultMovies) {
             if (pages.filter((number) => number === page).length === 1) {
               await gate.failure.promise;
               return new Response(null, { status: 503 });
@@ -334,6 +421,7 @@ export const scenarios = [
             started.resolve();
             await delayed.promise;
           }
+          if (query === "older" && page === 3) await returning?.promise;
           if (query === "fail") return new Response(null, { status: 503 });
           return respondWithTitles(rpc.value);
         },
@@ -347,6 +435,7 @@ export const scenarios = [
             gate.retry.resolve();
           }
           delayed.resolve();
+          returning?.resolve();
           await server.stop();
         },
         async run(view) {
@@ -473,8 +562,12 @@ export const scenarios = [
               document.querySelector('#sort-tab-rating[aria-selected=true]') &&
               document.querySelector('[data-nav-id=genre-18][aria-pressed=true]') &&
               ${input}.value==='older' &&
-              ${tiles}[71].textContent.includes('older 71')`,
+               ${tiles}[71].textContent.includes('older 71')`,
           );
+          for (const inputAfterBack of ["none", "remote", "pointer"] as const) {
+            returning = Promise.withResolvers<void>();
+            await checkDelayedReturn({ view, result: returning, inputAfterBack });
+          }
         },
       };
     },
@@ -499,53 +592,77 @@ export const scenarios = [
         ...server,
         url: url.href,
         async run(view) {
-          const input = "document.querySelector('[data-nav-id=title-search]')";
-          const route = "new URL(location.href).searchParams.get('route')";
-          await waitFor(view, `${input}?.value==='old'`);
-          await waitFor(
-            view,
-            `${tiles}.length===72 && ${tiles}[71].textContent.includes('old 71')`,
-          );
-          await view.click("[data-nav-id=settings]");
-          await waitFor(view, "document.querySelector('[data-nav-id=settings][aria-current]')");
-          const link = "document.querySelector('[data-nav-id=explore]')";
-          expect(await view.evaluate(`new URL(${link}.href).searchParams.get('route')`)).toBe(
-            "/explore?kind=tv&genre=18&query=old",
-          );
-          await view.press("ArrowLeft");
-          await waitFor(view, `${input}?.value==='old'`);
-          await waitFor(
-            view,
-            `${tiles}.length===24 && ${tiles}[23].textContent.includes('old 23')`,
-          );
-          expect(await view.evaluate("scrollY")).toBe(0);
-          await view.click("#sort-tab-rating");
+          await waitFor(view, `${tiles}.length===72`);
+          const first = Schema.decodeUnknownSync(Schema.String)(await view.evaluate(exploreRoute));
+          await checkExploreEntry({ view, route: first, count: 72, sort: "popularity" });
+          const second = "/explore?kind=tv&genre=18&sort=newest&query=old&page=2";
+          await view.evaluate(`(() => {
+            const link = document.createElement('a');
+            const url = new URL(location.href);
+            url.searchParams.set('route', ${JSON.stringify(second)});
+            link.href = url.href;
+            document.body.append(link);
+            link.click();
+            link.remove();
+          })()`);
+          await checkExploreEntry({ view, route: second, count: 48, sort: "newest" });
           await view.click("[data-nav-id=title-search]");
           await view.press("End");
           await view.type("er");
-          await view.click("[data-nav-id=overview]");
-          await waitFor(view, "document.querySelector('[data-nav-id=overview][aria-current]')");
+          await view.evaluate("history.back()");
+          await checkExploreEntry({ view, route: first, count: 72, sort: "popularity" });
+          await view.evaluate("history.forward()");
+          await checkExploreEntry({ view, route: second, count: 48, sort: "newest" });
+          await view.evaluate("history.back()");
+          await checkExploreEntry({ view, route: first, count: 72, sort: "popularity" });
+          await view.click("[data-nav-id=settings]");
+          await waitFor(view, "document.querySelector('[data-nav-id=settings][aria-current]')");
+          const link = "document.querySelector('[data-nav-id=explore]')";
+          const revisit = "/explore?kind=tv&genre=18&query=old";
+          expect(await view.evaluate(`new URL(${link}.href).searchParams.get('route')`)).toBe(
+            revisit,
+          );
+          await view.press("ArrowLeft");
+          await checkExploreEntry({ view, route: revisit, count: 24, sort: "popularity" });
+          expect(await view.evaluate("scrollY")).toBe(0);
+          await view.click("#sort-tab-rating");
+          await view.click("[data-nav-id=title-search]");
+          expect(
+            await view.evaluate(`(() => {
+              const field = ${titleSearch};
+              field.setSelectionRange(field.value.length, field.value.length);
+              document.execCommand('insertText', false, 'er');
+              document.querySelector('[data-nav-id=genre-18]').focus();
+              const draft = field.value;
+              const committed = new URL(${exploreRoute}, location.origin).searchParams.get('query');
+              const settings = document.querySelector('[data-nav-id=settings]');
+              settings.focus();
+              settings.click();
+              return { draft, committed };
+            })()`),
+          ).toEqual({ draft: "older", committed: "old" });
+          await waitFor(view, "document.querySelector('[data-nav-id=settings][aria-current]')");
           await view.click("[data-nav-id=explore]");
-          await waitFor(view, `${input}?.value==='older'`);
+          await waitFor(view, `${titleSearch}?.value==='older'`);
           await waitFor(
             view,
             `${tiles}.length===24 && ${tiles}[23].textContent.includes('older 23')`,
           );
-          expect(await view.evaluate(route)).toBe(
+          expect(await view.evaluate(exploreRoute)).toBe(
             "/explore?kind=tv&genre=18&sort=rating&query=older",
           );
           await view.click("[data-nav-id=clear-search]");
           await view.click("[data-nav-id=overview]");
           await waitFor(view, "document.querySelector('[data-nav-id=overview][aria-current]')");
           await view.click("[data-nav-id=explore]");
-          await waitFor(view, `${input}?.value===''`);
-          expect(await view.evaluate(route)).toBe("/explore?kind=tv&genre=18&sort=rating");
+          await waitFor(view, `${titleSearch}?.value===''`);
+          expect(await view.evaluate(exploreRoute)).toBe("/explore?kind=tv&genre=18&sort=rating");
           await view.click("[data-nav-id=overview]");
           await waitFor(view, "document.querySelector('[data-nav-id=overview][aria-current]')");
           await view.reload();
           await view.click("[data-nav-id=explore]");
           await waitFor(view, "document.querySelector('#kind-tab-movie[aria-selected=true]')");
-          expect(await view.evaluate(route)).toBe("/explore");
+          expect(await view.evaluate(exploreRoute)).toBe("/explore");
         },
       };
     },

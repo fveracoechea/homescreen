@@ -1,5 +1,10 @@
 import { queryOptions as tanstackQueryOptions } from "@tanstack/react-query";
-import { FilmOutput, MediaIdText, type FilmInput } from "@homescreen/contracts/media/main";
+import {
+  FilmOutput,
+  MediaIdText,
+  type FilmInput,
+  type MediaUnavailable,
+} from "@homescreen/contracts/media/main";
 import { Effect, Schema } from "effect";
 import { runtime } from "../../../runtime";
 import { MediaApi, MediaApiService } from "../../media-api/main";
@@ -21,7 +26,7 @@ const isMediaId = Schema.is(MediaIdText);
 
 function detail(input: DetailInput) {
   const { id, region = "US" } = input;
-  return tanstackQueryOptions({
+  return tanstackQueryOptions<typeof MovieRead.Type, MediaUnavailable>({
     queryKey: ["live-media", "film", id, region],
     queryFn: ({ signal }) =>
       runtime.runQuery(
