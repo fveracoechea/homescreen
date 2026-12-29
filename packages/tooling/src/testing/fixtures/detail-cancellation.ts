@@ -136,7 +136,7 @@ async function waitFor(input: WaitForInput) {
   throw new Error(`Timed out waiting for ${expression}`);
 }
 
-async function passRecoveryInterval(view: Bun.WebView) {
+async function passRecoveryInterval(view: Bun.WebView, clock: "resume" | "pause" = "resume") {
   const expired = Promise.withResolvers<void>();
   const onExpiry = () => expired.resolve();
   view.addEventListener("Emulation.virtualTimeBudgetExpired", onExpiry);
@@ -148,7 +148,7 @@ async function passRecoveryInterval(view: Bun.WebView) {
     await expired.promise;
   } finally {
     view.removeEventListener("Emulation.virtualTimeBudgetExpired", onExpiry);
-    await view.cdp("Emulation.setVirtualTimePolicy", { policy: "advance" });
+    if (clock === "resume") await view.cdp("Emulation.setVirtualTimePolicy", { policy: "advance" });
   }
 }
 
@@ -249,7 +249,7 @@ async function assertMissingMovie(input: Omit<DetailCheckInput<Failure>, "outcom
   const { view, title, upstream } = input;
   const missing = "document.querySelector('main h1')?.textContent === 'Movie not found'";
   await waitFor({ view, expression: missing });
-  await passRecoveryInterval(view);
+  await passRecoveryInterval(view, "pause");
   expect(upstream.events.starts).toBe(1);
   await returnToDetailViaHome(view);
   await waitFor({ view, expression: missing });
