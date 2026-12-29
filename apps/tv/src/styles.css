@@ -30,7 +30,7 @@
       calc(16 * 100vh / var(--tv-baseline-height))
     );
     --color-play-overlay: var(--color-ink);
-    --radius-item: 0.375rem;
+    --radius-item: 0.5rem;
     --radius-control: var(--radius-item);
     --radius-card: var(--radius-item);
     --space-tight: 0.75rem;
@@ -199,9 +199,9 @@
   }
 
   .screen-navigation {
-    --screen-curve: max(1.5rem, 10px);
+    --screen-inset: max(1.5rem, 10px);
     --screen-indicator: max(var(--focus-width), 2px);
-    width: min(max(60rem, 550px), calc(100% - 2 * var(--screen-curve)));
+    width: min(max(60rem, 550px), calc(100% - 2 * var(--screen-inset)));
     align-self: flex-start;
   }
 
@@ -212,7 +212,7 @@
     grid-template-columns: repeat(var(--screen-columns), minmax(0, 1fr));
     overflow: hidden;
     min-height: var(--screen-bar-height);
-    border-radius: 0 0 var(--screen-curve) var(--screen-curve);
+    border-radius: 0 0 var(--radius-item) var(--radius-item);
     background: var(--color-ink);
   }
 
