@@ -1,4 +1,5 @@
 import { destination, isDirection, type Direction, type Target } from "./direction";
+import { browserOwnsClick } from "../../../lib/file-history";
 
 interface Control extends Target {
   node: HTMLElement;
@@ -20,6 +21,15 @@ interface EntryFocusRow {
 export type EntryFocus = string | EntryFocusRow;
 
 const controlSelector = "[data-nav-id][data-nav-row]";
+const returnRegion = "[data-nav-return-entry]";
+const restoreInterruptions = [
+  "keydown",
+  "pointerdown",
+  "pointermove",
+  "click",
+  "wheel",
+  "webOSRelaunch",
+];
 
 interface VisibilityInput {
   node: HTMLElement;
@@ -304,8 +314,15 @@ interface RestoreFocusInput {
 
 interface RouteFocusInput {
   path: string;
+  entryKey?: string | undefined;
   entryFocus?: EntryFocus | undefined;
   historyTraversal?: boolean | undefined;
+}
+
+interface RouteReturn {
+  entryKey: string;
+  id: string;
+  top: number;
 }
 
 export function ownFocus(root: HTMLElement) {
@@ -314,20 +331,21 @@ export function ownFocus(root: HTMLElement) {
   if (!view) throw new Error("Navigation requires a document window");
   const memory = new Map<string, Memory>();
   let path: string | undefined;
+  let entryKey: string | undefined;
   let lastContent: HTMLElement | undefined;
   let historyReturn = false;
   let pointer = false;
   let focusedControl: HTMLElement | undefined;
   let slideTarget: HTMLElement | undefined;
-  let pendingRestore: { path: string; id: string } | undefined;
-  const contentObserver = new view.MutationObserver(() => {
-    if (!pendingRestore || pendingRestore.path !== path) return;
-    const target = controls({ root }).find((control) => control.id === pendingRestore?.id);
-    if (!target) return;
-    pendingRestore = undefined;
-    target.node.focus({ preventScroll: true });
+  let routeReturn: RouteReturn | undefined;
+  let pendingRestore: RouteReturn | { id: string } | undefined;
+  let exactTarget: HTMLElement | undefined;
+  const contentObserver = new view.MutationObserver(restorePending);
+  contentObserver.observe(root, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ["data-nav-return-entry"],
   });
-  contentObserver.observe(root, { childList: true, subtree: true });
   let observedSection: HTMLElement | null = null;
   const observer =
     typeof ResizeObserver === "undefined"
@@ -335,23 +353,58 @@ export function ownFocus(root: HTMLElement) {
       : new ResizeObserver(() => {
           if (
             focusedControl &&
+            focusedControl !== exactTarget &&
             doc.activeElement === focusedControl &&
             !focusInView(focusedControl)
           )
             reveal({ node: focusedControl, keepRail: true });
         });
 
+  function cancelRestore() {
+    pendingRestore = undefined;
+  }
+
+  function rememberReturn(event: MouseEvent) {
+    if (!view || !entryKey || browserOwnsClick(event) || !(event.target instanceof view.Element))
+      return;
+    const link = event.target.closest<HTMLAnchorElement>(`a[href]${controlSelector}`);
+    if (link?.closest<HTMLElement>(returnRegion)?.dataset.navReturnEntry !== entryKey) return;
+    const id = link?.dataset.navId;
+    if (id) routeReturn = { entryKey, id, top: view.scrollY };
+  }
+
+  function restorePending() {
+    const saved = pendingRestore;
+    if (!saved) return false;
+    const exact = "entryKey" in saved;
+    const nodes = root.querySelectorAll<HTMLElement>(controlSelector);
+    const target = Array.from(nodes).find(
+      (node) =>
+        node.dataset.navId === saved.id &&
+        (!exact ||
+          node.closest<HTMLElement>(returnRegion)?.dataset.navReturnEntry === saved.entryKey) &&
+        eligible({ node, root }),
+    );
+    if (!target) return false;
+    cancelRestore();
+    if (exact) exactTarget = target;
+    target.focus({ preventScroll: true });
+    if (exact) view?.scrollTo({ top: saved.top, behavior: "instant" });
+    return true;
+  }
+
   function record() {
     const { active, railTargets } = currentControl(root);
     if (recordRail({ active, targets: railTargets })) return;
     focusedControl = active?.node;
+    if (focusedControl !== exactTarget) exactTarget = undefined;
     const section = focusedControl?.closest("section") ?? null;
     if (section !== observedSection) {
       observer?.disconnect();
       observedSection = section;
       if (section) observer?.observe(section);
     }
-    if (focusedControl)
+    if (focusedControl && focusedControl !== exactTarget)
       reveal({
         node: focusedControl,
         slideRail: focusedControl === slideTarget,
@@ -402,7 +455,6 @@ export function ownFocus(root: HTMLElement) {
   }
 
   function keydown(event: KeyboardEvent) {
-    pendingRestore = undefined;
     const active = doc.activeElement;
     const unclaimed = active === doc.body;
     if (!unclaimed && !root.contains(active)) return;
@@ -429,7 +481,6 @@ export function ownFocus(root: HTMLElement) {
   }
 
   function pointerdown() {
-    pendingRestore = undefined;
     pointer = true;
   }
 
@@ -463,6 +514,15 @@ export function ownFocus(root: HTMLElement) {
     pointer = false;
   }
 
+  function restoreReturn(targets: readonly Control[]) {
+    if (!routeReturn || routeReturn.entryKey !== entryKey) return false;
+    pendingRestore = routeReturn;
+    routeReturn = undefined;
+    if (!restorePending())
+      fallback({ targets, memory: undefined })?.node.focus({ preventScroll: true });
+    return true;
+  }
+
   function restoreRouteFocus(input: RestoreFocusInput) {
     const { targets, initial, nextPath } = input;
     const lost =
@@ -470,9 +530,10 @@ export function ownFocus(root: HTMLElement) {
     const active = activeControl({ targets, active: doc.activeElement });
     const shouldRestore = historyReturn || (!pointer && lost && !active?.shell);
     if (!initial && shouldRestore) {
+      if (historyReturn && restoreReturn(targets)) return true;
       const saved = memory.get(nextPath);
       if (saved && !targets.some((target) => target.id === saved.id))
-        pendingRestore = { path: nextPath, id: saved.id };
+        pendingRestore = { id: saved.id };
       const target = fallback({ targets, memory: saved });
       target?.node.focus({ preventScroll: true });
       return target !== undefined;
@@ -486,8 +547,11 @@ export function ownFocus(root: HTMLElement) {
 
   function resetFocus(input: RouteFocusInput) {
     path = input.path;
+    entryKey = input.entryKey;
     historyReturn = false;
-    pendingRestore = undefined;
+    cancelRestore();
+    routeReturn = undefined;
+    exactTarget = undefined;
     pointer = false;
     memory.clear();
     scrollToTop();
@@ -499,21 +563,26 @@ export function ownFocus(root: HTMLElement) {
   }
 
   doc.addEventListener("keydown", keydown);
+  for (const type of restoreInterruptions) doc.addEventListener(type, cancelRestore, true);
   root.addEventListener("focusin", record);
   root.addEventListener("pointerdown", pointerdown);
+  root.addEventListener("click", rememberReturn, true);
   root.addEventListener("click", click);
   view.addEventListener("popstate", popstate);
   return {
+    cancelRestore,
     resetFocus,
     route(input: RouteFocusInput) {
       const { path: nextPath, entryFocus, historyTraversal = historyReturn } = input;
+      entryKey = input.entryKey;
       if (path === nextPath) {
         historyReturn = false;
         return;
       }
       const initial = path === undefined;
       historyReturn = historyTraversal;
-      pendingRestore = undefined;
+      cancelRestore();
+      exactTarget = undefined;
       path = nextPath;
       const targets = controls({ root });
       const entry = entryTarget({ targets, entry: entryFocus });
@@ -535,8 +604,10 @@ export function ownFocus(root: HTMLElement) {
       observer?.disconnect();
       focusedControl = undefined;
       doc.removeEventListener("keydown", keydown);
+      for (const type of restoreInterruptions) doc.removeEventListener(type, cancelRestore, true);
       root.removeEventListener("focusin", record);
       root.removeEventListener("pointerdown", pointerdown);
+      root.removeEventListener("click", rememberReturn, true);
       root.removeEventListener("click", click);
       view.removeEventListener("popstate", popstate);
       memory.clear();

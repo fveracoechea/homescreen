@@ -357,8 +357,21 @@ test("owned repeated keys move once, scroll nearest, and dispose all listeners",
     );
     expect(document.activeElement === c).toBe(true);
     owner.dispose();
-    expect(remove.mock.calls.map(([name]) => name)).toEqual(["focusin", "pointerdown", "click"]);
-    expect(removeDocument.mock.calls.map(([name]) => name)).toEqual(["keydown"]);
+    expect(remove.mock.calls.map(([name]) => name)).toEqual([
+      "focusin",
+      "pointerdown",
+      "click",
+      "click",
+    ]);
+    expect(removeDocument.mock.calls.map(([name]) => name)).toEqual([
+      "keydown",
+      "keydown",
+      "pointerdown",
+      "pointermove",
+      "click",
+      "wheel",
+      "webOSRelaunch",
+    ]);
     expect(removeWindow.mock.calls.map(([name]) => name)).toEqual(["popstate"]);
     c.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
     expect(document.activeElement === c).toBe(true);

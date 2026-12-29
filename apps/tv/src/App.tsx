@@ -253,11 +253,12 @@ export function App() {
     const committed = selectCommittedLocation(state);
     return {
       path: committed.pathname,
+      entryKey: committed.state.__TSR_key,
       historyTraversal: isHistoryTraversal(committed.state),
     };
   }
 
-  const { path, historyTraversal } = useRouterState({
+  const { path, entryKey, historyTraversal } = useRouterState({
     select: selectShellRoute,
     structuralSharing: true,
   });
@@ -284,6 +285,8 @@ export function App() {
   return (
     <Navigation.UI.Scope
       path={path}
+      entryKey={entryKey}
+      history={router.history}
       entryFocus={entryFocus}
       historyTraversal={historyTraversal}
       focusReset={home ? homeRelaunches : undefined}

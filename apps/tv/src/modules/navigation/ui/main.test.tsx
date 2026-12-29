@@ -317,8 +317,21 @@ test("unmount releases the scope's DOM and history subscriptions", async () => {
   const history = spyOn(browser, "removeEventListener");
   try {
     await act(async () => rootView.unmount());
-    expect(scoped.mock.calls.map(([name]) => name)).toEqual(["focusin", "pointerdown", "click"]);
-    expect(documentEvents.mock.calls.map(([name]) => name)).toEqual(["keydown"]);
+    expect(scoped.mock.calls.map(([name]) => name)).toEqual([
+      "focusin",
+      "pointerdown",
+      "click",
+      "click",
+    ]);
+    expect(documentEvents.mock.calls.map(([name]) => name)).toEqual([
+      "keydown",
+      "keydown",
+      "pointerdown",
+      "pointermove",
+      "click",
+      "wheel",
+      "webOSRelaunch",
+    ]);
     expect(history.mock.calls.map(([name]) => name)).toEqual(["popstate"]);
   } finally {
     scoped.mockRestore();

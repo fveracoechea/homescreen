@@ -13,15 +13,12 @@ const requestSchema = Schema.Struct({
 const message = Schema.decodeUnknownOption(requestSchema);
 
 async function waitFor(view: Bun.WebView, condition: string) {
-  await view.evaluate(`new Promise((resolve,reject)=>{
-    const end=Date.now()+3000;
-    function check(){
-      if(${condition}) resolve(true);
-      else if(Date.now()>end) reject(new Error(${JSON.stringify(condition)}));
-      else requestAnimationFrame(check);
-    }
-    check();
-  })`);
+  const deadline = performance.now() + 3000;
+  while (performance.now() < deadline) {
+    if (await view.evaluate(`Boolean(${condition})`)) return;
+    await Bun.sleep(10);
+  }
+  throw new Error(`Timed out waiting for ${condition}`);
 }
 
 const point = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Number, y: Schema.Number }));
@@ -139,6 +136,81 @@ async function checkDetailBack(input: CheckDetailBackInput) {
   await waitFor(view, `${last}===document.activeElement && ${tiles}.length===72`);
   expect(await view.evaluate("scrollY")).toBe(top);
   expect(await view.evaluate("location.search")).toBe(route);
+}
+
+async function expireExploreResults(view: Bun.WebView) {
+  const expired = Promise.withResolvers<void>();
+  const onExpiry = () => expired.resolve();
+  view.addEventListener("Emulation.virtualTimeBudgetExpired", onExpiry);
+  try {
+    await view.cdp("Emulation.setVirtualTimePolicy", {
+      policy: "pauseIfNetworkFetchesPending",
+      budget: 301_000,
+    });
+    await expired.promise;
+  } finally {
+    view.removeEventListener("Emulation.virtualTimeBudgetExpired", onExpiry);
+    await view.cdp("Emulation.setVirtualTimePolicy", { policy: "advance" });
+  }
+}
+
+interface CheckDelayedReturnInput {
+  view: Bun.WebView;
+  result: ReturnType<typeof Promise.withResolvers<void>>;
+  inputAfterBack: "none" | "remote" | "pointer";
+}
+
+async function checkDelayedReturn(input: CheckDelayedReturnInput) {
+  const { view, result, inputAfterBack } = input;
+  const last = `${tiles}[71]`;
+  await view.evaluate(`(() => {
+    ${last}.focus();
+    scrollBy({ top: -48, behavior: 'instant' });
+  })()`);
+  const top = await view.evaluate("scrollY");
+  expect(top).toBeGreaterThan(0);
+  const route = await view.evaluate("location.search");
+  await view.press("Enter");
+  await waitFor(view, "document.querySelector('#show-title')");
+  await expireExploreResults(view);
+  if (inputAfterBack === "none") {
+    await waitFor(view, "document.activeElement.dataset.navId==='detail-back'");
+    await view.press("Enter");
+  } else await view.evaluate("history.back()");
+  await waitFor(view, `${tiles}.length===48`);
+  await waitFor(view, "document.activeElement.dataset.navId==='title-search'");
+  if (inputAfterBack === "remote") {
+    await view.press("ArrowDown");
+    await waitFor(view, "document.activeElement.dataset.navRow==='genres'");
+  }
+  if (inputAfterBack === "pointer") {
+    const center = point(
+      await view.evaluate(`(() => {
+      const bounds = document.activeElement.getBoundingClientRect();
+      return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+    })()`),
+    );
+    for (const type of ["mousePressed", "mouseReleased"])
+      await view.cdp("Input.dispatchMouseEvent", {
+        type,
+        ...center,
+        button: "left",
+        clickCount: 1,
+      });
+  }
+  const before = await view.evaluate("[document.activeElement.dataset.navId, scrollY]");
+  result.resolve();
+  await waitFor(view, `${tiles}.length===72`);
+  await view.evaluate(
+    "new Promise(resolve => requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
+  );
+  expect(await view.evaluate("location.search")).toBe(route);
+  if (inputAfterBack !== "none") {
+    expect(await view.evaluate("[document.activeElement.dataset.navId, scrollY]")).toEqual(before);
+  } else {
+    expect(await view.evaluate(`${last}===document.activeElement`)).toBe(true);
+    expect(await view.evaluate("scrollY")).toBe(top);
+  }
 }
 
 async function checkDirectionalFocus(view: Bun.WebView) {
@@ -314,16 +386,18 @@ export const scenarios = [
       const third = pageGate();
       const delayed = Promise.withResolvers<void>();
       const started = Promise.withResolvers<void>();
+      let returning: ReturnType<typeof Promise.withResolvers<void>> | undefined;
       const server = serveMediaFixture({
         fileUrl,
         async respond(request) {
           const rpc = message(await request.clone().json());
           if (rpc._tag === "None") return mediaResponse(request);
           const { page, kind, query } = rpc.value.payload;
-          if (!query && kind === "movie") pages.push(page);
+          const defaultMovies = !query && kind === "movie";
+          if (defaultMovies) pages.push(page);
           await initial.promise;
           const gate = page === 2 ? second : page === 3 ? third : undefined;
-          if (gate && !query && kind === "movie") {
+          if (gate && defaultMovies) {
             if (pages.filter((number) => number === page).length === 1) {
               await gate.failure.promise;
               return new Response(null, { status: 503 });
@@ -334,6 +408,7 @@ export const scenarios = [
             started.resolve();
             await delayed.promise;
           }
+          if (query === "older" && page === 3) await returning?.promise;
           if (query === "fail") return new Response(null, { status: 503 });
           return respondWithTitles(rpc.value);
         },
@@ -347,6 +422,7 @@ export const scenarios = [
             gate.retry.resolve();
           }
           delayed.resolve();
+          returning?.resolve();
           await server.stop();
         },
         async run(view) {
@@ -473,8 +549,12 @@ export const scenarios = [
               document.querySelector('#sort-tab-rating[aria-selected=true]') &&
               document.querySelector('[data-nav-id=genre-18][aria-pressed=true]') &&
               ${input}.value==='older' &&
-              ${tiles}[71].textContent.includes('older 71')`,
+               ${tiles}[71].textContent.includes('older 71')`,
           );
+          for (const inputAfterBack of ["none", "remote", "pointer"] as const) {
+            returning = Promise.withResolvers<void>();
+            await checkDelayedReturn({ view, result: returning, inputAfterBack });
+          }
         },
       };
     },
