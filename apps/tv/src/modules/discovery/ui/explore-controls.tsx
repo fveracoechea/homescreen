@@ -1,10 +1,12 @@
 import { genres, type ExploreFilters } from "@homescreen/contracts/media/main";
+import { useIsFetching } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
-import { Search, X } from "lucide-react";
+import { LoaderCircle, Search, X } from "lucide-react";
 import { Button } from "../../../components/button/button";
 import { Tabs } from "../../../components/tabs/tabs";
 import { Text } from "../../../components/typography/typography";
 import { Navigation } from "../../navigation/main";
+import { queryOptions } from "../query-options/main";
 
 const kinds = [
   { value: "movie", label: "Movies" },
@@ -23,6 +25,12 @@ interface ControlsProps {
 export function Controls(props: ControlsProps) {
   const { filters, change } = props;
   const { kind, query, genre, sort } = filters;
+  const pendingSearches = useIsFetching({
+    queryKey: queryOptions.explore({ ...filters, page: 1 }).queryKey,
+    exact: true,
+    predicate: ({ state }) => state.data === undefined,
+  });
+  const searching = Boolean(query) && pendingSearches > 0;
   const entryPosition = Navigation.UI.useEntryPosition();
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -104,6 +112,7 @@ export function Controls(props: ControlsProps) {
         <form
           className="grid min-w-0 grid-rows-[auto_1fr] gap-2"
           aria-label="Search titles"
+          aria-busy={searching}
           onSubmit={(event) => {
             event.preventDefault();
             if (input.current?.value !== query) commitSearchDraft();
@@ -117,7 +126,11 @@ export function Controls(props: ControlsProps) {
             data-focus-ring=""
             className="flex min-w-0 items-center gap-3 rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-control-track)] pl-4 pr-1.5 text-[var(--color-muted)] [--focus-offset:0px] focus-within:[outline-color:var(--color-focus)] hover:[outline-color:var(--color-focus)]"
           >
-            <Search aria-hidden="true" className="shrink-0" />
+            {searching ? (
+              <LoaderCircle aria-hidden="true" className="shrink-0 motion-safe:animate-spin" />
+            ) : (
+              <Search aria-hidden="true" className="shrink-0" />
+            )}
             <input
               ref={input}
               type="search"

@@ -142,15 +142,12 @@ function useGridNavigation(input: GridNavigation) {
 }
 
 interface ResultsStatusProps {
-  stale: boolean;
   status: ReturnType<typeof useExploreTitles>["titles"]["status"];
   itemCount: number;
 }
 
 function ResultsStatus(props: ResultsStatusProps) {
-  const { stale, status, itemCount } = props;
-  if (status === "pending" && stale)
-    return <output className="absolute bottom-full mb-2">Updating results…</output>;
+  const { status, itemCount } = props;
   if (status === "pending")
     return (
       <output aria-label="Loading titles" className="sr-only">
@@ -211,7 +208,7 @@ export function Results(props: ResultsProps) {
         ) : null}
       </Navigation.UI.ReturnList>
       {!retryInGrid && recovery}
-      <ResultsStatus stale={stale} status={titles.status} itemCount={itemCount} />
+      <ResultsStatus status={titles.status} itemCount={titles.itemCount} />
     </div>
   );
 }

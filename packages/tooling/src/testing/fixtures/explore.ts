@@ -449,6 +449,9 @@ export const scenarios = [
             view,
             "document.activeElement.type==='search' && document.querySelector('[aria-label=\"Loading titles\"]')",
           );
+          expect(
+            await view.evaluate("Boolean(document.querySelector('form .lucide-search'))"),
+          ).toBe(true);
           initial.resolve();
           await waitFor(view, `${tiles}.length===24`);
           expect(
@@ -504,12 +507,14 @@ export const scenarios = [
           await started.promise;
           await waitFor(
             view,
-            "document.querySelector('#explore-results output')?.textContent.includes('Updating results')",
+            "document.querySelector('form[aria-busy=true] .lucide-loader-circle')",
           );
+          expect(await view.evaluate("document.body.innerText")).not.toContain("Updating results");
           expect(await view.evaluate(`${tiles}[0]?.textContent`)).toContain("Title 0");
           expect(await view.evaluate(`${tiles}[0]?.hasAttribute('href')`)).toBe(false);
           await view.type("er");
           await waitFor(view, `${tiles}[0]?.textContent.includes('older 0')`);
+          await waitFor(view, "document.querySelector('form[aria-busy=false] .lucide-search')");
           delayed.resolve();
           await view.evaluate(
             "new Promise(resolve => requestAnimationFrame(()=>requestAnimationFrame(resolve)))",
